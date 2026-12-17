@@ -399,25 +399,167 @@ export async function queryNextGumroadAutopilotCandidates(databaseId: string, pa
 }
 
 export const NOTION_RICH_TEXT_LIMIT = 2000;
+export const NOTION_RICH_TEXT_MAX_ENTRIES = 100;
 
-/** Cut on a line boundary under Notion's 2000-char rich_text cap. */
-export function truncateNotionRichText(value: string, max = NOTION_RICH_TEXT_LIMIT): string {
-  if (value.length <= max) return value;
-  const sliced = value.slice(0, max);
-  const lastNl = sliced.lastIndexOf('\n');
-  return lastNl > 0 ? sliced.slice(0, lastNl) : sliced;
+const graphemeSegmenter =
+  typeof Intl !== 'undefined' && typeof (Intl as any).Segmenter === 'function'
+    ? new (Intl as any).Segmenter('en', { granularity: 'grapheme' })
+    : null;
+
+/** Grapheme clusters keep surrogate pairs and ZWJ emoji whole; code points are the fallback. */
+function toGraphemes(value: string): string[] {
+  if (graphemeSegmenter) {
+    return Array.from(graphemeSegmenter.segment(value), (part: { segment: string }) => part.segment);
+  }
+  return Array.from(value);
+}
+
+/**
+ * Chunk a value into `<= max` code-unit rich_text entries that rejoin to the exact input.
+ * Prefers newline boundaries and never splits a surrogate pair or grapheme cluster, so a long
+ * Post ID list keeps every id instead of losing the tail to a truncation.
+ */
+export function chunkNotionRichText(value: string, max = NOTION_RICH_TEXT_LIMIT): string[] {
+  if (!value) return [];
+  if (max <= 0) return [value];
+  if (value.length <= max) return [value];
+
+  const chunks: string[] = [];
+  let current = '';
+
+  const flush = () => {
+    if (current) chunks.push(current);
+    current = '';
+  };
+
+  for (const grapheme of toGraphemes(value)) {
+    if (grapheme.length > max) {
+      // A single grapheme wider than one entry cannot stay whole. Say so instead of
+      // splitting it silently; the code-point fallback keeps the value intact.
+      console.warn(
+        `[NOTION] rich_text grapheme of ${grapheme.length} code units exceeds ${max}; splitting it across entries to keep the value intact`
+      );
+      flush();
+      let piece = '';
+      for (const codePoint of Array.from(grapheme)) {
+        if (piece.length + codePoint.length > max) {
+          if (piece) chunks.push(piece);
+          piece = '';
+        }
+        piece += codePoint;
+      }
+      current = piece;
+      continue;
+    }
+
+    if (current.length + grapheme.length <= max) {
+      current += grapheme;
+      continue;
+    }
+
+    const lastNewline = current.lastIndexOf('\n');
+    if (grapheme !== '\n' && lastNewline > 0) {
+      chunks.push(current.slice(0, lastNewline + 1));
+      current = current.slice(lastNewline + 1);
+    } else {
+      flush();
+    }
+    if (current.length + grapheme.length > max) flush();
+    current += grapheme;
+  }
+  flush();
+
+  return chunks;
+}
+
+/** Notion rejects a rich_text property past 100 entries; callers decide what to do with that. */
+export class NotionRichTextOverflowError extends Error {
+  readonly field: string;
+  readonly entries: number;
+  readonly limit: number;
+
+  constructor(field: string, entries: number, limit = NOTION_RICH_TEXT_MAX_ENTRIES) {
+    super(`${field} needs ${entries} rich_text entries; Notion allows ${limit}`);
+    this.name = 'NotionRichTextOverflowError';
+    this.field = field;
+    this.entries = entries;
+    this.limit = limit;
+  }
+}
+
+function richTextProperty(value: string, field: string) {
+  const chunks = chunkNotionRichText(value);
+  if (chunks.length > NOTION_RICH_TEXT_MAX_ENTRIES) {
+    throw new NotionRichTextOverflowError(field, chunks.length);
+  }
+  return {
+    rich_text: chunks.map(content => ({ text: { content } })),
+  };
+}
+
+const PROPERTY_REJECTION = /validation_error|is not a property|expected to be|does not exist|invalid property/i;
+
+/** Only a rejection that names the optional `Postly Plan` property may drop it on retry. */
+function rejectsPostlyPlan(status: number, body: string) {
+  if (status !== 400 && status !== 422) return false;
+  if (!/postly\s*plan/i.test(body)) return false;
+  return PROPERTY_REJECTION.test(body) || /validation/i.test(body);
+}
+
+type PropertyPatchResult = { ok: true } | { ok: false; status: number; error: string };
+
+async function patchPageProperties(notion_page_id: string, properties: Record<string, unknown>): Promise<PropertyPatchResult> {
+  const response = await fetch(`https://api.notion.com/v1/pages/${notion_page_id}`, {
+    method: 'PATCH',
+    headers: {
+      'Authorization': `Bearer ${notionToken}`,
+      'Content-Type': 'application/json',
+      'Notion-Version': NOTION_VERSION,
+    },
+    body: JSON.stringify({ properties }),
+  });
+
+  if (!response.ok) {
+    return { ok: false, status: response.status, error: await response.text() };
+  }
+  return { ok: true };
+}
+
+/**
+ * Reads the stored Postly fields. A failed read is tagged instead of looking like an empty
+ * `Post ID`, so a retry never treats "could not read" as "nothing stored yet".
+ */
+export type PostlyMetadataRead =
+  | { ok: true; post_id: string; postly_plan: string }
+  | { ok: false; error: string };
+
+export async function getPostlyMetadata(notion_page_id: string): Promise<PostlyMetadataRead> {
+  try {
+    const page: any = await getNotionPage(notion_page_id);
+    const read = (name: string) =>
+      (page?.properties?.[name]?.rich_text ?? [])
+        .map((entry: any) => entry?.plain_text ?? entry?.text?.content ?? '')
+        .join('');
+    return { ok: true, post_id: read('Post ID'), postly_plan: read('Postly Plan') };
+  } catch (error: any) {
+    const message = error?.message || 'Unknown error';
+    console.warn(`[NOTION] getPostlyMetadata failed: ${message}`);
+    return { ok: false, error: message };
+  }
 }
 
 /**
  * Writes Postly publishing status back to Publisher Notion page.
  * - `Postly Publish Status` (status): pipeline phase (Not started / In progress / Published / Failed)
  * - `Postly URL` (url): first published URL (IG preferred, else any platform)
- * - `Post ID` (rich_text): multi-line `<network>: <id>` only. Truncated at 2000 on a line boundary.
- * - `Postly Plan` (rich_text): per-network plan, queue notes, missing-field notes. Truncated at 2000 on a line boundary.
+ * - `Post ID` (rich_text): multi-line `<network>: <id>` only, chunked across entries. Never diagnostics.
+ * - `Postly Plan` (rich_text): per-network plan, queue notes, missing-field notes, chunked across entries.
  * - `Status` (status): aggregate — Published (EN) on full success, Error otherwise
  *
- * One PATCH sends every supplied field. A single over-limit rich_text value rejects the whole write
- * (we log warnings but never throw).
+ * One PATCH sends every supplied field. Long values are chunked instead of truncated, and a field
+ * that would need more than Notion's 100 rich_text entries is left untouched and reported in
+ * `skipped`. If Notion rejects only the optional `Postly Plan` property (missing or mistyped in
+ * the database), the write is retried without it so the real publish ids and statuses still persist.
  */
 export async function updatePostlyMetadata(
   notion_page_id: string,
@@ -438,9 +580,22 @@ export async function updatePostlyMetadata(
   }
 
   const properties: any = {};
+  const skipped: string[] = [];
 
   const postlyStatus = data.postly_status ?? data.instagram_status;
   const postlyUrl = data.postly_url ?? data.instagram_url;
+
+  const setRichText = (name: 'Post ID' | 'Postly Plan', value: string) => {
+    try {
+      properties[name] = richTextProperty(value, name);
+    } catch (error) {
+      if (!(error instanceof NotionRichTextOverflowError)) throw error;
+      skipped.push(name);
+      console.warn(
+        `[NOTION] ${error.message}; leaving ${name} untouched instead of writing a truncated value`
+      );
+    }
+  };
 
   if (postlyStatus) {
     properties['Postly Publish Status'] = { status: { name: postlyStatus } };
@@ -449,40 +604,54 @@ export async function updatePostlyMetadata(
     properties['Postly URL'] = { url: postlyUrl };
   }
   if (data.post_id !== undefined) {
-    properties['Post ID'] = {
-      rich_text: [{ text: { content: truncateNotionRichText(data.post_id) } }],
-    };
+    setRichText('Post ID', data.post_id);
   }
   if (data.postly_plan !== undefined) {
-    properties['Postly Plan'] = {
-      rich_text: [{ text: { content: truncateNotionRichText(data.postly_plan) } }],
-    };
+    setRichText('Postly Plan', data.postly_plan);
   }
   if (data.final_status) {
     properties['Status'] = { status: { name: data.final_status } };
   }
 
   if (Object.keys(properties).length === 0) {
+    if (skipped.length > 0) {
+      return {
+        success: false,
+        error: `rich_text overflow: ${skipped.join(', ')}`,
+        updated_page_id: notion_page_id,
+        skipped,
+      };
+    }
     return { success: true, updated_page_id: notion_page_id, noop: true };
   }
 
   try {
-    const response = await fetch(`https://api.notion.com/v1/pages/${notion_page_id}`, {
-      method: 'PATCH',
-      headers: {
-        'Authorization': `Bearer ${notionToken}`,
-        'Content-Type': 'application/json',
-        'Notion-Version': NOTION_VERSION,
-      },
-      body: JSON.stringify({ properties }),
-    });
+    let result = await patchPageProperties(notion_page_id, properties);
 
-    if (!response.ok) {
-      const err = await response.text();
-      console.warn(`[NOTION] updatePostlyMetadata patch failed: ${err}`);
-      return { success: false, error: err };
+    if (
+      !result.ok &&
+      Object.prototype.hasOwnProperty.call(properties, 'Postly Plan') &&
+      rejectsPostlyPlan(result.status, result.error)
+    ) {
+      const { 'Postly Plan': _droppedPlan, ...rest } = properties;
+      console.warn(
+        `[NOTION] Postly Plan rejected by the database (${result.status}); retrying without it so publish results persist: ${result.error.slice(0, 300)}`
+      );
+      skipped.push('Postly Plan');
+      if (Object.keys(rest).length > 0) {
+        result = await patchPageProperties(notion_page_id, rest);
+      }
     }
-    return { success: true, updated_page_id: notion_page_id };
+
+    if (!result.ok) {
+      console.warn(`[NOTION] updatePostlyMetadata patch failed: ${result.error}`);
+      return { success: false, error: result.error };
+    }
+    return {
+      success: true,
+      updated_page_id: notion_page_id,
+      ...(skipped.length > 0 ? { skipped } : {}),
+    };
   } catch (error: any) {
     console.warn(`[NOTION] updatePostlyMetadata exception: ${error.message}`);
     return { success: false, error: error.message || 'Unknown error' };
