@@ -1,6 +1,23 @@
 import { env } from '../config/env';
 import { PostlyTargetPlatform } from './postly.service';
 
+/**
+ * Postly reports a few providers under their old names. Both the writer and the reader map
+ * through this table so a stored line is always recognized on the next merge.
+ */
+const POSTLY_PLATFORM_ALIASES: Record<string, string> = {
+  twitter: 'x',
+  google_my_business: 'googlemybusiness',
+  googlebusinessprofile: 'googlemybusiness',
+  google_business_profile: 'googlemybusiness',
+};
+
+/** One canonical key for a platform name, shared by the Post ID writer and reader. */
+export function postlyPlatformKey(name: string): string {
+  const key = name.trim().toLowerCase();
+  return POSTLY_PLATFORM_ALIASES[key] ?? key;
+}
+
 const knownPostlyPlatformIds: Record<string, string> = {
   '10045131488904663': 'instagram',
   '730157560180777': 'facebook',

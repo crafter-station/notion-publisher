@@ -1,5 +1,5 @@
 import { PostlyPlatformPost, PostlyService, PostlyTargetPlatform } from '../services/postly.service';
-import { updatePostlyMetadata, PostlyContent, FinalStatus, PostlyPublishStatus } from '../services/notion.service';
+import { updatePostlyMetadata, getPostlyMetadata, PostlyContent, FinalStatus, PostlyPublishStatus } from '../services/notion.service';
 import {
   carouselNetworkIds,
   formatNetworkPlanLog,
@@ -10,6 +10,7 @@ import {
 } from '../services/postly-carousel';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import { postlyPlatformKey, resolveDefaultPostlyTargetPlatforms } from '../services/postly-targets.service';
 
 export interface PublishPostlyParams {
   workspace_id: string;
@@ -289,16 +290,193 @@ function buildPlatformPosts(
   return out;
 }
 
-/** Post ID field: one `<network>: <id>` line per result. Plan text lives in Postly Plan. */
-export function formatPostlyPublishLog(
-  results: Array<{ platform_name: string; status: string; external_id?: string; error?: string }>
-): string {
+/** Post ID field: one `<network>: <real id>` line per published result. Diagnostics live in Postly Plan. */
+export interface PostlyPlatformResult {
+  platform_id?: string;
+  platform_name: string;
+  status: 'published' | 'failed' | 'pending';
+  external_id?: string;
+  url?: string;
+  error?: string;
+  published_at?: string;
+}
+
+/**
+ * Legacy writers put plan and queue notes in `Post ID` (`accepted:`, `trimmed:`, `rejected:`,
+ * `ERR:`, `queued:`...). None of those are external ids, so they are never parsed or merged.
+ */
+const LEGACY_ID_VALUE = /^(?:err|error|accepted|trimmed|rejected|unknown|queued|failed|pending|published|processing|skipped|dry-run)\b/i;
+
+/** Free-form notes that contain a colon but are not `<network>: <id>`. */
+const LEGACY_NOTE_LINE = /^(?:missing|auto queue started at|nota)\b/i;
+
+/** A platform slug: one lowercase token, no spaces or prose. */
+const PLATFORM_SLUG = /^[a-z][a-z0-9_-]*$/i;
+
+/** Configured target keys by Postly platform id, so an upstream alias stays under its key. */
+function configuredKeysByPlatformId(): Map<string, string> {
+  const keys = new Map<string, string>();
+  try {
+    for (const target of resolveDefaultPostlyTargetPlatforms()) {
+      keys.set(target.id, postlyPlatformKey(target.identifier));
+    }
+  } catch (error: any) {
+    console.warn(`[POSTLY-USE-CASE] Could not read configured target platforms: ${error.message}`);
+  }
+  return keys;
+}
+
+/** The key a result is persisted under: its configured target key, else the alias table. */
+function resultPlatformKey(result: PostlyPlatformResult, configured: Map<string, string>): string {
+  return (
+    (result.platform_id ? configured.get(result.platform_id) : undefined) ??
+    postlyPlatformKey(result.platform_name)
+  );
+}
+
+export function formatPostlyPostIds(results: PostlyPlatformResult[]): string {
+  const configured = configuredKeysByPlatformId();
+  return results
+    .filter(result => result.external_id)
+    .map(result => `${resultPlatformKey(result, configured)}: ${result.external_id}`)
+    .join('\n');
+}
+
+/**
+ * Existing `<network>: <id>` lines. Any well-formed platform slug is accepted so ids from a
+ * platform later removed from the config survive a merge; legacy notes, prose, and status text
+ * are rejected. The id must be a single token, which rules out free-form prose.
+ */
+export function parsePostlyPostIds(value: string): Map<string, string> {
+  const ids = new Map<string, string>();
+  for (const line of (value || '').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || LEGACY_NOTE_LINE.test(trimmed)) continue;
+    const sep = trimmed.indexOf(':');
+    if (sep <= 0) continue;
+    const network = trimmed.slice(0, sep).trim();
+    const id = trimmed.slice(sep + 1).trim();
+    if (!PLATFORM_SLUG.test(network) || !id || /\s/.test(id) || LEGACY_ID_VALUE.test(id)) {
+      continue;
+    }
+    ids.set(postlyPlatformKey(network), id);
+  }
+  return ids;
+}
+
+/**
+ * Keep every previously stored real id and only overlay ids produced by this run, so a partial or
+ * all-failed retry can never overwrite published ids with error or status text.
+ */
+export function mergePostlyPostIds(existing: string, results: PostlyPlatformResult[]): string {
+  const ids = parsePostlyPostIds(existing);
+  const configured = configuredKeysByPlatformId();
+  for (const result of results) {
+    if (!result.external_id) continue;
+    ids.set(resultPlatformKey(result, configured), String(result.external_id));
+  }
+  return Array.from(ids, ([network, id]) => `${network}: ${id}`).join('\n');
+}
+
+/** Per-network outcome lines for `Postly Plan`; the only place errors and statuses are written. */
+export function formatPostlyResultNotes(results: PostlyPlatformResult[]): string {
   return results
     .map(result => {
-      const id = result.external_id || (result.error ? `ERR: ${String(result.error).slice(0, 100)}` : result.status);
-      return `${result.platform_name}: ${id}`;
+      const network = result.platform_name;
+      if (result.status === 'published') {
+        return `${network}: published id=${result.external_id || 'unknown'}${result.url ? ` url=${result.url}` : ''}`;
+      }
+      if (result.status === 'failed') {
+        return `${network}: failed ${String(result.error || 'unknown error').slice(0, 200)}`;
+      }
+      return `${network}: pending`;
     })
     .join('\n');
+}
+
+export type StoredPostIdsRead = { ok: true; value: string } | { ok: false; error: string };
+
+/**
+ * Reads the stored `Post ID`, retrying once. A failed read stays tagged as failed: it must never
+ * look like an empty field, or a retry would overwrite real ids that were still there.
+ */
+async function readStoredPostIds(notion_page_id: string): Promise<StoredPostIdsRead> {
+  let lastError = 'read failed';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const read = await getPostlyMetadata(notion_page_id);
+    if (read.ok) return { ok: true, value: read.post_id };
+    lastError = read.error;
+  }
+  return { ok: false, error: lastError };
+}
+
+/**
+ * Notion has no conditional write, so a read-merge-write must not interleave with another one for
+ * the same page. This queue serializes callers inside this process; a second publisher process
+ * can still race, so only one publisher should own a page at a time.
+ */
+const postIdWriteQueues = new Map<string, Promise<void>>();
+
+async function withPostIdQueue<T>(pageId: string, task: () => Promise<T>): Promise<T> {
+  const previous = postIdWriteQueues.get(pageId) ?? Promise.resolve();
+  const run = previous.then(task, task);
+  const settled = run.then(
+    () => undefined,
+    () => undefined
+  );
+  postIdWriteQueues.set(pageId, settled);
+  void settled.then(() => {
+    if (postIdWriteQueues.get(pageId) === settled) {
+      postIdWriteQueues.delete(pageId);
+    }
+  });
+  return run;
+}
+
+/**
+ * Phase 6 writeback. `Postly Plan` carries the plan plus every status/error. `Post ID` only ever
+ * holds real external ids and is merged with what Notion already has, so retries are additive.
+ * When the stored value cannot be read, `Post ID` is omitted from the write and its stored value
+ * stays untouched. Read-merge-write runs one call at a time per page.
+ */
+export async function persistPostlyResults(params: {
+  notion_page_id: string;
+  plan: PostlyCarouselPlan;
+  results: PostlyPlatformResult[];
+  postly_status: PostlyPublishStatus;
+  final_status: FinalStatus;
+  postly_url?: string;
+}) {
+  const plan = [formatNetworkPlanLog(params.plan), formatPostlyResultNotes(params.results)]
+    .filter(Boolean)
+    .join('\n');
+
+  return withPostIdQueue(params.notion_page_id, async () => {
+    let postIds: string | undefined;
+    let postIdSkipped = false;
+    if (formatPostlyPostIds(params.results)) {
+      const stored = await readStoredPostIds(params.notion_page_id);
+      if (stored.ok) {
+        postIds = mergePostlyPostIds(stored.value, params.results) || undefined;
+      } else {
+        postIdSkipped = true;
+        console.warn(
+          `[POSTLY-USE-CASE] Could not read the stored Post ID (${stored.error}); leaving Post ID untouched so real ids are never overwritten.`
+        );
+      }
+    }
+
+    await updatePostlyMetadata(params.notion_page_id, {
+      postly_status: params.postly_status,
+      postly_plan: plan,
+      final_status: params.final_status,
+      ...(params.postly_url ? { postly_url: params.postly_url } : {}),
+      // Only a run with real ids touches Post ID; an all-failed retry leaves stored ids untouched.
+      ...(postIds ? { post_id: postIds } : {}),
+    });
+
+    return { post_ids: postIds, plan, post_id_skipped: postIdSkipped };
+  });
 }
 
 export async function executePublishPostlyUseCase(params: PublishPostlyParams) {
@@ -416,12 +594,13 @@ export async function executePublishPostlyUseCase(params: PublishPostlyParams) {
 
     persistPlan = formatNetworkPlanLog(payload.plan);
 
-    await updatePostlyMetadata(notion_page_id, {
+    await persistPostlyResults({
+      notion_page_id,
+      plan: payload.plan,
+      results: finalResults,
       postly_status: postlyStatus,
-      postly_url: firstUrl,
-      post_id: formatPostlyPublishLog(finalResults),
-      postly_plan: persistPlan,
       final_status: finalStatus,
+      postly_url: firstUrl,
     });
 
     console.log(`[POSTLY-USE-CASE] Pipeline finished. postly_status=${postlyStatus} final=${finalStatus}`);
