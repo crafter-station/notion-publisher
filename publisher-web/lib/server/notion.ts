@@ -4,6 +4,12 @@ import { ApiError } from './context';
 export type NotionProperty = {
   type: string;
   url?: string | null;
+  checkbox?: boolean;
+  date?: {
+    start: string;
+    end?: string | null;
+    time_zone?: string | null;
+  } | null;
   files?: unknown[];
   title?: { plain_text?: string }[];
   rich_text?: { plain_text?: string }[];
@@ -17,7 +23,7 @@ export type NotionPage = {
   last_edited_time: string;
   archived?: boolean;
   in_trash?: boolean;
-  parent: { database_id?: string };
+  parent: { database_id?: string; data_source_id?: string };
   properties: Record<string, NotionProperty>;
 };
 export async function notionInventory(cursor?: string) {
@@ -107,10 +113,10 @@ export async function notionInventory(cursor?: string) {
   };
 }
 
-function notionReader(token: string) {
+function notionReader(token: string, version = '2022-06-28') {
   const headers = {
     Authorization: `Bearer ${token}`,
-    'Notion-Version': '2022-06-28',
+    'Notion-Version': version,
     'Content-Type': 'application/json',
   };
   async function read(path: string, query?: object) {
@@ -148,7 +154,10 @@ function notionReader(token: string) {
   return read;
 }
 
-export async function readNotionPage(pageId: string): Promise<NotionPage> {
+export async function readNotionPage(
+  pageId: string,
+  expectedSourceId?: string,
+): Promise<NotionPage> {
   const config = env as unknown as {
     NOTION_TOKEN?: string;
     NOTION_DATABASE_ID?: string;
@@ -159,12 +168,16 @@ export async function readNotionPage(pageId: string): Promise<NotionPage> {
       'notion_not_configured',
       'Notion no está configurado.',
     );
-  const row = (await notionReader(config.NOTION_TOKEN)(
-    'pages/' + encodeURIComponent(pageId),
-  )) as NotionPage;
+  const row = (await notionReader(
+    config.NOTION_TOKEN,
+    expectedSourceId ? '2025-09-03' : undefined,
+  )('pages/' + encodeURIComponent(pageId))) as NotionPage;
   if (
     row.archived ||
     row.in_trash ||
+    (expectedSourceId &&
+      row.parent?.data_source_id?.replaceAll('-', '') !==
+        expectedSourceId.replaceAll('-', '')) ||
     row.parent?.database_id?.replaceAll('-', '') !==
       config.NOTION_DATABASE_ID.replaceAll('-', '')
   )

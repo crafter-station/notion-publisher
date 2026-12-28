@@ -113,7 +113,7 @@ function summary(row: Row) {
     liveAllowed: false,
   };
 }
-async function loadRun(ctx: Ctx, id: string) {
+export async function loadRun(ctx: Ctx, id: string) {
   const row = await ctx.db
     .prepare(
       'SELECT r.*,d.title AS draft_title ' +

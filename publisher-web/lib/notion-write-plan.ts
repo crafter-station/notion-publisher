@@ -173,20 +173,91 @@ export function dispatchWritePlan(
     for (const field of outputs[item.connectorId] || [])
       deferredFields.add(field);
   }
-  const postly = items.filter((item) => item.connectorId === 'postly');
-  if (postly.length)
-    properties['Postly Plan'] = {
-      rich_text: richText(
-        postly.map((item) => item.channelId + ': ' + item.status).join('\n'),
-      ),
-    };
   return {
     linked,
     previewOnly: true,
     notionWritten: false,
     requiresConfirmation: true,
-    fields: [...Object.keys(properties), ...deferredFields],
+    fields: [...deferredFields],
+    untouched: ['X Post', 'Twitter Post', 'Postly Plan'],
     properties,
     deferredUntilReceipt: [...deferredFields],
+  };
+}
+
+export const publisherCollection =
+  'collection://23bda243-5b46-81f8-9470-000b99ae1182';
+// No provider receipt is trusted in dry-run. Preserve the raw rich text,
+// including unknown network keys, until a successful fresh read and delivery.
+export function publisherDiff(properties?: Record<string, NotionProperty>) {
+  const read = (name: string) => {
+    const p = properties?.[name];
+    if (!p) return null;
+    return (
+      p.status?.name ??
+      p.select?.name ??
+      p.checkbox ??
+      p.date ??
+      p.url ??
+      p.rich_text?.map((t) => t.plain_text ?? '').join('') ??
+      null
+    );
+  };
+  const rules = {
+    Status: [
+      'preserve',
+      'Conservar. El estado de destino depende de la confirmación real.',
+    ],
+    'URL publicada': [
+      'delivery_record',
+      'Extraer la URL de la entrega confirmada, por ejemplo del registro de Threads en Postly.',
+    ],
+    'Post ID': [
+      'read_merge_write',
+      'Volver a leer antes de combinar los ID por red. Conservar los demás y detenerse si falla la lectura.',
+    ],
+    'Postly Error': [
+      'clear_on_success',
+      'Limpiar solo tras confirmar el éxito.',
+    ],
+    'Por aprobar': ['read_only', 'Casilla de solo lectura.'],
+    Vence: ['read_only', 'Fecha de solo lectura.'],
+  };
+  const diff = Object.entries(rules).map(([field, [policy, note]]) => {
+    const before = read(field);
+    return {
+      field,
+      policy,
+      note,
+      available: !!properties?.[field],
+      before,
+      after: before,
+      changed: false,
+    };
+  });
+  const untouched = ['X Post', 'Twitter Post', 'Postly Plan'];
+  const invariants = Object.fromEntries(
+    untouched.map((field) => [
+      field,
+      !diff.some((entry) => entry.field === field),
+    ]),
+  );
+  return {
+    collection: publisherCollection,
+    previewOnly: true,
+    notionWritten: false,
+    requiresConfirmation: true,
+    liveAllowed: false,
+    diff,
+    untouched,
+    invariants,
+    properties: {},
+    postIdMerge: {
+      freshReadRequired: true,
+      onReadFailure: 'abort',
+      key: 'network',
+      preserveExisting: true,
+      acceptOnlyConfirmedIds: true,
+    },
   };
 }

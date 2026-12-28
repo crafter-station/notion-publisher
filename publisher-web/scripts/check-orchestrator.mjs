@@ -71,7 +71,8 @@ assert.equal(result.items[3].payloadPreview.priceCents, 500);
 assert.equal(result.items[4].payloadPreview.repo, 'TheVeller/example');
 assert.equal(result.items[5].payloadPreview.location, 'Lima');
 assert.equal(result.notionWritebackPlan.notionWritten, false);
-assert(result.notionWritebackPlan.fields.includes('Postly Plan'));
+assert(result.notionWritebackPlan.untouched.includes('Postly Plan'));
+assert(!result.notionWritebackPlan.fields.includes('Postly Plan'));
 assert(result.notionWritebackPlan.deferredUntilReceipt.includes('Gumroad URL'));
 const override = await api(
   path,
