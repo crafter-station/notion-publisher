@@ -57,6 +57,23 @@ try {
     });
   }
   await visit('/signin-with-chatgpt?return_to=/');
+  // Verify Slice 17 accessibility landmarks: skip-link + single <main id="main-content">
+  const skipLink = page.locator('[data-skip-link="true"]');
+  await skipLink.waitFor({ state: 'attached' });
+  assert.equal(await skipLink.getAttribute('href'), '#main-content');
+  assert.equal(
+    await page.evaluate(() => document.querySelectorAll('main').length),
+    1,
+    'Page must expose exactly one semantic <main> landmark',
+  );
+  assert(
+    await page.evaluate(() => Boolean(document.querySelector('main#main-content'))),
+    'Main landmark must carry id="main-content"',
+  );
+  // Verify Slice 17 Dry-Run Quickstart checklist banner on Composer
+  const quickstart = page.locator('[data-quickstart-banner="true"]');
+  await quickstart.waitFor();
+  assert.equal(await quickstart.locator('[data-quickstart-step]').count(), 4);
   const title = 'Fotografía urbana · ' + Date.now().toString(36).toUpperCase();
   await page.getByLabel('Título interno').fill(title);
   await page.locator('#post-0').fill('[embed video]');
@@ -314,6 +331,48 @@ try {
   );
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   await shoot('10-settings-safety-audit-desktop');
+  // Verify Slice 17 Quick-Jump modal (Ctrl+K, 8 routes, safe actions, Escape close, ? shortcut)
+  await page.keyboard.press('Control+k');
+  const quickJumpDialog = page.locator('[data-quick-jump-dialog="true"]');
+  await quickJumpDialog.waitFor();
+  assert.equal(await quickJumpDialog.getAttribute('role'), 'dialog');
+  assert.equal(await quickJumpDialog.getAttribute('aria-modal'), 'true');
+  assert.equal(
+    await quickJumpDialog.locator('[data-quick-jump-route]').count(),
+    8,
+    'Quick-Jump palette must list all 8 routes',
+  );
+  await quickJumpDialog.locator('[data-quick-jump-action="load-demo"]').waitFor();
+  await quickJumpDialog
+    .locator('[data-quick-jump-action="safety-audit"]')
+    .waitFor();
+  await page.keyboard.press('Escape');
+  await quickJumpDialog.waitFor({ state: 'detached' });
+  // Trigger Quick-Jump via ? shortcut and run safe local demo seed + cleanup
+  await page.keyboard.press('?');
+  await quickJumpDialog.waitFor();
+  const demoSeedResp = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/v1/demo-seed') && r.request().method() === 'POST',
+  );
+  await quickJumpDialog.locator('[data-quick-jump-action="load-demo"]').click();
+  const demoSeedJson = await (await demoSeedResp).json();
+  assert.equal(demoSeedJson.dryRunOnly, true);
+  assert.equal(demoSeedJson.liveAllowed, false);
+  assert.equal(demoSeedJson.externalCallsMade, 0);
+  await quickJumpDialog.locator('[data-quick-jump-feedback="true"]').waitFor();
+  const demoClearResp = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/v1/demo-seed') &&
+      r.request().method() === 'DELETE',
+  );
+  await quickJumpDialog
+    .locator('[data-quick-jump-action="clear-demo"]')
+    .click();
+  const demoClearJson = await (await demoClearResp).json();
+  assert.equal(demoClearJson.deleted, true);
+  await page.keyboard.press('Escape');
+  await quickJumpDialog.waitFor({ state: 'detached' });
   await page.setViewportSize(mobile);
   for (const path of [
     '/',

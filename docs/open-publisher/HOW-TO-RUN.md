@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified Dry-Run Verification Suite (Slices 8–16)
+### Unified Dry-Run Verification Suite (Slices 8–17)
 
-Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 11 Slice 8–16 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
+Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 12 Slice 8–17 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
 
 ```bash
 npm run test:dry-run
@@ -100,8 +100,9 @@ Included checks (`scripts/run-verification-suite.mjs`):
 7. `scripts/check-snippets-utm-plug.mjs` — deterministic UTM builder, D1 snippets CRUD + MCP, first-comment auto-plug validation
 8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 33-tool MCP parity
 9. `scripts/check-connector-probe.mjs` — `POST /api/v1/connectors/probe` (dry-run readiness, env names only, fallback routes, Postiz GET-only check) & `POST /api/v1/postiz/dry-run` (clean-room draft compiler, `America/Lima` -> ISO UTC, `<POSTIZ_API_KEY>` curl preview)
-10. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery & authenticated draft flows
-11. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 33 tools, optimistic concurrency & Origin check
+10. `scripts/check-demo-seed.mjs` — `POST` & `DELETE /api/v1/demo-seed` (idempotent local D1 dry-run seeding, `[DRY-RUN DEMO]` tagging, 6-channel staggered `America/Lima` campaign with X/Threads separated, sentinel preservation, zero external calls)
+11. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery & authenticated draft flows
+12. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 33 tools, optimistic concurrency & Origin check
 
 ### Playwright Headless UI Smoke Tests
 
@@ -280,6 +281,7 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 - **Honest capability modes:** `skool` (`discover_only`), `restream` (`dry_run_only`), and `once` (`stub_only`) explicitly declare their limits and never fabricate external publish IDs.
 - **Dry-run connector probe & clean-room Postiz inspector:** `POST /api/v1/connectors/probe` and MCP `probe_connector_health` inspect env var names, fallback routes, and rate-limit/retry guidance without writing to external APIs (and only run read-only `GET /api/public/v1/integrations` for Postiz when configured). `POST /api/v1/postiz/dry-run` compiles Postiz `/api/public/v1/posts` draft payloads locally, converts `America/Lima` timestamps to ISO UTC, and returns a safe `curl` preview using `<POSTIZ_API_KEY>` without sending HTTP POST requests.
 - **One-time A3 approvals:** Per `(draft x channel x account)` approvals are tracked in D1 (`0011_a3_approvals.sql`) and reset on draft content edits.
+- **Local Dry-Run Demo Seeder & Keyboard Quick-Jump:** `POST /api/v1/demo-seed` idempotently seeds one `[DRY-RUN DEMO]` 6-channel campaign (`X`, `Threads`, `LinkedIn`, `Bluesky`, `Devto`, `Hashnode` — keeping `X` and `Threads` strictly separate) with staggered `America/Lima` windows, one reusable snippet, one campaign preset, and one pending A3 approval in local D1 with zero external network calls; `DELETE /api/v1/demo-seed` removes only demo-tagged records. Use `Cmd+K` / `Ctrl+K` or `?` (or the top-nav Quick Jump button) to jump across all 8 routes or trigger safe local actions (`Load Dry-Run Demo`, `Open Safety Audit`, `Clear Dry-Run Demo Data`).
 
 ---
 
