@@ -99,6 +99,12 @@ try {
       .slice(0, 16);
   });
   await page.locator('.op-panel input[type=datetime-local]').fill(schedule);
+  // Verify auto-stagger selector and Lima preview in Composer batch mode
+  const staggerSelect = page.getByLabel('Modo de escalonamiento');
+  await staggerSelect.waitFor();
+  await staggerSelect.selectOption('stagger_15m');
+  await page.locator('[data-stagger-preview="stagger_15m"] li').nth(1).waitFor();
+  await staggerSelect.selectOption('same');
   const response = page.waitForResponse((r) =>
     r.url().endsWith('/orchestrate'),
   );
@@ -142,13 +148,17 @@ try {
   await shoot('06-queue-mobile');
   await page.setViewportSize(desktop);
   await visit('/calendar');
+  await page.locator('.op-tz-badge').waitFor();
   const event = page.getByTitle(title, { exact: true });
   if (!(await event.count())) await button('Siguiente').click();
   await event.click();
   await card.waitFor();
+  await card.locator('[data-preview-channel]').first().waitFor();
   await shoot('03-calendar-desktop');
   await button('Semana').click();
   await event.waitFor();
+  await button('Agenda').click();
+  await page.locator('[data-calendar-view="agenda"]').waitFor();
   await button('Hoy').click();
   await button('Mes').click();
   await visit('/connectors');
