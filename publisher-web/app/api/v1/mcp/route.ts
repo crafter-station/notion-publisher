@@ -2,6 +2,7 @@ import { GET as listApprovals } from '../approvals/route';
 import { approvalFilters } from '../../../../lib/server/a3-approvals';
 import { POST as preflightDraft } from '../drafts/[id]/preflight/route';
 import { GET as listConnectors } from '../connectors/route';
+import { GET as listRoutingRules } from '../routing-rules/route';
 import { GET as listQueue } from '../queue/route';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
 import { selection } from '../../../../lib/server/orchestrator';
@@ -117,6 +118,10 @@ export async function POST(request: Request) {
       description: 'List available channels, configuration presence and closed live gates.',
       inputSchema: {}, annotations: read,
     }, () => result(listConnectors(apiRequest('connectors'))));
+    server.registerTool('list_routing_rules', {
+      description: 'List workspace connector routing priority rules per channel along with default fallback orders. Read-only; never publishes.',
+      inputSchema: {}, annotations: read,
+    }, () => result(listRoutingRules(apiRequest('routing-rules'))));
     server.registerTool('list_queue', {
       description: 'List local dispatch previews. Use nextCursor as after.',
       inputSchema: { status: z.string().optional(), connector: z.string().optional(), after: z.uuid().optional() },

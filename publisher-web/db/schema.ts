@@ -233,3 +233,21 @@ export const a3Approvals = sqliteTable('a3_approvals', {
   uniqueIndex('a3_active_scope').on(t.workspaceId,t.draftId,t.draftRevision,t.channelId,t.accountLabel).where(sql`${t.status} IN ('pending','approved_once')`),
   check('a3_status',sql`${t.status} IN ('pending','approved_once','consumed','revoked')`),
 ]);
+
+export const routingRules = sqliteTable(
+  'routing_rules',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    connectorOrderJson: text('connector_order_json').notNull(),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('routing_rules_workspace_channel').on(
+      t.workspaceId,
+      t.channelId,
+    ),
+  ],
+);

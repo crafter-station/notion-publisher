@@ -1,16 +1,27 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Search, ShieldCheck, Plug } from 'lucide-react';
+import {
+  Search,
+  ShieldCheck,
+  Plug,
+  ArrowUp,
+  ArrowDown,
+  RotateCcw,
+  Save,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import {
   request,
   Badge,
   Logo,
   provider,
+  channel,
   routes,
   useList,
   type Connector,
 } from '../../components/dispatch-ui';
+
 const reasons: Record<string, string> = {
   global_live_gate_off: 'Envío global desactivado',
   missing_config: 'Faltan variables',
@@ -52,19 +63,131 @@ type Health = {
   warnings: string[];
   items: { id: string; status: string }[];
 };
+type RoutingRule = {
+  id: string;
+  channelId: string;
+  connectorOrder: string[];
+  effectiveOrder: string[];
+  updatedBy: string;
+  updatedAt: string;
+};
+type RoutingResponse = {
+  items: RoutingRule[];
+  defaults: Record<string, string[]>;
+};
+
 export default function Connectors() {
-  const [health, setHealth] = useState<Health | null>(null),
-    [failure, setFailure] = useState('');
+  const [health, setHealth] = useState<Health | null>(null);
+  const [failure, setFailure] = useState('');
+  const [routing, setRouting] = useState<RoutingResponse | null>(null);
+  const [routingChannel, setRoutingChannel] = useState('Telegram');
+  const [draftOrder, setDraftOrder] = useState<string[] | null>(null);
+  const [routingBusy, setRoutingBusy] = useState(false);
+  const [routingNotice, setRoutingNotice] = useState('');
+  const [routingError, setRoutingError] = useState('');
+
   useEffect(() => {
     request<Health>('accounts/health')
       .then(setHealth)
       .catch((e) => setFailure(e.message));
+    request<RoutingResponse>('routing-rules')
+      .then(setRouting)
+      .catch((e) => setRoutingError(e.message));
   }, []);
 
-  const catalog = useList<Connector>('connectors'),
-    [category, choose] = useState('Todos'),
-    [query, search] = useState(''),
-    [view, setView] = useState('Conectores');
+  const catalog = useList<Connector>('connectors');
+  const [category, choose] = useState('Todos');
+  const [query, search] = useState('');
+  const [view, setView] = useState('Conectores');
+
+  const configurableChannels = routing
+    ? Object.keys(routing.defaults).sort((a, b) =>
+        channel(a).localeCompare(channel(b), 'es'),
+      )
+    : [];
+  const savedRule = routing?.items.find((r) => r.channelId === routingChannel);
+  const defaultOrder = routing?.defaults[routingChannel] ?? [];
+  const baseOrder = savedRule ? savedRule.effectiveOrder : defaultOrder;
+  const activeOrder = draftOrder ?? baseOrder;
+  const isDirty =
+    draftOrder !== null &&
+    JSON.stringify(draftOrder) !== JSON.stringify(baseOrder);
+
+  function selectRoutingChannel(nextChannel: string) {
+    setRoutingChannel(nextChannel);
+    setDraftOrder(null);
+    setRoutingNotice('');
+    setRoutingError('');
+  }
+
+  function moveConnector(index: number, delta: number) {
+    const nextIndex = index + delta;
+    if (nextIndex < 0 || nextIndex >= activeOrder.length) return;
+    const next = [...activeOrder];
+    [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+    setDraftOrder(next);
+    setRoutingNotice('');
+    setRoutingError('');
+  }
+
+  function promotePrimary(index: number) {
+    if (index <= 0 || index >= activeOrder.length) return;
+    const next = [...activeOrder];
+    const [picked] = next.splice(index, 1);
+    next.unshift(picked);
+    setDraftOrder(next);
+    setRoutingNotice('');
+    setRoutingError('');
+  }
+
+  async function saveRoutingOrder() {
+    if (!activeOrder.length || routingBusy) return;
+    setRoutingBusy(true);
+    setRoutingError('');
+    setRoutingNotice('');
+    try {
+      await request('routing-rules', 'PUT', {
+        channelId: routingChannel,
+        connectorOrder: activeOrder,
+      });
+      const fresh = await request<RoutingResponse>('routing-rules');
+      setRouting(fresh);
+      setDraftOrder(null);
+      catalog.reload();
+      setRoutingNotice(
+        `Prioridad guardada para ${channel(routingChannel)}: ${provider(activeOrder[0])} es la ruta principal.`,
+      );
+    } catch (e) {
+      setRoutingError((e as Error).message);
+    } finally {
+      setRoutingBusy(false);
+    }
+  }
+
+  async function resetRoutingOrder() {
+    if (routingBusy) return;
+    setRoutingBusy(true);
+    setRoutingError('');
+    setRoutingNotice('');
+    try {
+      await request('routing-rules', 'PUT', {
+        channelId: routingChannel,
+        reset: true,
+      });
+      const fresh = await request<RoutingResponse>('routing-rules');
+      setRouting(fresh);
+      setDraftOrder(null);
+      catalog.reload();
+      setRoutingNotice(
+        `Se restauró el orden predeterminado para ${channel(routingChannel)}.`,
+      );
+    } catch (e) {
+      setRoutingError((e as Error).message);
+    } finally {
+      setRoutingBusy(false);
+    }
+  }
+
   const visible = channelCatalog.filter(
     (c) =>
       (category === 'Todos' || category === c.category) &&
@@ -73,6 +196,7 @@ export default function Connectors() {
         .toLowerCase()
         .includes(query.toLowerCase().trim()),
   );
+
   return (
     <main className="op op-page">
       <div className="op-heading op-between">
@@ -80,13 +204,15 @@ export default function Connectors() {
           <span className="op-kicker">Distribución</span>
           <h1>Conectores y cobertura</h1>
           <p>
-            Consulta los límites por canal y la configuración disponible. Todos
-            los envíos están bloqueados.
+            Consulta los límites por canal, configura prioridades de
+            enrutamiento y revisa la configuración disponible. Todos los envíos
+            están bloqueados.
           </p>
         </div>
         <div className="op-row">
           {['Conectores', 'Canales'].map((v, i) => (
             <button
+              type="button"
               key={v}
               aria-pressed={view === v}
               onClick={() => setView(v)}
@@ -112,6 +238,135 @@ export default function Connectors() {
         </div>
         {health && <small>{health.warnings.join(' ')}</small>}
       </section>
+
+      <section className="op-card op-routing-editor">
+        <div className="op-between">
+          <div>
+            <h2>
+              <SlidersHorizontal size={17} />
+              Reglas de enrutamiento por canal
+            </h2>
+            <p>
+              Define el conector principal y las alternativas de respaldo para
+              el espacio. Las preferencias explícitas por solicitud siguen
+              teniendo prioridad.
+            </p>
+          </div>
+          {routing && routing.items.length > 0 && (
+            <div className="op-row">
+              <small>Personalizados:</small>
+              {routing.items.map((rule) => (
+                <button
+                  type="button"
+                  key={rule.channelId}
+                  aria-pressed={routingChannel === rule.channelId}
+                  onClick={() => selectRoutingChannel(rule.channelId)}
+                >
+                  {channel(rule.channelId)} · {provider(rule.effectiveOrder[0])}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="op-row op-routing-controls">
+          <label className="op-routing-select">
+            Canal a configurar
+            <select
+              aria-label="Canal para regla de enrutamiento"
+              value={routingChannel}
+              disabled={!configurableChannels.length || routingBusy}
+              onChange={(e) => selectRoutingChannel(e.target.value)}
+            >
+              {configurableChannels.map((id) => {
+                const customized = routing?.items.some(
+                  (r) => r.channelId === id,
+                );
+                return (
+                  <option key={id} value={id}>
+                    {channel(id)}
+                    {customized ? ' · Personalizada' : ''}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+          <div className="op-row">
+            <button
+              type="button"
+              className="op-primary"
+              disabled={routingBusy || !activeOrder.length || !isDirty}
+              onClick={() => void saveRoutingOrder()}
+            >
+              <Save size={14} />
+              Guardar orden
+            </button>
+            <button
+              type="button"
+              disabled={routingBusy || (!savedRule && !isDirty)}
+              onClick={() => void resetRoutingOrder()}
+            >
+              <RotateCcw size={14} />
+              Restaurar predeterminado
+            </button>
+          </div>
+        </div>
+
+        {activeOrder.length > 0 ? (
+          <ol className="op-routing-list">
+            {activeOrder.map((connectorId, index) => {
+              const info = catalog.data.find((c) => c.id === connectorId);
+              return (
+                <li key={connectorId} className="op-routing-item">
+                  <div className="op-row">
+                    <span
+                      className={'op-tag ' + (index === 0 ? 'route' : '')}
+                    >
+                      {index === 0 ? '#1 Principal' : `#${index + 1} Respaldo`}
+                    </span>
+                    <strong>{provider(connectorId)}</strong>
+                    <code className="op-inline-code">{connectorId}</code>
+                    {info && <Badge value={info.capabilityMode} />}
+                  </div>
+                  <div className="op-row">
+                    {index > 0 && (
+                      <button
+                        type="button"
+                        disabled={routingBusy}
+                        onClick={() => promotePrimary(index)}
+                      >
+                        Hacer principal
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Subir ${provider(connectorId)}`}
+                      disabled={routingBusy || index === 0}
+                      onClick={() => moveConnector(index, -1)}
+                    >
+                      <ArrowUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Bajar ${provider(connectorId)}`}
+                      disabled={routingBusy || index === activeOrder.length - 1}
+                      onClick={() => moveConnector(index, 1)}
+                    >
+                      <ArrowDown size={14} />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <small>Cargando conectores disponibles…</small>
+        )}
+
+        {routingNotice && <output className="op-notice">{routingNotice}</output>}
+        {routingError && <p role="alert">{routingError}</p>}
+      </section>
+
       {catalog.error && <p role="alert">{catalog.error}</p>}
       {view === 'Conectores' ? (
         layers.map(([title, ...keys]) => (

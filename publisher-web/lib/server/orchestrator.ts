@@ -78,9 +78,11 @@ const definitions = {
   restream: ['video', ['Restream'], ['RESTREAM_ACCESS_TOKEN']],
   skool: ['community', ['Skool'], ['SKOOL_API_KEY']],
 } satisfies Record<string, [string, string[], string[]]>;
-type Connector = keyof typeof definitions;
+export type Connector = keyof typeof definitions;
 export const connectorIds = Object.keys(definitions) as Connector[];
-export function connectors() {
+export function connectors(
+  customRules?: ReadonlyMap<string, readonly Connector[]>,
+) {
   const bindings = env as unknown as Record<string, unknown>;
   return connectorIds.map((id) => {
     const [layer, channels, names] = definitions[id];
@@ -117,7 +119,7 @@ export function connectors() {
       configured,
       configKeys: keys,
       primaryChannels: channels.filter(
-        (channel) => candidatesFor(channel)[0] === id,
+        (channel) => candidatesFor(channel, customRules)[0] === id,
       ),
       liveAllowed: false,
       gateReasons,
@@ -181,7 +183,10 @@ function accountChannels(account: Account) {
     return invalid('Invalid Typefully account reference.');
   return channels.filter((channel) => channel.toLowerCase() === network);
 }
-function candidatesFor(channel: string) {
+export function candidatesFor(
+  channel: string,
+  customRules?: ReadonlyMap<string, readonly Connector[]>,
+): Connector[] {
   const first: Record<string, Connector> = {
     X: 'typefully',
     Mastodon: 'typefully',
@@ -193,7 +198,21 @@ function candidatesFor(channel: string) {
   };
   const preferred = first[channel];
   const ids = connectorIds.filter((id) => definitions[id][1].includes(channel));
-  return ids.sort((a, b) => Number(b === preferred) - Number(a === preferred));
+  const base = ids.sort(
+    (a, b) => Number(b === preferred) - Number(a === preferred),
+  );
+  const custom = customRules?.get(channel);
+  if (!custom?.length) return base;
+  const validCustom = custom.filter((id) => base.includes(id));
+  return [...validCustom, ...base.filter((id) => !validCustom.includes(id))];
+}
+export function defaultRoutingMap(): Record<string, Connector[]> {
+  const allChannels = [
+    ...new Set(connectorIds.flatMap((id) => definitions[id][1])),
+  ].sort((a, b) => a.localeCompare(b));
+  return Object.fromEntries(
+    allChannels.map((channel) => [channel, candidatesFor(channel)]),
+  );
 }
 export function accountLabel(target: Target) {
   return target.account
@@ -204,6 +223,7 @@ export function routeTargets(
   input: Input,
   draft: Draft,
   set?: AccountSet,
+  customRules?: ReadonlyMap<string, readonly Connector[]>,
 ): Target[] {
   const preferred = new Map(
     Object.entries(input.preferredConnectors ?? {}).map(([key, value]) => [
@@ -247,7 +267,7 @@ export function routeTargets(
       invalid('Channel unavailable in this set.');
   } else {
     for (const channelId of selected ?? [...new Set(variants)]) {
-      const candidates = candidatesFor(channelId);
+      const candidates = candidatesFor(channelId, customRules);
       const connectorId = preferred.get(channelId) ?? candidates[0];
       if (!connectorId || !candidates.includes(connectorId))
         invalid('Unsupported channel or connector preference.');
@@ -475,8 +495,9 @@ export function orchestrate(
   media: MediaItem[],
   approvals: Map<string, string>,
   duplicates: Set<string>,
+  customRules?: ReadonlyMap<string, readonly Connector[]>,
 ) {
-  const catalog = connectors();
+  const catalog = connectors(customRules);
   let bytes = 0;
   const encoder = new TextEncoder();
   const items = targets.map((target) => {
@@ -494,7 +515,7 @@ export function orchestrate(
       channelId,
       connectorId,
     );
-    const fallbackConnectors = candidatesFor(channelId).filter(
+    const fallbackConnectors = candidatesFor(channelId, customRules).filter(
       (id) => id !== connectorId,
     );
     const recommended = mediaPreflight.recommendedFallbackConnector;

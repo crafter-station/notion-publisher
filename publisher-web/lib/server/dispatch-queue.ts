@@ -12,6 +12,7 @@ import {
   type AccountSet,
   type Target,
 } from './orchestrator';
+import { loadWorkspaceRoutingRules } from './routing-rules';
 
 type Ctx = Awaited<ReturnType<typeof context>>;
 const statuses = [
@@ -183,7 +184,7 @@ async function checks(
   );
   return { media, approvals, duplicates };
 }
-async function verify(
+export async function executeDryRun(
   ctx: Ctx,
   draftId: string,
   input: z.infer<typeof inputSchema>,
@@ -201,12 +202,13 @@ async function verify(
       'set_mismatch',
       'The draft has a different pinned set. Create a new dry run.',
     );
+  const customRules = await loadWorkspaceRoutingRules(ctx.db, ctx.workspaceId);
   const set = previous
     ? undefined
     : await resolveSet(ctx, input.publicationSetId, draft.publicationSet);
   const targets: Target[] = previous
     ? JSON.parse(previous.targets_json)
-    : routeTargets(input, draft, set);
+    : routeTargets(input, draft, set, customRules);
   const id = previous?.id ?? crypto.randomUUID();
   const scheduledAt = previous
     ? previous.scheduled_at
@@ -226,6 +228,7 @@ async function verify(
     media,
     approvals,
     duplicates,
+    customRules,
   );
   const status = scheduledAt && scheduledAt > now ? 'queued' : plan.status;
   const serialized = JSON.stringify(plan.items);
@@ -236,13 +239,16 @@ async function verify(
       'Reduce draft size or select fewer destinations.',
     );
   if (readOnly)
-    return respond({
-      ...plan,
-      draftId,
-      draftRevision: draft.revision,
-      liveAllowed: false,
-      persisted: false,
-    });
+    return {
+      status: 200,
+      data: {
+        ...plan,
+        draftId,
+        draftRevision: draft.revision,
+        liveAllowed: false,
+        persisted: false,
+      },
+    };
   const writeback = JSON.stringify(plan.notionWritebackPlan);
   const statements: D1PreparedStatement[] = [];
   const revision = previous?.revision ?? 1;
@@ -305,14 +311,24 @@ async function verify(
     );
   const results = await ctx.db.batch(statements);
   if (!results.at(-1)?.meta.changes) conflict();
-  return respond(
-    {
+  return {
+    status: previous ? 200 : 201,
+    data: {
       run: summary(await loadRun(ctx, id)),
       items: plan.items,
       notionWritebackPlan: plan.notionWritebackPlan,
     },
-    previous ? 200 : 201,
-  );
+  };
+}
+async function verify(
+  ctx: Ctx,
+  draftId: string,
+  input: z.infer<typeof inputSchema>,
+  previous?: Row,
+  readOnly = false,
+) {
+  const result = await executeDryRun(ctx, draftId, input, previous, readOnly);
+  return respond(result.data, result.status);
 }
 export async function createDispatch(
   request: Request,
