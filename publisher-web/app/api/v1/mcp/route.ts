@@ -4,6 +4,8 @@ import { POST as preflightDraft } from '../drafts/[id]/preflight/route';
 import { GET as listConnectors } from '../connectors/route';
 import { GET as listRoutingRules } from '../routing-rules/route';
 import { GET as listPresets } from '../presets/route';
+import { GET as getAnalytics } from '../analytics/route';
+import { ANALYTICS_RANGES } from '../../../../lib/analytics-core';
 import { GET as listQueue } from '../queue/route';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
 import { selection } from '../../../../lib/server/orchestrator';
@@ -127,6 +129,17 @@ export async function POST(request: Request) {
       description: 'List built-in starter and workspace-saved campaign channel presets with preferred connectors and stagger modes. Read-only; never publishes.',
       inputSchema: {}, annotations: read,
     }, () => result(listPresets(apiRequest('presets'))));
+    server.registerTool('get_publisher_analytics', {
+      description: 'Read local dry-run orchestration analytics, channel and connector readiness breakdown, A3 approval funnel, preflight telemetry, and America/Lima daily volume. Never reports external social engagement or publishes.',
+      inputSchema: { range: z.enum(ANALYTICS_RANGES).optional() },
+      annotations: read,
+    }, ({ range }) =>
+      result(
+        getAnalytics(
+          apiRequest('analytics?range=' + encodeURIComponent(range ?? '30d')),
+        ),
+      ),
+    );
     server.registerTool('list_queue', {
       description: 'List local dispatch previews. Use nextCursor as after.',
       inputSchema: { status: z.string().optional(), connector: z.string().optional(), after: z.uuid().optional() },
