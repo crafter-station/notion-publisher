@@ -3993,3 +3993,188 @@ summary:focus-visible,
     max-height: calc(100vh - 48px);
   }
 }
+
+.op-evergreen {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 18px;
+}
+
+.op-evergreen,
+.op-evergreen * {
+  box-sizing: border-box;
+}
+
+.op-evergreen h2,
+.op-evergreen h3,
+.op-evergreen p,
+.op-evergreen b,
+.op-evergreen small,
+.op-evergreen code {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.op-evergreen h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.op-evergreen h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.op-evergreen-head p,
+.op-evergreen-note {
+  margin: 0;
+  color: #9eb0c8;
+  font-size: 13px;
+}
+
+.op-evergreen-grid,
+.op-evergreen-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.op-window-card,
+.op-evergreen-rule,
+.op-evergreen-form {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid #2c3d56;
+  border-radius: 12px;
+  background: #121c2c;
+}
+
+.op-evergreen-form {
+  grid-template-columns: 1fr;
+}
+
+.op-day-row,
+.op-evergreen-actions,
+.op-channel-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.op-evergreen fieldset.op-day-row {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.op-evergreen fieldset.op-day-row legend {
+  padding: 0;
+  color: #9eb0c8;
+  font-size: 12px;
+}
+
+.op-evergreen .op-day-toggle {
+  width: auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+.op-evergreen .op-day-toggle[aria-pressed='true'] {
+  background: #1d4e89;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.op-hour-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.op-evergreen label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #9eb0c8;
+  font-size: 12px;
+}
+
+.op-channel-picks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+}
+
+.op-evergreen select,
+.op-evergreen input[type='text'] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.op-evergreen input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+}
+
+.op-slot-list,
+.op-slot {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.op-slot {
+  padding: 8px;
+  border-radius: 8px;
+  background: #0e1726;
+}
+
+.op-slot code,
+.op-slot small {
+  display: block;
+}
+
+.op-dry-badge {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #3f2a12;
+  color: #f6d7a2;
+  font-size: 11px;
+}
+
+.op-evergreen-error {
+  margin: 0;
+  color: #f0b4b4;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .op-evergreen .op-hour-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .op-evergreen-grid,
+  .op-evergreen-rules {
+    grid-template-columns: 1fr;
+  }
+}

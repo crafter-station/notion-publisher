@@ -385,7 +385,7 @@ try {
       }),
     );
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 34);
+    assert.equal(tools.tools.length, 36);
     const probeTool = tools.tools.find(
       (t) => t.name === 'probe_connector_health',
     );
@@ -417,5 +417,5 @@ try {
 }
 
 console.log(
-  'Connector probe & clean-room Postiz dry-run checks passed (unit, REST API, zero-secret-leak, America/Lima->UTC, safe curl, and 34-tool MCP).',
+  'Connector probe & clean-room Postiz dry-run checks passed (unit, REST API, zero-secret-leak, America/Lima->UTC, safe curl, and 36-tool MCP).',
 );

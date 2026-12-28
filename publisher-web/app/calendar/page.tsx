@@ -19,6 +19,7 @@ import {
   limaWeekStart,
 } from '../../lib/schedule-stagger';
 import { CalendarDetailDrawer } from '../../components/calendar-detail-drawer';
+import { EvergreenWindowsPanel } from '../../components/evergreen-windows-panel';
 import {
   Badge,
   Logo,
@@ -392,6 +393,8 @@ function LocalCalendar() {
           </small>
         </div>
       </section>
+
+      <EvergreenWindowsPanel />
 
       {!queue.busy && allScheduledRuns.length === 0 && (
         <EmptyStateCard

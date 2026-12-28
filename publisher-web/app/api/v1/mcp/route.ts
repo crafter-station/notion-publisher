@@ -6,6 +6,9 @@ import { POST as probeConnectorHealth } from '../connectors/probe/route';
 import { GET as listRoutingRules } from '../routing-rules/route';
 import { GET as listPresets } from '../presets/route';
 import { GET as listSnippets } from '../snippets/route';
+import { GET as listSchedulingWindows } from '../scheduling-windows/route';
+import { GET as listEvergreenRules } from '../evergreen/route';
+import { POST as previewEvergreenSchedule } from '../evergreen/preview/route';
 import { SNIPPET_CATEGORIES } from '../../../../lib/server/content-snippets';
 import { GET as getAnalytics } from '../analytics/route';
 import { GET as getSafetyAuditRoute } from '../safety-audit/route';
@@ -599,6 +602,66 @@ export async function POST(request: Request) {
               input,
             ),
             params(id),
+          ),
+        ),
+    );
+    server.registerTool(
+      'list_evergreen_and_windows',
+      {
+        description:
+          'List per-channel America/Lima scheduling windows and evergreen recurring rules. Read-only dry-run; never publishes.',
+        inputSchema: {},
+        annotations: read,
+      },
+      async () => {
+        const windowsResponse = await listSchedulingWindows(
+          apiRequest('scheduling-windows'),
+        );
+        const rulesResponse = await listEvergreenRules(apiRequest('evergreen'));
+        const windowsBody = (await windowsResponse.json()) as {
+          windows?: unknown;
+        };
+        const rulesBody = (await rulesResponse.json()) as { rules?: unknown };
+        const ok = windowsResponse.ok && rulesResponse.ok;
+        const body = ok
+          ? {
+              timezone: 'America/Lima',
+              windows: windowsBody.windows,
+              rules: rulesBody.rules,
+              dryRunOnly: true,
+              liveAllowed: false,
+              externalCallsMade: 0,
+            }
+          : windowsResponse.ok
+            ? rulesBody
+            : windowsBody;
+        return {
+          ...(ok ? { structuredContent: body } : { isError: true }),
+          content: [{ type: 'text' as const, text: JSON.stringify(body) }],
+        };
+      },
+    );
+    server.registerTool(
+      'simulate_evergreen_schedule',
+      {
+        description:
+          'Simulate a dry-run recurring evergreen schedule that respects per-channel America/Lima windows. Never publishes.',
+        inputSchema: {
+          ruleId: z.string().trim().min(1).max(80).optional(),
+          title: z.string().trim().min(1).max(160).optional(),
+          cadence: z.enum(['daily', 'weekly', 'biweekly', 'monthly']).optional(),
+          channels: z.array(z.string().trim().min(1).max(80)).min(1).max(12).optional(),
+          maxRepeats: z.number().int().min(1).max(12).optional(),
+          cooldownDays: z.number().int().min(1).max(60).optional(),
+          preferredHourLima: z.number().int().min(0).max(23).optional(),
+          startIsoUtc: z.string().min(16).max(40).optional(),
+        },
+        annotations: read,
+      },
+      (input) =>
+        result(
+          previewEvergreenSchedule(
+            apiRequest('evergreen/preview', 'POST', input),
           ),
         ),
     );

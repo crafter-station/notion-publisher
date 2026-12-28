@@ -10,7 +10,7 @@ Runbook for local development, dry-run verification, safety guarantees, Notion c
 
 - **Node.js:** `>= 22.13.0` (verified on `v22.23.1`)
 - **npm:** bundled with Node.js
-- **Local D1 (SQLite):** managed automatically by `wrangler` / `vinext` using `publisher-web/wrangler.local.json` and the 17 Drizzle SQL migrations in `publisher-web/drizzle/` (`0000_dapper_cannonball` through `0016_content_snippets`).
+- **Local D1 (SQLite):** managed automatically by `wrangler` / `vinext` using `publisher-web/wrangler.local.json` and the 18 Drizzle SQL migrations in `publisher-web/drizzle/` (`0000_dapper_cannonball` through `0017_evergreen_and_windows`).
 - **Playwright Chromium (optional, for UI smoke screenshots):** installed via `playwright` devDependency or pointed to an existing binary via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
 Install dependencies once per workspace:
@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified Dry-Run Verification Suite (Slices 8–18)
+### Unified Dry-Run Verification Suite (Slices 8–20)
 
-Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 13 Slice 8–18 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
+Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 14 Slice 8–20 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
 
 ```bash
 npm run test:dry-run
@@ -98,12 +98,13 @@ Included checks (`scripts/run-verification-suite.mjs`):
 5. `scripts/check-notion-bridge.mjs` — read-only Publisher DB bridge fixtures, 6 field policies, `X Post`/`Twitter Post` separation & draft import
 6. `scripts/check-postiz-and-notion-bridge.mjs` — 34 Postiz variants, GET-only discovery, 27 health records & Notion writeback diff invariants
 7. `scripts/check-snippets-utm-plug.mjs` — deterministic UTM builder, D1 snippets CRUD + MCP, first-comment auto-plug validation
-8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 34-tool MCP parity
+8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 36-tool MCP parity
 9. `scripts/check-connector-probe.mjs` — `POST /api/v1/connectors/probe` (dry-run readiness, env names only, fallback routes, Postiz GET-only check) & `POST /api/v1/postiz/dry-run` (clean-room draft compiler, `America/Lima` -> ISO UTC, `<POSTIZ_API_KEY>` curl preview)
 10. `scripts/check-demo-seed.mjs` — `POST` & `DELETE /api/v1/demo-seed` (idempotent local D1 dry-run seeding, `[DRY-RUN DEMO]` tagging, 6-channel staggered `America/Lima` campaign with X/Threads separated, sentinel preservation, zero external calls)
 11. `scripts/check-handoff-export.mjs` — `GET /api/v1/queue/export?format=markdown|json` & MCP `export_campaign_handoff` (A3 handoff checklist, `America/Lima` timestamps, dedup keys, UTM & first-comment summaries, dry-run markers, zero secrets)
-12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (34 tools) & authenticated draft flows
-13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 34 tools, optimistic concurrency & Origin check
+12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (36 tools) & authenticated draft flows
+13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 36 tools, optimistic concurrency & Origin check
+14. `scripts/check-evergreen-and-windows.mjs` — per-channel `America/Lima` scheduling windows, evergreen recurring dry-run queue (X and Threads stay separate), dedup keys, and MCP tools `list_evergreen_and_windows` / `simulate_evergreen_schedule`
 
 ### Playwright Headless UI Smoke Tests
 
@@ -341,7 +342,7 @@ The compatibility bridge targets the existing Notion `Publisher` database (`coll
 
 ---
 
-## 8. 34-Tool MCP Endpoint (`/api/v1/mcp`)
+## 8. 36-Tool MCP Endpoint (`/api/v1/mcp`)
 
 Open Publisher exposes full agent parity via a Streamable HTTP MCP server at `POST /api/v1/mcp` (with a local stdio proxy for desktop/CLI clients).
 
@@ -360,7 +361,7 @@ OPEN_PUBLISHER_TOKEN=<your-op-token> \
 node publisher-web/scripts/open-publisher-mcp.mjs
 ```
 
-### Complete 34-Tool Catalog
+### Complete 36-Tool Catalog
 
 | # | Tool Name | Access | Summary |
 | --- | --- | --- | --- |
@@ -398,3 +399,7 @@ node publisher-web/scripts/open-publisher-mcp.mjs
 | 32 | `publisher_review_draft` | Write | Submit, approve, or return a draft in the review workflow |
 | 33 | `publisher_typefully_status` | Read | Read private Typefully draft receipts & attempt history |
 | 34 | `publisher_create_typefully_draft` | Write | Create one private, unscheduled Typefully text draft via Composio |
+| 35 | `list_evergreen_and_windows` | Read | List per-channel `America/Lima` scheduling windows and evergreen recurring rules |
+| 36 | `simulate_evergreen_schedule` | Read | Simulate a dry-run recurring schedule that respects those windows (never publishes) |
+
+Slice 20 adds migration `0017_evergreen_and_windows`, `GET`/`PUT /api/v1/scheduling-windows`, evergreen CRUD at `/api/v1/evergreen`, and `POST /api/v1/evergreen/preview`. Every simulation stays `dryRunOnly: true`, `liveAllowed: false`, and `externalCallsMade: 0`. X and Threads keep separate windows, slots, and dedup keys. The calendar page shows "Ventanas horarias (Lima) & Cola Evergreen" for editing windows and previewing the queue.

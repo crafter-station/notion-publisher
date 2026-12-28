@@ -313,3 +313,73 @@ export const contentSnippets = sqliteTable(
     ),
   ],
 );
+
+export const channelSchedulingWindows = sqliteTable(
+  'channel_scheduling_windows',
+  {
+    id: text('id').primaryKey(),
+    teamId: text('team_id').notNull(),
+    channel: text('channel').notNull(),
+    timezone: text('timezone').notNull().default('America/Lima'),
+    allowedDaysJson: text('allowed_days_json').notNull(),
+    startHour: integer('start_hour').notNull(),
+    endHour: integer('end_hour').notNull(),
+    quietHoursNote: text('quiet_hours_note').notNull().default(''),
+    maxPerDay: integer('max_per_day').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('channel_scheduling_windows_team_channel').on(
+      t.teamId,
+      t.channel,
+    ),
+    check(
+      'channel_scheduling_windows_timezone',
+      sql`${t.timezone} = 'America/Lima'`,
+    ),
+    check(
+      'channel_scheduling_windows_hours',
+      sql`${t.startHour} >= 0 AND ${t.startHour} <= 23 AND ${t.endHour} >= 1 AND ${t.endHour} <= 24 AND ${t.endHour} > ${t.startHour}`,
+    ),
+    check(
+      'channel_scheduling_windows_max',
+      sql`${t.maxPerDay} >= 1 AND ${t.maxPerDay} <= 24`,
+    ),
+  ],
+);
+
+export const evergreenRules = sqliteTable(
+  'evergreen_rules',
+  {
+    id: text('id').primaryKey(),
+    teamId: text('team_id').notNull(),
+    draftId: text('draft_id'),
+    title: text('title').notNull(),
+    cadence: text('cadence', {
+      enum: ['daily', 'weekly', 'biweekly', 'monthly'],
+    }).notNull(),
+    channelsJson: text('channels_json').notNull(),
+    maxRepeats: integer('max_repeats').notNull(),
+    cooldownDays: integer('cooldown_days').notNull(),
+    preferredHourLima: integer('preferred_hour_lima').notNull(),
+    active: integer('active').notNull().default(1),
+    dryRunOnly: integer('dry_run_only').notNull().default(1),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('evergreen_rules_team_updated').on(t.teamId, t.updatedAt),
+    check(
+      'evergreen_rules_cadence',
+      sql`${t.cadence} IN ('daily','weekly','biweekly','monthly')`,
+    ),
+    check(
+      'evergreen_rules_bounds',
+      sql`${t.maxRepeats} BETWEEN 1 AND 12 AND ${t.cooldownDays} BETWEEN 1 AND 60 AND ${t.preferredHourLima} BETWEEN 0 AND 23`,
+    ),
+    check(
+      'evergreen_rules_flags',
+      sql`${t.active} IN (0, 1) AND ${t.dryRunOnly} = 1`,
+    ),
+  ],
+);

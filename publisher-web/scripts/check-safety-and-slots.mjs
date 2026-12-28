@@ -162,7 +162,7 @@ function assertAuditShape(payload, knownSecretValues = []) {
   }
 
   assert(payload.migrations.count >= 17);
-  assert.equal(payload.migrations.latest, '0016_content_snippets');
+  assert.equal(payload.migrations.latest, '0017_evergreen_and_windows');
 
   assert.deepEqual(payload.notionInvariants, {
     collection: 'collection://23bda243-5b46-81f8-9470-000b99ae1182',
@@ -180,7 +180,7 @@ function assertAuditShape(payload, knownSecretValues = []) {
 
   assert.deepEqual(payload.mcp, {
     endpoint: '/api/v1/mcp',
-    toolCount: 34,
+    toolCount: 36,
     readOnlyDefault: true,
   });
 
@@ -237,7 +237,7 @@ try {
       }),
     );
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 34);
+    assert.equal(tools.tools.length, 36);
     const auditTool = tools.tools.find((t) => t.name === 'get_safety_audit');
     assert(auditTool, 'get_safety_audit MCP tool must be registered');
     assert.equal(auditTool.annotations.readOnlyHint, true);
@@ -263,5 +263,5 @@ try {
 }
 
 console.log(
-  'Safety audit & America/Lima best-time slots checks passed (unit, REST API, zero-secret-leak, and 34-tool MCP).',
+  'Safety audit & America/Lima best-time slots checks passed (unit, REST API, zero-secret-leak, and 36-tool MCP).',
 );
