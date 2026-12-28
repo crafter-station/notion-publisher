@@ -1,3 +1,4 @@
+import { nextValidSlotLima, type SchedulingWindow } from './evergreen-windows';
 import {
   addLimaDays,
   formatLimaIso,
@@ -420,4 +421,85 @@ export function getUpcomingBestTimeSlotsLima(
     })
     .sort((a, b) => a.candidateMs - b.candidateMs)
     .map((item) => item.entry);
+}
+
+function windowAwareScore(input: {
+  fitsWindow: boolean;
+  hourFits: boolean;
+  dayFits: boolean;
+  delayHours: number;
+  index: number;
+  catalogLength: number;
+}): number {
+  const closeness = Math.max(0, 240 - Math.round(input.delayHours * 10));
+  return (
+    (input.fitsWindow ? 1000 : 0) +
+    (input.hourFits ? 200 : 0) +
+    (input.dayFits ? 100 : 0) +
+    closeness +
+    (input.catalogLength - input.index) * 3
+  );
+}
+
+/**
+ * Score each America/Lima catalog time against one scheduling window.
+ * A slot that is already inside the window keeps its instant. Otherwise the
+ * suggestion moves to the next allowed Lima day at the window start, then
+ * forward again while that day is already at maxPerDay. Catalog order is
+ * preserved so each button stays tied to its recommended clock time.
+ */
+export function suggestBestTimeSlotsForWindow(
+  window: SchedulingWindow,
+  dateKey: string,
+  countsByDate: Readonly<Record<string, number>> = {},
+  afterIso?: string,
+) {
+  const after = afterIso === undefined ? -Infinity : resolveFromMs(afterIso);
+  const today = afterIso ? getLimaParts(afterIso).dateKey : dateKey;
+  const start = dateKey < today ? today : dateKey;
+  const catalog = getBestTimeSlots(window.channel);
+
+  return catalog.map((slot, index) => {
+    const original = limaDateTimeToUtcIso(start, slot.time);
+    const originalParts = getLimaParts(original);
+    let nextSlot = nextValidSlotLima(original, window);
+    if (Date.parse(nextSlot.isoUtc) <= after) {
+      nextSlot = nextValidSlotLima(
+        limaDateTimeToUtcIso(addLimaDays(start, 1), slot.time),
+        window,
+      );
+    }
+    while ((countsByDate[nextSlot.limaDate] ?? 0) >= window.maxPerDay) {
+      nextSlot = nextValidSlotLima(
+        limaDateTimeToUtcIso(addLimaDays(nextSlot.limaDate, 1), '00:00'),
+        window,
+      );
+    }
+    const fitsWindow =
+      nextSlot.limaDate === dateKey && nextSlot.isoUtc === original;
+    const hourFits =
+      originalParts.hour >= window.startHour &&
+      originalParts.hour < window.endHour;
+    const dayFits = window.allowedDays.includes(originalParts.weekday);
+    const delayHours = Math.max(
+      0,
+      (Date.parse(nextSlot.isoUtc) - Date.parse(original)) / 3_600_000,
+    );
+    return {
+      ...slot,
+      fitsWindow,
+      score: windowAwareScore({
+        fitsWindow,
+        hourFits,
+        dayFits,
+        delayHours,
+        index,
+        catalogLength: catalog.length,
+      }),
+      nextSlot: { ...nextSlot, shiftedByWindow: !fitsWindow },
+      hourLima: Number(nextSlot.limaTime.slice(0, 2)),
+      quietHoursNote: window.quietHoursNote,
+      maxPerDay: window.maxPerDay,
+    };
+  });
 }

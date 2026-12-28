@@ -5,6 +5,7 @@ import {
   CORE_CHANNELS,
   EVERGREEN_CADENCES,
   type EvergreenCadence,
+  type SchedulingWindow,
 } from '../lib/evergreen-windows';
 import { request } from './dispatch-ui';
 
@@ -15,17 +16,6 @@ const CADENCE_LABELS: Record<EvergreenCadence, string> = {
   weekly: 'Semanal',
   biweekly: 'Quincenal',
   monthly: 'Mensual',
-};
-
-type WindowRow = {
-  channel: string;
-  timezone: string;
-  allowedDays: number[];
-  startHour: number;
-  endHour: number;
-  quietHoursNote: string;
-  maxPerDay: number;
-  source: 'default' | 'saved';
 };
 
 type RuleRow = {
@@ -68,8 +58,8 @@ function WindowEditor({
   window,
   onSaved,
 }: {
-  window: WindowRow;
-  onSaved: (next: WindowRow) => void;
+  window: SchedulingWindow;
+  onSaved: (next: SchedulingWindow) => void;
 }) {
   const [days, setDays] = useState(window.allowedDays);
   const [startHour, setStartHour] = useState(window.startHour);
@@ -92,7 +82,7 @@ function WindowEditor({
     setBusy(true);
     setError(null);
     try {
-      const saved = await request<{ window: WindowRow }>(
+      const saved = await request<{ window: SchedulingWindow }>(
         'scheduling-windows',
         'PUT',
         {
@@ -185,8 +175,13 @@ function WindowEditor({
   );
 }
 
-export function EvergreenWindowsPanel() {
-  const [windows, setWindows] = useState<WindowRow[] | null>(null);
+export function EvergreenWindowsPanel({
+  windows,
+  setWindows,
+}: {
+  windows: SchedulingWindow[] | null;
+  setWindows: React.Dispatch<React.SetStateAction<SchedulingWindow[] | null>>;
+}) {
   const [rules, setRules] = useState<RuleRow[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -205,7 +200,7 @@ export function EvergreenWindowsPanel() {
     void (async () => {
       try {
         const [windowBody, ruleBody] = await Promise.all([
-          request<{ windows: WindowRow[] }>('scheduling-windows'),
+          request<{ windows: SchedulingWindow[] }>('scheduling-windows'),
           request<{ rules: RuleRow[] }>('evergreen'),
         ]);
         if (cancelled) return;
@@ -218,7 +213,7 @@ export function EvergreenWindowsPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [setWindows]);
 
   function toggleChannel(channel: string) {
     setChannels((current) =>

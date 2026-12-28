@@ -509,6 +509,8 @@ body {
   display: grid;
   gap: 15px;
   padding: 19px;
+  min-width: 0;
+  max-width: 100%;
 }
 .op-form label {
   display: grid;
@@ -4342,5 +4344,43 @@ summary:focus-visible,
   .op-evergreen-grid,
   .op-evergreen-rules {
     grid-template-columns: 1fr;
+  }
+}
+
+.op-form .op-window-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  font-size: 12px;
+}
+.op-form .op-window-suggestion > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.op-form .op-best-slots {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.op-form .op-best-slots-note {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--op-quiet);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .op-form .op-window-suggestion {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified Dry-Run Verification Suite (Slices 8–21)
+### Unified Dry-Run Verification Suite (Slices 8–22)
 
-Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 15 Slice 8–21 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
+Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 16 Slice 8–22 checks (expected result `16/16`), prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
 
 ```bash
 npm run test:dry-run
@@ -106,6 +106,7 @@ Included checks (`scripts/run-verification-suite.mjs`):
 13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 36 tools, optimistic concurrency & Origin check
 14. `scripts/check-evergreen-and-windows.mjs` — per-channel `America/Lima` scheduling windows, evergreen recurring dry-run queue (X and Threads stay separate), dedup keys, and MCP tools `list_evergreen_and_windows` / `simulate_evergreen_schedule`
 15. `scripts/check-reviews-and-roles.mjs` — `/api/v1/team` list, invite, role change, removal, and administrator protection, plus the A3 lifecycle (create, approve once with a reviewer note, revoke with a note, stale invalidation). No role and no approval sends live.
+16. `scripts/check-slices-18-21-coverage.mjs` — handoff edge cases, demo-backed route and API contracts, evergreen and best-time logic, session roles and A3 note persistence.
 
 ### Playwright Headless UI Smoke Tests
 
@@ -405,3 +406,5 @@ node publisher-web/scripts/open-publisher-mcp.mjs
 | 36 | `simulate_evergreen_schedule` | Read | Simulate a dry-run recurring schedule that respects those windows (never publishes) |
 
 Slice 20 adds migration `0017_evergreen_and_windows`, `GET`/`PUT /api/v1/scheduling-windows`, evergreen CRUD at `/api/v1/evergreen`, and `POST /api/v1/evergreen/preview`. Every simulation stays `dryRunOnly: true`, `liveAllowed: false`, and `externalCallsMade: 0`. X and Threads keep separate windows, slots, and dedup keys. The calendar page shows "Ventanas horarias (Lima) & Cola Evergreen" for editing windows and previewing the queue.
+
+In **Calendar → Añadir simulación**, choose a date and channel. **Mejores horarios (America/Lima)** shows whether each recommendation fits the saved window. It checks allowed days, the inclusive start and exclusive end, and daily capacity across the unfiltered queue. The quiet-hours note is advisory. An arrow shows the next available alternative for a time that has passed or falls outside the available window. **Aplicar horario** fills the Lima date and time, including minutes. It does not submit the form or reserve capacity.

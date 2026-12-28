@@ -116,31 +116,34 @@ Given a `(channelId, piece, mediaVariants, preferredConnector?)`:
 
 ## 6. Phased Roadmap & Tonight's Autonomous Scope
 
-### Completed Tonight (Slices 1–2)
+### Completed in dry-run mode (Slices 1–22)
 - **Slice 1 (`21ca26a`, `59ac508`):** Merged `codex/open-publisher-review-2026-09-29` with `main` (keeping all Postly fixes & live-gate hardening), fixed local D1 migrations, verified 48 destinations on loopback.
 - **Slice 2 (`3b23b04`, `272faf1`, `957e055`, `294f1ac`):** Built D1 `dispatch_runs` + `dispatch_items` queue schema (`0010_dispatch_queue.sql`), 10-connector orchestration engine, authenticated `/api/v1/connectors`, `/api/v1/drafts/[id]/orchestrate`, `/api/v1/queue`, `/api/v1/queue/[id]`, and MCP tool parity.
+- **Slice 3** added media preflight, caption validation, connector fallbacks and the one-time A3 approval ledger.
+- **Slice 4** connected Composer, Queue, Calendar and the connector coverage matrix.
+- **Slice 5** added Notion writeback previews, the Postiz adapter and responsive Chromium checks.
+- **Slice 6** expanded native previews, media variant editing and queue filters.
+- **Slice 7** added routing rules, channel preview cards and JSON/CSV batch import and export.
+- **Slice 8** added Lima stagger scheduling, calendar views, filters and the rescheduling drawer.
+- **Slice 9** added deterministic copy adaptation and reusable campaign presets.
+- **Slice 10** added local analytics, a dashboard and CSV export.
+- **Slice 11** expanded the channel catalog with six native adapters and a Postiz payload inspector.
+- **Slice 12** added the read-only Notion Publisher bridge and Sources UI.
+- **Slice 13** added snippets, deterministic UTM parameters and first comments.
+- **Slice 14** added the safety audit and channel-specific Lima time suggestions.
+- **Slice 15** unified dry-run verification and documented the local runbook.
+- **Slice 16** added account readiness, local connector probes and Postiz request previews.
+- **Slice 17** added idempotent demo data, Quickstart, Quick Jump and accessibility landmarks.
+- **Slice 18** added Markdown and JSON campaign handoffs with dry-run warnings.
+- **Slice 19** added demo-backed responsive checks for eight routes and fixed mobile navigation.
+- **Slice 20** added per-channel Lima windows and evergreen simulations, bringing MCP coverage to 36 tools.
+- **Slice 21** added team roles and inline A3 decisions with reviewer notes in Reviews.
+- **Slice 22** added window-aware Calendar suggestions and regression coverage for Slices 18–21.
 
-### Remaining Overnight Slices (Slices 3–6)
-- **Slice 3 — Preflight, Caption Validation, A3 Ledger & Expanded Connectors:**
-  - Per-channel media preflight & automatic variant selector (Postly 5 MB, Typefully non-Pro 10 MB, dev.to no-video, TikTok video-or-photos).
-  - Per-channel caption validator & linter (char limits, empty dev.to tags, literal `[embed video]`, `X Post` vs `Twitter Post` separation).
-  - One-time A3 approval ledger in D1 (`0011_a3_approvals.sql`) + `/api/v1/approvals` API + MCP parity.
-  - Expanded connector registry (+Composio LinkedIn, Composio Telegram, Composio Discord, Composio YouTube, ONCE.app explicit stub) with fallback routing.
-- **Slice 4 — Postiz-Improved Web UI (Orchestrator, Unified Dedup Queue, Calendar & Channel Matrix):**
-  - `/queue` unified deduplicated queue per `(piece x account x channel)` with reschedule, re-verify, cancel, payload inspector, and Notion writeback diff preview.
-  - `/calendar` interactive schedule grid of queued/scheduled runs with channel/connector/A3 badges.
-  - `/connectors` full 14+ connector & 48-destination coverage matrix with live config status, media limits, and fallback routes.
-  - Composer (`/`) upgrades: media preflight auto-variant UI, caption lint warnings & char counters, connector routing overrides, A3 status banner, and one-click Dry-Run Orchestrate.
-- **Slice 5 — Notion Compatibility Bridge, Clean-Room Postiz API Adapter & Headless Playwright Verification:**
-  - Non-destructive Notion writeback preview & merge planner (`Status`, `URL publicada`, `Post ID`, clear `Postly Error`, preserve `X Post`/`Twitter Post`/`Postly Plan`).
-  - Clean-room external Postiz HTTP API adapter (read-only integration check + dry-run payload compiler).
-  - Full Playwright headless E2E smoke test across all routes + desktop/mobile screenshots in `/Users/nuevousuario/build/open-publisher-night/screens/`.
-- **Slice 6 — Hardening, Full Test Suite & Morning Handoff:**
-  - Fix any visual/functional defects from Playwright screenshots, re-verify root backend + `publisher-web` typecheck/build/tests, push `feat/open-publisher-web`, and prepare morning summary.
+### Verification baseline
 
-### Post-Overnight (Requires Ignacio's A3 / Review)
-- Visual taste polish (taste-hacking skill pass).
-- PR review & merge to `main`.
-- Cloudflare / host deployment & wiring real secrets (`WEBHOOK_TOKEN`, `NOTION_TOKEN`, `POSTLY_WORKSPACE_ID`, `POSTLY_TARGET_PLATFORMS`).
-- Decision on self-hosting Postiz vs keeping Postly + Typefully + Composio + native only.
-- Enabling live publish gates per connector.
+The local pass covers 177/177 root tests and 16/16 dry-run checks, including both MCP transports. Playwright captures 17 screenshots across eight routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
+
+### Pending human review
+
+The coordinator reviews the working tree before committing or pushing. Deployment, external writes and live publishing remain outside this dry-run scope.

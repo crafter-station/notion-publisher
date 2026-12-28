@@ -19,6 +19,7 @@ try {
     timezoneId: 'America/Lima',
   });
   page.setDefaultTimeout(12000);
+  page.setDefaultNavigationTimeout(45000);
   const errors = [];
   page.on('console', (m) => {
     if (m.type() === 'error')
@@ -72,6 +73,23 @@ try {
     assert(response?.ok());
     await page.locator('.op-nav').waitFor();
     await assertResponsiveLayout(path);
+  }
+  async function checkWindowSuggestion() {
+    const form = page.locator('form.op-form');
+    const strip = form.getByRole('region', { name: 'Mejores horarios (America/Lima)' });
+    await strip.waitFor();
+    await form.getByLabel('Canal', { exact: true }).selectOption('LinkedIn');
+    const date = form.locator('input[type=date]');
+    const time = form.locator('input[type=time]');
+    await date.fill('2099-01-03'); // Saturday, outside the default LinkedIn window.
+    const suggestion = strip.getByRole('button', { name: /08:30.*Aplicar horario/ });
+    await suggestion.click();
+    assert.equal(await date.inputValue(), '2099-01-05');
+    assert.equal(await time.inputValue(), '08:00');
+    await strip.getByRole('button', { name: /08:30.*Aplicar horario/ }).click();
+    assert.equal(await time.inputValue(), '08:30');
+    await assertResponsiveLayout('/calendar (applied suggestion)');
+    await button('Hoy').click();
   }
   async function shoot(name) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -255,6 +273,7 @@ try {
   await page.setViewportSize(desktop);
   await visit('/calendar');
   await page.locator('.op-tz-badge').waitFor();
+  await checkWindowSuggestion();
   const event = page.getByTitle(title, { exact: true });
   if (!(await event.count())) await button('Siguiente').click();
   await event.click();
@@ -488,6 +507,7 @@ try {
     await visit(path);
     const shotName = mobileCaptures.get(path);
     if (shotName) await shoot(shotName);
+    if (path === '/calendar') await checkWindowSuggestion();
   }
   await visit('/?draft=' + run.draftId);
   await page.getByLabel('Grupo de variantes del nuevo archivo').fill('cover');

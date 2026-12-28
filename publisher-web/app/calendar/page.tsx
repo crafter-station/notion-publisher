@@ -18,6 +18,8 @@ import {
   limaDateTimeToUtcIso,
   limaWeekStart,
 } from '../../lib/schedule-stagger';
+import { suggestBestTimeSlotsForWindow } from '../../lib/best-time-slots';
+import { resolveWindow, type SchedulingWindow } from '../../lib/evergreen-windows';
 import { CalendarDetailDrawer } from '../../components/calendar-detail-drawer';
 import { EvergreenWindowsPanel } from '../../components/evergreen-windows-panel';
 import {
@@ -130,6 +132,7 @@ function LocalCalendar() {
     scheduledAt: string;
   } | null>(null);
 
+  const [windows, setWindows] = useState<SchedulingWindow[] | null>(null);
   const [draftId, setDraftId] = useState('');
   const [destination, setDestination] = useState('X');
   const [time, setTime] = useState('09:00');
@@ -144,12 +147,17 @@ function LocalCalendar() {
 
   // Build per-slot entries grouped by (run, effectiveScheduledAt) so same-time
   // batches stay compact while staggered items appear at their own Lima slots.
+  const countsByDate: Record<string, number> = {};
   const entries: CalendarEntry[] = [];
   for (const run of allScheduledRuns) {
     const bySlot = new Map<string, Item[]>();
     for (const item of run.items) {
       const effectiveAt = item.scheduledAt ?? run.scheduledAt;
       if (!effectiveAt) continue;
+      if (item.channelId === destination && item.status !== 'canceled') {
+        const day = getLimaParts(effectiveAt).dateKey;
+        countsByDate[day] = (countsByDate[day] ?? 0) + 1;
+      }
       if (channelFilter && item.channelId !== channelFilter) continue;
       if (connectorFilter && item.connectorId !== connectorFilter) continue;
       if (a3Filter === 'approved' && item.a3Status !== 'approved_once') {
@@ -175,6 +183,16 @@ function LocalCalendar() {
     }
   }
   entries.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+
+  const activeWindow = windows && resolveWindow(destination, windows);
+  const suggestions = activeWindow && !queue.busy && !queue.error
+    ? suggestBestTimeSlotsForWindow(
+        activeWindow,
+        focusKey,
+        countsByDate,
+        new Date().toISOString(),
+      )
+    : [];
 
   const availableChannels = [
     ...new Set([
@@ -394,7 +412,7 @@ function LocalCalendar() {
         </div>
       </section>
 
-      <EvergreenWindowsPanel />
+      <EvergreenWindowsPanel windows={windows} setWindows={setWindows} />
 
       {!queue.busy && allScheduledRuns.length === 0 && (
         <EmptyStateCard
@@ -695,6 +713,7 @@ function LocalCalendar() {
               <label>
                 Canal
                 <select
+                  aria-label="Canal"
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
                 >
@@ -705,6 +724,41 @@ function LocalCalendar() {
                   ))}
                 </select>
               </label>
+              {activeWindow && suggestions.length > 0 && (
+                <section className="op-best-slots" aria-label="Mejores horarios (America/Lima)">
+                  <strong className="op-best-slots-label">
+                    <Clock3 size={14} /> Mejores horarios (America/Lima)
+                  </strong>
+                  <span className="op-best-slots-note">
+                    {channel(destination)} · Máx. {activeWindow.maxPerDay} al día.
+                    {' '}{activeWindow.quietHoursNote}
+                  </span>
+                  {suggestions.map(({ time: proposed, fitsWindow, nextSlot, rationale }) => (
+                    <button
+                      key={proposed}
+                      type="button"
+                      className="op-window-suggestion"
+                      title={rationale}
+                      data-fits-window={fitsWindow ? 'true' : 'false'}
+                      data-apply-date={nextSlot.limaDate}
+                      data-apply-time={nextSlot.limaTime}
+                      onClick={() => {
+                        setFocusKey(nextSlot.limaDate);
+                        setTime(nextSlot.limaTime);
+                        setError('');
+                      }}
+                    >
+                      <span>
+                        {proposed}
+                        {fitsWindow ? ' · En ventana' : (
+                          <> → {formatLimaShortDay(nextSlot.limaDate)} · {nextSlot.limaTime}</>
+                        )}
+                      </span>
+                      <span className="op-best-slot-hint">Aplicar horario</span>
+                    </button>
+                  ))}
+                </section>
+              )}
               <button className="op-primary" disabled={busy || !draftId}>
                 Programar simulación
               </button>
