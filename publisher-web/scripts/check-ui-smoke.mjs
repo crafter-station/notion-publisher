@@ -64,8 +64,25 @@ try {
   await page
     .locator('#post-0')
     .fill(
-      'Busca la luz que rebota en las fachadas. Al atardecer, una pared clara puede iluminar todo un retrato. ¿Cuál es tu rincón favorito para fotografiar la ciudad?',
+      'Busca la luz que rebota en las fachadas. Guia practica: https://crafterstation.com/fotografia.',
     );
+  // Verify Slice 13 reusable snippets, deterministic UTM builder & first-comment auto-plug
+  const snippetSelect = page.getByLabel('Snippets reutilizables');
+  await snippetSelect.waitFor();
+  await snippetSelect.selectOption('builtin-hashtags-builders');
+  await button('Insertar en copy').click();
+  await page.getByLabel('Campana UTM').fill('fotografia urbana');
+  await button('Aplicar UTM a canales activos').click();
+  const taggedPost = await page.locator('#post-0').inputValue();
+  assert(
+    taggedPost.includes(
+      'https://crafterstation.com/fotografia?utm_source=x&utm_medium=social&utm_campaign=fotografia-urbana.',
+    ),
+    'UTM builder must tag URL cleanly while preserving trailing period',
+  );
+  await page
+    .getByLabel('Primer comentario / Auto-plug')
+    .fill('Recurso y demo completa en https://crafterstation.com/demo');
   await button('Guardar borrador').click();
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll('.op-panel button')).some(
@@ -75,6 +92,9 @@ try {
   // Check authentic per-channel preview cards in Composer "Vista previa" mode
   await button('Vista previa').click();
   await page.locator('[data-preview-channel="X"]').waitFor();
+  await page
+    .locator('[data-preview-channel="X"] [data-first-comment-preview="true"]')
+    .waitFor();
   await page.locator('.op-pv-tabs').getByRole('button', { name: 'Dev.to', exact: true }).click();
   await page.locator('[data-preview-channel="Devto"]').waitFor();
   await page.locator('.op-pv-tabs').getByRole('button', { name: 'X / Twitter', exact: true }).click();

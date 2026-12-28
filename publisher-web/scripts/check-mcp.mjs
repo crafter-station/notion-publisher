@@ -10,7 +10,9 @@ assert.equal(response.status,201);const token=await response.json();
 const client=new Client({name:'open-publisher-test',version:'1.0.0'});
 try {
  await client.connect(new StdioClientTransport({command:process.execPath,args:['scripts/open-publisher-mcp.mjs'],env:{...process.env,OPEN_PUBLISHER_URL:base,OPEN_PUBLISHER_TOKEN:token.token}}));
- const list=await client.listTools();assert.equal(list.tools.length,30);
+ const list=await client.listTools();assert.equal(list.tools.length,31);
+ const snippetsTool=list.tools.find(t=>t.name==='list_content_snippets');assert(snippetsTool);assert.equal(snippetsTool.annotations.readOnlyHint,true);
+ const snippetsRes=await client.callTool({name:'list_content_snippets',arguments:{}});assert(!snippetsRes.isError);const snippetsData=JSON.parse(snippetsRes.content[0].text);assert.equal(snippetsData.liveAllowed,false);assert(snippetsData.items.length>=3);
  const bridgeTool=list.tools.find(t=>t.name==='preview_notion_publisher_bridge');assert(bridgeTool);assert.equal(bridgeTool.annotations.readOnlyHint,true);
  const bridgeRes=await client.callTool({name:'preview_notion_publisher_bridge',arguments:{fixtureId:'fixture-launch-thread'}});assert(!bridgeRes.isError);const bridgeData=JSON.parse(bridgeRes.content[0].text);assert.equal(bridgeData.collection,'collection://23bda243-5b46-81f8-9470-000b99ae1182');assert.equal(bridgeData.notionWritten,false);assert.equal(bridgeData.previewOnly,true);assert.deepEqual(bridgeData.invariants,{'X Post':true,'Twitter Post':true,'Postly Plan':true});assert.equal(bridgeData.selected.diff.diff.length,6);
  const analytics=await client.callTool({name:'get_publisher_analytics',arguments:{range:'7d'}});assert(!analytics.isError);const analyticsData=JSON.parse(analytics.content[0].text);assert.equal(analyticsData.liveAllowed,false);assert.equal(analyticsData.coverage.totalConnectors,27);
