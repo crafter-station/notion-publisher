@@ -67,6 +67,18 @@ try {
       'Busca la luz que rebota en las fachadas. Al atardecer, una pared clara puede iluminar todo un retrato. ¿Cuál es tu rincón favorito para fotografiar la ciudad?',
     );
   await button('Guardar borrador').click();
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('.op-panel button')).some(
+      (b) => b.textContent.includes('Simular orquestacion') && !b.disabled,
+    ),
+  );
+  await button('Lote multicanal').click();
+  await button('Canales con texto personalizado').click();
+  await page
+    .locator('.op-choices')
+    .getByText('Threads', { exact: true })
+    .click();
+  await page.locator('.op-check select').nth(1).selectOption('postiz');
   const schedule = await page.evaluate(() => {
     const d = new Date(Date.now() + 2 * 86400000);
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -77,8 +89,13 @@ try {
   const response = page.waitForResponse((r) =>
     r.url().endsWith('/orchestrate'),
   );
-  await button('Simular orquestacion (Dry-Run)').click();
-  const { run } = await (await response).json();
+  await button('Simular lote (Dry-Run)').click();
+  const { run, items } = await (await response).json();
+  assert.equal(items.length, 2);
+  assert(
+    items.some((i) => i.channelId === 'Threads' && i.connectorId === 'postiz'),
+  );
+  await page.locator('.op-counts').waitFor();
   assert.equal(run.mode, 'dry_run');
   await page.locator('.op-result a').waitFor();
   await shoot('01-editor-desktop');
@@ -89,6 +106,7 @@ try {
   await page.getByLabel('Buscar simulaciones').fill(title);
   await card.locator('.op-preview>summary').click();
   await card.locator('pre').first().waitFor();
+  await card.getByText('Por aprobar', { exact: true }).waitFor();
   await shoot('02-queue-desktop');
   await card.locator('.op-preview>summary').click();
   await page.setViewportSize(mobile);
@@ -111,6 +129,7 @@ try {
   await button('Mes').click();
   await visit('/connectors');
   assert.equal(await page.locator('.op-providers article').count(), 15);
+  await page.locator('.op-health .op-tag').first().waitFor();
   await shoot('04-connectors-desktop');
   await button('Canales · 48').click();
   assert.equal(await page.locator('.op-matrix>div').count(), 49);
