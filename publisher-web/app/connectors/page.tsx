@@ -1,8 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Search, ShieldCheck, Plug } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import {
+  request,
   Badge,
   Logo,
   provider,
@@ -32,7 +33,27 @@ const notes: Record<string, string> = {
   restream: 'Simulación sin iniciar transmisiones.',
   once: 'Distribución de audio aún sin implementar.',
 };
+const healthLabels: Record<string, string> = {
+  connected: 'Con conexión',
+  disconnected: 'Sin conexión verificada',
+  missing_config: 'Falta configuración',
+  read_only: 'Solo lectura',
+  stub_only: 'Sin envío',
+};
+type Health = {
+  summary: Record<string, number>;
+  warnings: string[];
+  items: { id: string; status: string }[];
+};
 export default function Connectors() {
+  const [health, setHealth] = useState<Health | null>(null),
+    [failure, setFailure] = useState('');
+  useEffect(() => {
+    request<Health>('accounts/health')
+      .then(setHealth)
+      .catch((e) => setFailure(e.message));
+  }, []);
+
   const catalog = useList<Connector>('connectors'),
     [category, choose] = useState('Todos'),
     [query, search] = useState(''),
@@ -68,6 +89,22 @@ export default function Connectors() {
           ))}
         </div>
       </div>
+      <section className="op-card op-health">
+        <div className="op-row">
+          <ShieldCheck size={18} />
+          <strong>Salud de cuentas y límites</strong>
+          {health ? (
+            Object.entries(health.summary).map(([key, n]) => (
+              <span key={key} className={'op-tag ' + key}>
+                {n} · {healthLabels[key]}
+              </span>
+            ))
+          ) : (
+            <small>{failure || 'Verificando conexiones…'}</small>
+          )}
+        </div>
+        {health && <small>{health.warnings.join(' ')}</small>}
+      </section>
       {catalog.error && <p role="alert">{catalog.error}</p>}
       {view === 'Conectores' ? (
         layers.map(([title, ...keys]) => (
@@ -98,9 +135,12 @@ export default function Connectors() {
                     <details>
                       <summary>
                         <ShieldCheck size={15} />
-                        {c.configured
-                          ? 'Configuración presente'
-                          : 'Falta configuración'}
+                        {healthLabels[
+                          health?.items.find((i) => i.id === c.id)?.status ?? ''
+                        ] ??
+                          (c.configured
+                            ? 'Configuración presente'
+                            : 'Falta configuración')}
                       </summary>
                       <small>
                         {c.gateReasons.map((r) => reasons[r] ?? r).join(' · ')}.

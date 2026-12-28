@@ -1162,7 +1162,7 @@ export default function Home() {
               </label>
               <hr />
               <OrchestrationPanel
-                key={[channel, record?.id, record?.revision, isPostizCopy].join(':')}
+                key={[channel, record?.id, isPostizCopy].join(':')}
                 record={record}
                 disabled={dirty || saving || loading || role === 'approver'}
                 channel={channel}
@@ -1172,7 +1172,8 @@ export default function Home() {
                 settings={channelSettings}
                 mediaIds={mediaIds}
                 postiz={isPostizCopy}
-                onTags={(tags) => setChannelSettings({ ...channelSettings, devto_tags: tags })}
+                publicationSet={publicationSet}
+                onSetting={(key, value) => setChannelSettings({ ...channelSettings, [key]: value })}
               />
               <div className="review-controls">
                 <h3>

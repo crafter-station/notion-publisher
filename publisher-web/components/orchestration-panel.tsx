@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import type { PublicationSetSnapshot } from './publication-set-picker';
 import { Workflow, Play } from 'lucide-react';
 import { validateChannelCaption } from '../lib/caption-validator';
 import {
@@ -9,6 +10,7 @@ import {
 } from '../lib/media-preflight';
 import { channelCopy } from '../lib/postiz-versions';
 import {
+  channel as displayName,
   Badge,
   Caption,
   MediaStatus,
@@ -32,7 +34,8 @@ type Props = {
   settings: Record<string, string>;
   mediaIds: string[];
   postiz: boolean;
-  onTags: (s: string) => void;
+  publicationSet: PublicationSetSnapshot | null;
+  onSetting: (key: string, s: string) => void;
 };
 export function OrchestrationPanel({
   record,
@@ -44,32 +47,69 @@ export function OrchestrationPanel({
   settings,
   mediaIds,
   postiz,
-  onTags,
+  publicationSet,
+  onSetting,
 }: Props) {
   const catalog = useList<Connector>('connectors');
-  const options = routes(catalog.data, channel);
-  const [override, choose] = useState(''),
+  const [batch, toggle] = useState(false),
+    [selected, select] = useState<string[]>([channel]),
+    [overrides, choose] = useState<Record<string, string>>({}),
     [schedule, date] = useState(''),
     [media, store] = useState<MediaItem[]>([]),
     [error, fail] = useState(''),
     [busy, lock] = useState(false),
     [result, set] = useState<Simulation | null>(null),
     [mediaError, mediaFail] = useState(false);
-  const connector =
-    override ||
-    (postiz && options.some((c) => c.id === 'postiz')
-      ? 'postiz'
-      : options[0]?.id);
-  const caption = validateChannelCaption(
-    channel,
-    channelCopy(versions, body, channel, connector === 'postiz'),
-    {
-      connectorId: connector,
-      title: channel === 'Reddit' ? settings.reddit_title || title : title,
-      subreddit: settings.reddit_subreddit,
-      tags: settings.devto_tags?.split(','),
-    },
+  useEffect(() => {
+    set(null);
+    fail('');
+  }, [record?.revision]);
+  const eligible = (id: string) =>
+    routes(catalog.data, id).filter(
+      (c) =>
+        !publicationSet ||
+        publicationSet.accounts.some(
+          (a) =>
+            (a.provider === 'reddit' ? 'composio_reddit' : a.provider) ===
+              c.id &&
+            (c.id !== 'typefully' ||
+              a.accountId.split(':')[1] === id.toLowerCase()),
+        ),
+    );
+  const destinations = [...new Set(catalog.data.flatMap((c) => c.channels))]
+    .filter((id) => eligible(id).length)
+    .sort((a, b) => displayName(a).localeCompare(displayName(b), 'es'));
+  const custom = destinations.filter(
+    (id) => versions[id]?.trim() || versions['postiz_' + id]?.trim(),
   );
+  const channels = batch
+    ? selected.filter((id) => destinations.includes(id))
+    : [channel];
+  const connectorFor = (id: string) => {
+    const options = eligible(id);
+    return (
+      options.find((c) => c.id === overrides[id])?.id ??
+      (id === channel && postiz && options.some((c) => c.id === 'postiz')
+        ? 'postiz'
+        : options[0]?.id)
+    );
+  };
+  function change(ids: string[]) {
+    select(ids);
+    set(null);
+    fail('');
+  }
+  function fromSet() {
+    const ids = destinations.filter(
+      (id) =>
+        custom.includes(id) ||
+        eligible(id).some(
+          (c) => c.channels.length === 1 || c.id === 'typefully',
+        ),
+    );
+    choose({});
+    change(ids.length ? ids : destinations.filter((id) => id === channel));
+  }
   useEffect(() => {
     let active = true;
     mediaFail(false);
@@ -99,7 +139,7 @@ export function OrchestrationPanel({
       active = false;
     };
   }, [mediaIds]);
-  const check = selectMediaVariantsForChannel(media, channel, connector);
+
   async function simulate() {
     if (!record || disabled || busy) return;
     if (schedule && new Date(schedule).getTime() <= Date.now())
@@ -113,8 +153,11 @@ export function OrchestrationPanel({
           'drafts/' + record.id + '/orchestrate',
           'POST',
           {
-            channels: [channel],
-            preferredConnectors: { [channel]: connector },
+            channels,
+            publicationSetId: publicationSet?.id,
+            preferredConnectors: Object.fromEntries(
+              channels.map((id) => [id, connectorFor(id)]),
+            ),
             scheduledAt: schedule ? new Date(schedule).toISOString() : null,
           },
         ),
@@ -129,67 +172,211 @@ export function OrchestrationPanel({
     <section className="op op-panel op-card op-form">
       <h2>
         <Workflow size={17} />
-        Simulación por canal
+        {batch ? 'Simulación por lote' : 'Simulación por canal'}
       </h2>
       {catalog.error && <p role="alert">{catalog.error}</p>}
+      <div className="op-row">
+        {['Canal activo', 'Lote multicanal'].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={batch === !!i}
+            disabled={busy}
+            onClick={() => {
+              toggle(!!i);
+              set(null);
+              fail('');
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       {catalog.busy ? (
         'Consultando rutas…'
-      ) : !options.length ? (
-        <p>
-          Este destino solo figura en el catálogo. No hay una ruta disponible.
-        </p>
       ) : (
         <>
-          <label>
-            Conector
-            <select
-              value={connector}
-              onChange={(e) => {
-                choose(e.target.value);
-                set(null);
-                fail('');
-              }}
-            >
-              {options.map((c, n) => (
-                <option key={c.id} value={c.id}>
-                  {provider(c.id)} · {n ? 'Alternativa' : 'Principal'}
-                </option>
-              ))}
-            </select>
-          </label>
-          {mode(connector) && <Badge value={mode(connector)} />}
-          {channel === 'Devto' && (
-            <label>
-              Etiquetas de Dev.to
-              <input
-                value={settings.devto_tags ?? ''}
-                onChange={(e) => onTags(e.target.value)}
-                placeholder="web, diseño"
-              />
-            </label>
+          {batch && (
+            <>
+              <div className="op-actions">
+                <button
+                  disabled={!custom.length || busy}
+                  onClick={() => change(custom)}
+                >
+                  Canales con texto personalizado
+                </button>
+                <button disabled={!publicationSet || busy} onClick={fromSet}>
+                  Usar conjunto de publicacion
+                </button>
+                <small>
+                  {publicationSet
+                    ? 'Cuentas de ' +
+                      publicationSet.name +
+                      '. Se sugieren destinos con texto o cuenta identificable.'
+                    : 'Elige y guarda un conjunto en el editor para usar sus cuentas.'}
+                </small>
+              </div>
+              <div className="op-choices">
+                {destinations.map((id) => (
+                  <label key={id}>
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={channels.includes(id)}
+                      onChange={(e) =>
+                        change(
+                          e.target.checked
+                            ? [...channels, id]
+                            : channels.filter((x) => x !== id),
+                        )
+                      }
+                    />
+                    {displayName(id)}
+                  </label>
+                ))}
+              </div>
+              <strong>{channels.length} canales seleccionados</strong>
+            </>
           )}
-          <div className="op-row">
-            <Caption value={caption} />
-          </div>
-          <div className="op-row">
-            {mediaError ? (
-              'No se pudieron leer los archivos.'
-            ) : media.length !== mediaIds.length ? (
-              'Validando archivos…'
-            ) : (
-              <MediaStatus value={check} />
-            )}
-            <small>
-              {mediaProfile(channel, connector).maxBytes / 1048576} MB por
-              archivo
-            </small>
-          </div>
-          {check.recommendedFallbackConnector && (
-            <small>
-              Alternativa sugerida ·{' '}
-              {provider(check.recommendedFallbackConnector)}
-            </small>
-          )}
+          {channels.map((id) => {
+            const connector = connectorFor(id),
+              options = eligible(id);
+            if (!options.length)
+              return (
+                <p key={id}>
+                  No hay una ruta disponible para este canal y sus cuentas.
+                </p>
+              );
+            const caption = validateChannelCaption(
+              id,
+              channelCopy(versions, body, id, connector === 'postiz'),
+              {
+                connectorId: connector,
+                title: id === 'Reddit' ? settings.reddit_title || title : title,
+                subreddit: settings.reddit_subreddit,
+                tags: settings.devto_tags?.split(',').map((t) => t.trim()),
+              },
+            );
+            const check = selectMediaVariantsForChannel(media, id, connector);
+            return (
+              <div className="op-check" key={id}>
+                <label>
+                  {batch ? displayName(id) : 'Conector'}
+                  <select
+                    disabled={busy}
+                    value={connector}
+                    onChange={(e) => {
+                      choose({ ...overrides, [id]: e.target.value });
+                      set(null);
+                      fail('');
+                    }}
+                  >
+                    {options.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {provider(c.id)} ·{' '}
+                        {c.primaryChannels.includes(id)
+                          ? 'Principal'
+                          : 'Alternativa'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mode(connector) && <Badge value={mode(connector)} />}
+                {connector === 'postiz' &&
+                  ['LinkedIn', 'Instagram'].includes(id) && (
+                    <label>
+                      Tipo de cuenta
+                      <select
+                        value={settings['postiz_variant_' + id] ?? ''}
+                        onChange={(e) =>
+                          onSetting('postiz_variant_' + id, e.target.value)
+                        }
+                      >
+                        <option value="">Elige una variante</option>
+                        {id === 'LinkedIn' ? (
+                          <>
+                            <option value="linkedin">Perfil</option>
+                            <option value="linkedin-page">Página</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="instagram">Con Facebook</option>
+                            <option value="instagram-standalone">
+                              Independiente
+                            </option>
+                          </>
+                        )}
+                      </select>
+                    </label>
+                  )}
+                {connector === 'postiz' && id === 'TikTok' && (
+                  <>
+                    <label>
+                      Método simulado
+                      <select
+                        value={settings.tiktok_method ?? ''}
+                        onChange={(e) =>
+                          onSetting('tiktok_method', e.target.value)
+                        }
+                      >
+                        <option value="">Elige el método</option>
+                        <option value="UPLOAD">Bandeja de TikTok</option>
+                        <option value="DIRECT_POST">Directo</option>
+                      </select>
+                    </label>
+                    <label>
+                      Privacidad
+                      <select
+                        value={settings.tiktok_privacy ?? ''}
+                        onChange={(e) =>
+                          onSetting('tiktok_privacy', e.target.value)
+                        }
+                      >
+                        <option value="">Elige la privacidad</option>
+                        <option value="SELF_ONLY">Solo yo</option>
+                        <option value="MUTUAL_FOLLOW_FRIENDS">Amigos</option>
+                        <option value="FOLLOWER_OF_CREATOR">Seguidores</option>
+                        <option value="PUBLIC_TO_EVERYONE">Todos</option>
+                      </select>
+                    </label>
+                    <small>
+                      La bandeja ignora la privacidad. Esta prueba no transfiere
+                      archivos.
+                    </small>
+                  </>
+                )}
+                {id === 'Devto' && (
+                  <label>
+                    Etiquetas de Dev.to
+                    <input
+                      value={settings.devto_tags ?? ''}
+                      onChange={(e) => onSetting('devto_tags', e.target.value)}
+                      placeholder="web, diseño"
+                    />
+                  </label>
+                )}
+                <div className="op-row">
+                  <Caption value={caption} />
+                  {mediaError ? (
+                    'No se pudieron leer los archivos.'
+                  ) : media.length !== mediaIds.length ? (
+                    'Validando archivos…'
+                  ) : (
+                    <MediaStatus value={check} />
+                  )}
+                  <small>
+                    {mediaProfile(id, connector).maxBytes / 1048576} MB por
+                    archivo
+                  </small>
+                </div>
+                {check.recommendedFallbackConnector && (
+                  <small>
+                    Alternativa sugerida ·{' '}
+                    {provider(check.recommendedFallbackConnector)}
+                  </small>
+                )}
+              </div>
+            );
+          })}
           <label>
             Fecha y hora opcionales
             <input
@@ -204,6 +391,8 @@ export function OrchestrationPanel({
           <button
             className="op-primary"
             disabled={
+              !channels.length ||
+              channels.some((id) => !connectorFor(id)) ||
               !record ||
               disabled ||
               busy ||
@@ -213,7 +402,11 @@ export function OrchestrationPanel({
             onClick={simulate}
           >
             <Play size={14} />
-            {busy ? 'Simulando…' : 'Simular orquestacion (Dry-Run)'}
+            {busy
+              ? 'Simulando…'
+              : batch
+                ? 'Simular lote (Dry-Run)'
+                : 'Simular orquestacion (Dry-Run)'}
           </button>
           {(!record || disabled) && (
             <small>Guarda el borrador antes de simular.</small>
@@ -221,6 +414,32 @@ export function OrchestrationPanel({
           {error && <p role="alert">{error}</p>}
           {result && !disabled && (
             <div className="op-result" role="status">
+              {batch && (
+                <div className="op-row op-counts">
+                  {Object.entries({
+                    listos: result.items.filter(
+                      (i) => i.status === 'dry_run_ready',
+                    ).length,
+                    avisos: result.items.filter(
+                      (i) =>
+                        i.mediaPreflight.warnings.length ||
+                        i.captionValidation.warnings.length ||
+                        i.a3Status !== 'approved_once',
+                    ).length,
+                    bloqueados: result.items.filter(
+                      (i) => !['dry_run_ready', 'stub_only'].includes(i.status),
+                    ).length,
+                    stubs: result.items.filter((i) => i.status === 'stub_only')
+                      .length,
+                    duplicados: result.items.filter((i) => i.duplicateWarning)
+                      .length,
+                  }).map(([label, n]) => (
+                    <span key={label} className="op-tag">
+                      {n} {label}
+                    </span>
+                  ))}
+                </div>
+              )}
               <a href={'/queue#run-' + result.run.id}>
                 Ver simulación en la cola →
               </a>

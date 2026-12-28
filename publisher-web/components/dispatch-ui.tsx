@@ -374,14 +374,27 @@ export function ItemRow({
     </div>
   );
 }
+type Bridge = ReturnType<
+  typeof import('../lib/notion-write-plan').publisherDiff
+> & { source: string; linked: boolean };
 export function Preview({ detail, id }: { detail?: Detail; id?: string }) {
   const [data, set] = useState(detail),
     [error, fail] = useState(false);
   const value = detail ?? data;
+  const [bridge, update] = useState<Bridge | null>(null);
+  const runId = id ?? (detail as Simulation | undefined)?.run?.id;
   return (
     <details
       className="op-preview"
       onToggle={(e) => {
+        if (e.currentTarget.open && runId && !bridge) {
+          fail(false);
+          request<Bridge>(
+            'notion/writeback-preview?runId=' + encodeURIComponent(runId),
+          )
+            .then(update)
+            .catch(() => fail(true));
+        }
         if (e.currentTarget.open && !value && id) {
           fail(false);
           request<Detail>('queue/' + id)
@@ -425,26 +438,59 @@ export function Preview({ detail, id }: { detail?: Detail; id?: string }) {
               {value.notionWritebackPlan.linked ? 'Vinculado' : 'Sin vincular'}
             </b>
             <p>Esta simulación no modifica Notion.</p>
-            <dl>
-              {[
-                ['Status', 'Conservar hasta confirmar el resultado'],
-                ['URL publicada', 'Esperar una URL real'],
-                ['Post ID', 'Conservar y añadir solo identificadores reales'],
-                ['Postly Error', 'Limpiar solo al confirmar el éxito'],
-                ['X Post', 'Conservar por separado'],
-                ['Twitter Post', 'Conservar por separado'],
-                ['Postly Plan', 'Conservar el plan existente'],
-              ].map(([field, text]) => (
-                <div key={field}>
-                  <dt>{field}</dt>
-                  <dd>{text}</dd>
-                </div>
-              ))}
-            </dl>
-            <details>
-              <summary>Campos previstos</summary>
-              <pre>{JSON.stringify(value.notionWritebackPlan, null, 2)}</pre>
-            </details>
+            {bridge ? (
+              <>
+                {bridge.source === 'unavailable' && (
+                  <p role="alert">
+                    No se pudieron verificar los valores de Notion. Se conservan
+                    sin cambios.
+                  </p>
+                )}
+                <dl>
+                  {bridge.diff.map((row) => (
+                    <div key={row.field}>
+                      <dt>{row.field}</dt>
+                      <dd>
+                        {row.available && (
+                          <strong>
+                            {row.before === null
+                              ? 'Vacío'
+                              : typeof row.before === 'boolean'
+                                ? row.before
+                                  ? 'Sí'
+                                  : 'No'
+                                : typeof row.before === 'object'
+                                  ? JSON.stringify(row.before)
+                                  : String(row.before)}{' '}
+                            · Sin cambios
+                            <br />
+                          </strong>
+                        )}
+                        {row.note}
+                      </dd>
+                    </div>
+                  ))}
+                  {bridge.untouched.map((field) => (
+                    <div key={field}>
+                      <dt>{field}</dt>
+                      <dd>
+                        {bridge.invariants[field]
+                          ? 'Se conserva por separado'
+                          : 'Revisar'}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <details>
+                  <summary>Campos previstos</summary>
+                  <pre>{JSON.stringify(bridge, null, 2)}</pre>
+                </details>
+              </>
+            ) : error ? (
+              'No se pudo verificar el plan.'
+            ) : (
+              'Consultando campos…'
+            )}
           </div>
         </div>
       ) : error ? (
