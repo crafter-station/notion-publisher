@@ -2,6 +2,7 @@ import { GET as listApprovals } from '../approvals/route';
 import { approvalFilters } from '../../../../lib/server/a3-approvals';
 import { POST as preflightDraft } from '../drafts/[id]/preflight/route';
 import { GET as listConnectors } from '../connectors/route';
+import { POST as probeConnectorHealth } from '../connectors/probe/route';
 import { GET as listRoutingRules } from '../routing-rules/route';
 import { GET as listPresets } from '../presets/route';
 import { GET as listSnippets } from '../snippets/route';
@@ -11,7 +12,10 @@ import { GET as getSafetyAuditRoute } from '../safety-audit/route';
 import { ANALYTICS_RANGES } from '../../../../lib/analytics-core';
 import { GET as listQueue } from '../queue/route';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
-import { selection } from '../../../../lib/server/orchestrator';
+import {
+  connectorIds,
+  selection,
+} from '../../../../lib/server/orchestrator';
 import { GET as verifySet } from '../sets/[id]/verify/route';
 import { GET as listSets, POST as createSet } from '../sets/route';
 import { GET as getSet, PATCH as updateSet } from '../sets/[id]/route';
@@ -125,6 +129,26 @@ export async function POST(request: Request) {
       description: 'List available channels, configuration presence and closed live gates.',
       inputSchema: {}, annotations: read,
     }, () => result(listConnectors(apiRequest('connectors'))));
+    server.registerTool('probe_connector_health', {
+      description: 'Run a read-only dry-run health probe for all 27 connectors or a single connectorId. Returns status (ready-dry-run | env-missing | configured-gated), required/missing env var NAMES only (never values), live-gate status (dry-run), fallback route, rate-limit/retry guidance, and read-only Postiz GET /integrations discovery when Postiz is configured. Never mutates or POSTs to any external service.',
+      inputSchema: {
+        connectorId: z
+          .enum(connectorIds)
+          .optional()
+          .describe('Optional connector ID to probe; omit to probe all 27 connectors.'),
+      },
+      annotations: { ...read, openWorldHint: true },
+    }, ({ connectorId }) =>
+      result(
+        probeConnectorHealth(
+          apiRequest(
+            'connectors/probe',
+            'POST',
+            connectorId ? { connectorId } : {},
+          ),
+        ),
+      ),
+    );
     server.registerTool('list_routing_rules', {
       description: 'List workspace connector routing priority rules per channel along with default fallback orders. Read-only; never publishes.',
       inputSchema: {}, annotations: read,
