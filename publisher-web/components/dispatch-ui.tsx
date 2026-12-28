@@ -1,5 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
 import {
   AlertTriangle,
   Clock3,
@@ -9,8 +11,14 @@ import {
   CalendarClock,
 } from 'lucide-react';
 import { channelCatalog } from '../lib/channels';
+import { channel, provider } from '../lib/channel-labels';
 import type { validateChannelCaption } from '../lib/caption-validator';
 import type { selectMediaVariantsForChannel } from '../lib/media-preflight';
+import {
+  ChannelPreviewCard,
+  extractPreviewFromQueueItem,
+} from './channel-preview-card';
+export { channel, provider };
 export type Connector = {
   id: string;
   channels: string[];
@@ -71,32 +79,6 @@ export type Simulation = {
   items: (Item & Diagnostics & { payloadPreview: unknown })[];
   notionWritebackPlan: Detail['notionWritebackPlan'];
 };
-const names: Record<string, string> = {
-  native_x: 'X API',
-  native_telegram: 'Telegram Bot',
-  native_bluesky: 'Bluesky ATProto',
-  native_mastodon: 'Mastodon API',
-  native_devto: 'Dev.to API',
-  resend_email: 'Resend',
-  postly: 'Postly',
-  typefully: 'Typefully',
-  skool: 'Skool',
-  restream: 'Restream',
-  github: 'GitHub',
-  postiz: 'Postiz',
-  gumroad: 'Gumroad',
-  luma: 'Luma',
-  once: 'ONCE',
-  composio_eventbrite: 'Composio · Eventbrite',
-  composio_telegram: 'Composio · Telegram',
-  composio_reddit: 'Composio · Reddit',
-  composio_discord: 'Composio · Discord',
-  composio_youtube: 'Composio · YouTube',
-  composio_linkedin: 'Composio · LinkedIn',
-};
-export const provider = (id: string) => names[id] ?? id;
-export const channel = (id: string) =>
-  channelCatalog.find((c) => c.id === id)?.name ?? id;
 export function routes(catalog: Connector[], id: string) {
   return catalog
     .filter((c) => c.channels.includes(id))
@@ -152,9 +134,10 @@ export function Badge({
 export function Logo({ id }: { id: string }) {
   const c = channelCatalog.find((c) => c.id === id);
   return c?.logo ? (
-    <img
-      width="22"
-      height="22"
+    <Image
+      width={22}
+      height={22}
+      unoptimized
       alt=""
       className="op-logo"
       src={'/channels/' + c.logo}
@@ -168,12 +151,15 @@ export async function request<T>(
   method = 'GET',
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch('/api/v1/' + path, {
+  const init: RequestInit = {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
     cache: 'no-store',
-  });
+  };
+  if (method !== 'GET' && method !== 'HEAD' && body !== undefined) {
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch('/api/v1/' + path, init);
   if (!res.ok) {
     const code = (
       (await res.json().catch(() => null)) as {
@@ -191,6 +177,12 @@ export async function request<T>(
           invalid_approval:
             'Revisa la campaña, el canal y la fecha de vencimiento.',
           run_changed: 'La simulación cambió. Actualiza la cola.',
+          invalid_routing_rule:
+            'Revisa el canal y el orden de conectores elegidos.',
+          incompatible_connector:
+            'Uno de los conectores elegidos no soporta ese canal.',
+          invalid_import:
+            'Revisa el formato del lote JSON o CSV antes de importar.',
         } as Record<string, string>
       )[code ?? ''] ??
         (res.status === 403
@@ -203,14 +195,15 @@ export async function request<T>(
   return res.json();
 }
 export function useList<T>(path: string) {
-  const [data, set] = useState<T[]>([]),
-    [busy, setBusy] = useState(true),
-    [error, fail] = useState(''),
-    [refresh, trigger] = useState(0);
+  const [refresh, trigger] = useState(0);
+  const requestKey = `${path}::${refresh}`;
+  const [state, setState] = useState<{
+    key: string;
+    data: T[];
+    error: string;
+  }>({ key: '', data: [], error: '' });
   useEffect(() => {
     let active = true;
-    setBusy(true);
-    fail('');
     (async () => {
       const all: T[] = [];
       let next = path;
@@ -226,19 +219,25 @@ export function useList<T>(path: string) {
             encodeURIComponent(response.nextCursor)
           : '';
       }
-      if (active) set(all);
-    })()
-      .catch((e) => {
-        if (active) fail(e.message);
-      })
-      .finally(() => {
-        if (active) setBusy(false);
-      });
+      if (active) setState({ key: requestKey, data: all, error: '' });
+    })().catch((e) => {
+      if (active)
+        setState((prev) => ({
+          key: requestKey,
+          data: prev.data,
+          error: (e as Error).message,
+        }));
+    });
     return () => {
       active = false;
     };
-  }, [path, refresh]);
-  return { data, busy, error, reload: () => trigger((i) => i + 1) };
+  }, [path, requestKey]);
+  return {
+    data: state.data,
+    busy: state.key !== requestKey,
+    error: state.key === requestKey ? state.error : '',
+    reload: () => trigger((i) => i + 1),
+  };
 }
 export const stamp = (iso: string) =>
   new Date(iso).toLocaleString('es-PE', {
@@ -383,12 +382,24 @@ export function ItemRow({
 type Bridge = ReturnType<
   typeof import('../lib/notion-write-plan').publisherDiff
 > & { source: string; linked: boolean };
-export function Preview({ detail, id }: { detail?: Detail; id?: string }) {
+export function Preview({
+  detail,
+  id,
+  runItems,
+  draftTitle,
+}: {
+  detail?: Detail;
+  id?: string;
+  runItems?: Item[];
+  draftTitle?: string;
+}) {
   const [data, set] = useState(detail),
     [error, fail] = useState(false);
   const value = detail ?? data;
   const [bridge, update] = useState<Bridge | null>(null);
   const runId = id ?? (detail as Simulation | undefined)?.run?.id;
+  const effectiveTitle =
+    draftTitle ?? (detail as Simulation | undefined)?.run?.draftTitle ?? '';
   return (
     <details
       className="op-preview"
@@ -411,92 +422,107 @@ export function Preview({ detail, id }: { detail?: Detail; id?: string }) {
     >
       <summary>
         <FileJson size={15} />
-        Vista previa de payload y plan de Notion
+        Vista previa visual, payload y plan de Notion
         <ChevronDown size={14} />
       </summary>
       {value ? (
-        <div className="op-diff">
-          <div>
-            <b>Payload de la simulación</b>
-            <pre>
-              {JSON.stringify(
-                value.items.map(
-                  ({
-                    channelId,
-                    connectorId,
-                    accountLabel,
-                    payloadPreview,
-                  }) => ({
-                    channelId,
-                    connectorId,
-                    accountLabel,
-                    payloadPreview,
-                  }),
-                ),
-                null,
-                2,
-              )}
-            </pre>
+        <div className="op-preview-body">
+          <div className="op-preview-cards">
+            {value.items.map((item, idx) => {
+              const matched = runItems?.[idx];
+              const props = extractPreviewFromQueueItem(
+                item,
+                matched,
+                effectiveTitle,
+              );
+              return <ChannelPreviewCard key={`${item.channelId}-${item.connectorId}-${idx}`} {...props} />;
+            })}
           </div>
-          <div>
-            <b>
-              Notion ·{' '}
-              {value.notionWritebackPlan.linked ? 'Vinculado' : 'Sin vincular'}
-            </b>
-            <p>Esta simulación no modifica Notion.</p>
-            {bridge ? (
-              <>
-                {bridge.source === 'unavailable' && (
-                  <p role="alert">
-                    No se pudieron verificar los valores de Notion. Se conservan
-                    sin cambios.
-                  </p>
+          <div className="op-diff">
+            <div>
+              <b>Payload de la simulación</b>
+              <pre>
+                {JSON.stringify(
+                  value.items.map(
+                    ({
+                      channelId,
+                      connectorId,
+                      accountLabel,
+                      payloadPreview,
+                    }) => ({
+                      channelId,
+                      connectorId,
+                      accountLabel,
+                      payloadPreview,
+                    }),
+                  ),
+                  null,
+                  2,
                 )}
-                <dl>
-                  {bridge.diff.map((row) => (
-                    <div key={row.field}>
-                      <dt>{row.field}</dt>
-                      <dd>
-                        {row.available && (
-                          <strong>
-                            {row.before === null
-                              ? 'Vacío'
-                              : typeof row.before === 'boolean'
-                                ? row.before
-                                  ? 'Sí'
-                                  : 'No'
-                                : typeof row.before === 'object'
-                                  ? JSON.stringify(row.before)
-                                  : String(row.before)}{' '}
-                            · Sin cambios
-                            <br />
-                          </strong>
-                        )}
-                        {row.note}
-                      </dd>
-                    </div>
-                  ))}
-                  {bridge.untouched.map((field) => (
-                    <div key={field}>
-                      <dt>{field}</dt>
-                      <dd>
-                        {bridge.invariants[field]
-                          ? 'Se conserva por separado'
-                          : 'Revisar'}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <details>
-                  <summary>Campos previstos</summary>
-                  <pre>{JSON.stringify(bridge, null, 2)}</pre>
-                </details>
-              </>
-            ) : error ? (
-              'No se pudo verificar el plan.'
-            ) : (
-              'Consultando campos…'
-            )}
+              </pre>
+            </div>
+            <div>
+              <b>
+                Notion ·{' '}
+                {value.notionWritebackPlan.linked
+                  ? 'Vinculado'
+                  : 'Sin vincular'}
+              </b>
+              <p>Esta simulación no modifica Notion.</p>
+              {bridge ? (
+                <>
+                  {bridge.source === 'unavailable' && (
+                    <p role="alert">
+                      No se pudieron verificar los valores de Notion. Se
+                      conservan sin cambios.
+                    </p>
+                  )}
+                  <dl>
+                    {bridge.diff.map((row) => (
+                      <div key={row.field}>
+                        <dt>{row.field}</dt>
+                        <dd>
+                          {row.available && (
+                            <strong>
+                              {row.before === null
+                                ? 'Vacío'
+                                : typeof row.before === 'boolean'
+                                  ? row.before
+                                    ? 'Sí'
+                                    : 'No'
+                                  : typeof row.before === 'object'
+                                    ? JSON.stringify(row.before)
+                                    : String(row.before)}{' '}
+                              · Sin cambios
+                              <br />
+                            </strong>
+                          )}
+                          {row.note}
+                        </dd>
+                      </div>
+                    ))}
+                    {bridge.untouched.map((field) => (
+                      <div key={field}>
+                        <dt>{field}</dt>
+                        <dd>
+                          {bridge.invariants[field]
+                            ? 'Se conserva por separado'
+                            : 'Revisar'}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <details>
+                    <summary>Campos previstos</summary>
+                    <pre>{JSON.stringify(bridge, null, 2)}</pre>
+                  </details>
+                </>
+              ) : error ? (
+                'No se pudo verificar el plan.'
+              ) : (
+                'Consultando campos…'
+              )}
+            </div>
           </div>
         </div>
       ) : error ? (
@@ -540,9 +566,9 @@ export function RunCard({
       <header className="op-between">
         <div>
           <h2>
-            <a href={'/?draft=' + run.draftId}>
+            <Link href={'/?draft=' + run.draftId}>
               {run.draftTitle || 'Sin título'}
-            </a>
+            </Link>
           </h2>
           <small>
             <Clock3 size={13} />
@@ -557,7 +583,7 @@ export function RunCard({
       {run.items.map((i, n) => (
         <ItemRow key={n} item={i} catalog={catalog} />
       ))}
-      <Preview id={run.id} />
+      <Preview id={run.id} runItems={run.items} draftTitle={run.draftTitle} />
       {run.status !== 'canceled' && (
         <footer className="op-row">
           <button onClick={() => edit(!editing)} disabled={busy}>

@@ -10,6 +10,14 @@ import Link from 'next/link';
 import { TypefullyExport } from '../components/typefully-export';
 import { RedditPreview } from '../components/reddit-preview';
 import {
+  ChannelPreviewCard,
+  type ChannelPreviewMedia,
+} from '../components/channel-preview-card';
+import {
+  routes as connectorRoutes,
+  type Connector,
+} from '../components/dispatch-ui';
+import {
   postizFields,
   postizVersionKey,
   channelCopy,
@@ -48,6 +56,8 @@ export default function Home() {
   const [publicationSet, setPublicationSet] = useState<PublicationSetSnapshot | null>(null);
   const [variantGroups, setVariantGroups] = useState<Record<string, string>>({});
   const [mediaIds, setMediaIds] = useState<string[]>([]);
+  const [previewMedia, setPreviewMedia] = useState<ChannelPreviewMedia[]>([]);
+  const [connectorCatalog, setConnectorCatalog] = useState<Connector[]>([]);
   const [postizCopy, setPostizCopy] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
@@ -260,10 +270,49 @@ export default function Home() {
         setDrafts(data.items);
       })
       .catch((e) => setMessage(e.message));
+    void fetch('/api/v1/connectors')
+      .then(async (r) => {
+        if (!r.ok) return;
+        const data = (await r.json()) as { items?: Connector[] };
+        if (Array.isArray(data.items)) setConnectorCatalog(data.items);
+      })
+      .catch(() => {});
   }, []);
   useEffect(() => {
+    if (!preview || !mediaIds.length) return;
+    let active = true;
+    void Promise.all(
+      mediaIds.map(async (id) => {
+        const response = await fetch('/api/v1/media/' + encodeURIComponent(id));
+        if (!response.ok) return { id, bytes: 0, mime: '' };
+        const data = (await response.json()) as {
+          fileName?: string;
+          declaredType: string;
+          size: number;
+          variantGroup?: string;
+        };
+        return {
+          id,
+          fileName: data.fileName,
+          bytes: data.size,
+          mime: data.declaredType,
+          variantGroup: data.variantGroup,
+        };
+      }),
+    )
+      .then((items) => {
+        if (active) setPreviewMedia(items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [preview, mediaIds]);
+  useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
@@ -1085,7 +1134,56 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="preview-area">
-                  {channel === 'Reddit' && !isPostizCopy ? (
+                  <div
+                    className="op-pv-tabs"
+                    role="toolbar"
+                    aria-label="Cambiar canal en vista previa"
+                  >
+                    {[
+                      'X',
+                      'LinkedIn',
+                      'Threads',
+                      'Bluesky',
+                      'Mastodon',
+                      'Devto',
+                      'Instagram',
+                      'TikTok',
+                      'Reddit',
+                      'Email',
+                    ].map((id) => (
+                      <button
+                        type="button"
+                        key={id}
+                        aria-pressed={channel === id}
+                        onClick={() => setChannel(id)}
+                      >
+                        {channelCatalog.find((c) => c.id === id)?.name ?? id}
+                      </button>
+                    ))}
+                  </div>
+                  <ChannelPreviewCard
+                    channelId={channel}
+                    connectorId={
+                      isPostizCopy
+                        ? 'postiz'
+                        : connectorRoutes(connectorCatalog, channel)[0]?.id
+                    }
+                    title={title}
+                    body={copy}
+                    settings={channelSettings}
+                    media={
+                      mediaIds.length
+                        ? previewMedia
+                            .filter((m) => mediaIds.includes(m.id))
+                            .map((m) => ({
+                              ...m,
+                              variantGroup:
+                                variantGroups[m.id] ?? m.variantGroup,
+                            }))
+                        : []
+                    }
+                  />
+                  {channel === 'Reddit' && !isPostizCopy && (
                     <RedditPreview
                       title={title}
                       body={copy}
@@ -1094,33 +1192,6 @@ export default function Home() {
                       inherited={!custom}
                       signedIn={signedIn === true}
                     />
-                  ) : (
-                    <div
-                      className="thread-preview"
-                      aria-label={`Vista previa de ${channelName}`}
-                    >
-                      {posts.map((post, index) => (
-                        <article className="preview-card" key={index}>
-                          <div className="preview-user">
-                            <b className="avatar">IV</b>
-                            <div>
-                              <strong>Tu cuenta</strong>
-                              <small>
-                                {channelName} · {index + 1} / {posts.length}
-                              </small>
-                            </div>
-                          </div>
-                          <p>
-                            {post || 'Esta publicación todavía está vacía.'}
-                          </p>
-                        </article>
-                      ))}
-                      <p className="thread-help">
-                        Vista orientativa del texto y del orden. Los medios,
-                        límites y apariencia final todavía requieren validación
-                        por plataforma.
-                      </p>
-                    </div>
                   )}
                 </div>
               )}

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import type { PublicationSetSnapshot } from './publication-set-picker';
 import { Workflow, Play } from 'lucide-react';
 import { validateChannelCaption } from '../lib/caption-validator';
@@ -58,15 +59,35 @@ export function OrchestrationPanel({
     [labels, setLabels] = useState<Record<string, string>>({}),
     [overrides, choose] = useState<Record<string, string>>({}),
     [schedule, date] = useState(''),
-    [media, store] = useState<MediaItem[]>([]),
-    [error, fail] = useState(''),
+    [mediaState, setMediaState] = useState<{
+      key: string;
+      items: MediaItem[];
+      failed: boolean;
+    }>({ key: '', items: [], failed: false }),
+    [errorState, setErrorState] = useState<{ revision?: number; text: string }>({
+      text: '',
+    }),
     [busy, lock] = useState(false),
-    [result, set] = useState<Simulation | null>(null),
-    [mediaError, mediaFail] = useState(false);
-  useEffect(() => {
-    set(null);
-    fail('');
-  }, [record?.revision]);
+    [resultState, setResultState] = useState<{
+      revision?: number;
+      value: Simulation | null;
+    }>({ value: null });
+  const error = errorState.revision === record?.revision ? errorState.text : '';
+  const result =
+    resultState.revision === record?.revision ? resultState.value : null;
+  const set = (value: Simulation | null) =>
+    setResultState({ revision: record?.revision, value });
+  const fail = (text: string) =>
+    setErrorState({ revision: record?.revision, text });
+  const mediaKey = `${record?.revision ?? 'none'}:${mediaIds.join(',')}`;
+  const media =
+    mediaIds.length === 0
+      ? []
+      : mediaState.key === mediaKey
+        ? mediaState.items
+        : [];
+  const mediaError =
+    mediaIds.length > 0 && mediaState.key === mediaKey && mediaState.failed;
   const eligible = (id: string) =>
     routes(catalog.data, id).filter(
       (c) =>
@@ -114,9 +135,8 @@ export function OrchestrationPanel({
     change(ids.length ? ids : destinations.filter((id) => id === channel));
   }
   useEffect(() => {
+    if (!mediaIds.length) return;
     let active = true;
-    mediaFail(false);
-    store([]);
     Promise.all(
       mediaIds.map(async (id) => {
         const data = await request<{
@@ -133,19 +153,20 @@ export function OrchestrationPanel({
       }),
     )
       .then((items) => {
-        if (active) store(items);
+        if (active) setMediaState({ key: mediaKey, items, failed: false });
       })
       .catch(() => {
-        if (active) mediaFail(true);
+        if (active) setMediaState({ key: mediaKey, items: [], failed: true });
       });
     return () => {
       active = false;
     };
-  }, [mediaIds, record?.revision]);
+  }, [mediaIds, mediaKey]);
 
   async function simulate() {
     if (!record || disabled || busy) return;
-    if (schedule && new Date(schedule).getTime() <= Date.now())
+    const nowMs = new Date().getTime();
+    if (schedule && new Date(schedule).getTime() <= nowMs)
       return fail('Elige una fecha futura o deja la fecha en blanco.');
     lock(true);
     fail('');
@@ -470,7 +491,7 @@ export function OrchestrationPanel({
           )}
           {error && <p role="alert">{error}</p>}
           {result && !disabled && (
-            <div className="op-result" role="status">
+            <output className="op-result">
               {batch && (
                 <div className="op-row op-counts">
                   {Object.entries({
@@ -497,9 +518,9 @@ export function OrchestrationPanel({
                   ))}
                 </div>
               )}
-              <a href={'/queue#run-' + result.run.id}>
+              <Link href={'/queue#run-' + result.run.id}>
                 Ver simulación en la cola →
-              </a>
+              </Link>
               {result.items.map((item, i) => (
                 <ItemRow
                   key={i}
@@ -507,8 +528,15 @@ export function OrchestrationPanel({
                   catalog={catalog.data}
                 />
               ))}
-              <Preview detail={result} />
-            </div>
+              <Preview
+                detail={result}
+                runItems={result.items.map((item) => ({
+                  ...item,
+                  diagnostics: item,
+                }))}
+                draftTitle={result.run.draftTitle}
+              />
+            </output>
           )}
         </>
       )}
