@@ -11,6 +11,11 @@ import {
 } from '../lib/media-preflight';
 import { channelCopy } from '../lib/postiz-versions';
 import {
+  computeStaggeredSchedule,
+  LIMA_TIMEZONE_LABEL,
+  type StaggerMode,
+} from '../lib/schedule-stagger';
+import {
   channel as displayName,
   Badge,
   Caption,
@@ -59,6 +64,7 @@ export function OrchestrationPanel({
     [labels, setLabels] = useState<Record<string, string>>({}),
     [overrides, choose] = useState<Record<string, string>>({}),
     [schedule, date] = useState(''),
+    [staggerMode, setStaggerMode] = useState<StaggerMode>('same'),
     [mediaState, setMediaState] = useState<{
       key: string;
       items: MediaItem[];
@@ -195,6 +201,7 @@ export function OrchestrationPanel({
               channels.map((id) => [id, connectorFor(id)]),
             ),
             scheduledAt: schedule ? new Date(schedule).toISOString() : null,
+            ...(batch && schedule ? { staggerMode } : {}),
           },
         ),
       );
@@ -466,6 +473,64 @@ export function OrchestrationPanel({
               }}
             />
           </label>
+          {batch && schedule && channels.length > 0 && (
+            <div className="op-stagger-box">
+              <label>
+                Escalonamiento de lote
+                <select
+                  aria-label="Modo de escalonamiento"
+                  disabled={busy}
+                  value={staggerMode}
+                  onChange={(e) => {
+                    setStaggerMode(e.target.value as StaggerMode);
+                    set(null);
+                  }}
+                >
+                  <option value="same">Misma hora para todos</option>
+                  <option value="stagger_15m">Escalonar cada 15 min</option>
+                  <option value="stagger_30m">Escalonar cada 30 min</option>
+                  <option value="stagger_60m">Escalonar cada 60 min</option>
+                  <option value="lima_windows">
+                    Ventanas Lima (09:00, 13:00, 18:30)
+                  </option>
+                </select>
+              </label>
+              {(() => {
+                const parsed = new Date(schedule);
+                if (!Number.isFinite(parsed.getTime())) return null;
+                const previewSlots = computeStaggeredSchedule(
+                  channels,
+                  parsed,
+                  staggerMode,
+                );
+                return (
+                  <div
+                    className="op-stagger-preview"
+                    data-stagger-preview={staggerMode}
+                  >
+                    <small>
+                      Horario previsto · {LIMA_TIMEZONE_LABEL}
+                    </small>
+                    <ul>
+                      {previewSlots.map((slot) => (
+                        <li key={`${slot.channelId}-${slot.index}`}>
+                          <strong>{displayName(slot.channelId)}</strong>
+                          <span>
+                            {slot.limaDate} · {slot.limaTime} (-05:00)
+                          </span>
+                          <span className="op-tag">
+                            {slot.offsetMinutes === 0
+                              ? 'Base'
+                              : `+${slot.offsetMinutes} min`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
           <button
             className="op-primary"
             disabled={

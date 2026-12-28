@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { channelCatalog } from '../lib/channels';
 import { channel, provider } from '../lib/channel-labels';
+import { formatLimaStamp } from '../lib/schedule-stagger';
 import type { validateChannelCaption } from '../lib/caption-validator';
 import type { selectMediaVariantsForChannel } from '../lib/media-preflight';
 import {
@@ -36,10 +37,12 @@ export type Diagnostics = {
   fallbackConnectors: string[];
 };
 export type Item = {
+  id?: string;
   channelId: string;
   connectorId: string;
   accountLabel: string | null;
   status: string;
+  scheduledAt?: string | null;
   a3Status: string;
   duplicateWarning: string | null;
   diagnostics?: Diagnostics;
@@ -63,9 +66,13 @@ export type Draft = {
 };
 export type Detail = {
   items: {
+    id?: string;
     channelId: string;
     connectorId: string;
     accountLabel: string | null;
+    status?: string;
+    scheduledAt?: string | null;
+    gateReasons?: string[];
     payloadPreview: unknown;
   }[];
   notionWritebackPlan: {
@@ -354,6 +361,11 @@ export function ItemRow({
         <Logo id={i.channelId} />
         <strong>{channel(i.channelId)}</strong>
         <span>{i.accountLabel || 'Sin cuenta asignada'}</span>
+        {i.scheduledAt && (
+          <span className="op-tag queued">
+            <Clock3 size={12} /> {formatLimaStamp(i.scheduledAt)} Lima
+          </span>
+        )}
         <Badge value={mode(i.connectorId) || i.status} />
       </div>
       <div className="op-row">
