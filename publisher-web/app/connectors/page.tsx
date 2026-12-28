@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Search,
   ShieldCheck,
@@ -11,10 +11,20 @@ import {
   SlidersHorizontal,
   FileCode2,
   ShieldAlert,
+  Activity,
+  RefreshCw,
+  Copy,
+  Check,
+  Terminal,
+  Clock3,
 } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { postizIntegrations } from '../../lib/postiz-integrations';
-import { compilePostizDryRunPayload } from '../../lib/postiz-dry-run';
+import {
+  inspectPostizDryRun,
+  type PostizDryRunInspectorResult,
+} from '../../lib/postiz-dry-run-inspector';
+import type { MediaItem } from '../../lib/media-preflight';
 import {
   request,
   Badge,
@@ -76,6 +86,33 @@ const healthLabels: Record<string, string> = {
   read_only: 'Solo lectura',
   stub_only: 'Sin envío',
 };
+const SPOTLIGHT_CONNECTORS = [
+  'postiz',
+  'typefully',
+  'postly',
+  'native_x',
+  'restream',
+  'skool',
+] as const;
+
+const SAMPLE_MEDIA: Record<string, MediaItem[]> = {
+  none: [],
+  photo: [
+    {
+      id: 'sample-photo-01',
+      mime: 'image/jpeg',
+      bytes: 420_000,
+    },
+  ],
+  video: [
+    {
+      id: 'sample-video-01',
+      mime: 'video/mp4',
+      bytes: 4_800_000,
+    },
+  ],
+};
+
 type Health = {
   summary: Record<string, number>;
   warnings: string[];
@@ -93,10 +130,74 @@ type RoutingResponse = {
   items: RoutingRule[];
   defaults: Record<string, string[]>;
 };
+type ProbeStatus = 'ready-dry-run' | 'env-missing' | 'configured-gated';
+type ProbeItem = {
+  connectorId: string;
+  layer: string;
+  channels: string[];
+  primaryChannels: string[];
+  capabilityMode: string;
+  status: ProbeStatus;
+  configured: boolean;
+  requiredEnvVars: string[];
+  missingEnvVars: string[];
+  liveGate: 'dry-run';
+  liveAllowed: false;
+  fallbackRoute: {
+    primaryAlternative: string | null;
+    alternatives: string[];
+    byChannel: Record<string, string[]>;
+    note: string;
+  };
+  rateLimitGuidance: {
+    limitSummary: string;
+    retryPolicy: string;
+    maxRetries: number;
+    backoffStrategy: string;
+  };
+  postizDiscovery?: {
+    performed: boolean;
+    method: 'GET';
+    endpoint: '/api/public/v1/integrations';
+    configured: boolean;
+    reachable: boolean;
+    statusCode: number | null;
+    accountCount: number;
+    accounts: {
+      id: string;
+      name: string;
+      identifier: string;
+      disabled: boolean;
+    }[];
+  };
+};
+type ProbeReport = {
+  probedAt: string;
+  workspaceId: string;
+  scope: string;
+  liveGate: 'dry-run';
+  liveAllowed: false;
+  dryRunEnforced: true;
+  externalMutationsPerformed: false;
+  summary: {
+    total: number;
+    'ready-dry-run': number;
+    'configured-gated': number;
+    'env-missing': number;
+  };
+  items: ProbeItem[];
+};
 
 export default function Connectors() {
   const [health, setHealth] = useState<Health | null>(null);
   const [failure, setFailure] = useState('');
+  const [probeReport, setProbeReport] = useState<ProbeReport | null>(null);
+  const [probeMap, setProbeMap] = useState<Record<string, ProbeItem>>({});
+  const [probeBusy, setProbeBusy] = useState(false);
+  const [probingId, setProbingId] = useState<string | null>(null);
+  const [probeError, setProbeError] = useState('');
+  const [probeNotice, setProbeNotice] = useState('');
+
   const [routing, setRouting] = useState<RoutingResponse | null>(null);
   const [routingChannel, setRoutingChannel] = useState('Telegram');
   const [draftOrder, setDraftOrder] = useState<string[] | null>(null);
@@ -104,20 +205,94 @@ export default function Connectors() {
   const [routingNotice, setRoutingNotice] = useState('');
   const [routingError, setRoutingError] = useState('');
 
+  const runDryRunProbe = useCallback(async (connectorId?: string) => {
+    setProbeError('');
+    setProbeNotice('');
+    if (connectorId) {
+      setProbingId(connectorId);
+    } else {
+      setProbeBusy(true);
+    }
+    try {
+      const report = await request<ProbeReport>(
+        'connectors/probe',
+        'POST',
+        connectorId ? { connectorId } : {},
+      );
+      if (connectorId) {
+        setProbeMap((prev) => {
+          const next = { ...prev };
+          for (const item of report.items) {
+            next[item.connectorId] = item;
+          }
+          return next;
+        });
+        setProbeNotice(
+          `Dry-run probe completed for ${provider(connectorId)} (${report.items[0]?.status ?? 'unknown'}). No external writes performed.`,
+        );
+      } else {
+        setProbeReport(report);
+        const mapped: Record<string, ProbeItem> = {};
+        for (const item of report.items) {
+          mapped[item.connectorId] = item;
+        }
+        setProbeMap(mapped);
+        setProbeNotice(
+          `Dry-run probe completed across ${report.summary.total} connectors at ${report.probedAt}. Live gate locked to dry-run.`,
+        );
+      }
+    } catch (e) {
+      setProbeError((e as Error).message);
+    } finally {
+      setProbeBusy(false);
+      setProbingId(null);
+    }
+  }, []);
+
   useEffect(() => {
+    let active = true;
     request<Health>('accounts/health')
-      .then(setHealth)
-      .catch((e) => setFailure(e.message));
+      .then((data) => {
+        if (active) setHealth(data);
+      })
+      .catch((e) => {
+        if (active) setFailure(e.message);
+      });
     request<RoutingResponse>('routing-rules')
-      .then(setRouting)
-      .catch((e) => setRoutingError(e.message));
+      .then((data) => {
+        if (active) setRouting(data);
+      })
+      .catch((e) => {
+        if (active) setRoutingError(e.message);
+      });
+    request<ProbeReport>('connectors/probe', 'POST', {})
+      .then((report) => {
+        if (!active) return;
+        setProbeReport(report);
+        const mapped: Record<string, ProbeItem> = {};
+        for (const item of report.items) {
+          mapped[item.connectorId] = item;
+        }
+        setProbeMap(mapped);
+      })
+      .catch((e) => {
+        if (active) setProbeError(e.message);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const catalog = useList<Connector>('connectors');
   const [category, choose] = useState('Todos');
   const [query, search] = useState('');
   const [view, setView] = useState('Conectores');
+
+  // Interactive Clean-Room Postiz Dry-Run Payload Inspector state
   const [postizVariantId, setPostizVariantId] = useState<string>('x');
+  const [postizAccountId, setPostizAccountId] = useState(
+    'dry-run-local-account',
+  );
   const [postizTitle, setPostizTitle] = useState(
     'Lanzamiento local · Open Publisher',
   );
@@ -125,6 +300,16 @@ export default function Connectors() {
     'Vista previa local del payload borrador para Postiz (sin envíos reales).',
   );
   const [postizExtra, setPostizExtra] = useState('web, typescript');
+  const [postizScheduleLima, setPostizScheduleLima] =
+    useState('2026-12-29T09:00');
+  const [postizMediaPreset, setPostizMediaPreset] = useState<
+    'none' | 'photo' | 'video'
+  >('none');
+  const [postizServerResult, setPostizServerResult] =
+    useState<PostizDryRunInspectorResult | null>(null);
+  const [postizBusy, setPostizBusy] = useState(false);
+  const [postizApiError, setPostizApiError] = useState('');
+  const [curlCopied, setCurlCopied] = useState(false);
 
   const selectedPostizIntegration =
     postizIntegrations.find((item) => item.id === postizVariantId) ??
@@ -155,14 +340,64 @@ export default function Connectors() {
     postizInspectorSettings.listmonk_list = 'newsletter';
     postizInspectorSettings.listmonk_preview = postizExtra;
   }
-  const postizCompiled = compilePostizDryRunPayload({
+
+  const localPostizCheck = inspectPostizDryRun({
     channelId: selectedPostizIntegration.channelId,
-    integrationId: 'dry-run-local-account',
+    variantId: selectedPostizIntegration.id,
+    integrationId: postizAccountId,
     title: postizTitle,
     text: postizText,
+    media: SAMPLE_MEDIA[postizMediaPreset],
     settings: postizInspectorSettings,
-    date: '2026-12-28T14:00:00.000Z',
+    scheduleLima: postizScheduleLima,
   });
+
+  const activePostizResult =
+    postizServerResult &&
+    postizServerResult.variantId === selectedPostizIntegration.id &&
+    postizServerResult.schedule.input === postizScheduleLima
+      ? postizServerResult
+      : localPostizCheck.ok
+        ? localPostizCheck.data
+        : null;
+
+  async function compilePostizViaApi() {
+    if (postizBusy) return;
+    setPostizBusy(true);
+    setPostizApiError('');
+    try {
+      const response = await request<PostizDryRunInspectorResult>(
+        'postiz/dry-run',
+        'POST',
+        {
+          channelId: selectedPostizIntegration.channelId,
+          variantId: selectedPostizIntegration.id,
+          integrationId: postizAccountId,
+          title: postizTitle,
+          text: postizText,
+          media: SAMPLE_MEDIA[postizMediaPreset],
+          settings: postizInspectorSettings,
+          scheduleLima: postizScheduleLima,
+        },
+      );
+      setPostizServerResult(response);
+    } catch (e) {
+      setPostizApiError((e as Error).message);
+    } finally {
+      setPostizBusy(false);
+    }
+  }
+
+  async function copyCurlPreview() {
+    if (!activePostizResult?.curlPreview) return;
+    try {
+      await navigator.clipboard.writeText(activePostizResult.curlPreview);
+      setCurlCopied(true);
+      setTimeout(() => setCurlCopied(false), 1800);
+    } catch {
+      // Clipboard API may be unavailable in headless contexts.
+    }
+  }
 
   const configurableChannels = routing
     ? Object.keys(routing.defaults).sort((a, b) =>
@@ -218,6 +453,7 @@ export default function Connectors() {
       setRouting(fresh);
       setDraftOrder(null);
       catalog.reload();
+      void runDryRunProbe();
       setRoutingNotice(
         `Prioridad guardada para ${channel(routingChannel)}: ${provider(activeOrder[0])} es la ruta principal.`,
       );
@@ -242,6 +478,7 @@ export default function Connectors() {
       setRouting(fresh);
       setDraftOrder(null);
       catalog.reload();
+      void runDryRunProbe();
       setRoutingNotice(
         `Se restauró el orden predeterminado para ${channel(routingChannel)}.`,
       );
@@ -261,6 +498,10 @@ export default function Connectors() {
         .includes(query.toLowerCase().trim()),
   );
 
+  const spotlightItems = SPOTLIGHT_CONNECTORS.map((id) => probeMap[id]).filter(
+    (item): item is ProbeItem => Boolean(item),
+  );
+
   return (
     <main className="op op-page">
       <div className="op-heading op-between">
@@ -268,9 +509,9 @@ export default function Connectors() {
           <span className="op-kicker">Distribución</span>
           <h1>Conectores y cobertura</h1>
           <p>
-            Consulta los límites por canal, configura prioridades de
-            enrutamiento y revisa la configuración disponible. Todos los envíos
-            están bloqueados.
+            Consulta los límites por canal, ejecuta sondas dry-run de salud y
+            credenciales, configura prioridades de enrutamiento e inspecciona
+            payloads Postiz sin envíos reales.
           </p>
         </div>
         <div className="op-row">
@@ -286,10 +527,56 @@ export default function Connectors() {
           ))}
         </div>
       </div>
-      <section className="op-card op-health">
-        <div className="op-row">
-          <ShieldCheck size={18} />
-          <strong>Salud de cuentas y límites</strong>
+
+      <section
+        className="op-card op-health op-readiness-panel"
+        data-health-readiness="true"
+      >
+        <div className="op-between op-readiness-head">
+          <div className="op-row">
+            <ShieldCheck size={18} />
+            <strong>Per-Account Health &amp; Credential Readiness</strong>
+            <span className="op-probe-gate" data-live-gate="dry-run">
+              Live-gate: dry-run
+            </span>
+          </div>
+          <button
+            type="button"
+            className="op-primary"
+            data-run-probe="true"
+            disabled={probeBusy}
+            onClick={() => void runDryRunProbe()}
+          >
+            <RefreshCw size={14} className={probeBusy ? 'op-spin' : ''} />
+            {probeBusy ? 'Probing…' : 'Run Dry-Run Probe'}
+          </button>
+        </div>
+
+        <div className="op-row op-readiness-pills">
+          {probeReport ? (
+            <>
+              <span
+                className="op-probe-pill ready-dry-run"
+                data-probe-summary="ready-dry-run"
+              >
+                {probeReport.summary['ready-dry-run']} · ready-dry-run
+              </span>
+              <span
+                className="op-probe-pill configured-gated"
+                data-probe-summary="configured-gated"
+              >
+                {probeReport.summary['configured-gated']} · configured-gated
+              </span>
+              <span
+                className="op-probe-pill env-missing"
+                data-probe-summary="env-missing"
+              >
+                {probeReport.summary['env-missing']} · env-missing
+              </span>
+            </>
+          ) : (
+            <small>Running read-only readiness probe…</small>
+          )}
           {health ? (
             Object.entries(health.summary).map(([key, n]) => (
               <span key={key} className={'op-tag ' + key}>
@@ -300,7 +587,294 @@ export default function Connectors() {
             <small>{failure || 'Verificando conexiones…'}</small>
           )}
         </div>
+
+        {spotlightItems.length > 0 && (
+          <div
+            className="op-readiness-grid"
+            data-readiness-spotlight="true"
+          >
+            {spotlightItems.map((item) => (
+              <div
+                key={item.connectorId}
+                className="op-readiness-card"
+                data-readiness-card={item.connectorId}
+              >
+                <div className="op-between">
+                  <strong className="op-readiness-title">
+                    <Activity size={14} />
+                    {provider(item.connectorId)}
+                  </strong>
+                  <span
+                    className={'op-probe-pill ' + item.status}
+                    data-probe-status={item.status}
+                  >
+                    {item.status}
+                  </span>
+                </div>
+                <div className="op-row op-readiness-meta">
+                  <span className="op-probe-gate" data-live-gate={item.liveGate}>
+                    {item.liveGate}
+                  </span>
+                  <small data-fallback-route="true">
+                    Fallback:{' '}
+                    {item.fallbackRoute.primaryAlternative
+                      ? provider(item.fallbackRoute.primaryAlternative)
+                      : 'Manual dry-run'}
+                  </small>
+                </div>
+                <div className="op-env-pill-row" data-missing-env="true">
+                  {item.missingEnvVars.length > 0 ? (
+                    item.missingEnvVars.map((envName) => (
+                      <code key={envName} className="op-env-pill missing">
+                        {envName}
+                      </code>
+                    ))
+                  ) : (
+                    <span className="op-env-pill ok">
+                      All required env vars present
+                    </span>
+                  )}
+                </div>
+                {item.postizDiscovery && (
+                  <small className="op-postiz-probe-note">
+                    GET {item.postizDiscovery.endpoint}:{' '}
+                    {item.postizDiscovery.performed
+                      ? item.postizDiscovery.reachable
+                        ? `${item.postizDiscovery.accountCount} integrations read`
+                        : `HTTP ${item.postizDiscovery.statusCode ?? 502}`
+                      : 'skipped (env missing)'}
+                  </small>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {probeNotice && (
+          <output className="op-notice" data-probe-notice="true">
+            {probeNotice}
+          </output>
+        )}
+        {probeError && <p role="alert">{probeError}</p>}
         {health && <small>{health.warnings.join(' ')}</small>}
+      </section>
+
+      <section
+        className="op-card op-postiz-inspector"
+        data-postiz-inspector="true"
+      >
+        <div className="op-between">
+          <div>
+            <h2>
+              <FileCode2 size={17} />
+              Clean-Room Postiz Dry-Run Payload Inspector
+            </h2>
+            <p>
+              Compila y valida localmente el payload borrador de{' '}
+              <code>/api/public/v1/posts</code> para cualquiera de las{' '}
+              {postizIntegrations.length} variantes de Postiz, convierte
+              horarios de America/Lima a ISO UTC y genera un comando curl seguro
+              sin enviar peticiones HTTP POST.
+            </p>
+          </div>
+          <div className="op-row">
+            <span className="op-tag dry_run">Solo borrador · type: draft</span>
+            <span className="op-tag read_only">AGPL aislado</span>
+          </div>
+        </div>
+
+        <div className="op-postiz-boundary">
+          <ShieldAlert size={15} />
+          <small>
+            Frontera AGPL limpia: Open Publisher solo implementa el contrato
+            público de la API REST de Postiz (lectura GET{' '}
+            <code>/api/public/v1/integrations</code> y compilador local de
+            borradores). Nunca copia código fuente AGPL, nunca envía HTTP POST y
+            siempre usa el placeholder <code>&lt;POSTIZ_API_KEY&gt;</code>.
+          </small>
+        </div>
+
+        <div className="op-postiz-grid">
+          <div className="op-postiz-controls">
+            <label>
+              Integración Postiz ({postizIntegrations.length})
+              <select
+                aria-label="Integración Postiz"
+                value={postizVariantId}
+                onChange={(e) => {
+                  setPostizVariantId(e.target.value);
+                  setPostizServerResult(null);
+                }}
+              >
+                {postizIntegrations.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} · {item.id} ({channel(item.channelId)})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              ID de cuenta Postiz (integrationId)
+              <input
+                aria-label="ID de cuenta Postiz"
+                value={postizAccountId}
+                onChange={(e) => {
+                  setPostizAccountId(e.target.value);
+                  setPostizServerResult(null);
+                }}
+                maxLength={120}
+              />
+            </label>
+            <label>
+              Horario America/Lima (UTC-5)
+              <input
+                type="datetime-local"
+                aria-label="Horario America/Lima Postiz"
+                value={postizScheduleLima}
+                onChange={(e) => {
+                  setPostizScheduleLima(e.target.value);
+                  setPostizServerResult(null);
+                }}
+              />
+            </label>
+            <label>
+              Media de prueba (validación local)
+              <select
+                aria-label="Media de prueba Postiz"
+                value={postizMediaPreset}
+                onChange={(e) => {
+                  setPostizMediaPreset(
+                    e.target.value as 'none' | 'photo' | 'video',
+                  );
+                  setPostizServerResult(null);
+                }}
+              >
+                <option value="none">Sin adjuntos (solo texto)</option>
+                <option value="photo">Foto de ejemplo (image/jpeg)</option>
+                <option value="video">Vídeo de ejemplo (video/mp4)</option>
+              </select>
+            </label>
+            <label>
+              Título de prueba
+              <input
+                aria-label="Título para inspector Postiz"
+                value={postizTitle}
+                onChange={(e) => {
+                  setPostizTitle(e.target.value);
+                  setPostizServerResult(null);
+                }}
+                maxLength={140}
+              />
+            </label>
+            <label>
+              Texto de prueba
+              <textarea
+                aria-label="Texto para inspector Postiz"
+                rows={3}
+                value={postizText}
+                onChange={(e) => {
+                  setPostizText(e.target.value);
+                  setPostizServerResult(null);
+                }}
+              />
+            </label>
+            {['Devto', 'Medium', 'Listmonk'].includes(
+              selectedPostizIntegration.channelId,
+            ) && (
+              <label>
+                {selectedPostizIntegration.channelId === 'Devto'
+                  ? 'Etiquetas Dev.to (coma)'
+                  : selectedPostizIntegration.channelId === 'Medium'
+                    ? 'Subtítulo Medium'
+                    : 'Texto de vista previa Listmonk'}
+                <input
+                  aria-label="Metadato adicional Postiz"
+                  value={postizExtra}
+                  onChange={(e) => {
+                    setPostizExtra(e.target.value);
+                    setPostizServerResult(null);
+                  }}
+                  maxLength={200}
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              className="op-primary"
+              data-postiz-compile="true"
+              disabled={postizBusy}
+              onClick={() => void compilePostizViaApi()}
+            >
+              <Terminal size={14} />
+              {postizBusy
+                ? 'Validando en servidor…'
+                : 'Compile & Validate via API'}
+            </button>
+            {postizApiError && <p role="alert">{postizApiError}</p>}
+          </div>
+
+          <div className="op-postiz-output">
+            <div className="op-row op-between">
+              <strong>
+                Payload compilado{' '}
+                {postizServerResult ? '(API /api/v1/postiz/dry-run)' : '(local)'}
+              </strong>
+              <div className="op-row">
+                <span className="op-tag route">
+                  __type:{' '}
+                  {activePostizResult?.postizType ??
+                    (selectedPostizIntegration.id === 'wrapcast'
+                      ? 'warpcast'
+                      : selectedPostizIntegration.id)}
+                </span>
+                {activePostizResult && (
+                  <span
+                    className="op-tag read_only"
+                    data-postiz-utc={activePostizResult.schedule.utcIso}
+                  >
+                    <Clock3 size={12} />
+                    UTC: {activePostizResult.schedule.utcIso}
+                  </span>
+                )}
+                {activePostizResult &&
+                activePostizResult.validation.issues.length === 0 ? (
+                  <span className="op-tag approved_once">
+                    Sin incidencias locales
+                  </span>
+                ) : (
+                  activePostizResult?.validation.issues.map((issue) => (
+                    <span key={issue} className="op-tag pending">
+                      {issue}
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+            <pre data-postiz-payload="true">
+              {activePostizResult
+                ? JSON.stringify(activePostizResult.payload, null, 2)
+                : '{}'}
+            </pre>
+
+            <div className="op-row op-between op-curl-head">
+              <strong>
+                Safe curl preview (<code>&lt;POSTIZ_API_KEY&gt;</code>{' '}
+                placeholder · HTTP POST not sent)
+              </strong>
+              <button
+                type="button"
+                className="op-safety-copy-btn"
+                onClick={() => void copyCurlPreview()}
+              >
+                {curlCopied ? <Check size={13} /> : <Copy size={13} />}
+                {curlCopied ? 'Copied' : 'Copy curl'}
+              </button>
+            </div>
+            <pre data-postiz-curl="true" className="op-postiz-curl">
+              {activePostizResult?.curlPreview ?? ''}
+            </pre>
+          </div>
+        </div>
       </section>
 
       <section className="op-card op-routing-editor">
@@ -383,9 +957,7 @@ export default function Connectors() {
               return (
                 <li key={connectorId} className="op-routing-item">
                   <div className="op-row">
-                    <span
-                      className={'op-tag ' + (index === 0 ? 'route' : '')}
-                    >
+                    <span className={'op-tag ' + (index === 0 ? 'route' : '')}>
                       {index === 0 ? '#1 Principal' : `#${index + 1} Respaldo`}
                     </span>
                     <strong>{provider(connectorId)}</strong>
@@ -431,121 +1003,6 @@ export default function Connectors() {
         {routingError && <p role="alert">{routingError}</p>}
       </section>
 
-      <section
-        className="op-card op-postiz-inspector"
-        data-postiz-inspector="true"
-      >
-        <div className="op-between">
-          <div>
-            <h2>
-              <FileCode2 size={17} />
-              Inspector Postiz (Clean-Room Dry-Run)
-            </h2>
-            <p>
-              Compila localmente el payload JSON borrador para cualquiera de las{' '}
-              {postizIntegrations.length} variantes de Postiz sin ejecutar
-              peticiones de escritura.
-            </p>
-          </div>
-          <div className="op-row">
-            <span className="op-tag dry_run">Solo borrador · type: draft</span>
-            <span className="op-tag read_only">AGPL aislado</span>
-          </div>
-        </div>
-
-        <div className="op-postiz-boundary">
-          <ShieldAlert size={15} />
-          <small>
-            Frontera AGPL limpia: Open Publisher se conecta únicamente como
-            adaptador HTTP externo sobre la API pública de Postiz (lectura GET{' '}
-            <code>/api/public/v1/integrations</code> y compilador local de
-            borradores). Sin código AGPL copiado ni envíos en vivo.
-          </small>
-        </div>
-
-        <div className="op-postiz-grid">
-          <div className="op-postiz-controls">
-            <label>
-              Integración Postiz ({postizIntegrations.length})
-              <select
-                aria-label="Integración Postiz"
-                value={postizVariantId}
-                onChange={(e) => setPostizVariantId(e.target.value)}
-              >
-                {postizIntegrations.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name} · {item.id} ({channel(item.channelId)})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Título de prueba
-              <input
-                aria-label="Título para inspector Postiz"
-                value={postizTitle}
-                onChange={(e) => setPostizTitle(e.target.value)}
-                maxLength={140}
-              />
-            </label>
-            <label>
-              Texto de prueba
-              <textarea
-                aria-label="Texto para inspector Postiz"
-                rows={3}
-                value={postizText}
-                onChange={(e) => setPostizText(e.target.value)}
-              />
-            </label>
-            {['Devto', 'Medium', 'Listmonk'].includes(
-              selectedPostizIntegration.channelId,
-            ) && (
-              <label>
-                {selectedPostizIntegration.channelId === 'Devto'
-                  ? 'Etiquetas Dev.to (coma)'
-                  : selectedPostizIntegration.channelId === 'Medium'
-                    ? 'Subtítulo Medium'
-                    : 'Texto de vista previa Listmonk'}
-                <input
-                  aria-label="Metadato adicional Postiz"
-                  value={postizExtra}
-                  onChange={(e) => setPostizExtra(e.target.value)}
-                  maxLength={200}
-                />
-              </label>
-            )}
-          </div>
-
-          <div className="op-postiz-output">
-            <div className="op-row op-between">
-              <strong>Payload compilado (local)</strong>
-              <div className="op-row">
-                <span className="op-tag route">
-                  __type:{' '}
-                  {selectedPostizIntegration.id === 'wrapcast'
-                    ? 'warpcast'
-                    : selectedPostizIntegration.id}
-                </span>
-                {postizCompiled.issues.length === 0 ? (
-                  <span className="op-tag approved_once">
-                    Sin incidencias locales
-                  </span>
-                ) : (
-                  postizCompiled.issues.map((issue) => (
-                    <span key={issue} className="op-tag pending">
-                      {issue}
-                    </span>
-                  ))
-                )}
-              </div>
-            </div>
-            <pre data-postiz-payload="true">
-              {JSON.stringify(postizCompiled.payload, null, 2)}
-            </pre>
-          </div>
-        </div>
-      </section>
-
       {catalog.error && <p role="alert">{catalog.error}</p>}
       {view === 'Conectores' ? (
         layers.map(([title, ...keys]) => (
@@ -554,43 +1011,133 @@ export default function Connectors() {
             <div className="op-providers">
               {catalog.data
                 .filter((c) => keys.includes(c.layer))
-                .map((c) => (
-                  <article className="op-card" key={c.id}>
-                    <div className="op-row">
-                      <Plug size={17} />
-                      <h3>{provider(c.id)}</h3>
-                    </div>
-                    <div className="op-row">
-                      <Badge value={c.capabilityMode} />
-                      <small>
-                        {c.channels.length}{' '}
-                        {c.channels.length === 1 ? 'canal' : 'canales'}
-                      </small>
-                    </div>
-                    <p>
-                      {notes[c.id] ??
-                        'Hasta ' +
-                          Object.values(c.mediaLimits)[0].maxBytes / 1048576 +
-                          ' MB por archivo en la simulación.'}
-                    </p>
-                    <details>
-                      <summary>
-                        <ShieldCheck size={15} />
-                        {healthLabels[
-                          health?.items.find((i) => i.id === c.id)?.status ?? ''
-                        ] ??
-                          (c.configured
-                            ? 'Configuración presente'
-                            : 'Falta configuración')}
-                      </summary>
-                      <small>
-                        {c.gateReasons.map((r) => reasons[r] ?? r).join(' · ')}.
-                        La presencia de variables no confirma una conexión.
-                      </small>
-                      <code>{c.configKeys.join('\n')}</code>
-                    </details>
-                  </article>
-                ))}
+                .map((c) => {
+                  const probe = probeMap[c.id];
+                  const fallbackList = probe?.fallbackRoute.alternatives ?? [];
+                  return (
+                    <article
+                      className="op-card op-connector-card"
+                      key={c.id}
+                      data-connector-card={c.id}
+                    >
+                      <div className="op-between">
+                        <div className="op-row">
+                          <Plug size={17} />
+                          <h3>{provider(c.id)}</h3>
+                        </div>
+                        <button
+                          type="button"
+                          className="op-probe-mini-btn"
+                          aria-label={`Probe ${provider(c.id)}`}
+                          disabled={probingId === c.id || probeBusy}
+                          onClick={() => void runDryRunProbe(c.id)}
+                        >
+                          <RefreshCw
+                            size={12}
+                            className={probingId === c.id ? 'op-spin' : ''}
+                          />
+                          Probe
+                        </button>
+                      </div>
+                      <div className="op-row">
+                        {probe && (
+                          <span
+                            className={'op-probe-pill ' + probe.status}
+                            data-probe-status={probe.status}
+                          >
+                            {probe.status}
+                          </span>
+                        )}
+                        <span className="op-probe-gate" data-live-gate="dry-run">
+                          dry-run
+                        </span>
+                        <Badge value={c.capabilityMode} />
+                        <small>
+                          {c.channels.length}{' '}
+                          {c.channels.length === 1 ? 'canal' : 'canales'}
+                        </small>
+                      </div>
+                      <p>
+                        {notes[c.id] ??
+                          'Hasta ' +
+                            Object.values(c.mediaLimits)[0].maxBytes / 1048576 +
+                            ' MB por archivo en la simulación.'}
+                      </p>
+
+                      {probe && (
+                        <div className="op-connector-readiness">
+                          <div className="op-env-pill-row" data-missing-env="true">
+                            {probe.missingEnvVars.length > 0 ? (
+                              probe.missingEnvVars.map((envKey) => (
+                                <code
+                                  key={envKey}
+                                  className="op-env-pill missing"
+                                >
+                                  {envKey}
+                                </code>
+                              ))
+                            ) : (
+                              <span className="op-env-pill ok">
+                                Required env vars present
+                              </span>
+                            )}
+                          </div>
+                          <small data-fallback-route="true">
+                            <strong>Fallback:</strong>{' '}
+                            {fallbackList.length > 0
+                              ? fallbackList
+                                  .slice(0, 3)
+                                  .map((alt) => provider(alt))
+                                  .join(' · ')
+                              : 'Manual dry-run only'}
+                          </small>
+                          {probe.postizDiscovery && (
+                            <small className="op-postiz-probe-note">
+                              <strong>Postiz GET check:</strong>{' '}
+                              {probe.postizDiscovery.performed
+                                ? probe.postizDiscovery.reachable
+                                  ? `OK (${probe.postizDiscovery.accountCount} integrations)`
+                                  : `HTTP ${probe.postizDiscovery.statusCode ?? 502}`
+                                : 'Skipped until POSTIZ_API_KEY + POSTIZ_BASE_URL are set'}
+                            </small>
+                          )}
+                        </div>
+                      )}
+
+                      <details>
+                        <summary>
+                          <ShieldCheck size={15} />
+                          {healthLabels[
+                            health?.items.find((i) => i.id === c.id)?.status ??
+                              ''
+                          ] ??
+                            (c.configured
+                              ? 'Configuración presente'
+                              : 'Falta configuración')}
+                        </summary>
+                        <small>
+                          {c.gateReasons
+                            .map((r) => reasons[r] ?? r)
+                            .join(' · ')}
+                          . La presencia de variables no confirma una conexión.
+                        </small>
+                        {probe && (
+                          <div className="op-rate-guidance">
+                            <small>
+                              <strong>Rate limit:</strong>{' '}
+                              {probe.rateLimitGuidance.limitSummary}
+                            </small>
+                            <small>
+                              <strong>Retry ({probe.rateLimitGuidance.backoffStrategy}, max {probe.rateLimitGuidance.maxRetries}):</strong>{' '}
+                              {probe.rateLimitGuidance.retryPolicy}
+                            </small>
+                          </div>
+                        )}
+                        <code>{c.configKeys.join('\n')}</code>
+                      </details>
+                    </article>
+                  );
+                })}
             </div>
           </section>
         ))
