@@ -72,6 +72,19 @@ try {
       (b) => b.textContent.includes('Simular orquestacion') && !b.disabled,
     ),
   );
+  // Check authentic per-channel preview cards in Composer "Vista previa" mode
+  await button('Vista previa').click();
+  await page.locator('[data-preview-channel="X"]').waitFor();
+  await page.locator('.op-pv-tabs').getByRole('button', { name: 'Dev.to', exact: true }).click();
+  await page.locator('[data-preview-channel="Devto"]').waitFor();
+  await page.locator('.op-pv-tabs').getByRole('button', { name: 'X / Twitter', exact: true }).click();
+  await page.locator('[data-preview-channel="X"]').waitFor();
+  await page.locator('.preview-area').scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: join(folder, '07-preview-cards-desktop.png'),
+    animations: 'disabled',
+  });
+  await button('Escribir').click();
   await button('Lote multicanal').click();
   await button('Canales con texto personalizado').click();
   await page
@@ -112,8 +125,12 @@ try {
   await button('Con duplicados').click();
   await button('A3 pendiente').click();
   await card.locator('.op-preview>summary').click();
+  await card.locator('[data-preview-channel]').first().waitFor();
   await card.locator('pre').first().waitFor();
   await card.getByText('Por aprobar', { exact: true }).waitFor();
+  await button('Importar lote (JSON/CSV)').click();
+  await page.locator('.op-import-panel').waitFor();
+  await button('Importar lote (JSON/CSV)').click();
   await shoot('02-queue-desktop');
   await card.locator('.op-preview>summary').click();
   await page.setViewportSize(mobile);
@@ -136,6 +153,7 @@ try {
   await button('Mes').click();
   await visit('/connectors');
   assert.equal(await page.locator('.op-providers article').count(), 21);
+  await page.locator('.op-routing-editor').waitFor();
   await page.locator('.op-health .op-tag').first().waitFor();
   await shoot('04-connectors-desktop');
   await button('Canales · 48').click();
@@ -197,7 +215,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('7 routes, 2 viewports, 6 screenshots, 0 errors.', folder);
+  console.log('7 routes, 2 viewports, 7 screenshots, 0 errors.', folder);
 } finally {
   await browser.close();
 }

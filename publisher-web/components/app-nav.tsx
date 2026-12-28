@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   CalendarDays,
@@ -10,6 +11,7 @@ import {
   Settings,
   ShieldCheck,
 } from 'lucide-react';
+
 const pages = [
   ['/', 'Editor', PenLine],
   ['/queue', 'Cola', Layers3],
@@ -19,17 +21,41 @@ const pages = [
   ['/reviews', 'Revisiones y A3', ClipboardCheck],
   ['/settings', 'Ajustes', Settings],
 ] as const;
+
 export function AppNav() {
   const path = usePathname();
   return (
     <header className="op-nav">
       <div className="op-brand">
-        <img src="/favicon.svg" width="26" height="26" alt="" />
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M22 19.2727C22 20.779 20.779 22 19.2727 22H14.7273C13.221 22 12 20.779 12 19.2727V12H19.2727C20.779 12 22 13.221 22 14.7273V19.2727Z"
+            fill="#68C4FF"
+          />
+          <path
+            d="M20 2C21.1046 2 22 2.89543 22 4V7C22 8.10457 21.1046 9 20 9H17C15.8954 9 15 8.10457 15 7V4C15 2.89543 15.8954 2 17 2H20Z"
+            fill="#0C79D8"
+          />
+          <path
+            d="M7 15C8.10457 15 9 15.8954 9 17V20C9 21.1046 8.10457 22 7 22H4C2.89543 22 2 21.1046 2 20V17C2 15.8954 2.89543 15 4 15H7Z"
+            fill="#0C79D8"
+          />
+          <path
+            d="M12 12H4.72727C3.22104 12 2 10.779 2 9.27273V4.72727C2 3.22104 3.22104 2 4.72727 2H9.27273C10.779 2 12 3.22104 12 4.72727V12Z"
+            fill="#2E9EFF"
+          />
+        </svg>
         Open Publisher
       </div>
       <nav aria-label="Secciones">
         {pages.map(([href, label, Icon]) => (
-          <a
+          <Link
             key={href}
             href={href}
             aria-current={path === href ? 'page' : undefined}
@@ -40,7 +66,7 @@ export function AppNav() {
           >
             <Icon size={15} />
             {label}
-          </a>
+          </Link>
         ))}
       </nav>
       <span className="op-safe">

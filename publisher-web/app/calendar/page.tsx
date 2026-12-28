@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { ChevronLeft, ChevronRight, CalendarPlus } from 'lucide-react';
 import {
   useList,
@@ -17,21 +18,25 @@ const key = (date: Date) => localInput(date).slice(0, 10);
 const add = (d: Date, n: number) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const weekStart = (d: Date) => add(d, -((d.getDay() + 6) % 7));
+const emptySubscribe = () => () => {};
 export default function Calendar() {
   // The server clock may be on a different local day from the browser.
-  const [today, setToday] = useState<Date | null>(null);
-  useEffect(() => setToday(new Date()), []);
-  return today ? (
-    <LocalCalendar today={today} />
+  const hydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  return hydrated ? (
+    <LocalCalendar />
   ) : (
     <main className="op op-page">Cargando calendario…</main>
   );
 }
-function LocalCalendar({ today }: { today: Date }) {
+function LocalCalendar() {
   const queue = useList<Run>('queue'),
     drafts = useList<Draft>('drafts'),
     catalog = useList<Connector>('connectors');
-  const [focus, go] = useState(today),
+  const [focus, go] = useState(() => new Date()),
     [week, toggle] = useState(false),
     [selected, select] = useState(''),
     [draftId, pick] = useState(''),
@@ -188,8 +193,8 @@ function LocalCalendar({ today }: { today: Date }) {
           {chosen ? (
             <>
               <div className="op-between">
-                <a href={'/queue#run-' + chosen.id}>Ver en la cola</a>
-                <button onClick={() => select('')}>Cerrar</button>
+                <Link href={'/queue#run-' + chosen.id}>Ver en la cola</Link>
+                <button type="button" onClick={() => select('')}>Cerrar</button>
               </div>
               <RunCard
                 run={chosen}

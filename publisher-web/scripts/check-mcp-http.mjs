@@ -14,11 +14,11 @@ try {
   const client=new Client({name:'open-publisher-http-test',version:'1.0.0'});
   try {
    await client.connect(new StreamableHTTPClientTransport(new URL(base+'/api/v1/mcp'),{requestInit:{headers:{Authorization:'Bearer '+token.token}}}));
-   const tools=await client.listTools();assert.equal(tools.tools.length,26);
-   for(const name of ['list_connectors','list_queue','list_approvals']) {
+   const tools=await client.listTools();assert.equal(tools.tools.length,27);
+   for(const name of ['list_connectors','list_routing_rules','list_queue','list_approvals']) {
     const response=await client.callTool({name,arguments:{}});assert(!response.isError);assert(Array.isArray(response.structuredContent.items));
    }
-   for(const name of ['list_approvals','preflight_draft']) assert.equal(tools.tools.find(t=>t.name===name).annotations.readOnlyHint,true);
+   for(const name of ['list_approvals','preflight_draft','list_routing_rules']) assert.equal(tools.tools.find(t=>t.name===name).annotations.readOnlyHint,true);
    const refused=await fetch(base+'/api/v1/approvals',{method:'POST',headers:{Authorization:'Bearer '+token.token,'Content-Type':'application/json',Connection:'close'},body:JSON.stringify({draftId:crypto.randomUUID(),channelId:'X',campaignLabel:'Test',status:'approved_once'})});
    assert.equal(refused.status,403);
    const preflight=await client.callTool({name:'preflight_draft',arguments:{id:crypto.randomUUID(),channels:['X']}});
@@ -48,5 +48,5 @@ try {
   } finally { await client.close(); }
  }
  const cross=await fetch(base+'/api/v1/mcp',{method:'POST',headers:{Authorization:'Bearer '+tokens[1].token,Origin:'https://untrusted.example','Content-Type':'application/json',Connection:'close'},body:'{}'});assert.equal(cross.status,403);
- console.log('HTTP MCP passed: initialization, twenty-six tools, read/write scopes, authenticated persistence, revision conflict and Origin rejection.');
+ console.log('HTTP MCP passed: initialization, twenty-seven tools, read/write scopes, authenticated persistence, revision conflict and Origin rejection.');
 } finally {for(const t of tokens){const cleanup=await fetch(base+'/api/v1/tokens/'+t.id,{method:'DELETE',headers:{cookie:headers.cookie,origin:base}});const receipt=await cleanup.text();assert.equal(cleanup.status,200,receipt.slice(0,300));}}
