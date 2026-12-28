@@ -11,6 +11,8 @@
     "start": "wrangler dev --config dist/server/wrangler.json",
     "lint": "oxlint",
     "format": "oxfmt",
+    "typecheck": "tsc --noEmit",
+    "test:dry-run": "node scripts/run-verification-suite.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
