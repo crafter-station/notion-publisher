@@ -7,7 +7,7 @@ const cookie = login.headers.get('set-cookie')?.split(';')[0];
 assert(cookie, 'Local sign-in required');
 export async function api(path, method = 'GET', body, expected = 200) {
   const binary = body instanceof Uint8Array;
-  const response = await fetch(base + '/api/v1/' + path, {
+  const init = {
     method,
     headers: {
       cookie,
@@ -15,9 +15,12 @@ export async function api(path, method = 'GET', body, expected = 200) {
       'Content-Type': binary ? 'application/octet-stream' : 'application/json',
       connection: 'close',
     },
-    body: binary ? body : JSON.stringify(body),
     redirect: 'error',
-  });
+  };
+  if (body !== undefined && method !== 'GET' && method !== 'HEAD') {
+    init.body = binary ? body : JSON.stringify(body);
+  }
+  const response = await fetch(base + '/api/v1/' + path, init);
   const value = await response.json();
   assert.equal(
     response.status,

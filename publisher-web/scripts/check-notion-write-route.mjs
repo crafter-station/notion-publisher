@@ -53,7 +53,7 @@ assert.equal((await call({revision:1,remoteEditedAt:'after'})).status,200);asser
 reset('timeout');assert.equal((await call()).status,502);assert.equal(db.prepare('SELECT state FROM notion_writes').get().state,'uncertain');assert.equal((await call()).status,409);assert.equal(writes,1);
 reset('changed-before');assert.equal((await call()).status,409);assert.equal(writes,0);assert.equal(db.prepare('SELECT state FROM notion_writes').get().state,'cancelled');
 reset('mismatch');assert.equal((await call()).status,502);assert.equal(db.prepare('SELECT state FROM notion_writes').get().state,'uncertain');
-reset();const results=await Promise.all([call(),call()]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);assert.equal(writes,1);
+reset();const results=await Promise.all([call(),call()]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);assert.equal(writes,1);
 const inventory=await GET(new Request('https://test/api/v1/drafts/d/notion',{headers:{authorization:'write'}}),{params:Promise.resolve({id:'d'})});assert.equal((await inventory.json()).attempts.length,1);
 console.log('Notion write route passed against SQLite: authorization, stale inputs, confirmed readback, no-op, unique concurrent claim, timeout lock, pre-send cancellation and mismatched readback. Notion mocked; no external writes.');
 

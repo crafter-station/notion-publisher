@@ -136,7 +136,7 @@ const { readNotionPage } = await import(
   'data:text/javascript;base64,' + Buffer.from(js).toString('base64')
 );
 try {
-  let parent = { database_id: 'db', data_source_id: 'source' };
+  const parent = { database_id: 'db', data_source_id: 'source' };
   globalThis.fetch = async (url, init) => {
     assert.equal(init.method, 'GET');
     assert.equal(init.headers['Notion-Version'], '2025-09-03');

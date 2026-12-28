@@ -53,7 +53,7 @@ globalThis.settingsDB = {
     };
   },
 };
-const request=(body,method='POST')=>new Request('https://example.test/api/v1/drafts',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const request=(body,method='POST')=>{const init={method,headers:{'Content-Type':'application/json'}};if(method!=='GET'&&method!=='HEAD')init.body=JSON.stringify(body);return new Request('https://example.test/api/v1/drafts',init);};
 const created=await POST(request(baseline));assert.equal(created.status,201);const record=await created.json();const params={params:Promise.resolve({id:record.id})};
 let loaded=await (await GET(new Request('https://example.test'),params)).json();assert.deepEqual(loaded.channelSettings,baseline.channelSettings);
 const legacy={title:'Legacy client',body:'Body',versions:{},revision:1};

@@ -9,7 +9,7 @@ const checked=await fetch(url,{headers});assert.equal(checked.status,200);const 
 assert.equal((await fetch(url,{method:'POST',headers,body:JSON.stringify({revision:plan.revision,resolutions:{},remoteEditedAt:'stale'})})).status,409);
 const submit=revision=>fetch(url,{method:'POST',headers,body:JSON.stringify({revision})});
 assert.equal((await submit(0)).status,400);
-const results=await Promise.all([submit(plan.revision),submit(plan.revision)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+const results=await Promise.all([submit(plan.revision),submit(plan.revision)]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
 const success=await results.find(r=>r.status===200).json();assert.equal(success.notionWritten,false);
 const read=await fetch(base+'/api/v1/drafts/'+id,{headers});assert.equal((await read.json()).revision,plan.revision+1);
 const issued=await fetch(base+'/api/v1/tokens',{method:'POST',headers,body:JSON.stringify({name:'Notion read-only scope fixture',access:'read'})});assert.equal(issued.status,201);const token=await issued.json();
