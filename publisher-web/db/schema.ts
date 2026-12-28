@@ -4,6 +4,7 @@ import {
   text,
   integer,
   index,
+  check,
   uniqueIndex,
   primaryKey,
 } from 'drizzle-orm/sqlite-core';
@@ -168,3 +169,42 @@ export const publicationSets = sqliteTable('publication_sets', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 }, t => [primaryKey({ columns: [t.workspaceId, t.id] })]);
+
+export const dispatchRuns = sqliteTable('dispatch_runs', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  draftId: text('draft_id').notNull().references(() => drafts.id),
+  draftRevision: integer('draft_revision').notNull(),
+  publicationSetId: text('publication_set_id'),
+  targetsJson: text('targets_json').notNull(),
+  mode: text('mode', { enum: ['dry_run', 'live_blocked'] }).notNull(),
+  status: text('status', { enum: ['queued', 'dry_run_verified', 'partial_stub', 'blocked_by_gate', 'canceled'] }).notNull(),
+  scheduledAt: text('scheduled_at'),
+  requestedBy: text('requested_by').notNull(),
+  notionWritebackStatus: text('notion_writeback_status').notNull(),
+  notionWritebackPlanJson: text('notion_writeback_plan_json').notNull(),
+  revision: integer('revision').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, t => [
+  index('dispatch_workspace_created').on(t.workspaceId,t.createdAt,t.id),
+  index('dispatch_workspace_schedule').on(t.workspaceId,t.status,t.scheduledAt),
+  check('dispatch_mode', sql`${t.mode} IN ('dry_run','live_blocked')`),
+  check('dispatch_status', sql`${t.status} IN ('queued','dry_run_verified','partial_stub','blocked_by_gate','canceled')`),
+]);
+
+export const dispatchItems = sqliteTable('dispatch_items', {
+  id: text('id').primaryKey(),
+  runId: text('run_id').notNull().references(() => dispatchRuns.id, { onDelete: 'cascade' }),
+  channelId: text('channel_id').notNull(),
+  connectorId: text('connector_id').notNull(),
+  accountLabel: text('account_label'),
+  status: text('status', { enum: ['dry_run_ready', 'blocked_by_gate', 'missing_config', 'stub_only', 'error'] }).notNull(),
+  gateReasonsJson: text('gate_reasons_json').notNull(),
+  payloadPreviewJson: text('payload_preview_json').notNull(),
+  externalRef: text('external_ref'),
+  createdAt: text('created_at').notNull(),
+}, t => [
+  index('dispatch_run_connector').on(t.runId,t.connectorId),
+  check('dispatch_item_status', sql`${t.status} IN ('dry_run_ready','blocked_by_gate','missing_config','stub_only','error')`),
+]);
