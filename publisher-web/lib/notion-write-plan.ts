@@ -150,3 +150,43 @@ export function notionWritePlan(
     );
   return { properties: patch, fields: Object.keys(patch) };
 }
+
+// This is a field-level proposal, never a writable patch. Values that need a
+// provider receipt remain unresolved until a separately authorized operation.
+export function dispatchWritePlan(
+  linked: boolean,
+  items: { connectorId: string; channelId: string; status: string }[],
+) {
+  const outputs: Record<string, [string, string]> = {
+    postly: ['Postly Publish Status', 'Postly URL'],
+    typefully: ['Typefully Publish Status', 'Typefully URL'],
+    composio_reddit: ['Composio Publish Status', 'Reddit URL'],
+    postiz: ['Postiz Publish Status', 'Postiz URLs'],
+    gumroad: ['Gumroad Publish Status', 'Gumroad URL'],
+    github: ['GitHub Publish Status', 'GitHub Release URL'],
+    luma: ['Luma Publish Status', 'Luma Event URL'],
+    composio_eventbrite: ['Composio Publish Status', 'Eventbrite URL'],
+  };
+  const deferredFields = new Set<string>();
+  const properties: Record<string, PropertyWrite> = {};
+  for (const item of items) {
+    for (const field of outputs[item.connectorId] || [])
+      deferredFields.add(field);
+  }
+  const postly = items.filter((item) => item.connectorId === 'postly');
+  if (postly.length)
+    properties['Postly Plan'] = {
+      rich_text: richText(
+        postly.map((item) => item.channelId + ': ' + item.status).join('\n'),
+      ),
+    };
+  return {
+    linked,
+    previewOnly: true,
+    notionWritten: false,
+    requiresConfirmation: true,
+    fields: [...Object.keys(properties), ...deferredFields],
+    properties,
+    deferredUntilReceipt: [...deferredFields],
+  };
+}

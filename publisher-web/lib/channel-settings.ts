@@ -5,11 +5,27 @@ export const redditSettings = {
   reddit_link: { notion: 'Reddit Link URL', type: 'url', max: 2000 },
   reddit_flair: { notion: 'Reddit Flair ID', type: 'rich_text', max: 100 },
 } as const;
+// Local preview metadata is never projected onto unrelated Notion properties.
+const previewFields: Record<string, number> = {
+  gumroad_price_cents: 10,
+  gumroad_tags: 500,
+  github_repo: 140,
+  github_tag: 128,
+  event_start: 40,
+  event_end: 40,
+  event_location: 500,
+};
 export function parseChannelSettings(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Los campos de canal deben ser un objeto.');
   const entries = Object.entries(value);
   for (const [key, field] of entries) {
+    if (
+      Object.hasOwn(previewFields, key) &&
+      typeof field === 'string' &&
+      field.length <= previewFields[key]
+    )
+      continue;
     const spec = redditSettings[key as keyof typeof redditSettings];
     if (
       !Object.hasOwn(redditSettings, key) ||

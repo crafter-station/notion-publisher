@@ -1,10 +1,34 @@
+type TypefullyContent = {
+  title: string;
+  body: string;
+  versions: Record<string, string>;
+  mediaIds?: string[];
+  publicationSet?: {
+    accounts: { provider: string; accountId: string; sourceGroupId?: string }[];
+  } | null;
+};
 export function typefullyPayload(
-  content: { title: string; body: string; versions: Record<string, string>; mediaIds?: string[]; publicationSet?: {accounts:{provider:string;accountId:string;sourceGroupId?:string}[]} | null },
+  content: TypefullyContent,
   selected: unknown,
   socialSetId: unknown,
 ) {
+  if (!Number.isSafeInteger(socialSetId) || Number(socialSetId) <= 0)
+    throw new Error('Selecciona un grupo válido de Typefully.');
+  return {
+    social_set_id: Number(socialSetId),
+    ...typefullyPreview(content, selected, Number(socialSetId)),
+  };
+}
+
+export function typefullyPreview(
+  content: TypefullyContent,
+  selected: unknown,
+  socialSetId?: number,
+) {
   if (content.mediaIds?.length)
-    throw new Error('Este envío de Typefully solo admite texto; el borrador tiene archivos adjuntos.');
+    throw new Error(
+      'Este envío de Typefully solo admite texto; el borrador tiene archivos adjuntos.',
+    );
   const aliases: Record<string, string> = {
     X: 'x',
     LinkedIn: 'linkedin',
@@ -12,8 +36,6 @@ export function typefullyPayload(
     Bluesky: 'bluesky',
     Mastodon: 'mastodon',
   };
-  if (!Number.isSafeInteger(socialSetId) || Number(socialSetId) <= 0)
-    throw new Error('Selecciona un grupo válido de Typefully.');
   if (
     !Array.isArray(selected) ||
     !selected.length ||
@@ -28,8 +50,19 @@ export function typefullyPayload(
     { enabled: true; posts: { text: string }[] }
   > = {};
   for (const id of new Set(selected as string[])) {
-    if (content.publicationSet && !content.publicationSet.accounts.some(account => account.provider === 'typefully' && account.accountId === String(socialSetId) + ':' + aliases[id] && (account.sourceGroupId === undefined || account.sourceGroupId === String(socialSetId))))
-      throw new Error('La cuenta seleccionada no pertenece al conjunto guardado en este borrador.');
+    if (
+      content.publicationSet &&
+      !content.publicationSet.accounts.some(
+        (account) =>
+          account.provider === 'typefully' &&
+          account.accountId === String(socialSetId) + ':' + aliases[id] &&
+          (account.sourceGroupId === undefined ||
+            account.sourceGroupId === String(socialSetId)),
+      )
+    )
+      throw new Error(
+        'La cuenta seleccionada no pertenece al conjunto guardado en este borrador.',
+      );
     const text = content.versions[id] ?? content.body;
     const parts = text.replace(/\r\n/g, '\n').split('\n\n\n\n');
     if (parts.some((part) => !part.trim()))
@@ -42,7 +75,6 @@ export function typefullyPayload(
     };
   }
   return {
-    social_set_id: Number(socialSetId),
     draft_title: content.title,
     platforms,
     share: false,

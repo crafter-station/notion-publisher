@@ -1,0 +1,394 @@
+import { env } from 'cloudflare:workers';
+import { z } from 'zod';
+import { channelCatalog } from '../channels';
+import { dispatchWritePlan } from '../notion-write-plan';
+import { channelCopy } from '../postiz-versions';
+import { redditPreview } from '../reddit-preview';
+import { typefullyPreview } from '../typefully-payload';
+import { ApiError } from './context';
+
+const channelsFor = (provider: string) =>
+  channelCatalog
+    .filter((c) => c.routes.some((route) => route === provider))
+    .map((c) => c.id);
+const composio = ['COMPOSIO_API_KEY', 'COMPOSIO_USER_ID'];
+const definitions = {
+  postly: [
+    'social',
+    channelsFor('Postly'),
+    ['POSTLY_API_KEY', 'POSTLY_WORKSPACE_ID'],
+  ],
+  typefully: [
+    'social',
+    ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon'],
+    [...composio, 'COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID'],
+  ],
+  composio_reddit: [
+    'social',
+    ['Reddit'],
+    [...composio, 'COMPOSIO_REDDIT_CONNECTED_ACCOUNT_ID'],
+  ],
+  postiz: [
+    'social',
+    channelsFor('Postiz').filter((id) => id !== 'Skool'),
+    ['POSTIZ_API_KEY', 'POSTIZ_API_BASE_URL'],
+  ],
+  gumroad: ['products', ['GumroadStorefront'], ['GUMROAD_TOKEN']],
+  github: ['products', ['GitHubReleases'], ['GITHUB_TOKEN']],
+  luma: ['events', ['LumaEventPage'], ['LUMA_API_KEY']],
+  composio_eventbrite: [
+    'events',
+    ['Eventbrite'],
+    [
+      ...composio,
+      'COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID',
+      'COMPOSIO_EVENTBRITE_ORGANIZATION_ID',
+    ],
+  ],
+  restream: ['video', ['Restream'], ['RESTREAM_ACCESS_TOKEN']],
+  skool: ['community', ['Skool'], ['SKOOL_API_KEY']],
+} satisfies Record<string, [string, string[], string[]]>;
+type Connector = keyof typeof definitions;
+export const connectorIds = Object.keys(definitions) as Connector[];
+export function connectors() {
+  const bindings = env as unknown as Record<string, unknown>;
+  return connectorIds.map((id) => {
+    const [layer, channels, keys] = definitions[id];
+    const configured = keys.every(
+      (key) => typeof bindings[key] === 'string' && bindings[key].trim(),
+    );
+    const capabilityMode =
+      id === 'skool'
+        ? 'discover_only'
+        : id === 'restream'
+          ? 'dry_run_only'
+          : 'dry_run';
+    const gateReasons = ['global_live_gate_off'];
+    if (!configured) gateReasons.push('missing_config');
+    if (capabilityMode !== 'dry_run')
+      gateReasons.push('stub_only', capabilityMode);
+    return {
+      id,
+      layer,
+      channels,
+      capabilityMode,
+      configured,
+      liveAllowed: false,
+      gateReasons,
+    };
+  });
+}
+export const schedule = z.iso.datetime({ offset: true }).nullable();
+export const selection = {
+  channels: z.array(z.string().min(1).max(80)).min(1).max(64).optional(),
+  publicationSetId: z.uuid().optional(),
+  scheduledAt: schedule.optional(),
+  preferredConnectors: z
+    .record(z.string().max(80), z.enum(connectorIds))
+    .optional(),
+};
+export const inputSchema = z.strictObject(selection);
+type Input = z.infer<typeof inputSchema>;
+type Account = { provider: string; accountId: string; sourceGroupId?: string };
+export type AccountSet = { id: string; revision: number; accounts: Account[] };
+export type Draft = {
+  title: string;
+  body: string;
+  versions: Record<string, string>;
+  mediaIds: string[];
+  channelSettings: Record<string, string>;
+};
+export type Target = {
+  channelId: string;
+  connectorId: Connector;
+  account?: Account;
+};
+const aliases = new Map([
+  ['Gumroad', 'GumroadStorefront'],
+  ['GitHub', 'GitHubReleases'],
+  ['Luma', 'LumaEventPage'],
+  ['Twitter', 'X'],
+]);
+const canonical = (id: string) => aliases.get(id) ?? id;
+function invalid(message: string): never {
+  throw new ApiError(400, 'invalid_target', message);
+}
+function provider(account: Account) {
+  return account.provider === 'reddit' ? 'composio_reddit' : account.provider;
+}
+function accountChannels(account: Account) {
+  const id = provider(account);
+  if (!Object.hasOwn(definitions, id))
+    return invalid('Unsupported publication set provider.');
+  const channels = definitions[id as Connector][1];
+  if (id !== 'typefully') return channels;
+  const [group, network] = account.accountId.split(':');
+  if (
+    !/^[1-9]\d*:[a-z]+$/.test(account.accountId) ||
+    !Number.isSafeInteger(Number(group)) ||
+    (account.sourceGroupId && account.sourceGroupId !== group)
+  )
+    return invalid('Invalid Typefully account reference.');
+  return channels.filter((channel) => channel.toLowerCase() === network);
+}
+export function routeTargets(
+  input: Input,
+  draft: Draft,
+  set?: AccountSet,
+): Target[] {
+  const preferred = new Map(
+    Object.entries(input.preferredConnectors ?? {}).map(([key, value]) => [
+      canonical(key),
+      value,
+    ]),
+  );
+  const selected = input.channels?.map(canonical);
+  if (selected && new Set(selected).size !== selected.length)
+    invalid('Duplicate channels.');
+  const variants = Object.keys(draft.versions).map((key) =>
+    canonical(key.replace(/^postiz_/, '')),
+  );
+  const targets: Target[] = [];
+  if (set) {
+    for (const account of set.accounts) {
+      const connectorId = provider(account) as Connector;
+      const supported = accountChannels(account);
+      const candidates =
+        selected ?? (supported.length === 1 ? supported : variants);
+      const matches = [...new Set(candidates)].filter(
+        (id) =>
+          supported.includes(id) &&
+          (!preferred.has(id) || preferred.get(id) === connectorId),
+      );
+      if (!selected && !matches.length)
+        invalid(
+          'Specify channels for accounts without an identifiable destination.',
+        );
+      for (const channelId of matches)
+        targets.push({ channelId, connectorId, account });
+    }
+    if (selected?.some((id) => !targets.some((t) => t.channelId === id)))
+      invalid('Channel unavailable in this set.');
+  } else {
+    for (const channelId of selected ?? [...new Set(variants)]) {
+      const candidates = connectorIds.filter((id) =>
+        definitions[id][1].includes(channelId),
+      );
+      const connectorId =
+        preferred.get(channelId) ??
+        (candidates.includes('typefully') ? 'typefully' : candidates[0]);
+      if (!connectorId || !candidates.includes(connectorId))
+        invalid('Unsupported channel or connector preference.');
+      targets.push({ channelId, connectorId });
+    }
+  }
+  if (
+    !targets.length ||
+    targets.length > 200 ||
+    [...preferred.keys()].some(
+      (key) => !targets.some((t) => t.channelId === key),
+    )
+  )
+    invalid(
+      'Choose between 1 and 200 supported destinations with matching preferences.',
+    );
+  return targets;
+}
+
+function preview(draft: Draft, target: Target) {
+  const { connectorId: id, channelId, account } = target;
+  const { title, mediaIds, channelSettings: s } = draft;
+  const alias = [...aliases].find(([, value]) => value === channelId)?.[0];
+  const text = channelCopy(
+    draft.versions,
+    (alias && draft.versions[alias]) ?? draft.body,
+    channelId,
+    id === 'postiz',
+  );
+  const issues: string[] = [];
+  const need = (condition: unknown, reason: string) => {
+    if (!condition) issues.push(reason);
+  };
+  let payload: object = {};
+  switch (id) {
+    case 'skool':
+    case 'restream':
+      return { payload: { operation: 'none' }, issues };
+    case 'typefully': {
+      const group = account?.accountId.split(':')[0];
+      try {
+        const { platforms, draft_title, share } = typefullyPreview(
+          draft,
+          [channelId],
+          group ? Number(group) : undefined,
+        );
+        payload = {
+          platforms,
+          draft_title,
+          share,
+          social_set_id: group ? Number(group) : null,
+        };
+      } catch {
+        issues.push('invalid_thread_or_unsupported_media');
+      }
+      need(group, 'social_set_required');
+      break;
+    }
+    case 'composio_reddit': {
+      const reddit = redditPreview(title, text, s);
+      need(!reddit.issues.length, 'invalid_reddit_content');
+      payload = {
+        title: reddit.title,
+        subreddit: reddit.community,
+        kind: reddit.kind,
+        flair_id: s.reddit_flair,
+        ...(reddit.kind === 'link' ? { url: reddit.url } : { text }),
+      };
+      break;
+    }
+    case 'postly':
+      need(text.trim() || mediaIds.length, 'content_required');
+      if (['Instagram', 'TikTok', 'YouTube', 'Pinterest'].includes(channelId))
+        need(mediaIds.length, 'media_required');
+      payload = { text, target_platforms: [channelId], mediaIds };
+      break;
+    case 'postiz': {
+      const integrations =
+        channelCatalog
+          .find((c) => c.id === channelId)
+          ?.postizIntegrations.map((i) => i.id) ?? [];
+      need(text.trim() || mediaIds.length, 'content_required');
+      need(integrations.length, 'integration_required');
+      need(account, 'account_required');
+      need(integrations.length === 1, 'integration_variant_required');
+      payload = {
+        type: 'draft',
+        integrations,
+        posts: [
+          {
+            integration: { id: account?.accountId ?? null },
+            settings: {
+              __type: integrations.length === 1 ? integrations[0] : null,
+            },
+            value: [{ content: text, mediaIds }],
+          },
+        ],
+      };
+      break;
+    }
+    case 'gumroad': {
+      const price = s.gumroad_price_cents;
+      need(title.trim() && text.trim(), 'title_and_landing_copy_required');
+      need(/^\d{1,10}$/.test(price ?? ''), 'price_cents_required');
+      const tags = (s.gumroad_tags ?? '')
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean);
+      need(tags.length <= 5, 'too_many_tags');
+      payload = {
+        name: title,
+        descriptionMarkdown: text,
+        priceCents: price && /^\d+$/.test(price) ? Number(price) : null,
+        tags,
+        coverMediaId: mediaIds[0] ?? null,
+        thumbnailMediaId: mediaIds[1] ?? null,
+      };
+      break;
+    }
+    case 'github':
+      need(
+        /^TheVeller\/[\w.-]+$/i.test(s.github_repo ?? '') &&
+          !/\/\.{1,2}$/.test(s.github_repo),
+        'allowed_repository_required',
+      );
+      need(
+        /^[\w.-]+$/.test(s.github_tag ?? '') && !s.github_tag.includes('..'),
+        'valid_tag_required',
+      );
+      need(text.trim(), 'release_notes_required');
+      payload = {
+        repo: s.github_repo ?? null,
+        tag_name: s.github_tag ?? null,
+        name: title,
+        body: text,
+        draft: true,
+      };
+      break;
+    case 'luma':
+    case 'composio_eventbrite': {
+      const {
+        event_start: start,
+        event_end: end,
+        event_location: location,
+      } = s;
+      need(title.trim() && text.trim(), 'event_content_required');
+      need(
+        schedule.safeParse(start).success &&
+          schedule.safeParse(end).success &&
+          Date.parse(start) < Date.parse(end),
+        'valid_event_interval_required',
+      );
+      need(location?.trim(), 'event_location_required');
+      payload = {
+        name: title,
+        description: text,
+        start_at: start ?? null,
+        end_at: end ?? null,
+        location: location ?? null,
+      };
+      break;
+    }
+  }
+  return { payload, issues };
+}
+
+export function orchestrate(draft: Draft, targets: Target[], linked: boolean) {
+  const catalog = connectors();
+  let bytes = 0;
+  const encoder = new TextEncoder();
+  const items = targets.map((target) => {
+    const connector = catalog.find((c) => c.id === target.connectorId)!;
+    const { payload, issues } = preview(draft, target);
+    if (target.account && ['postiz', 'postly'].includes(target.connectorId))
+      issues.push('account_channel_unverified');
+    bytes += encoder.encode(JSON.stringify(payload)).length;
+    if (bytes > 900000)
+      throw new ApiError(
+        413,
+        'preview_too_large',
+        'Reduce draft size or select fewer destinations.',
+      );
+    const stub = connector.capabilityMode !== 'dry_run';
+    const status = stub
+      ? 'stub_only'
+      : !connector.configured
+        ? 'missing_config'
+        : issues.length
+          ? 'error'
+          : 'dry_run_ready';
+    return {
+      id: crypto.randomUUID(),
+      channelId: target.channelId,
+      connectorId: target.connectorId,
+      accountLabel: target.account
+        ? target.account.provider + ' · ' + target.account.accountId
+        : null,
+      capabilityMode: connector.capabilityMode,
+      liveAllowed: false,
+      gateReasons: [...connector.gateReasons, ...issues],
+      status,
+      payloadPreview: payload,
+      externalRef: null,
+    };
+  });
+  const status = items.some((i) => i.status === 'stub_only')
+    ? 'partial_stub'
+    : items.every((i) => i.status === 'dry_run_ready')
+      ? 'dry_run_verified'
+      : 'blocked_by_gate';
+  return {
+    items,
+    status,
+    notionWritebackPlan: dispatchWritePlan(linked, items),
+  };
+}
