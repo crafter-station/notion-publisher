@@ -198,12 +198,43 @@ try {
   await button('Mes').click();
   await visit('/connectors');
   assert.equal(await page.locator('.op-providers article').count(), 27);
+  await page.locator('[data-health-readiness="true"]').waitFor();
+  const probeResponse = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/v1/connectors/probe') &&
+      r.request().method() === 'POST',
+  );
+  await page.locator('[data-run-probe="true"]').click();
+  const probeJson = await (await probeResponse).json();
+  assert.equal(probeJson.liveGate, 'dry-run');
+  assert.equal(probeJson.items.length, 27);
+  await page.locator('[data-probe-notice="true"]').waitFor();
+  await page.locator('[data-probe-status]').first().waitFor();
+  await page.locator('[data-missing-env="true"]').first().waitFor();
+  await page.locator('[data-fallback-route="true"]').first().waitFor();
+  await page.locator('[data-live-gate="dry-run"]').first().waitFor();
   await page.locator('.op-routing-editor').waitFor();
   await page.locator('[data-postiz-inspector="true"]').waitFor();
   await page.getByLabel('Integración Postiz').selectOption('hashnode');
   assert(
     (await page.locator('[data-postiz-payload="true"]').textContent()).includes(
       '"__type": "hashnode"',
+    ),
+  );
+  await page.getByLabel('Horario America/Lima Postiz').fill('2026-12-29T09:00');
+  const postizApiResponse = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/v1/postiz/dry-run') &&
+      r.request().method() === 'POST',
+  );
+  await page.locator('[data-postiz-compile="true"]').click();
+  const postizApiJson = await (await postizApiResponse).json();
+  assert.equal(postizApiJson.dryRun, true);
+  assert.equal(postizApiJson.httpPostSent, false);
+  assert.equal(postizApiJson.schedule.utcIso, '2026-12-29T14:00:00.000Z');
+  assert(
+    (await page.locator('[data-postiz-curl="true"]').textContent()).includes(
+      'Authorization: <POSTIZ_API_KEY>',
     ),
   );
   await page.getByLabel('Integración Postiz').selectOption('x');
