@@ -206,7 +206,43 @@ try {
     .first()
     .waitFor();
   await shoot('05-reviews-a3-desktop');
-  for (const path of ['/sources', '/settings']) await visit(path);
+  await visit('/sources');
+  const bridgeSection = page.locator('[data-notion-bridge="true"]');
+  await bridgeSection.waitFor();
+  assert(
+    (await bridgeSection.textContent())?.includes(
+      'collection://23bda243-5b46-81f8-9470-000b99ae1182',
+    ),
+  );
+  await page.locator('[data-bridge-diff-table="true"] tbody tr').nth(5).waitFor();
+  assert.equal(
+    await page.locator('[data-bridge-diff-table="true"] tbody tr').count(),
+    6,
+  );
+  const xSnippet = await page
+    .locator('[data-bridge-field="X Post"] p')
+    .textContent();
+  const twitterSnippet = await page
+    .locator('[data-bridge-field="Twitter Post"] p')
+    .textContent();
+  assert(xSnippet && twitterSnippet && xSnippet !== twitterSnippet);
+  await page
+    .getByLabel('Registro del puente Notion Publisher DB')
+    .selectOption('fixture-release-digest');
+  await bridgeSection
+    .getByRole('link', {
+      name: 'https://www.threads.net/@openpublisher/post/C9demoDigest01',
+    })
+    .waitFor();
+  await page
+    .getByLabel('Registro del puente Notion Publisher DB')
+    .selectOption('fixture-launch-thread');
+  await bridgeSection.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: join(folder, '09-sources-notion-bridge-desktop.png'),
+    animations: 'disabled',
+  });
+  await visit('/settings');
   await page.setViewportSize(mobile);
   for (const path of [
     '/',
@@ -253,7 +289,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('8 routes, 2 viewports, 8 screenshots, 0 errors.', folder);
+  console.log('8 routes, 2 viewports, 9 screenshots, 0 errors.', folder);
 } finally {
   await browser.close();
 }
