@@ -1,26 +1,103 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { CalendarDays, Search, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import {
+  CalendarDays,
+  Search,
+  RefreshCw,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  X,
+} from 'lucide-react';
 import {
   useList,
   RunCard,
   provider,
   states,
   channel,
+  request,
   type Run,
   type Connector,
 } from '../../components/dispatch-ui';
+
+const sampleJson = JSON.stringify(
+  {
+    orchestrateDryRun: true,
+    items: [
+      {
+        title: 'Lanzamiento Open Publisher',
+        body: 'Orquestación multicanal en modo Dry-Run sin envíos reales.',
+        channels: ['X', 'LinkedIn'],
+      },
+      {
+        title: 'Guía rápida de enrutamiento',
+        body: 'Define conectores principales y respaldos por canal desde D1.',
+        channels: ['Bluesky', 'Telegram'],
+      },
+    ],
+  },
+  null,
+  2,
+);
+
+const sampleCsv = [
+  'title,body,channels,orchestrateDryRun',
+  '"Resumen semanal","Novedades de producto listas para revisión.","X|Threads",true',
+  '"Nota técnica","Validación automática de variantes de medios.","Devto|Mastodon",true',
+].join('\n');
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const str = value === null || value === undefined ? '' : String(value);
+  if (/[",\r\n]/.test(str)) return '"' + str.replace(/"/g, '""') + '"';
+  return str;
+}
+
+function triggerDownload(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+type ImportResponse = {
+  format: 'json' | 'csv';
+  importedCount: number;
+  orchestratedCount: number;
+  liveAllowed: boolean;
+  items: {
+    draftId: string;
+    title: string;
+    runId: string | null;
+    runStatus: string | null;
+  }[];
+};
+
 export default function Queue() {
-  const [status, setStatus] = useState(''),
-    [connector, setConnector] = useState(''),
-    [search, setSearch] = useState('');
-  const [duplicates, showDuplicates] = useState(false),
-    [pending, showPending] = useState(false);
+  const [status, setStatus] = useState('');
+  const [connector, setConnector] = useState('');
+  const [search, setSearch] = useState('');
+  const [duplicates, showDuplicates] = useState(false);
+  const [pending, showPending] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFormat, setImportFormat] = useState<'json' | 'csv'>('json');
+  const [importText, setImportText] = useState('');
+  const [importOrchestrate, setImportOrchestrate] = useState(true);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState('');
+  const [importNotice, setImportNotice] = useState('');
+
   const filters = new URLSearchParams();
   if (status) filters.set('status', status);
   if (connector) filters.set('connector', connector);
-  const queue = useList<Run>('queue?' + filters),
-    catalog = useList<Connector>('connectors');
+  const queue = useList<Run>('queue?' + filters);
+  const catalog = useList<Connector>('connectors');
+
   const matches = queue.data.filter((r) =>
     [
       r.draftTitle,
@@ -63,10 +140,121 @@ export default function Queue() {
         items.filter((i) => i.status === 'stub_only').length,
     ],
   ];
+
   useEffect(() => {
     if (!queue.busy && location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, [queue.busy]);
+
+  async function runBatchImport() {
+    if (!importText.trim() || importBusy) return;
+    setImportBusy(true);
+    setImportError('');
+    setImportNotice('');
+    try {
+      let body: unknown;
+      if (importFormat === 'csv') {
+        body = {
+          format: 'csv',
+          csv: importText,
+          orchestrateDryRun: importOrchestrate,
+        };
+      } else {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(importText);
+        } catch {
+          throw new Error('El texto JSON no es válido.');
+        }
+        if (Array.isArray(parsed)) {
+          body = {
+            format: 'json',
+            orchestrateDryRun: importOrchestrate,
+            items: parsed,
+          };
+        } else if (parsed && typeof parsed === 'object') {
+          body = {
+            format: 'json',
+            orchestrateDryRun: importOrchestrate,
+            ...(parsed as Record<string, unknown>),
+          };
+        } else {
+          throw new Error('Envía un objeto con items o una lista JSON.');
+        }
+      }
+      const res = await request<ImportResponse>('drafts/import', 'POST', body);
+      setImportNotice(
+        `Importadas ${res.importedCount} campañas (${res.orchestratedCount} simulaciones Dry-Run creadas, sin envíos reales).`,
+      );
+      setImportText('');
+      queue.reload();
+    } catch (e) {
+      setImportError((e as Error).message);
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
+  function exportJson() {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      liveAllowed: false,
+      count: runs.length,
+      runs,
+    };
+    triggerDownload(
+      `open-publisher-queue-${stamp}.json`,
+      JSON.stringify(payload, null, 2),
+      'application/json;charset=utf-8',
+    );
+  }
+
+  function exportCsv() {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const header = [
+      'run_id',
+      'draft_id',
+      'draft_title',
+      'draft_revision',
+      'run_status',
+      'scheduled_at',
+      'created_at',
+      'channel_id',
+      'connector_id',
+      'account_label',
+      'item_status',
+      'a3_status',
+      'duplicate_warning',
+    ];
+    const rows = runs.flatMap((run) =>
+      run.items.map((item) =>
+        [
+          run.id,
+          run.draftId,
+          run.draftTitle,
+          run.draftRevision,
+          run.status,
+          run.scheduledAt ?? '',
+          run.createdAt,
+          item.channelId,
+          item.connectorId,
+          item.accountLabel ?? '',
+          item.status,
+          item.a3Status,
+          item.duplicateWarning ?? '',
+        ]
+          .map(escapeCsvCell)
+          .join(','),
+      ),
+    );
+    triggerDownload(
+      `open-publisher-queue-${stamp}.csv`,
+      [header.join(','), ...rows].join('\n'),
+      'text/csv;charset=utf-8',
+    );
+  }
+
   return (
     <main className="op op-page op-queue">
       <div className="op-between op-heading">
@@ -80,11 +268,125 @@ export default function Queue() {
             con posibles duplicados
           </p>
         </div>
-        <a className="op-button" href="/calendar">
-          <CalendarDays size={16} />
-          Ver calendario
-        </a>
+        <div className="op-row">
+          <button
+            type="button"
+            aria-expanded={importOpen}
+            aria-pressed={importOpen}
+            onClick={() => setImportOpen((open) => !open)}
+          >
+            <Upload size={15} />
+            Importar lote (JSON/CSV)
+          </button>
+          <button
+            type="button"
+            disabled={!runs.length}
+            onClick={exportJson}
+          >
+            <Download size={15} />
+            Exportar cola (JSON)
+          </button>
+          <button
+            type="button"
+            disabled={!runs.length}
+            onClick={exportCsv}
+          >
+            <FileSpreadsheet size={15} />
+            Exportar cola (CSV)
+          </button>
+          <Link className="op-button" href="/calendar">
+            <CalendarDays size={16} />
+            Ver calendario
+          </Link>
+        </div>
       </div>
+
+      {importOpen && (
+        <section className="op-card op-import-panel">
+          <div className="op-between">
+            <div>
+              <h2>Importar lote (JSON/CSV)</h2>
+              <p>
+                Crea borradores en el espacio y opcionalmente genera
+                simulaciones Dry-Run en lote. Nunca publica en vivo.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Cerrar panel de importación"
+              onClick={() => setImportOpen(false)}
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div className="op-row">
+            <button
+              type="button"
+              aria-pressed={importFormat === 'json'}
+              onClick={() => {
+                setImportFormat('json');
+                setImportError('');
+              }}
+            >
+              Formato JSON
+            </button>
+            <button
+              type="button"
+              aria-pressed={importFormat === 'csv'}
+              onClick={() => {
+                setImportFormat('csv');
+                setImportError('');
+              }}
+            >
+              Formato CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setImportText(importFormat === 'json' ? sampleJson : sampleCsv);
+                setImportError('');
+                setImportNotice('');
+              }}
+            >
+              Cargar ejemplo
+            </button>
+          </div>
+          <textarea
+            aria-label="Contenido del lote para importar"
+            placeholder={
+              importFormat === 'json'
+                ? '{"items":[{"title":"Campaña","body":"Texto base","channels":["X","LinkedIn"]}]}'
+                : 'title,body,channels,orchestrateDryRun\n"Campaña","Texto base","X|LinkedIn",true'
+            }
+            value={importText}
+            disabled={importBusy}
+            onChange={(e) => setImportText(e.target.value)}
+          />
+          <div className="op-between">
+            <label className="op-import-check">
+              <input
+                type="checkbox"
+                checked={importOrchestrate}
+                disabled={importBusy}
+                onChange={(e) => setImportOrchestrate(e.target.checked)}
+              />
+              Ejecutar simulación Dry-Run por cada campaña importada
+            </label>
+            <button
+              type="button"
+              className="op-primary"
+              disabled={importBusy || !importText.trim()}
+              onClick={() => void runBatchImport()}
+            >
+              <Upload size={14} />
+              {importBusy ? 'Importando…' : 'Importar lote'}
+            </button>
+          </div>
+          {importNotice && <output className="op-notice">{importNotice}</output>}
+          {importError && <p role="alert">{importError}</p>}
+        </section>
+      )}
+
       <dl className="op-kpi">
         {stats.map(([label, value]) => (
           <div key={label} className="op-card">
@@ -134,18 +436,27 @@ export default function Queue() {
             </option>
           ))}
         </select>
-        <button aria-label="Actualizar cola" onClick={queue.reload}>
+        <button
+          type="button"
+          aria-label="Actualizar cola"
+          onClick={queue.reload}
+        >
           <RefreshCw size={16} />
         </button>
       </div>
       <div className="op-row op-triage">
         <button
+          type="button"
           aria-pressed={duplicates}
           onClick={() => showDuplicates(!duplicates)}
         >
           Con duplicados
         </button>
-        <button aria-pressed={pending} onClick={() => showPending(!pending)}>
+        <button
+          type="button"
+          aria-pressed={pending}
+          onClick={() => showPending(!pending)}
+        >
           A3 pendiente
         </button>
         <small>
@@ -160,7 +471,7 @@ export default function Queue() {
       ) : !runs.length ? (
         <div className="op-empty">
           No hay simulaciones para esta selección.{' '}
-          <a href="/">Abrir el editor</a>
+          <Link href="/">Abrir el editor</Link>
         </div>
       ) : (
         runs.map((run) => (
