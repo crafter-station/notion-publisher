@@ -86,6 +86,13 @@ try {
   });
   await button('Escribir').click();
   await button('Lote multicanal').click();
+  // Verify Slice 9 campaign presets selector and local copy adapter preview
+  const presetSelect = page.getByLabel('Presets de campana');
+  await presetSelect.waitFor();
+  await presetSelect.selectOption('builtin-distilled-brew');
+  await page.getByRole('button', { name: 'Adaptar copy por canal' }).click();
+  await page.locator('[data-copy-adapter-preview="true"]').waitFor();
+  await button('Cerrar').click();
   await button('Canales con texto personalizado').click();
   await page
     .locator('.op-choices')
