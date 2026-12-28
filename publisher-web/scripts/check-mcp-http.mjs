@@ -14,11 +14,12 @@ try {
   const client=new Client({name:'open-publisher-http-test',version:'1.0.0'});
   try {
    await client.connect(new StreamableHTTPClientTransport(new URL(base+'/api/v1/mcp'),{requestInit:{headers:{Authorization:'Bearer '+token.token}}}));
-   const tools=await client.listTools();assert.equal(tools.tools.length,28);
+   const tools=await client.listTools();assert.equal(tools.tools.length,29);
    for(const name of ['list_connectors','list_routing_rules','list_campaign_presets','list_queue','list_approvals']) {
     const response=await client.callTool({name,arguments:{}});assert(!response.isError);assert(Array.isArray(response.structuredContent.items));
    }
-   for(const name of ['list_approvals','preflight_draft','list_routing_rules','list_campaign_presets']) assert.equal(tools.tools.find(t=>t.name===name).annotations.readOnlyHint,true);
+   for(const name of ['list_approvals','preflight_draft','list_routing_rules','list_campaign_presets','get_publisher_analytics']) assert.equal(tools.tools.find(t=>t.name===name).annotations.readOnlyHint,true);
+   const analyticsRes=await client.callTool({name:'get_publisher_analytics',arguments:{range:'7d'}});assert(!analyticsRes.isError);assert.equal(analyticsRes.structuredContent.liveAllowed,false);assert.equal(analyticsRes.structuredContent.range,'7d');assert.equal(analyticsRes.structuredContent.dailySeries.length,7);assert.equal(analyticsRes.structuredContent.coverage.totalConnectors,21);
    const refused=await fetch(base+'/api/v1/approvals',{method:'POST',headers:{Authorization:'Bearer '+token.token,'Content-Type':'application/json',Connection:'close'},body:JSON.stringify({draftId:crypto.randomUUID(),channelId:'X',campaignLabel:'Test',status:'approved_once'})});
    assert.equal(refused.status,403);
    const preflight=await client.callTool({name:'preflight_draft',arguments:{id:crypto.randomUUID(),channels:['X']}});
@@ -48,5 +49,5 @@ try {
   } finally { await client.close(); }
  }
  const cross=await fetch(base+'/api/v1/mcp',{method:'POST',headers:{Authorization:'Bearer '+tokens[1].token,Origin:'https://untrusted.example','Content-Type':'application/json',Connection:'close'},body:'{}'});assert.equal(cross.status,403);
- console.log('HTTP MCP passed: initialization, twenty-eight tools, read/write scopes, authenticated persistence, revision conflict and Origin rejection.');
+ console.log('HTTP MCP passed: initialization, twenty-nine tools, read/write scopes, authenticated persistence, revision conflict and Origin rejection.');
 } finally {for(const t of tokens){const cleanup=await fetch(base+'/api/v1/tokens/'+t.id,{method:'DELETE',headers:{cookie:headers.cookie,origin:base}});const receipt=await cleanup.text();assert.equal(cleanup.status,200,receipt.slice(0,300));}}

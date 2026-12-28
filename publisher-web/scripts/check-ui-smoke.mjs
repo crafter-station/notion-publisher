@@ -177,6 +177,18 @@ try {
   assert.equal(await page.locator('.op-matrix>div').count(), 49);
   await page.getByLabel('Buscar canal o conector').fill('Bluesky');
   assert((await page.locator('.op-matrix>div').count()) < 49);
+  await visit('/analytics');
+  assert.equal(await page.locator('.op-analytics-kpi dd').count(), 6);
+  await page.locator('[data-analytics-chart="daily"] svg').first().waitFor();
+  await page.locator('[data-analytics-chart="channels"] svg').first().waitFor();
+  await page.locator('[data-analytics-chart="connectors"] svg').first().waitFor();
+  await shoot('08-analytics-desktop');
+  await button('7d').click();
+  await page.locator('[data-analytics-range="7d"]').waitFor();
+  await button('Todo').click();
+  await page.locator('[data-analytics-range="all"]').waitFor();
+  await button('30d').click();
+  await page.locator('[data-analytics-range="30d"]').waitFor();
   await visit('/reviews');
   await page.getByLabel('Borrador para A3').selectOption(run.draftId);
   await button('Solicitar A3').click();
@@ -193,6 +205,7 @@ try {
     '/queue',
     '/calendar',
     '/connectors',
+    '/analytics',
     '/reviews',
     '/sources',
     '/settings',
@@ -232,7 +245,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('7 routes, 2 viewports, 7 screenshots, 0 errors.', folder);
+  console.log('8 routes, 2 viewports, 8 screenshots, 0 errors.', folder);
 } finally {
   await browser.close();
 }
