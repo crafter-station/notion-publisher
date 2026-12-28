@@ -4,6 +4,7 @@ import {
   type MediaItem,
 } from '../media-preflight';
 import { validateChannelCaption } from '../caption-validator';
+import { compilePostizDryRunPayload } from './postiz-adapter';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { channelCatalog } from '../channels';
@@ -58,7 +59,7 @@ const definitions = {
   postiz: [
     'social',
     channelsFor('Postiz').filter((id) => id !== 'Skool'),
-    ['POSTIZ_API_KEY', 'POSTIZ_API_BASE_URL'],
+    ['POSTIZ_API_KEY', 'POSTIZ_BASE_URL'],
   ],
   gumroad: ['products', ['GumroadStorefront'], ['GUMROAD_TOKEN']],
   github: ['products', ['GitHubReleases'], ['GITHUB_TOKEN']],
@@ -80,7 +81,12 @@ export const connectorIds = Object.keys(definitions) as Connector[];
 export function connectors() {
   const bindings = env as unknown as Record<string, unknown>;
   return connectorIds.map((id) => {
-    const [layer, channels, keys] = definitions[id];
+    const [layer, channels, names] = definitions[id];
+    const keys = names.map((k) =>
+      k === 'POSTIZ_BASE_URL' && !bindings[k] && bindings.POSTIZ_API_BASE_URL
+        ? 'POSTIZ_API_BASE_URL'
+        : k,
+    );
     const configured = keys.every(
       (key) => typeof bindings[key] === 'string' && bindings[key].trim(),
     );
@@ -108,7 +114,9 @@ export function connectors() {
       capabilityMode,
       configured,
       configKeys: keys,
-      primaryChannels: channels.filter(channel => candidatesFor(channel)[0] === id),
+      primaryChannels: channels.filter(
+        (channel) => candidatesFor(channel)[0] === id,
+      ),
       liveAllowed: false,
       gateReasons,
     };
@@ -272,7 +280,12 @@ function copyFor(draft: Draft, target: Target) {
     id === 'postiz',
   );
 }
-function preview(draft: Draft, target: Target, text: string) {
+function preview(
+  draft: Draft,
+  target: Target,
+  text: string,
+  media: MediaItem[],
+) {
   const { connectorId: id, channelId, account } = target;
   const { title, mediaIds, channelSettings: s } = draft;
   const issues: string[] = [];
@@ -361,30 +374,15 @@ function preview(draft: Draft, target: Target, text: string) {
           : {}),
       };
       break;
-    case 'postiz': {
-      const integrations =
-        channelCatalog
-          .find((c) => c.id === channelId)
-          ?.postizIntegrations.map((i) => i.id) ?? [];
-      need(text.trim() || mediaIds.length, 'content_required');
-      need(integrations.length, 'integration_required');
-      need(account, 'account_required');
-      need(integrations.length === 1, 'integration_variant_required');
-      payload = {
-        type: 'draft',
-        integrations,
-        posts: [
-          {
-            integration: { id: account?.accountId ?? null },
-            settings: {
-              __type: integrations.length === 1 ? integrations[0] : null,
-            },
-            value: [{ content: text, mediaIds }],
-          },
-        ],
-      };
-      break;
-    }
+    case 'postiz':
+      return compilePostizDryRunPayload({
+        channelId,
+        title,
+        text,
+        settings: s,
+        integrationId: account?.accountId,
+        media: mediaIds.map((id) => media.find((m) => m.id === id)!),
+      });
     case 'gumroad': {
       const price = s.gumroad_price_cents;
       need(title.trim() && text.trim(), 'title_and_landing_copy_required');
@@ -510,6 +508,7 @@ export function orchestrate(
       { ...draft, mediaIds: mediaPreflight.selectedIds },
       target,
       text,
+      media,
     );
     if (!captionValidation.valid) issues.push('invalid_caption');
     if (mediaPreflight.status === 'blocked') issues.push('media_blocked');
