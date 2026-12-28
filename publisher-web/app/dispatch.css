@@ -2080,3 +2080,137 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Slice 11: Expanded channel preview cards & Postiz Clean-Room Inspector */
+.op-pv-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: #a9bdd8;
+}
+.op-pv-avatar.ph {
+  background: #da552f;
+  color: #ffffff;
+}
+.op-pv-maker {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #131f31;
+  border: 1px solid #263954;
+}
+.op-pv-maker small {
+  color: #93b5f7;
+  font-weight: 600;
+}
+.op-pv-hn-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.op-pv-hn-arrow {
+  color: #ff8a47;
+  font-size: 14px;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+.op-pv-hn-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.op-pv-hn-main small {
+  color: #8ea3bf;
+}
+.op-postiz-inspector {
+  padding: 18px 20px;
+  margin-bottom: 22px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.op-postiz-inspector h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.op-postiz-boundary {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #29465b;
+  background: #0f1d2e;
+  color: #b7d2eb;
+}
+.op-postiz-boundary svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #85c5ff;
+}
+.op-postiz-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.op-postiz-controls {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.op-postiz-controls label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: #b5c5dc;
+  min-width: 0;
+}
+.op-postiz-controls input,
+.op-postiz-controls select,
+.op-postiz-controls textarea {
+  width: 100%;
+  min-width: 0;
+}
+.op-postiz-controls textarea {
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #34445c;
+  background: #0b121f;
+  color: #e4edf9;
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+.op-postiz-output {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+.op-postiz-output pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #243651;
+  background: #0b121f;
+  color: #d6e4fb;
+  font-size: 12px;
+  line-height: 1.45;
+  max-height: 260px;
+  overflow: auto;
+  max-width: 100%;
+}
+@media (max-width: 900px) {
+  .op-postiz-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .op-postiz-inspector {
+    padding: 14px;
+  }
+}

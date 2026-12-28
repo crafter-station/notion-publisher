@@ -701,6 +701,16 @@ export function OrchestrationPanel({
                   No hay una ruta disponible para este canal y sus cuentas.
                 </p>
               );
+            const rawTags =
+              id === 'Hashnode'
+                ? settings.hashnode_tags
+                : id === 'Medium'
+                  ? settings.medium_tags
+                  : id === 'Ghost'
+                    ? settings.ghost_tags
+                    : id === 'ProductHunt'
+                      ? settings.producthunt_topics
+                      : settings.devto_tags;
             const caption = validateChannelCaption(
               id,
               channelCopy(versions, body, id, connector === 'postiz'),
@@ -708,7 +718,13 @@ export function OrchestrationPanel({
                 connectorId: connector,
                 title: id === 'Reddit' ? settings.reddit_title || title : title,
                 subreddit: settings.reddit_subreddit,
-                tags: settings.devto_tags?.split(',').map((t) => t.trim()),
+                tags: rawTags?.split(',').map((t) => t.trim()),
+                tagline: settings.producthunt_tagline,
+                subtitle:
+                  id === 'Substack'
+                    ? settings.substack_subtitle
+                    : settings.medium_subtitle,
+                url: settings.hn_url,
               },
             );
             const check = selectMediaVariantsForChannel(
@@ -859,7 +875,8 @@ export function OrchestrationPanel({
                     <MediaStatus value={check} />
                   )}
                   <small>
-                    {connector === 'resend_email'
+                    {connector === 'resend_email' ||
+                    connector === 'native_hackernews'
                       ? 'Solo texto'
                       : mediaProfile(id, connector).maxBytes / 1048576 +
                         ' MB por archivo'}

@@ -9,8 +9,12 @@ import {
   RotateCcw,
   Save,
   SlidersHorizontal,
+  FileCode2,
+  ShieldAlert,
 } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
+import { postizIntegrations } from '../../lib/postiz-integrations';
+import { compilePostizDryRunPayload } from '../../lib/postiz-dry-run';
 import {
   request,
   Badge,
@@ -41,9 +45,23 @@ const notes: Record<string, string> = {
   native_bluesky: 'Hasta 300 caracteres por publicación.',
   native_mastodon: 'Hasta 500 caracteres. Visibilidad privada por defecto.',
   native_devto: 'Markdown y entre 1 y 4 etiquetas. Solo imágenes.',
+  native_hashnode:
+    'GraphQL publishPost en borrador. Título, Markdown y hasta 5 etiquetas.',
+  native_medium:
+    'Borrador en /v1/users/.../posts (publishStatus: draft). Markdown y hasta 5 etiquetas.',
+  native_ghost:
+    'Admin API en borrador (status: draft). Título, Markdown, portada y etiquetas.',
+  native_substack:
+    'Newsletter solo en borrador (draft: true) con asunto, subtítulo y Markdown.',
+  native_producthunt:
+    'Lanzamiento en borrador. Tagline ≤ 60 car., descripción ≤ 260 car. y hasta 3 temas.',
+  native_hackernews:
+    'Validador local Show HN / envío. Título ≤ 80 car., sin clickbait ni archivos.',
   resend_email:
     'Boletín de Crafter. Se simula un correo por suscriptor sin cargar destinatarios.',
   postly: '5 MB por archivo. Dev.to solo admite imágenes.',
+  postiz:
+    'Adaptador HTTP limpio (solo GET /integrations + compilador local de borradores).',
   typefully:
     '10 MB sin Pro para Bluesky y Mastodon. El vídeo en X requiere Pro.',
   composio_linkedin: 'Las menciones aparecen como texto plano.',
@@ -99,6 +117,52 @@ export default function Connectors() {
   const [category, choose] = useState('Todos');
   const [query, search] = useState('');
   const [view, setView] = useState('Conectores');
+  const [postizVariantId, setPostizVariantId] = useState<string>('x');
+  const [postizTitle, setPostizTitle] = useState(
+    'Lanzamiento local · Open Publisher',
+  );
+  const [postizText, setPostizText] = useState(
+    'Vista previa local del payload borrador para Postiz (sin envíos reales).',
+  );
+  const [postizExtra, setPostizExtra] = useState('web, typescript');
+
+  const selectedPostizIntegration =
+    postizIntegrations.find((item) => item.id === postizVariantId) ??
+    postizIntegrations[0];
+  const postizInspectorSettings: Record<string, string> = {
+    ['postiz_variant_' + selectedPostizIntegration.channelId]:
+      selectedPostizIntegration.id,
+  };
+  if (selectedPostizIntegration.channelId === 'Devto') {
+    postizInspectorSettings.devto_tags = postizExtra;
+  } else if (selectedPostizIntegration.channelId === 'Medium') {
+    postizInspectorSettings.medium_subtitle = postizExtra;
+  } else if (selectedPostizIntegration.channelId === 'Hashnode') {
+    postizInspectorSettings.hashnode_publication = 'pub-demo';
+    postizInspectorSettings.hashnode_tags = 'tag1:webdev';
+  } else if (selectedPostizIntegration.channelId === 'TikTok') {
+    postizInspectorSettings.tiktok_method = 'UPLOAD';
+    postizInspectorSettings.tiktok_privacy = 'SELF_ONLY';
+  } else if (selectedPostizIntegration.channelId === 'Reddit') {
+    postizInspectorSettings.reddit_subreddit = 'webdev';
+  } else if (selectedPostizIntegration.channelId === 'Discord') {
+    postizInspectorSettings.discord_channel = 'general';
+  } else if (selectedPostizIntegration.channelId === 'Slack') {
+    postizInspectorSettings.slack_channel = 'releases';
+  } else if (selectedPostizIntegration.channelId === 'Pinterest') {
+    postizInspectorSettings.pinterest_board = 'launches';
+  } else if (selectedPostizIntegration.channelId === 'Listmonk') {
+    postizInspectorSettings.listmonk_list = 'newsletter';
+    postizInspectorSettings.listmonk_preview = postizExtra;
+  }
+  const postizCompiled = compilePostizDryRunPayload({
+    channelId: selectedPostizIntegration.channelId,
+    integrationId: 'dry-run-local-account',
+    title: postizTitle,
+    text: postizText,
+    settings: postizInspectorSettings,
+    date: '2026-12-28T14:00:00.000Z',
+  });
 
   const configurableChannels = routing
     ? Object.keys(routing.defaults).sort((a, b) =>
@@ -367,6 +431,121 @@ export default function Connectors() {
         {routingError && <p role="alert">{routingError}</p>}
       </section>
 
+      <section
+        className="op-card op-postiz-inspector"
+        data-postiz-inspector="true"
+      >
+        <div className="op-between">
+          <div>
+            <h2>
+              <FileCode2 size={17} />
+              Inspector Postiz (Clean-Room Dry-Run)
+            </h2>
+            <p>
+              Compila localmente el payload JSON borrador para cualquiera de las{' '}
+              {postizIntegrations.length} variantes de Postiz sin ejecutar
+              peticiones de escritura.
+            </p>
+          </div>
+          <div className="op-row">
+            <span className="op-tag dry_run">Solo borrador · type: draft</span>
+            <span className="op-tag read_only">AGPL aislado</span>
+          </div>
+        </div>
+
+        <div className="op-postiz-boundary">
+          <ShieldAlert size={15} />
+          <small>
+            Frontera AGPL limpia: Open Publisher se conecta únicamente como
+            adaptador HTTP externo sobre la API pública de Postiz (lectura GET{' '}
+            <code>/api/public/v1/integrations</code> y compilador local de
+            borradores). Sin código AGPL copiado ni envíos en vivo.
+          </small>
+        </div>
+
+        <div className="op-postiz-grid">
+          <div className="op-postiz-controls">
+            <label>
+              Integración Postiz ({postizIntegrations.length})
+              <select
+                aria-label="Integración Postiz"
+                value={postizVariantId}
+                onChange={(e) => setPostizVariantId(e.target.value)}
+              >
+                {postizIntegrations.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} · {item.id} ({channel(item.channelId)})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Título de prueba
+              <input
+                aria-label="Título para inspector Postiz"
+                value={postizTitle}
+                onChange={(e) => setPostizTitle(e.target.value)}
+                maxLength={140}
+              />
+            </label>
+            <label>
+              Texto de prueba
+              <textarea
+                aria-label="Texto para inspector Postiz"
+                rows={3}
+                value={postizText}
+                onChange={(e) => setPostizText(e.target.value)}
+              />
+            </label>
+            {['Devto', 'Medium', 'Listmonk'].includes(
+              selectedPostizIntegration.channelId,
+            ) && (
+              <label>
+                {selectedPostizIntegration.channelId === 'Devto'
+                  ? 'Etiquetas Dev.to (coma)'
+                  : selectedPostizIntegration.channelId === 'Medium'
+                    ? 'Subtítulo Medium'
+                    : 'Texto de vista previa Listmonk'}
+                <input
+                  aria-label="Metadato adicional Postiz"
+                  value={postizExtra}
+                  onChange={(e) => setPostizExtra(e.target.value)}
+                  maxLength={200}
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="op-postiz-output">
+            <div className="op-row op-between">
+              <strong>Payload compilado (local)</strong>
+              <div className="op-row">
+                <span className="op-tag route">
+                  __type:{' '}
+                  {selectedPostizIntegration.id === 'wrapcast'
+                    ? 'warpcast'
+                    : selectedPostizIntegration.id}
+                </span>
+                {postizCompiled.issues.length === 0 ? (
+                  <span className="op-tag approved_once">
+                    Sin incidencias locales
+                  </span>
+                ) : (
+                  postizCompiled.issues.map((issue) => (
+                    <span key={issue} className="op-tag pending">
+                      {issue}
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+            <pre data-postiz-payload="true">
+              {JSON.stringify(postizCompiled.payload, null, 2)}
+            </pre>
+          </div>
+        </div>
+      </section>
+
       {catalog.error && <p role="alert">{catalog.error}</p>}
       {view === 'Conectores' ? (
         layers.map(([title, ...keys]) => (
@@ -439,7 +618,9 @@ export default function Connectors() {
                 ),
               )}
             </select>
-            <small>{visible.length} de 48 canales</small>
+            <small>
+              {visible.length} de {channelCatalog.length} canales
+            </small>
           </div>
           <section className="op-card op-matrix">
             <div>

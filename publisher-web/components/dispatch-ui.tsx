@@ -273,15 +273,49 @@ export function Caption({
           ? 'Indica un subreddit válido.'
           : s.startsWith('Provide a Reddit')
             ? 'Añade un título de hasta 300 caracteres.'
-            : s.includes('tags')
+            : s.includes('Dev.to tags')
               ? 'Añade entre 1 y 4 etiquetas de Dev.to.'
-              : s.includes('Markdown')
-                ? 'Añade contenido en Markdown.'
-                : s.includes('mentions')
-                  ? 'Las menciones se mostrarán como texto plano.'
-                  : s.includes('2000')
-                    ? 'Postiz admite 2000 caracteres en TikTok.'
-                    : 'Elimina los bloques vacíos del hilo.';
+              : s.includes('Hashnode tags')
+                ? 'Hashnode permite hasta 5 etiquetas.'
+                : s.includes('Medium tags')
+                  ? 'Medium permite hasta 5 etiquetas.'
+                  : s.includes('Product Hunt topics')
+                    ? 'Product Hunt permite hasta 3 temas.'
+                    : s.includes('Product Hunt tagline')
+                      ? 'Define un tagline de 1 a 60 caracteres.'
+                      : s.includes('Product Hunt description')
+                        ? 'Define una descripción de 1 a 260 caracteres.'
+                        : s.includes('Product Hunt product name')
+                          ? 'Indica el nombre del producto.'
+                          : s.includes('Hacker News title of 1 to 80')
+                            ? 'El título de Hacker News debe tener entre 1 y 80 caracteres.'
+                            : s.includes('exclamation marks')
+                              ? 'Evita signos de exclamación en Hacker News.'
+                              : s.includes('excessive capitalization')
+                                ? 'Evita mayúsculas excesivas en Hacker News.'
+                                : s.includes('clickbait')
+                                  ? 'Evita tono clickbait en Hacker News.'
+                                  : s.includes('either a URL or text body')
+                                    ? 'Hacker News admite URL o texto, no ambos.'
+                                    : s.includes('valid HTTP(S) URL')
+                                      ? 'Indica una URL HTTP(S) válida.'
+                                      : s.includes('either a URL or a text body')
+                                        ? 'Añade una URL o un cuerpo de texto para Hacker News.'
+                                        : s.includes('Substack subject')
+                                          ? 'Define un asunto de una sola línea para Substack.'
+                                          : s.includes('Hashnode title') ||
+                                              s.includes('Medium title') ||
+                                              s.includes('Ghost post title')
+                                            ? 'Define un título para el borrador.'
+                                            : s.includes('Markdown')
+                                              ? 'Añade contenido en Markdown.'
+                                              : s.includes('mentions')
+                                                ? 'Las menciones se mostrarán como texto plano.'
+                                                : s.includes('2000')
+                                                  ? 'Postiz admite 2000 caracteres en TikTok.'
+                                                  : s.includes('empty thread')
+                                                    ? 'Elimina los bloques vacíos del hilo.'
+                                                    : s;
   return (
     <>
       <span className={'op-tag ' + (!v.valid ? 'error' : '')}>

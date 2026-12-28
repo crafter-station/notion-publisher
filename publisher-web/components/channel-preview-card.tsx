@@ -14,7 +14,10 @@ import {
   Tag,
   ThumbsUp,
 } from 'lucide-react';
-import { validateChannelCaption } from '../lib/caption-validator';
+import {
+  analyzeHackerNewsTitle,
+  validateChannelCaption,
+} from '../lib/caption-validator';
 import {
   mediaProfile,
   selectMediaVariantsForChannel,
@@ -113,7 +116,17 @@ export function ChannelPreviewCard({
   compact = false,
 }: ChannelPreviewProps) {
   const effectiveConnector = connectorId || 'postly';
-  const tagsList = (settings.devto_tags ?? '')
+  const rawTagsSetting =
+    channelId === 'Hashnode'
+      ? settings.hashnode_tags
+      : channelId === 'Medium'
+        ? settings.medium_tags
+        : channelId === 'Ghost'
+          ? settings.ghost_tags
+          : channelId === 'ProductHunt'
+            ? settings.producthunt_topics
+            : settings.devto_tags;
+  const tagsList = (rawTagsSetting ?? '')
     .split(',')
     .map((t) => t.trim())
     .filter(Boolean);
@@ -125,6 +138,12 @@ export function ChannelPreviewCard({
       title: channelId === 'Reddit' ? settings.reddit_title || title : title,
       subreddit: settings.reddit_subreddit,
       tags: tagsList,
+      tagline: settings.producthunt_tagline,
+      subtitle:
+        channelId === 'Substack'
+          ? settings.substack_subtitle
+          : settings.medium_subtitle,
+      url: settings.hn_url,
     });
 
   const mediaCheck =
@@ -584,6 +603,325 @@ export function ChannelPreviewCard({
     );
   }
 
+  if (
+    channelId === 'Hashnode' ||
+    channelId === 'Medium' ||
+    channelId === 'Ghost'
+  ) {
+    const coverImage =
+      selectedImages[0] ?? media.find((m) => m.mime.startsWith('image/'));
+    const maxTags = channelId === 'Ghost' ? null : 5;
+    const tooManyTags = maxTags !== null && tagsList.length > maxTags;
+    const wordCount = body.trim() ? body.trim().split(/\s+/).length : 0;
+    const readMinutes = Math.max(1, Math.ceil(wordCount / 220));
+    const subtitle =
+      channelId === 'Medium' ? settings.medium_subtitle?.trim() || '' : '';
+    const pubLabel =
+      channelId === 'Hashnode'
+        ? settings.hashnode_publication?.trim() || '{{HASHNODE_PUBLICATION_ID}}'
+        : channelId === 'Ghost'
+          ? 'status: draft · Admin API'
+          : `publishStatus: draft · ~${readMinutes} min`;
+    return (
+      <article
+        className={`op-pv op-pv-article ${channelId.toLowerCase()} ${compact ? 'compact' : ''}`}
+        data-preview-channel={channelId}
+        aria-label={`Vista previa de ${channelDisplayName(channelId)}`}
+      >
+        <div className="op-pv-top">
+          <span className="op-pv-badge">
+            {channelDisplayName(channelId)} · Borrador
+          </span>
+          <div className="op-row">
+            <span className="op-tag">{pubLabel}</span>
+            {routePill}
+          </div>
+        </div>
+        {(channelId === 'Hashnode' || channelId === 'Ghost') && (
+          <div className="op-pv-cover">
+            {coverImage ? (
+              <div className="op-pv-cover-ready">
+                <ImageIcon size={18} />
+                <span>
+                  Portada · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
+                  ({formatBytes(coverImage.bytes)})
+                </span>
+              </div>
+            ) : (
+              <div className="op-pv-cover-empty">
+                <ImageIcon size={18} />
+                <span>Portada opcional (solo imagen, hasta 5 MB)</span>
+              </div>
+            )}
+          </div>
+        )}
+        <h3 className="op-pv-article-title">
+          {title || `Título del borrador en ${channelDisplayName(channelId)}`}
+        </h3>
+        {subtitle && <p className="op-pv-subtitle">{subtitle}</p>}
+        <div className="op-row">
+          {tagsList.length > 0 ? (
+            tagsList.map((tag) => (
+              <span key={tag} className="op-tag route">
+                <Tag size={11} /> #{tag.replace(/^#/, '')}
+              </span>
+            ))
+          ) : (
+            <small>
+              {maxTags ? `Sin etiquetas (máx. ${maxTags})` : 'Sin etiquetas'}
+            </small>
+          )}
+        </div>
+        <p className="op-pv-text">
+          {body || `Añade el contenido en Markdown para ${channelDisplayName(channelId)}.`}
+        </p>
+        {(tooManyTags || !title.trim() || !body.trim() || hasVideo) && (
+          <div className="op-pv-alerts">
+            {!title.trim() && (
+              <div className="op-pv-alert error" role="alert">
+                <AlertTriangle size={15} />
+                Define un título para el borrador en {channelDisplayName(channelId)}.
+              </div>
+            )}
+            {tooManyTags && (
+              <div className="op-pv-alert error" role="alert">
+                <AlertTriangle size={15} />
+                {channelDisplayName(channelId)} permite hasta {maxTags}{' '}
+                etiquetas por artículo.
+              </div>
+            )}
+            {hasVideo && (
+              <div className="op-pv-alert error" role="alert">
+                <AlertTriangle size={15} />
+                Solo se admiten imágenes como portada o adjunto en{' '}
+                {channelDisplayName(channelId)}.
+              </div>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  if (channelId === 'Substack') {
+    const subject = title.trim();
+    const subtitle = settings.substack_subtitle?.trim() || '';
+    return (
+      <article
+        className={`op-pv op-pv-email op-pv-substack ${compact ? 'compact' : ''}`}
+        data-preview-channel="Substack"
+        aria-label="Vista previa de Substack"
+      >
+        <div className="op-pv-top">
+          <span className="op-pv-badge">
+            <Mail size={13} /> Substack · Newsletter (draft: true)
+          </span>
+          {routePill}
+        </div>
+        <dl className="op-pv-email-meta">
+          <div>
+            <dt>Asunto</dt>
+            <dd>
+              <strong>{subject || 'Sin asunto definido'}</strong>
+            </dd>
+          </div>
+          <div>
+            <dt>Subtítulo</dt>
+            <dd>{subtitle || 'Subtítulo opcional del envío'}</dd>
+          </div>
+          <div>
+            <dt>Estado</dt>
+            <dd>Solo borrador · {'{{SUBSTACK_PUBLICATION_URL}}'}</dd>
+          </div>
+        </dl>
+        <div className="op-pv-email-body">
+          <p className="op-pv-text">
+            {body || 'Escribe el cuerpo en Markdown para el borrador de Substack.'}
+          </p>
+        </div>
+        {(!subject || /[\r\n]/.test(subject)) && (
+          <div className="op-pv-alert error" role="alert">
+            <AlertTriangle size={15} />
+            Define un asunto de una sola línea en el título interno del borrador.
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  if (channelId === 'ProductHunt') {
+    const tagline = settings.producthunt_tagline?.trim() ?? '';
+    const makerComment = settings.producthunt_maker_comment?.trim() ?? '';
+    const tooManyTopics = tagsList.length > 3;
+    return (
+      <article
+        className={`op-pv op-pv-ph ${compact ? 'compact' : ''}`}
+        data-preview-channel="ProductHunt"
+        aria-label="Vista previa de Product Hunt"
+      >
+        <div className="op-pv-top">
+          <span className="op-pv-badge">Product Hunt · Lanzamiento</span>
+          {routePill}
+        </div>
+        <header className="op-pv-author">
+          <span className="op-pv-avatar ph">P</span>
+          <div>
+            <strong>{title || 'Nombre del producto'}</strong>
+            <small>{tagline || 'Añade un tagline de hasta 60 caracteres'}</small>
+          </div>
+        </header>
+        <div className="op-row">
+          {tagsList.length > 0 ? (
+            tagsList.map((topic) => (
+              <span key={topic} className="op-tag route">
+                <Tag size={11} /> {topic}
+              </span>
+            ))
+          ) : (
+            <small>Hasta 3 temas de Product Hunt</small>
+          )}
+        </div>
+        <p className="op-pv-text">
+          {body || 'Añade la descripción del lanzamiento (máx. 260 caracteres).'}
+        </p>
+        {makerComment && (
+          <div className="op-pv-maker">
+            <small>Comentario del maker</small>
+            <p className="op-pv-text">{makerComment}</p>
+          </div>
+        )}
+        {selectedMedia.length > 0 && (
+          <div className="op-pv-media-strip">
+            {selectedMedia.map((m) => (
+              <span key={m.id} className="op-tag">
+                {m.mime.startsWith('video/') ? (
+                  <Film size={12} />
+                ) : (
+                  <ImageIcon size={12} />
+                )}{' '}
+                {m.fileName || m.id.slice(0, 8)} · {formatBytes(m.bytes)}
+              </span>
+            ))}
+          </div>
+        )}
+        <CharMeter
+          count={Array.from(tagline).length}
+          max={60}
+          label="caracteres en tagline"
+        />
+        <CharMeter
+          count={Array.from(body).length}
+          max={260}
+          label="caracteres en descripción"
+        />
+        {(!tagline || Array.from(tagline).length > 60 || tooManyTopics) && (
+          <div className="op-pv-alerts">
+            {(!tagline || Array.from(tagline).length > 60) && (
+              <div className="op-pv-alert error" role="alert">
+                <AlertTriangle size={15} />
+                Define un tagline de 1 a 60 caracteres para Product Hunt.
+              </div>
+            )}
+            {tooManyTopics && (
+              <div className="op-pv-alert error" role="alert">
+                <AlertTriangle size={15} />
+                Product Hunt permite como máximo 3 temas por lanzamiento.
+              </div>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  if (channelId === 'HackerNews') {
+    const hn = analyzeHackerNewsTitle(title);
+    const hnUrl = settings.hn_url?.trim() ?? '';
+    let domain = '';
+    if (hnUrl) {
+      try {
+        domain = new URL(hnUrl).hostname.replace(/^www\./, '');
+      } catch {
+        domain = '';
+      }
+    }
+    return (
+      <article
+        className={`op-pv op-pv-hn ${compact ? 'compact' : ''}`}
+        data-preview-channel="HackerNews"
+        aria-label="Vista previa de Hacker News"
+      >
+        <div className="op-pv-top">
+          <span className="op-pv-badge">
+            Hacker News · {hn.isShowHn ? 'Show HN' : 'Envío'}
+          </span>
+          {routePill}
+        </div>
+        <div className="op-pv-hn-row">
+          <span className="op-pv-hn-arrow" aria-hidden="true">
+            ▲
+          </span>
+          <div className="op-pv-hn-main">
+            <h3 className="op-pv-article-title">
+              {hn.title || 'Show HN: Título sobrio de hasta 80 caracteres'}
+            </h3>
+            <small>
+              {domain ? `(${domain}) · ` : 'publicación de texto · '}por{' '}
+              {accountLabel || '{{HN_USERNAME}}'} · modo simulación
+            </small>
+          </div>
+        </div>
+        {hnUrl && (
+          <div className="op-pv-link-box">
+            <Link2 size={15} />
+            <span>{hnUrl}</span>
+          </div>
+        )}
+        {body.trim() && <p className="op-pv-text">{body}</p>}
+        <CharMeter
+          count={hn.charCount}
+          max={80}
+          label="caracteres en título"
+        />
+        {(hn.tooLong ||
+          hn.hasExclamation ||
+          hn.hasExcessiveCaps ||
+          hn.hasClickbait ||
+          (hnUrl && Boolean(body.trim())) ||
+          media.length > 0) && (
+          <div className="op-pv-alerts">
+            {hn.tooLong && (
+              <div className="op-pv-alert error" role="alert">
+                <AlertTriangle size={15} />
+                El título supera el límite de 80 caracteres de Hacker News.
+              </div>
+            )}
+            {(hn.hasExclamation || hn.hasExcessiveCaps || hn.hasClickbait) && (
+              <div className="op-pv-alert warn">
+                <AlertTriangle size={15} />
+                Revisa el tono del título: evita exclamaciones (!), mayúsculas
+                excesivas o lenguaje promocional.
+              </div>
+            )}
+            {hnUrl && body.trim() && (
+              <div className="op-pv-alert warn">
+                <AlertTriangle size={15} />
+                Hacker News acepta URL o cuerpo de texto, no ambos en el mismo
+                envío.
+              </div>
+            )}
+            {media.length > 0 && (
+              <div className="op-pv-alert error" role="alert">
+                <AlertTriangle size={15} />
+                Hacker News no admite archivos multimedia adjuntos.
+              </div>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
+
   if (channelId === 'Email') {
     const subject = title.trim();
     return (
@@ -678,6 +1016,9 @@ export function extractPreviewFromQueueItem(
   else if (typeof payload.description === 'string') body = payload.description;
   else if (typeof payload.descriptionMarkdown === 'string')
     body = payload.descriptionMarkdown;
+  else if (typeof payload.content === 'string') body = payload.content;
+  else if (typeof payload.body_markdown === 'string')
+    body = payload.body_markdown;
   else if (typeof payload.body === 'string') body = payload.body;
 
   if (typeof payload.subject === 'string') title = payload.subject;
@@ -697,14 +1038,79 @@ export function extractPreviewFromQueueItem(
     }
   }
 
-  // Postiz posts[0].value[].content
+  // Postiz posts[0].value[].content or Ghost Admin posts[0]
   if (Array.isArray(payload.posts) && payload.posts.length > 0) {
     const first = payload.posts[0] as {
       value?: { content?: string }[];
+      title?: string;
+      markdown?: string;
+      tags?: { name?: string }[];
     };
     if (Array.isArray(first?.value)) {
       body = first.value.map((v) => v.content ?? '').join('\n\n\n\n');
+    } else if (typeof first?.markdown === 'string') {
+      body = first.markdown;
+      if (typeof first.title === 'string') title = first.title;
+      if (Array.isArray(first.tags))
+        settings.ghost_tags = first.tags
+          .map((t) => t.name ?? '')
+          .filter(Boolean)
+          .join(', ');
     }
+  }
+
+  // Hashnode GraphQL variables.input
+  if (payload.variables && typeof payload.variables === 'object') {
+    const vars = payload.variables as {
+      input?: {
+        title?: string;
+        contentMarkdown?: string;
+        publicationId?: string;
+        tags?: { name?: string; slug?: string }[];
+      };
+    };
+    const input = vars.input;
+    if (input) {
+      if (typeof input.title === 'string') title = input.title;
+      if (typeof input.contentMarkdown === 'string')
+        body = input.contentMarkdown;
+      if (typeof input.publicationId === 'string')
+        settings.hashnode_publication = input.publicationId;
+      if (Array.isArray(input.tags))
+        settings.hashnode_tags = input.tags
+          .map((t) => t.name || t.slug || '')
+          .filter(Boolean)
+          .join(', ');
+    }
+  }
+
+  // Medium / Substack / Product Hunt / Hacker News native fields
+  if (detailItem.channelId === 'Medium') {
+    if (typeof payload.subtitle === 'string')
+      settings.medium_subtitle = payload.subtitle;
+    if (Array.isArray(payload.tags))
+      settings.medium_tags = payload.tags
+        .filter((t): t is string => typeof t === 'string')
+        .join(', ');
+  }
+  if (
+    detailItem.channelId === 'Substack' &&
+    typeof payload.subtitle === 'string'
+  ) {
+    settings.substack_subtitle = payload.subtitle;
+  }
+  if (detailItem.channelId === 'ProductHunt') {
+    if (typeof payload.tagline === 'string')
+      settings.producthunt_tagline = payload.tagline;
+    if (typeof payload.maker_comment === 'string')
+      settings.producthunt_maker_comment = payload.maker_comment;
+    if (Array.isArray(payload.topics))
+      settings.producthunt_topics = payload.topics
+        .filter((t): t is string => typeof t === 'string')
+        .join(', ');
+  }
+  if (detailItem.channelId === 'HackerNews' && typeof payload.url === 'string') {
+    settings.hn_url = payload.url;
   }
 
   // Native Bluesky record.text
