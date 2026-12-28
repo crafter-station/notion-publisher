@@ -171,9 +171,10 @@ const keptId = await upload(
   { fileName: 'slice25-kept.png', declaredType: 'image/png', width: 100, height: 200 },
   wide,
 );
+const videoMarker = 'slice25-vertical-' + crypto.randomUUID();
 const videoId = await upload(
   {
-    fileName: 'slice25-vertical.mp4',
+    fileName: videoMarker + '.mp4',
     declaredType: 'video/mp4',
     width: 1080,
     height: 1920,
@@ -224,7 +225,7 @@ assert.equal(
   false,
 );
 
-const listed = (await api('media?kind=video&q=slice25-vertical')).items;
+const listed = (await api('media?kind=video&q=' + encodeURIComponent(videoMarker))).items;
 assert.equal(listed.length, 1);
 assert.equal(listed[0].id, videoId);
 const token = await api('tokens', 'POST', { name: 'Slice 25 fixture', access: 'read' }, 201);
@@ -237,7 +238,7 @@ try {
   );
   const result = await client.callTool({
     name: 'list_media_assets',
-    arguments: { kind: 'video', q: 'slice25-vertical' },
+    arguments: { kind: 'video', q: videoMarker },
   });
   assert.equal(Boolean(result.isError), false);
   assert.equal(result.structuredContent.dryRunOnly, true);

@@ -124,7 +124,7 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 
 ## 6. Dry-run roadmap
 
-### Completed in dry-run mode (Slices 1–25)
+### Completed in dry-run mode (Slices 1–26)
 - **Slice 1 (`21ca26a`, `59ac508`):** Merged `codex/open-publisher-review-2026-09-29` with `main` (keeping all Postly fixes & live-gate hardening), fixed local D1 migrations, verified the original catalog on loopback.
 - **Slice 2 (`3b23b04`, `272faf1`, `957e055`, `294f1ac`):** Built D1 `dispatch_runs` + `dispatch_items` queue schema (`0010_dispatch_queue.sql`), initial orchestration engine, authenticated `/api/v1/connectors`, `/api/v1/drafts/[id]/orchestrate`, `/api/v1/queue`, `/api/v1/queue/[id]`, and MCP tool parity.
 - **Slice 3** added media preflight, caption validation, connector fallbacks and the one-time A3 approval ledger.
@@ -150,6 +150,7 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 - **Slice 23** adds the media library, demo media metadata, the read-only `list_media_assets` tool, and the campaign view in Queue.
 - **Slice 24** adds optional cross-provider duplicate blocking and automatic media fallback in the composer, REST API, and MCP. Tool #38 removes unused media metadata with write access. `scripts/check-dedup-and-fallback.mjs` covers concurrent requests, fallback, and removal safeguards.
 - **Slice 25** stores nullable width, height, and duration on media uploads. Image part 1 is measured from PNG, GIF, JPEG, and WebP headers when those fields are empty. Video duration is declared, not sniffed. `GET /api/v1/media` and `list_media_assets` return dimensions, aspect ratio, orientation, and separate X and Threads hints. `/media` shows Spanish size and aspect badges. Compression and aspect conversion stay unimplemented.
+- **Slice 26** adds three Team Administration MCP tools backed by `/api/v1/team`: `list_team_members` (#39), `invite_team_member` (#40), and `remove_team_member` (#41). An invite locally authorizes or updates an editor or approver and returns `emailSent: false`. Removal refuses administrators and revokes the removed member's tokens. A3 decisions stay human-only. `scripts/check-team-mcp.mjs` covers read and write administrator tokens, the invite, role update, list, and remove lifecycle, administrator protection, and non-admin rejection.
 
 ## Status as of 2026-12-28
 
@@ -181,17 +182,17 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 | Local analytics, A3 funnel, and CSV export | Done | `scripts/check-analytics.mjs` checks dry-run metrics and Lima date buckets. |
 | Notion inventory, linked import, comparison, and local pull | Done | `scripts/check-notion-import.mjs` and `scripts/check-notion-sync.mjs` cover linked drafts and conflict handling. |
 | Publisher bridge and writeback previews | Done | `scripts/check-notion-bridge.mjs` checks six field policies. `X Post`, `Twitter Post`, and `Postly Plan` stay separate and protected. |
-| MCP over stdio and HTTP | Done | `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` cover the same 38 tools. A3 decisions require a signed-in human. |
-| Full UI action coverage in MCP | Stub | MCP supports media listing and write-scoped removal of unused assets. Team administration remains outside MCP. |
+| MCP over stdio and HTTP | Done | `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` cover the same 41 tools. A3 decisions require a signed-in human. |
+| Full UI action coverage in MCP | Done | 41 tools. `list_team_members`, `invite_team_member`, and `remove_team_member` cover team administration. A3 decisions stay human-only. |
 | Safety audit, webhook authentication, and live gates | Done | `scripts/check-safety-and-slots.mjs` checks the web gate and secret handling. Root `src/connectors/live-gate.ts` defines backend gate conditions. |
-| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 19 checks, including media dimensions, duplicate blocking, and media fallback. |
+| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 20 checks, including media dimensions, duplicate blocking, media fallback, and team MCP. |
 | External media transfer, publishing, scheduling, and provider receipts | Pending (A3) | Web dispatch returns `liveAllowed: false` and `externalRef: null`. A local schedule never triggers a provider send. |
 | Notion delivery writeback and external draft changes | Pending (A3) | The bridge returns `notionWritten: false`. External write tools are outside this dry-run workflow. Schema changes remain prohibited. |
 | Deployment | Pending (A3) | The [local runbook](HOW-TO-RUN.md) ends at build and verification. Deployment requires separate owner authorization. |
 
 ### Verification targets
 
-Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 19 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
+Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 20 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
 
 ### Pending human review
 

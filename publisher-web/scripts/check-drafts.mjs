@@ -32,14 +32,14 @@ try {
  const agentHeaders={Authorization:'Bearer '+writeToken.token,'Content-Type':'application/json'};
  assert.equal((await fetch(base+'/api/v1/drafts',{method:'POST',headers:agentHeaders,body:JSON.stringify({...input,title:'Agent draft fixture'})})).status,201);
  assert.equal((await fetch(base+'/api/v1/tokens',{headers:agentHeaders})).status,403);
- assert.equal((await fetch(base+'/api/v1/team',{headers:agentHeaders})).status,403);
+ assert.equal((await fetch(base+'/api/v1/team',{headers:agentHeaders})).status,200);
  const tokens=await (await fetch(base+'/api/v1/tokens',{headers})).json();
  assert(tokens.items.every(t=>!('token' in t)&&!('token_hash' in t)));
 } finally {
  for(const t of [readToken,writeToken])assert.equal((await fetch(base+'/api/v1/tokens/'+t.id,{method:'DELETE',headers})).status,200);
 }
 assert.equal((await fetch(base+'/api/v1/drafts',{headers:{Authorization:'Bearer '+writeToken.token}})).status,401);
-console.log('Agent credential checks passed: read/write scopes, human-only administration, hash privacy and revocation.');
+console.log('Agent credential checks passed: read/write scopes, session-only token administration, administrator team access, hash privacy and revocation.');
 
 const oversized=await fetch(base+'/api/v1/drafts',{method:'POST',headers,body:JSON.stringify({...input,body:'é'.repeat(510000)})});
 assert.equal(oversized.status,413,'Request size limit applies to bytes before decoding');

@@ -50,6 +50,11 @@ import { GET as connections } from '../connections/route';
 import { GET as listDrafts, POST as createDraft } from '../drafts/route';
 import { GET as getDraft, PATCH as updateDraft } from '../drafts/[id]/route';
 import { POST as reviewDraft } from '../drafts/[id]/review/route';
+import {
+  DELETE as removeTeamMember,
+  GET as listTeamMembers,
+  POST as inviteTeamMember,
+} from '../team/route';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
@@ -695,6 +700,40 @@ export async function POST(request: Request) {
       },
       ({ id }) =>
         result(deleteUnusedMediaAsset(apiRequest('media/' + id, 'DELETE'), params(id))),
+    );
+    server.registerTool(
+      'list_team_members',
+      {
+        description:
+          'List workspace members and invitations. Administrator only. Read-only. Does not send email or change roles.',
+        inputSchema: {},
+        annotations: read,
+      },
+      () => result(listTeamMembers(apiRequest('team'))),
+    );
+    server.registerTool(
+      'invite_team_member',
+      {
+        description:
+          'Locally authorize or update an editor or approver. Requires an administrator with write scope. Returns emailSent: false and does not send email. Cannot grant administrator. Does not publish.',
+        inputSchema: {
+          email: z.email().max(254),
+          role: z.enum(['editor', 'approver']),
+        },
+        annotations: write,
+      },
+      (input) => result(inviteTeamMember(apiRequest('team', 'POST', input))),
+    );
+    server.registerTool(
+      'remove_team_member',
+      {
+        description:
+          'Remove a non-administrator member and invitation and revoke their API tokens. Requires an administrator with write scope. Refuses administrator removal. Does not publish.',
+        inputSchema: { email: z.email().max(254) },
+        annotations: { ...write, destructiveHint: true },
+      },
+      ({ email }) =>
+        result(removeTeamMember(apiRequest('team', 'DELETE', { email }))),
     );
     await server.connect(transport);
     try {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Unified Slice 8-25 dry-run verification runner for publisher-web.
+ * Unified Slice 8-26 dry-run verification runner for publisher-web.
  * Starts an isolated local vinext dev server, waits for readiness, executes
  * each verification script in dry-run mode, prints a PASS/FAIL summary,
  * tears down the server cleanly on exit or error, and exits non-zero on failure.
@@ -38,6 +38,7 @@ const CHECKS = [
   'check-media-library-and-campaigns.mjs',
   'check-dedup-and-fallback.mjs',
   'check-media-dimensions.mjs',
+  'check-team-mcp.mjs',
 ];
 
 function sleep(ms) {
@@ -248,7 +249,7 @@ async function main() {
   try {
     await waitForServerReady(server);
     console.log(
-      `[verify-suite] Server ready at ${BASE_URL}. Running ${CHECKS.length} Slice 8-25 dry-run checks...\n`,
+      `[verify-suite] Server ready at ${BASE_URL}. Running ${CHECKS.length} Slice 8-26 dry-run checks...\n`,
     );
 
     for (const scriptName of CHECKS) {
@@ -280,7 +281,7 @@ async function main() {
   const failed = results.length - passed;
   const totalMs = results.reduce((sum, r) => sum + r.durationMs, 0);
 
-  console.log('\n=== Open Publisher Verification Summary (Slices 8-25) ===');
+  console.log('\n=== Open Publisher Verification Summary (Slices 8-26) ===');
   for (const r of results) {
     console.log(
       `  ${r.ok ? 'PASS' : 'FAIL'}  ${r.scriptName.padEnd(38)} ${(r.durationMs / 1000).toFixed(2)}s`,

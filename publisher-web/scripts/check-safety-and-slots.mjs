@@ -180,7 +180,7 @@ function assertAuditShape(payload, knownSecretValues = []) {
 
   assert.deepEqual(payload.mcp, {
     endpoint: '/api/v1/mcp',
-    toolCount: 38,
+    toolCount: 41,
     readOnlyDefault: true,
   });
 
@@ -237,7 +237,7 @@ try {
       }),
     );
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 38);
+    assert.equal(tools.tools.length, 41);
     const auditTool = tools.tools.find((t) => t.name === 'get_safety_audit');
     assert(auditTool, 'get_safety_audit MCP tool must be registered');
     assert.equal(auditTool.annotations.readOnlyHint, true);
@@ -263,5 +263,5 @@ try {
 }
 
 console.log(
-  'Safety audit & America/Lima best-time slots checks passed (unit, REST API, zero-secret-leak, and 38-tool MCP).',
+  'Safety audit & America/Lima best-time slots checks passed (unit, REST API, zero-secret-leak, and 41-tool MCP).',
 );

@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified dry-run verification suite (Slices 8–25)
+### Unified dry-run verification suite (Slices 8–26)
 
-The runner starts an isolated `vinext dev` server on `http://127.0.0.1:3015`. To use a different port, set `VERIFICATION_PORT`. The runner strips all `*_PUBLISH_LIVE` flags from the child environment and waits for `/signin-with-chatgpt` and `/api/v1/session`. It runs 19 dry-run checks, prints the results, and stops the server. Expect `19/19`. Any failure returns a nonzero exit code.
+The runner starts an isolated `vinext dev` server on `http://127.0.0.1:3015`. To use a different port, set `VERIFICATION_PORT`. The runner strips all `*_PUBLISH_LIVE` flags from the child environment and waits for `/signin-with-chatgpt` and `/api/v1/session`. It runs 20 dry-run checks, prints the results, and stops the server. Expect `20/20`. Any failure returns a nonzero exit code.
 
 ```bash
 npm run test:dry-run
@@ -98,18 +98,19 @@ Included checks (`scripts/run-verification-suite.mjs`):
 5. `scripts/check-notion-bridge.mjs` — read-only Publisher DB bridge fixtures, 6 field policies, `X Post`/`Twitter Post` separation & draft import
 6. `scripts/check-postiz-and-notion-bridge.mjs` — 34 Postiz variants, GET-only discovery, 27 health records & Notion writeback diff invariants
 7. `scripts/check-snippets-utm-plug.mjs` — deterministic UTM builder, D1 snippets CRUD + MCP, first-comment auto-plug validation
-8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 38-tool MCP parity
+8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 41-tool MCP parity
 9. `scripts/check-connector-probe.mjs` — `POST /api/v1/connectors/probe` (dry-run readiness, env names only, fallback routes, Postiz GET-only check) & `POST /api/v1/postiz/dry-run` (clean-room draft compiler, `America/Lima` -> ISO UTC, `<POSTIZ_API_KEY>` curl preview)
 10. `scripts/check-demo-seed.mjs` — `POST` & `DELETE /api/v1/demo-seed` (idempotent local D1 dry-run seeding, `[DRY-RUN DEMO]` tagging, 6-channel staggered `America/Lima` campaign with X/Threads separated, sentinel preservation, zero external calls)
 11. `scripts/check-handoff-export.mjs` — `GET /api/v1/queue/export?format=markdown|json` & MCP `export_campaign_handoff` (A3 handoff checklist, `America/Lima` timestamps, dedup keys, UTM & first-comment summaries, dry-run markers, zero secrets)
-12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (38 tools) & authenticated draft flows
-13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 38 tools, optimistic concurrency & Origin check
+12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (41 tools) & authenticated draft flows
+13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 41 tools, optimistic concurrency & Origin check
 14. `scripts/check-evergreen-and-windows.mjs` — per-channel `America/Lima` scheduling windows, evergreen recurring dry-run queue (X and Threads stay separate), dedup keys, and MCP tools `list_evergreen_and_windows` / `simulate_evergreen_schedule`
 15. `scripts/check-reviews-and-roles.mjs` — `/api/v1/team` list, invite, role change, removal, and administrator protection, plus the A3 lifecycle (create, approve once with a reviewer note, revoke with a note, stale invalidation). No role and no approval sends live.
 16. `scripts/check-slices-18-21-coverage.mjs` — handoff edge cases, demo-backed route and API contracts, evergreen and best-time logic, session roles and A3 note persistence.
 17. `scripts/check-media-library-and-campaigns.mjs` checks the workspace media list, compatibility flags, the read-only `list_media_assets` tool, and campaign grouping.
 18. `scripts/check-dedup-and-fallback.mjs` checks duplicate warnings and blocking, concurrent requests, automatic media fallback, and safe removal through MCP.
 19. `scripts/check-media-dimensions.mjs` checks PNG, GIF, JPEG, and WebP measurement, declared width, height, and duration, library and MCP fields, and separate X and Threads hints.
+20. `scripts/check-team-mcp.mjs` checks administrator read and write tokens, the invite, role update, list, and remove lifecycle (`emailSent: false`), administrator removal protection, and non-admin rejection. A3 decisions stay human-only.
 
 ### Slice 24 orchestration options
 
@@ -125,6 +126,10 @@ In Composer, enable either checkbox before simulating. The same options work wit
 ### Slice 25 media dimensions
 
 `POST /api/v1/media` accepts optional `width`, `height`, and `durationSec`. The first image part is measured from PNG, GIF, JPEG, or WebP headers when width and height are empty. Declared dimensions are kept. Video duration is declared and is not sniffed. `GET /api/v1/media` and MCP `list_media_assets` return `width`, `height`, `durationSec`, `aspectRatio`, `orientation`, and `dimensionHints`. Hint channels name `X` and `Threads` separately. `X Post` and `Twitter Post` stay separate Notion fields and are not media channels.
+
+### Slice 26 team administration
+
+MCP tools #39-#41 call `/api/v1/team`. `list_team_members` is read-only and lists members and invitations for an administrator. `invite_team_member` accepts `email` and `role` (`editor` or `approver`) and returns `emailSent: false`. `remove_team_member` removes a non-administrator and revokes their tokens. Both writes require an administrator write token. Removing an administrator returns `administrator_protected`. A non-administrator receives `administrator_required`. Recording an A3 decision still requires a signed-in human.
 
 ### Inspect the demo media and campaigns
 
@@ -375,9 +380,9 @@ The compatibility bridge targets the existing Notion `Publisher` database (`coll
 
 ---
 
-## 8. 38-Tool MCP Endpoint (`/api/v1/mcp`)
+## 8. 41-Tool MCP Endpoint (`/api/v1/mcp`)
 
-Open Publisher exposes the same 38 tools over Streamable HTTP at `POST /api/v1/mcp` and over stdio for desktop and CLI clients. For dry-run inspection, use a read token. External write tools are outside this procedure.
+Open Publisher exposes the same 41 tools over Streamable HTTP at `POST /api/v1/mcp` and over stdio for desktop and CLI clients. For dry-run inspection, use a read token. External write tools are outside this procedure. A3 approval decisions stay human-only.
 
 ### HTTP Transport
 
@@ -394,7 +399,7 @@ OPEN_PUBLISHER_TOKEN=<your-op-token> \
 node publisher-web/scripts/open-publisher-mcp.mjs
 ```
 
-### Complete 38-Tool Catalog
+### Complete 41-Tool Catalog
 
 | # | Tool Name | Access | Summary |
 | --- | --- | --- | --- |
@@ -436,6 +441,9 @@ node publisher-web/scripts/open-publisher-mcp.mjs
 | 36 | `simulate_evergreen_schedule` | Read | Simulate a dry-run recurring schedule that respects those windows (never publishes) |
 | 37 | `list_media_assets` | Read | List workspace media, draft and channel usage, preflight flags, and separate X and Threads dimension hints. Optional filters are `kind` and `q`. |
 | 38 | `delete_unused_media_asset` | Write | Pass the asset `id`. Draft references and active dispatch selections block removal. Private bytes remain in storage. |
+| 39 | `list_team_members` | Read | List workspace members and invitations. Administrator only. |
+| 40 | `invite_team_member` | Write | Locally authorize or update an editor or approver. `emailSent` is false. Administrator and write scope required. |
+| 41 | `remove_team_member` | Write | Remove a non-administrator member and invitation and revoke their tokens. Refuses administrator removal. |
 
 Slice 20 adds migration `0017_evergreen_and_windows`, `GET`/`PUT /api/v1/scheduling-windows`, evergreen CRUD at `/api/v1/evergreen`, and `POST /api/v1/evergreen/preview`. Every simulation stays `dryRunOnly: true`, `liveAllowed: false`, and `externalCallsMade: 0`. X and Threads keep separate windows, slots, and dedup keys. The calendar page shows "Ventanas horarias (Lima) & Cola Evergreen" for editing windows and previewing the queue.
 
