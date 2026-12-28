@@ -3,7 +3,7 @@ import { base } from './local-test-url.mjs';
 import { api, draftInput } from './dispatch-fixture.mjs';
 assert.equal((await fetch(base + '/api/v1/connectors')).status, 401);
 const { items } = await api('connectors');
-assert.equal(items.length, 21);
+assert.equal(items.length, 27);
 assert(
   items.every(
     (c) =>
@@ -115,6 +115,21 @@ await api(
   { publicationSetId: set.id, channels: ['Instagram'] },
   400,
 );
+const rules = await api('routing-rules');
+for (const [channelId, expected] of Object.entries({
+  Hashnode: 'native_hashnode',
+  Medium: 'native_medium',
+  Ghost: 'native_ghost',
+  Substack: 'native_substack',
+  ProductHunt: 'native_producthunt',
+  HackerNews: 'native_hackernews',
+})) {
+  assert(
+    Array.isArray(rules.defaults[channelId]) &&
+      rules.defaults[channelId].includes(expected),
+    `defaultRoutingMap must include ${expected} for ${channelId}`,
+  );
+}
 console.log(
-  '21 gated connectors, validated previews, account routing, stubs and Notion plan passed.',
+  '27 gated connectors, validated previews, account routing, stubs and Notion plan passed.',
 );

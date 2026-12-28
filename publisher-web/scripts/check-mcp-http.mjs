@@ -19,14 +19,14 @@ try {
     const response=await client.callTool({name,arguments:{}});assert(!response.isError);assert(Array.isArray(response.structuredContent.items));
    }
    for(const name of ['list_approvals','preflight_draft','list_routing_rules','list_campaign_presets','get_publisher_analytics']) assert.equal(tools.tools.find(t=>t.name===name).annotations.readOnlyHint,true);
-   const analyticsRes=await client.callTool({name:'get_publisher_analytics',arguments:{range:'7d'}});assert(!analyticsRes.isError);assert.equal(analyticsRes.structuredContent.liveAllowed,false);assert.equal(analyticsRes.structuredContent.range,'7d');assert.equal(analyticsRes.structuredContent.dailySeries.length,7);assert.equal(analyticsRes.structuredContent.coverage.totalConnectors,21);
+   const analyticsRes=await client.callTool({name:'get_publisher_analytics',arguments:{range:'7d'}});assert(!analyticsRes.isError);assert.equal(analyticsRes.structuredContent.liveAllowed,false);assert.equal(analyticsRes.structuredContent.range,'7d');assert.equal(analyticsRes.structuredContent.dailySeries.length,7);assert.equal(analyticsRes.structuredContent.coverage.totalConnectors,27);
    const refused=await fetch(base+'/api/v1/approvals',{method:'POST',headers:{Authorization:'Bearer '+token.token,'Content-Type':'application/json',Connection:'close'},body:JSON.stringify({draftId:crypto.randomUUID(),channelId:'X',campaignLabel:'Test',status:'approved_once'})});
    assert.equal(refused.status,403);
    const preflight=await client.callTool({name:'preflight_draft',arguments:{id:crypto.randomUUID(),channels:['X']}});
    assert.equal(JSON.parse(preflight.content[0].text).error.code,'draft_not_found');
    const deniedRun=await client.callTool({name:'orchestrate_draft',arguments:{id:crypto.randomUUID(),channels:['X']}});
    assert.equal(JSON.parse(deniedRun.content[0].text).error.code,access==='read'?'token_read_only':'draft_not_found');
-   const catalog=await client.callTool({name:'publisher_list_channels',arguments:{}});assert(!catalog.isError);assert.equal(JSON.parse(catalog.content[0].text).items.length,48);
+   const catalog=await client.callTool({name:'publisher_list_channels',arguments:{}});assert(!catalog.isError);assert.equal(JSON.parse(catalog.content[0].text).items.length,50);
    const pushTool=tools.tools.find(t=>t.name==='publisher_push_notion');assert(pushTool);assert.equal(pushTool.annotations.readOnlyHint,false);assert.equal(pushTool.annotations.openWorldHint,true);assert(pushTool.inputSchema.required.includes('remoteEditedAt'));
    const missing=await client.callTool({name:'publisher_push_notion',arguments:{id:'nonexistent-mcp-fixture',revision:1,remoteEditedAt:'2026-09-14T00:00:00.000Z'}});assert.equal(missing.isError,true);assert.equal(JSON.parse(missing.content[0].text).error.code,access==='read'?'token_read_only':'notion_link_missing');
    const recoveryTool=tools.tools.find(t=>t.name==='publisher_reconcile_notion');assert(recoveryTool);assert.equal(recoveryTool.annotations.readOnlyHint,false);

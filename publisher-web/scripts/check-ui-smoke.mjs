@@ -169,14 +169,22 @@ try {
   await button('Hoy').click();
   await button('Mes').click();
   await visit('/connectors');
-  assert.equal(await page.locator('.op-providers article').count(), 21);
+  assert.equal(await page.locator('.op-providers article').count(), 27);
   await page.locator('.op-routing-editor').waitFor();
+  await page.locator('[data-postiz-inspector="true"]').waitFor();
+  await page.getByLabel('Integración Postiz').selectOption('hashnode');
+  assert(
+    (await page.locator('[data-postiz-payload="true"]').textContent()).includes(
+      '"__type": "hashnode"',
+    ),
+  );
+  await page.getByLabel('Integración Postiz').selectOption('x');
   await page.locator('.op-health .op-tag').first().waitFor();
   await shoot('04-connectors-desktop');
-  await button('Canales · 48').click();
-  assert.equal(await page.locator('.op-matrix>div').count(), 49);
+  await button('Canales · 50').click();
+  assert.equal(await page.locator('.op-matrix>div').count(), 51);
   await page.getByLabel('Buscar canal o conector').fill('Bluesky');
-  assert((await page.locator('.op-matrix>div').count()) < 49);
+  assert((await page.locator('.op-matrix>div').count()) < 51);
   await visit('/analytics');
   assert.equal(await page.locator('.op-analytics-kpi dd').count(), 6);
   await page.locator('[data-analytics-chart="daily"] svg').first().waitFor();

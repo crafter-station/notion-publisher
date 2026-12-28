@@ -11,7 +11,7 @@ const client=new Client({name:'open-publisher-test',version:'1.0.0'});
 try {
  await client.connect(new StdioClientTransport({command:process.execPath,args:['scripts/open-publisher-mcp.mjs'],env:{...process.env,OPEN_PUBLISHER_URL:base,OPEN_PUBLISHER_TOKEN:token.token}}));
  const list=await client.listTools();assert.equal(list.tools.length,29);
- const analytics=await client.callTool({name:'get_publisher_analytics',arguments:{range:'7d'}});assert(!analytics.isError);const analyticsData=JSON.parse(analytics.content[0].text);assert.equal(analyticsData.liveAllowed,false);assert.equal(analyticsData.coverage.totalConnectors,21);
+ const analytics=await client.callTool({name:'get_publisher_analytics',arguments:{range:'7d'}});assert(!analytics.isError);const analyticsData=JSON.parse(analytics.content[0].text);assert.equal(analyticsData.liveAllowed,false);assert.equal(analyticsData.coverage.totalConnectors,27);
  const push=list.tools.find(t=>t.name==='publisher_push_notion');assert(push);assert(push.inputSchema.required.includes('remoteEditedAt'));
  const missing=await client.callTool({name:'publisher_push_notion',arguments:{id:'nonexistent-stdio-fixture',revision:1,remoteEditedAt:'2026-09-14T00:00:00.000Z'}});assert.equal(missing.isError,true);assert.equal(JSON.parse(missing.content[0].text).error.code,'notion_link_missing');
  const connections=await client.callTool({name:'publisher_list_connections',arguments:{}});assert(!connections.isError);assert(Array.isArray(JSON.parse(connections.content[0].text).items));

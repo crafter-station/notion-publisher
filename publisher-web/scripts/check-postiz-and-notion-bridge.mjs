@@ -180,10 +180,10 @@ assert.equal(
 for (const path of ['accounts/health', 'notion/writeback-preview'])
   assert.equal((await fetch(base + '/api/v1/' + path)).status, 401);
 const health = await api('accounts/health');
-assert.equal(health.items.length, 21);
+assert.equal(health.items.length, 27);
 assert.equal(
   Object.values(health.summary).reduce((a, b) => a + b, 0),
-  21,
+  27,
 );
 assert(health.items.every((c) => !c.liveAllowed));
 assert.equal(health.items.find((c) => c.id === 'skool').status, 'read_only');
@@ -243,5 +243,5 @@ await api(
 );
 await api('queue/' + result.run.id, 'PATCH', { status: 'canceled' });
 console.log(
-  'Passed: 34 Postiz variants, GET-only discovery, 21 health records, 5 persisted channels, 6 unchanged fields and 3 protected properties.',
+  'Passed: 34 Postiz variants, GET-only discovery, 27 health records, 5 persisted channels, 6 unchanged fields and 3 protected properties.',
 );

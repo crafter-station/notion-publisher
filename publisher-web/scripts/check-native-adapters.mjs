@@ -31,13 +31,25 @@ const preferredConnectors = {
   Devto: 'native_devto',
   Email: 'resend_email',
 };
+const expandedNativeConnectors = {
+  Hashnode: 'native_hashnode',
+  Medium: 'native_medium',
+  Ghost: 'native_ghost',
+  Substack: 'native_substack',
+  ProductHunt: 'native_producthunt',
+  HackerNews: 'native_hackernews',
+};
 const channels = Object.keys(preferredConnectors);
 const catalog = await api('connectors'),
   health = await api('accounts/health');
 for (const list of [catalog, health]) {
-  assert.equal(list.items.length, 21);
-  for (const id of Object.values(preferredConnectors)) {
+  assert.equal(list.items.length, 27);
+  for (const id of [
+    ...Object.values(preferredConnectors),
+    ...Object.values(expandedNativeConnectors),
+  ]) {
     const c = list.items.find((c) => c.id === id);
+    assert(c, `Missing native connector ${id}`);
     assert.equal(c.capabilityMode, 'live_gated');
     assert.equal(c.liveAllowed, false);
     assert.notEqual(c.status, 'stub_only');
@@ -157,6 +169,150 @@ await api(path, 'PATCH', {
 });
 assert.equal((await api('media/' + photo)).variantGroup, undefined);
 assert.equal((await inspect())[1].payloadPreview.endpoint, 'sendPhoto');
+
+// Verify the 6 new Slice 11 native dry-run connectors
+const expandedDraft = await api(
+  'drafts',
+  'POST',
+  {
+    ...draftInput,
+    title: 'Show HN: Open Publisher local dry-run router',
+    body: '# Launch notes\n\nDeterministic local dry-run orchestration.',
+    versions: {
+      Hashnode: '# Hashnode draft\n\nTechnical write-up.',
+      Medium: '# Medium draft\n\nEngineering post.',
+      Ghost: '# Ghost draft\n\nRelease post.',
+      Substack: 'Weekly newsletter draft in Markdown.',
+      ProductHunt:
+        'Open-source local-first multichannel publishing workbench with strict dry-run gates.',
+      HackerNews: '',
+    },
+    channelSettings: {
+      hashnode_publication: 'pub_123',
+      hashnode_tags: 'typescript, cloudflare, nextjs',
+      medium_subtitle: 'Clean-room local dry-run',
+      medium_tags: 'engineering, typescript, oss',
+      ghost_tags: 'release, changelog',
+      substack_subtitle: 'Issue #11 · Dry-Run Edition',
+      producthunt_tagline: 'Local-first multichannel dry-run publisher',
+      producthunt_topics: 'Developer Tools, Open Source, Productivity',
+      producthunt_maker_comment: 'Hi Product Hunt! Built for safe dry-run launches.',
+      hn_url: 'https://github.com/TheVeller/open-publisher',
+    },
+  },
+  201,
+);
+const expandedPath = 'drafts/' + expandedDraft.id;
+const expandedRun = await api(
+  expandedPath + '/orchestrate',
+  'POST',
+  {
+    channels: Object.keys(expandedNativeConnectors),
+    preferredConnectors: expandedNativeConnectors,
+  },
+  201,
+);
+assert.equal(expandedRun.run.mode, 'dry_run');
+assert.equal(expandedRun.items.length, 6);
+for (const item of expandedRun.items) {
+  assert.equal(item.connectorId, expandedNativeConnectors[item.channelId]);
+  assert.equal(item.liveAllowed, false);
+  assert(item.gateReasons.includes('global_live_gate_off'));
+  assert(!item.gateReasons.includes('stub_only'));
+  assert.equal(item.externalRef, null);
+  assert.equal(item.captionValidation.valid, true);
+}
+const [hashnode, medium, ghost, substack, producthunt, hackernews] =
+  expandedRun.items.map((i) => i.payloadPreview);
+assert.equal(hashnode.operation, 'publishPost');
+assert.equal(hashnode.variables.input.draft, true);
+assert.equal(hashnode.variables.input.publicationId, 'pub_123');
+assert.equal(hashnode.variables.input.tags.length, 3);
+assert.equal(medium.endpoint, '/v1/users/{{MEDIUM_AUTHOR_ID}}/posts');
+assert.equal(medium.publishStatus, 'draft');
+assert.deepEqual(medium.tags, ['engineering', 'typescript', 'oss']);
+assert.equal(ghost.endpoint, '/ghost/api/admin/posts/');
+assert.equal(ghost.posts[0].status, 'draft');
+assert.equal(ghost.posts[0].tags.length, 2);
+assert.equal(substack.draft, true);
+assert.equal(substack.subject, 'Show HN: Open Publisher local dry-run router');
+assert.equal(substack.subtitle, 'Issue #11 · Dry-Run Edition');
+assert.equal(producthunt.draft, true);
+assert.equal(producthunt.tagline, 'Local-first multichannel dry-run publisher');
+assert.equal(producthunt.topics.length, 3);
+assert.equal(
+  producthunt.maker_comment,
+  'Hi Product Hunt! Built for safe dry-run launches.',
+);
+assert.equal(hackernews.endpoint, '/submit');
+assert.equal(hackernews.submission_type, 'url');
+assert.equal(hackernews.is_show_hn, true);
+assert.equal(hackernews.dry_run_only, true);
+await api('queue/' + expandedRun.run.id, 'PATCH', { status: 'canceled' });
+
+// Verify validation gates on the 6 new native adapters
+const invalidDraft = await api(
+  'drafts',
+  'POST',
+  {
+    ...draftInput,
+    title:
+      'INSANE MIND-BLOWING TOOL THAT WILL CHANGE YOUR LIFE FOREVER RIGHT NOW IN 2026 TODAY!!!',
+    body: 'x'.repeat(270),
+    versions: {
+      ProductHunt: 'x'.repeat(270),
+      HackerNews: 'Extra text body alongside URL',
+    },
+    channelSettings: {
+      hashnode_tags: 'a,b,c,d,e,f',
+      medium_tags: 'a,b,c,d,e,f',
+      producthunt_tagline: 't'.repeat(65),
+      producthunt_topics: 't1,t2,t3,t4',
+      hn_url: 'https://example.com/demo',
+    },
+  },
+  201,
+);
+const invalidPreflight = await api(
+  'drafts/' + invalidDraft.id + '/preflight',
+  'POST',
+  {
+    channels: ['Hashnode', 'Medium', 'ProductHunt', 'HackerNews'],
+    preferredConnectors: {
+      Hashnode: 'native_hashnode',
+      Medium: 'native_medium',
+      ProductHunt: 'native_producthunt',
+      HackerNews: 'native_hackernews',
+    },
+  },
+);
+assert(invalidPreflight.items[0].gateReasons.includes('invalid_tags'));
+assert(invalidPreflight.items[1].gateReasons.includes('invalid_tags'));
+assert(invalidPreflight.items[2].gateReasons.includes('tagline_too_long'));
+assert(invalidPreflight.items[2].gateReasons.includes('description_too_long'));
+assert(invalidPreflight.items[2].gateReasons.includes('too_many_topics'));
+assert(invalidPreflight.items[3].gateReasons.includes('hn_title_too_long'));
+assert(invalidPreflight.items[3].gateReasons.includes('hn_exclamation_mark'));
+assert(invalidPreflight.items[3].gateReasons.includes('hn_excessive_caps'));
+assert(invalidPreflight.items[3].gateReasons.includes('hn_clickbait_title'));
+assert(
+  invalidPreflight.items[3].gateReasons.includes('hn_url_and_text_conflict'),
+);
+// Hacker News rejects media attachments
+assert.equal(select(variants, 'HackerNews', 'native_hackernews').status, 'blocked');
+// Blog/newsletter native routes accept images and reject videos
+assert.equal(
+  select(
+    variants.map((m) => ({ ...m, mime: 'video/mp4' })),
+    'Hashnode',
+    'native_hashnode',
+  ).status,
+  'blocked',
+);
+assert.deepEqual(select(variants, 'Substack', 'native_substack').selectedIds, [
+  '9',
+]);
+
 console.log(
-  '21 connectors, 6 gated native previews, 3 Telegram methods, text limits, video rejection and atomic media group edits passed.',
+  '27 connectors, 12 gated native previews, 3 Telegram methods, text limits, video rejection and atomic media group edits passed.',
 );

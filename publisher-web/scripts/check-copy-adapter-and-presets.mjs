@@ -129,6 +129,72 @@ const emailRes = adaptCopyForChannel({
 assert.equal(emailRes.adaptedText.includes('[embed video]'), false);
 assert(emailRes.warnings.length >= 1);
 
+// 1g. Slice 11 developer, newsletter, and launch channels
+for (const ch of ['Hashnode', 'Medium', 'Ghost']) {
+  const adapted = adaptCopyForChannel({
+    title: 'Guia practica de arquitectura local con TypeScript',
+    body: 'Ejemplo tecnico con #TypeScript #Cloudflare #OpenSource.\n\n[embed video]',
+    channelId: ch,
+  });
+  assert.equal(adapted.channelId, ch);
+  assert.equal(adapted.adaptedText.includes('[embed video]'), false);
+  assert(Array.isArray(adapted.suggestedTags));
+  assert(adapted.suggestedTags.length >= 1 && adapted.suggestedTags.length <= 5);
+  assert.equal(
+    validateChannelCaption(ch, adapted.adaptedText, {
+      title: 'Guia practica de arquitectura local con TypeScript',
+      tags: adapted.suggestedTags,
+    }).valid,
+    true,
+  );
+}
+
+const substackRes = adaptCopyForChannel({
+  title: 'Edicion #11: Publicador local multicanal',
+  body: 'Resumen semanal en Markdown.\n\n[embed video]',
+  channelId: 'Substack',
+});
+assert.equal(substackRes.adaptedText.includes('[embed video]'), false);
+assert.equal(
+  validateChannelCaption('Substack', substackRes.adaptedText, {
+    title: 'Edicion #11: Publicador local multicanal',
+  }).valid,
+  true,
+);
+
+const phRes = adaptCopyForChannel({
+  title: 'Open Publisher',
+  body: longCopy,
+  channelId: 'Product Hunt',
+});
+assert.equal(phRes.channelId, 'ProductHunt');
+assert(Array.from(phRes.adaptedText).length <= 260);
+assert(phRes.suggestedTags && phRes.suggestedTags.length <= 3);
+assert(phRes.warnings.length >= 1);
+assert.equal(
+  validateChannelCaption('ProductHunt', phRes.adaptedText, {
+    connectorId: 'native_producthunt',
+    title: 'Open Publisher',
+    tagline: 'Local-first multichannel dry-run publisher',
+    tags: phRes.suggestedTags,
+  }).valid,
+  true,
+);
+
+const hnNoisy = adaptCopyForChannel({
+  title: 'INSANE MIND-BLOWING LAUNCH TOOL!!!',
+  body: 'Check our #opensource project for local dry-run.',
+  channelId: 'Hacker News',
+});
+assert.equal(hnNoisy.channelId, 'HackerNews');
+assert.equal(hnNoisy.adaptedText.includes('#opensource'), false);
+assert(hnNoisy.warnings.length >= 3);
+const hnClean = validateChannelCaption('HackerNews', 'Built a local dry-run router.', {
+  title: 'Show HN: Open Publisher local dry-run router',
+});
+assert.equal(hnClean.valid, true);
+assert.equal(hnClean.warnings.length, 0);
+
 // 2. API CRUD for /api/v1/presets
 const listed = await api('presets');
 assert.equal(listed.liveAllowed, false);

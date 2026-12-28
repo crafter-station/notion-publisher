@@ -20,7 +20,7 @@ try {
   const response = await api.GET(request());
   assert.equal(response.status, 200);
   const catalog = await response.json();
-  assert.equal(catalog.items.length, 48);
+  assert.equal(catalog.items.length, 50);
   assert.equal(catalog.privateMedia.scope, 'draft-storage-only');
   await assert.rejects(api.context(request(), true), error => error.code === 'token_read_only');
   for (const path of ['tokens', 'team', 'settings', 'channels-extra']) await assert.rejects(api.context(request(path)), error => error.code === 'token_scope_denied');
@@ -33,5 +33,5 @@ try {
   db.prepare("UPDATE api_tokens SET expires_at='2099-01-01' WHERE id='t'").run();
   db.prepare("DELETE FROM members WHERE user_id='editor'").run();
   assert.equal((await api.GET(request())).status, 401);
-  console.log('Channel access passed with actual context and SQLite: read/write tokens discover 48 channels; anonymous, revoked, expired and removed members rejected; management scope stays denied.');
+  console.log('Channel access passed with actual context and SQLite: read/write tokens discover 50 channels; anonymous, revoked, expired and removed members rejected; management scope stays denied.');
 } finally { delete globalThis.channelTestEnv; db.close(); }
