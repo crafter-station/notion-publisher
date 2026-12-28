@@ -104,6 +104,13 @@ try {
   const card = page.locator('#run-' + run.id);
   await card.waitFor();
   await page.getByLabel('Buscar simulaciones').fill(title);
+  assert.equal(await page.locator('.op-kpi dd').count(), 4);
+  await button('A3 pendiente').click();
+  await card.waitFor();
+  await button('Con duplicados').click();
+  await card.waitFor({ state: 'detached' });
+  await button('Con duplicados').click();
+  await button('A3 pendiente').click();
   await card.locator('.op-preview>summary').click();
   await card.locator('pre').first().waitFor();
   await card.getByText('Por aprobar', { exact: true }).waitFor();
@@ -128,7 +135,7 @@ try {
   await button('Hoy').click();
   await button('Mes').click();
   await visit('/connectors');
-  assert.equal(await page.locator('.op-providers article').count(), 15);
+  assert.equal(await page.locator('.op-providers article').count(), 21);
   await page.locator('.op-health .op-tag').first().waitFor();
   await shoot('04-connectors-desktop');
   await button('Canales · 48').click();
@@ -156,6 +163,39 @@ try {
     '/settings',
   ])
     await visit(path);
+  await visit('/?draft=' + run.draftId);
+  await page.getByLabel('Grupo de variantes del nuevo archivo').fill('cover');
+  await page
+    .getByLabel('Añadir imagen, vídeo o audio')
+    .setInputFiles({
+      name: 'cover.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    });
+  const group = page.getByLabel('Grupo de cover.png', { exact: true });
+  await group.waitFor();
+  assert.equal(await group.inputValue(), 'cover');
+  assert.equal(await page.locator('.media-variants tr').count(), 4);
+  await group.fill('updated');
+  const saved = page.waitForResponse(
+    (r) =>
+      r.request().method() === 'PATCH' &&
+      r.url().endsWith('/drafts/' + run.draftId),
+  );
+  await button('Guardar borrador').click();
+  assert((await saved).ok());
+  await page.waitForFunction(
+    () =>
+      document.querySelector('button.save-button')?.disabled ||
+      !Array.from(document.querySelectorAll('button')).some(
+        (b) => b.textContent === 'Guardar borrador' && !b.disabled,
+      ),
+  );
+  await visit('/?draft=' + run.draftId);
+  assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
   console.log('7 routes, 2 viewports, 6 screenshots, 0 errors.', folder);
 } finally {

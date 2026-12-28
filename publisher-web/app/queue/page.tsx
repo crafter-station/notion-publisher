@@ -14,12 +14,14 @@ export default function Queue() {
   const [status, setStatus] = useState(''),
     [connector, setConnector] = useState(''),
     [search, setSearch] = useState('');
+  const [duplicates, showDuplicates] = useState(false),
+    [pending, showPending] = useState(false);
   const filters = new URLSearchParams();
   if (status) filters.set('status', status);
   if (connector) filters.set('connector', connector);
   const queue = useList<Run>('queue?' + filters),
     catalog = useList<Connector>('connectors');
-  const runs = queue.data.filter((r) =>
+  const matches = queue.data.filter((r) =>
     [
       r.draftTitle,
       ...r.items.flatMap((i) => [
@@ -32,6 +34,35 @@ export default function Queue() {
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
+  const active = matches.filter((r) => r.status !== 'canceled');
+  const items = active
+    .flatMap((r) => r.items)
+    .filter((i) => !connector || i.connectorId === connector);
+  const runs = matches.filter(
+    (r) =>
+      (!duplicates && !pending) ||
+      (r.status !== 'canceled' &&
+        r.items.some(
+          (i) =>
+            (!connector || i.connectorId === connector) &&
+            (!duplicates || i.duplicateWarning) &&
+            (!pending || i.a3Status === 'pending'),
+        )),
+  );
+  const stats = [
+    ['Simulaciones activas', active.length],
+    [
+      'Destinos listos (dry-run)',
+      items.filter((i) => i.status === 'dry_run_ready').length,
+    ],
+    ['A3 pendientes', items.filter((i) => i.a3Status === 'pending').length],
+    [
+      'Duplicados / Stubs',
+      items.filter((i) => i.duplicateWarning).length +
+        ' / ' +
+        items.filter((i) => i.status === 'stub_only').length,
+    ],
+  ];
   useEffect(() => {
     if (!queue.busy && location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -54,6 +85,14 @@ export default function Queue() {
           Ver calendario
         </a>
       </div>
+      <dl className="op-kpi">
+        {stats.map(([label, value]) => (
+          <div key={label} className="op-card">
+            <dt>{label}</dt>
+            <dd>{queue.busy ? '…' : value}</dd>
+          </div>
+        ))}
+      </dl>
       <div className="op-row op-tools">
         <label className="op-search">
           <Search size={17} />
@@ -98,6 +137,20 @@ export default function Queue() {
         <button aria-label="Actualizar cola" onClick={queue.reload}>
           <RefreshCw size={16} />
         </button>
+      </div>
+      <div className="op-row op-triage">
+        <button
+          aria-pressed={duplicates}
+          onClick={() => showDuplicates(!duplicates)}
+        >
+          Con duplicados
+        </button>
+        <button aria-pressed={pending} onClick={() => showPending(!pending)}>
+          A3 pendiente
+        </button>
+        <small>
+          {runs.length} {runs.length === 1 ? 'resultado' : 'resultados'}
+        </small>
       </div>
       {(queue.error || catalog.error) && (
         <p role="alert">{queue.error || catalog.error}</p>

@@ -907,3 +907,96 @@ body {
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+.op-kpi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+.op-kpi div {
+  padding: 15px 18px;
+}
+.op-kpi dt {
+  font-size: 13px;
+  color: #b1c3db;
+}
+.op-kpi dd {
+  font-size: 25px;
+  font-weight: 600;
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.op-kpi div:nth-child(2) dd {
+  color: #74dfbf;
+}
+.op-kpi div:nth-child(3) dd {
+  color: #ffc77f;
+}
+.op-triage {
+  margin: -8px 0 18px;
+}
+.op-triage small {
+  margin-left: auto;
+}
+.media-group {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  margin: 10px 0 4px;
+}
+.media-group input {
+  background: #0b111b;
+  border: 1px solid #344765;
+  padding: 9px;
+  border-radius: 7px;
+  min-width: 0;
+  width: 100%;
+  color: #e3ebf8;
+}
+.media-variants {
+  font-size: 13px;
+  text-align: left;
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
+.media-variants caption {
+  text-align: left;
+  padding: 14px 0;
+  font-weight: 600;
+}
+.media-variants th,
+.media-variants td {
+  border-top: 1px solid var(--op-line);
+  padding: 10px 6px;
+  overflow-wrap: anywhere;
+}
+.media-variants th {
+  font-weight: 500;
+  color: #b1c3db;
+}
+.media-manager .media-picker {
+  margin-top: 14px;
+}
+@media (max-width: 720px) {
+  .op-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .op-kpi div {
+    padding: 10px;
+  }
+  .op-kpi dt {
+    font-size: 12px;
+  }
+  .op-kpi dd {
+    font-size: 21px;
+  }
+  .op-triage button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .op-triage small {
+    font-size: 11px;
+  }
+}
