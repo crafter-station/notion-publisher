@@ -37,17 +37,41 @@ try {
       : route.abort(),
   );
   const button = (name) => page.getByRole('button', { name, exact: true });
+  async function assertResponsiveLayout(path) {
+    const metrics = await page.evaluate(() => {
+      const html = document.documentElement;
+      const nav = document.querySelector('.op-nav');
+      const main = document.querySelector('main#main-content');
+      const navRect = nav ? nav.getBoundingClientRect() : null;
+      const mainRect = main ? main.getBoundingClientRect() : null;
+      return {
+        innerWidth: window.innerWidth,
+        scrollWidth: html.scrollWidth,
+        hasNav: Boolean(nav),
+        hasMain: Boolean(main),
+        navBottom: navRect ? Math.round(navRect.bottom) : null,
+        mainTop: mainRect ? Math.round(mainRect.top) : null,
+        navHeight: navRect ? Math.round(navRect.height) : null,
+      };
+    });
+    assert(
+      metrics.scrollWidth <= metrics.innerWidth,
+      `Horizontal overflow on ${path} (${metrics.scrollWidth}px > ${metrics.innerWidth}px)`,
+    );
+    assert(metrics.hasNav && metrics.hasMain, `Missing nav or main on ${path}`);
+    assert(
+      metrics.navBottom !== null &&
+        metrics.mainTop !== null &&
+        metrics.navBottom <= metrics.mainTop + 1,
+      `Nav overlaps <main> on ${path} (navBottom=${metrics.navBottom}, mainTop=${metrics.mainTop}, width=${metrics.innerWidth})`,
+    );
+  }
   async function visit(path) {
     console.log('Visiting', path);
     const response = await page.goto(base + path, { waitUntil: 'networkidle' });
     assert(response?.ok());
     await page.locator('.op-nav').waitFor();
-    assert(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      'Horizontal overflow on ' + path,
-    );
+    await assertResponsiveLayout(path);
   }
   async function shoot(name) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -188,14 +212,26 @@ try {
   await button('Importar lote (JSON/CSV)').click();
   await page.locator('.op-import-panel').waitFor();
   await button('Importar lote (JSON/CSV)').click();
+  // Verify Slice 18 one-click Markdown Campaign Handoff export on /queue
+  const handoffExportBtn = page.locator('[data-export-markdown-handoff="true"]');
+  await handoffExportBtn.waitFor();
+  const handoffRespPromise = page.waitForResponse(
+    (r) =>
+      r.url().includes('/api/v1/queue/export') &&
+      r.url().includes('format=markdown') &&
+      r.request().method() === 'GET',
+  );
+  await handoffExportBtn.click();
+  const handoffResp = await handoffRespPromise;
+  assert.equal(handoffResp.status(), 200);
+  const handoffMd = await handoffResp.text();
+  assert(handoffMd.includes('DRY-RUN ONLY'));
+  assert(handoffMd.includes('America/Lima'));
+  assert(handoffMd.includes(title));
   await shoot('02-queue-desktop');
   await card.locator('.op-preview>summary').click();
   await page.setViewportSize(mobile);
-  assert(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  );
+  await assertResponsiveLayout('/queue (mobile)');
   await shoot('06-queue-mobile');
   await page.setViewportSize(desktop);
   await visit('/calendar');
@@ -374,6 +410,12 @@ try {
   await page.keyboard.press('Escape');
   await quickJumpDialog.waitFor({ state: 'detached' });
   await page.setViewportSize(mobile);
+  const mobileCaptures = new Map([
+    ['/', '11-editor-mobile'],
+    ['/calendar', '12-calendar-mobile'],
+    ['/connectors', '13-connectors-mobile'],
+    ['/analytics', '14-analytics-mobile'],
+  ]);
   for (const path of [
     '/',
     '/queue',
@@ -383,8 +425,11 @@ try {
     '/reviews',
     '/sources',
     '/settings',
-  ])
+  ]) {
     await visit(path);
+    const shotName = mobileCaptures.get(path);
+    if (shotName) await shoot(shotName);
+  }
   await visit('/?draft=' + run.draftId);
   await page.getByLabel('Grupo de variantes del nuevo archivo').fill('cover');
   await page
@@ -419,7 +464,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('8 routes, 2 viewports, 10 screenshots, 0 errors.', folder);
+  console.log('8 routes, 2 viewports, 14 screenshots, 0 errors.', folder);
 } finally {
   await browser.close();
 }

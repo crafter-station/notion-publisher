@@ -8,6 +8,7 @@ import {
   Upload,
   Download,
   FileSpreadsheet,
+  FileText,
   X,
 } from 'lucide-react';
 import {
@@ -96,6 +97,8 @@ export default function Queue() {
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState('');
   const [importNotice, setImportNotice] = useState('');
+  const [handoffBusy, setHandoffBusy] = useState(false);
+  const [handoffError, setHandoffError] = useState('');
 
   const filters = new URLSearchParams();
   if (status) filters.set('status', status);
@@ -271,6 +274,34 @@ export default function Queue() {
     );
   }
 
+  async function exportMarkdownHandoff() {
+    if (handoffBusy) return;
+    setHandoffBusy(true);
+    setHandoffError('');
+    try {
+      const params = new URLSearchParams({ format: 'markdown' });
+      if (status) params.set('status', status);
+      if (connector) params.set('connector', connector);
+      const res = await fetch('/api/v1/queue/export?' + params.toString(), {
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        throw new Error('Could not export Markdown handoff. Please retry.');
+      }
+      const markdown = await res.text();
+      const stamp = new Date().toISOString().slice(0, 10);
+      triggerDownload(
+        `open-publisher-handoff-${stamp}.md`,
+        markdown,
+        'text/markdown;charset=utf-8',
+      );
+    } catch (e) {
+      setHandoffError((e as Error).message);
+    } finally {
+      setHandoffBusy(false);
+    }
+  }
+
   return (
     <div className="op op-page op-queue">
       <div className="op-between op-heading">
@@ -309,6 +340,15 @@ export default function Queue() {
           >
             <FileSpreadsheet size={15} />
             Exportar cola (CSV)
+          </button>
+          <button
+            type="button"
+            data-export-markdown-handoff="true"
+            disabled={!runs.length || handoffBusy}
+            onClick={() => void exportMarkdownHandoff()}
+          >
+            <FileText size={15} />
+            {handoffBusy ? 'Exporting…' : 'Export Markdown Handoff'}
           </button>
           <Link className="op-button" href="/calendar">
             <CalendarDays size={16} />
@@ -479,8 +519,8 @@ export default function Queue() {
           {runs.length} {runs.length === 1 ? 'resultado' : 'resultados'}
         </small>
       </div>
-      {(queue.error || catalog.error) && (
-        <p role="alert">{queue.error || catalog.error}</p>
+      {(queue.error || catalog.error || handoffError) && (
+        <p role="alert">{queue.error || catalog.error || handoffError}</p>
       )}
       {queue.busy ? (
         <p>Actualizando la cola…</p>

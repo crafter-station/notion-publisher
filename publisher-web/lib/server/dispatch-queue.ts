@@ -1,4 +1,11 @@
 import type { MediaItem } from '../media-preflight';
+import {
+  HANDOFF_FORMATS,
+  buildCampaignHandoff,
+  renderCampaignHandoffMarkdown,
+  type HandoffItemInput,
+  type HandoffRunInput,
+} from '../campaign-handoff';
 import { computeStaggeredSchedule } from '../schedule-stagger';
 import { z } from 'zod';
 import { ApiError, context, respond } from './context';
@@ -446,6 +453,176 @@ export async function listQueue(request: Request) {
   return respond({
     items,
     nextCursor: rows.results.length > 25 ? items.at(-1)?.id : null,
+  });
+}
+
+export async function exportQueueHandoff(request: Request) {
+  const ctx = await context(request);
+  const filters = z
+    .strictObject({
+      format: z.enum(HANDOFF_FORMATS).default('json'),
+      status: z.enum(statuses).optional(),
+      connector: z.enum(connectorIds).optional(),
+      runId: z.uuid().optional(),
+    })
+    .safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!filters.success) {
+    throw new ApiError(
+      400,
+      'invalid_export_filter',
+      'Invalid handoff export query. Use format=json|markdown and optional status, connector, or runId.',
+    );
+  }
+  const { format, status, connector, runId } = filters.data;
+
+  const runRows = await ctx.db
+    .prepare(`SELECT r.id,r.draft_id,r.draft_revision,d.title AS draft_title,r.publication_set_id,r.mode,r.status,r.scheduled_at,
+      r.requested_by,r.notion_writeback_status,r.revision,r.created_at,r.updated_at,
+      (SELECT json_group_array(json_object(
+        '_ord',i.rowid,
+        'id',i.id,
+        'channelId',i.channel_id,
+        'connectorId',i.connector_id,
+        'accountLabel',i.account_label,
+        'status',i.status,
+        'scheduledAt',COALESCE(i.scheduled_at,r.scheduled_at),
+        'gateReasons',json(i.gate_reasons_json),
+        'payloadPreview',json(i.payload_preview_json),
+        'diagnostics',json(i.diagnostics_json),
+        'a3Status',COALESCE((SELECT CASE WHEN a.status='approved_once' AND
+          (a.expires_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') OR d.revision!=r.draft_revision)
+          THEN 'revoked' ELSE a.status END FROM a3_approvals a
+          WHERE a.workspace_id=r.workspace_id AND a.draft_id=r.draft_id AND a.draft_revision=r.draft_revision
+          AND a.channel_id=i.channel_id AND a.account_label=COALESCE(i.account_label,'') ORDER BY a.rowid DESC LIMIT 1),'pending'),
+        'duplicateWarning',CASE WHEN r.status!='canceled' AND EXISTS(
+          SELECT 1 FROM dispatch_items other JOIN dispatch_runs active ON active.id=other.run_id
+          WHERE active.workspace_id=r.workspace_id AND active.draft_id=r.draft_id AND active.status!='canceled'
+          AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
+          THEN 'active_dispatch_exists' END
+      )) FROM dispatch_items i WHERE i.run_id=r.id) AS detailed_items
+      ${joinDraft}
+      WHERE r.workspace_id=?
+      AND (? IS NULL OR r.status=?)
+      AND (? IS NULL OR r.id=?)
+      AND (? IS NULL OR EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=r.id AND connector_id=?))
+      ORDER BY r.created_at DESC,r.id DESC
+      LIMIT 100`)
+    .bind(
+      ctx.workspaceId,
+      status ?? null,
+      status ?? null,
+      runId ?? null,
+      runId ?? null,
+      connector ?? null,
+      connector ?? null,
+    )
+    .all<Row & { detailed_items: string }>();
+
+  const runs: HandoffRunInput[] = runRows.results.map((row) => {
+    const rawItems = (
+      JSON.parse(row.detailed_items || '[]') as Array<{
+        _ord?: number;
+        id: string;
+        channelId: string;
+        connectorId: string;
+        accountLabel: string | null;
+        status: string;
+        scheduledAt: string | null;
+        gateReasons?: string[];
+        payloadPreview?: unknown;
+        diagnostics?: {
+          fallbackConnectors?: string[];
+          captionValidation?: {
+            charCount?: number;
+            maxChars?: number | null;
+            valid?: boolean;
+          };
+          mediaPreflight?: {
+            status?: string;
+            selectedIds?: string[];
+          };
+        };
+        a3Status?: string;
+        duplicateWarning?: string | null;
+      }>
+    ).sort((a, b) => Number(a._ord ?? 0) - Number(b._ord ?? 0));
+
+    const filteredItems: HandoffItemInput[] = rawItems
+      .filter((item) => !connector || item.connectorId === connector)
+      .map((item) => ({
+        id: item.id,
+        channelId: item.channelId,
+        connectorId: item.connectorId,
+        accountLabel: item.accountLabel ?? null,
+        status: item.status,
+        scheduledAt: item.scheduledAt ?? row.scheduled_at,
+        a3Status: item.a3Status ?? 'pending',
+        duplicateWarning: item.duplicateWarning ?? null,
+        gateReasons: Array.isArray(item.gateReasons) ? item.gateReasons : [],
+        payloadPreview: item.payloadPreview ?? null,
+        fallbackConnectors: Array.isArray(item.diagnostics?.fallbackConnectors)
+          ? item.diagnostics.fallbackConnectors
+          : [],
+        captionCharCount:
+          typeof item.diagnostics?.captionValidation?.charCount === 'number'
+            ? item.diagnostics.captionValidation.charCount
+            : null,
+        captionMaxChars:
+          typeof item.diagnostics?.captionValidation?.maxChars === 'number'
+            ? item.diagnostics.captionValidation.maxChars
+            : null,
+        captionValid:
+          typeof item.diagnostics?.captionValidation?.valid === 'boolean'
+            ? item.diagnostics.captionValidation.valid
+            : null,
+        mediaStatus: item.diagnostics?.mediaPreflight?.status ?? null,
+        mediaCount: Array.isArray(item.diagnostics?.mediaPreflight?.selectedIds)
+          ? item.diagnostics.mediaPreflight.selectedIds.length
+          : 0,
+      }));
+
+    return {
+      id: row.id,
+      draftId: row.draft_id,
+      draftRevision: row.draft_revision,
+      draftTitle: row.draft_title,
+      mode: row.mode,
+      status: row.status,
+      scheduledAt: row.scheduled_at,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      notionWritebackStatus: row.notion_writeback_status,
+      items: filteredItems,
+    };
+  });
+
+  const report = buildCampaignHandoff({
+    workspaceId: ctx.workspaceId,
+    filters: {
+      status: status ?? null,
+      connector: connector ?? null,
+      runId: runId ?? null,
+    },
+    runs,
+  });
+  const markdown = renderCampaignHandoffMarkdown(report);
+
+  if (format === 'markdown') {
+    const stamp = report.generatedAtLimaIso.slice(0, 10);
+    return new Response(markdown, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Content-Disposition': `attachment; filename="open-publisher-handoff-${stamp}.md"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  return respond({
+    ...report,
+    format: 'json' as const,
+    markdown,
   });
 }
 export async function inspectDispatch(request: Request, id: string) {

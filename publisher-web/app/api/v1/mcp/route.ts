@@ -11,6 +11,8 @@ import { GET as getAnalytics } from '../analytics/route';
 import { GET as getSafetyAuditRoute } from '../safety-audit/route';
 import { ANALYTICS_RANGES } from '../../../../lib/analytics-core';
 import { GET as listQueue } from '../queue/route';
+import { GET as exportQueue } from '../queue/export/route';
+import { HANDOFF_FORMATS } from '../../../../lib/campaign-handoff';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
 import {
   connectorIds,
@@ -197,6 +199,35 @@ export async function POST(request: Request) {
       const query = new URLSearchParams();
       for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
       return result(listQueue(apiRequest('queue?' + query)));
+    });
+    server.registerTool('export_campaign_handoff', {
+      description: 'Export a read-only dry-run campaign handoff checklist for human A3 review in Markdown or JSON. Includes workspace summary, per-item channel & connector route, America/Lima timestamps, dry-run/live-gate status, A3 approval status, dedup keys, and copy/UTM/first-comment summaries. Never includes secrets or publishes.',
+      inputSchema: {
+        format: z.enum(HANDOFF_FORMATS).optional().describe('Preferred export format: markdown (default) or json. Structured output always includes the normalized report and rendered markdown.'),
+        status: z.enum(['queued', 'dry_run_verified', 'partial_stub', 'blocked_by_gate', 'canceled']).optional(),
+        connector: z.enum(connectorIds).optional(),
+        runId: z.uuid().optional().describe('Optional dispatch run UUID to export a single campaign handoff.'),
+      },
+      annotations: read,
+    }, async (filters) => {
+      const preferredFormat = filters.format ?? 'markdown';
+      const query = new URLSearchParams({ format: 'json' });
+      if (filters.status) query.set('status', filters.status);
+      if (filters.connector) query.set('connector', filters.connector);
+      if (filters.runId) query.set('runId', filters.runId);
+      const resolved = await exportQueue(apiRequest('queue/export?' + query));
+      const body = (await resolved.json()) as Record<string, unknown>;
+      if (!resolved.ok) {
+        return {
+          isError: true,
+          content: [{ type: 'text' as const, text: JSON.stringify(body) }],
+        };
+      }
+      const payload = { ...body, format: preferredFormat };
+      return {
+        structuredContent: payload,
+        content: [{ type: 'text' as const, text: JSON.stringify(payload) }],
+      };
     });
     server.registerTool('orchestrate_draft', {
       description: 'Persist a dry run for a draft and selected destinations. A schedule is local metadata only. Never publishes or writes to Notion.',

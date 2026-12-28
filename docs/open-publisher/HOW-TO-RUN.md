@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified Dry-Run Verification Suite (Slices 8–17)
+### Unified Dry-Run Verification Suite (Slices 8–18)
 
-Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 12 Slice 8–17 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
+Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 13 Slice 8–18 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
 
 ```bash
 npm run test:dry-run
@@ -98,11 +98,12 @@ Included checks (`scripts/run-verification-suite.mjs`):
 5. `scripts/check-notion-bridge.mjs` — read-only Publisher DB bridge fixtures, 6 field policies, `X Post`/`Twitter Post` separation & draft import
 6. `scripts/check-postiz-and-notion-bridge.mjs` — 34 Postiz variants, GET-only discovery, 27 health records & Notion writeback diff invariants
 7. `scripts/check-snippets-utm-plug.mjs` — deterministic UTM builder, D1 snippets CRUD + MCP, first-comment auto-plug validation
-8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 33-tool MCP parity
+8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 34-tool MCP parity
 9. `scripts/check-connector-probe.mjs` — `POST /api/v1/connectors/probe` (dry-run readiness, env names only, fallback routes, Postiz GET-only check) & `POST /api/v1/postiz/dry-run` (clean-room draft compiler, `America/Lima` -> ISO UTC, `<POSTIZ_API_KEY>` curl preview)
 10. `scripts/check-demo-seed.mjs` — `POST` & `DELETE /api/v1/demo-seed` (idempotent local D1 dry-run seeding, `[DRY-RUN DEMO]` tagging, 6-channel staggered `America/Lima` campaign with X/Threads separated, sentinel preservation, zero external calls)
-11. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery & authenticated draft flows
-12. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 33 tools, optimistic concurrency & Origin check
+11. `scripts/check-handoff-export.mjs` — `GET /api/v1/queue/export?format=markdown|json` & MCP `export_campaign_handoff` (A3 handoff checklist, `America/Lima` timestamps, dedup keys, UTM & first-comment summaries, dry-run markers, zero secrets)
+12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (34 tools) & authenticated draft flows
+13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 34 tools, optimistic concurrency & Origin check
 
 ### Playwright Headless UI Smoke Tests
 
@@ -282,6 +283,7 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 - **Dry-run connector probe & clean-room Postiz inspector:** `POST /api/v1/connectors/probe` and MCP `probe_connector_health` inspect env var names, fallback routes, and rate-limit/retry guidance without writing to external APIs (and only run read-only `GET /api/public/v1/integrations` for Postiz when configured). `POST /api/v1/postiz/dry-run` compiles Postiz `/api/public/v1/posts` draft payloads locally, converts `America/Lima` timestamps to ISO UTC, and returns a safe `curl` preview using `<POSTIZ_API_KEY>` without sending HTTP POST requests.
 - **One-time A3 approvals:** Per `(draft x channel x account)` approvals are tracked in D1 (`0011_a3_approvals.sql`) and reset on draft content edits.
 - **Local Dry-Run Demo Seeder & Keyboard Quick-Jump:** `POST /api/v1/demo-seed` idempotently seeds one `[DRY-RUN DEMO]` 6-channel campaign (`X`, `Threads`, `LinkedIn`, `Bluesky`, `Devto`, `Hashnode` — keeping `X` and `Threads` strictly separate) with staggered `America/Lima` windows, one reusable snippet, one campaign preset, and one pending A3 approval in local D1 with zero external network calls; `DELETE /api/v1/demo-seed` removes only demo-tagged records. Use `Cmd+K` / `Ctrl+K` or `?` (or the top-nav Quick Jump button) to jump across all 8 routes or trigger safe local actions (`Load Dry-Run Demo`, `Open Safety Audit`, `Clear Dry-Run Demo Data`).
+- **Markdown Campaign Handoff Export:** `GET /api/v1/queue/export?format=markdown|json`, the one-click `Export Markdown Handoff` button on `/queue`, and MCP `export_campaign_handoff` generate a scannable dry-run A3 review checklist with `America/Lima` schedules, connector routes, dedup keys, UTM/first-comment summaries, and automatic secret redaction.
 
 ---
 
@@ -312,7 +314,7 @@ The compatibility bridge targets the existing Notion `Publisher` database (`coll
 
 ---
 
-## 8. 33-Tool MCP Endpoint (`/api/v1/mcp`)
+## 8. 34-Tool MCP Endpoint (`/api/v1/mcp`)
 
 Open Publisher exposes full agent parity via a Streamable HTTP MCP server at `POST /api/v1/mcp` (with a local stdio proxy for desktop/CLI clients).
 
@@ -331,7 +333,7 @@ OPEN_PUBLISHER_TOKEN=<your-op-token> \
 node publisher-web/scripts/open-publisher-mcp.mjs
 ```
 
-### Complete 33-Tool Catalog
+### Complete 34-Tool Catalog
 
 | # | Tool Name | Access | Summary |
 | --- | --- | --- | --- |
@@ -345,26 +347,27 @@ node publisher-web/scripts/open-publisher-mcp.mjs
 | 8 | `get_publisher_analytics` | Read | Read local dry-run analytics, A3 funnel, preflight telemetry & `America/Lima` series |
 | 9 | `get_safety_audit` | Read | Read Safety & Live-Gate audit (dry-run state, env names only, D1 migrations, Notion invariants) |
 | 10 | `list_queue` | Read | List paginated local dry-run dispatch queue entries |
-| 11 | `orchestrate_draft` | Write | Persist a local dry-run dispatch for a draft (never publishes or writes to Notion) |
-| 12 | `publisher_list_sets` | Read | List native workspace publication sets |
-| 13 | `publisher_get_set` | Read | Read a publication set and its revision |
-| 14 | `publisher_verify_set` | Read | Verify a publication set's account references against provider inventories |
-| 15 | `publisher_create_set` | Write | Create a native publication set (idempotent via client UUID) |
-| 16 | `publisher_update_set` | Write | Update a publication set using optimistic revision concurrency |
-| 17 | `publisher_session` | Read | Read current authenticated workspace and member role |
-| 18 | `publisher_list_connections` | Read | Read connected provider accounts and groups |
-| 19 | `publisher_list_channels` | Read | List all mapped destination channels, categories & provider routes |
-| 20 | `preview_notion_publisher_bridge` | Read | Read-only preview of Notion Publisher DB bridge, invariants & `publisherDiff` |
-| 21 | `publisher_list_notion` | Read | Read paginated Notion CMS inventory |
-| 22 | `publisher_import_notion` | Write | Import a Notion page as a linked native draft (no Notion write) |
-| 23 | `publisher_compare_notion` | Read | Compare baseline, local draft & current Notion text by field |
-| 24 | `publisher_pull_notion` | Write | Pull current Notion text into local draft with conflict resolution |
-| 25 | `publisher_push_notion` | Write | Push saved draft text to linked Notion record (requires compare + revision + `remoteEditedAt`) |
-| 26 | `publisher_reconcile_notion` | Write | Admin-only reconciliation of uncertain Notion write attempts (`confirm` / `keep_notion`) |
-| 27 | `publisher_list_drafts` | Read | List recent team drafts, optionally filtered by review status |
-| 28 | `publisher_get_draft` | Read | Read a draft and its current revision |
-| 29 | `publisher_create_draft` | Write | Create an unpublished local draft |
-| 30 | `publisher_update_draft` | Write | Update a draft with optimistic revision concurrency (resets approval) |
-| 31 | `publisher_review_draft` | Write | Submit, approve, or return a draft in the review workflow |
-| 32 | `publisher_typefully_status` | Read | Read private Typefully draft receipts & attempt history |
-| 33 | `publisher_create_typefully_draft` | Write | Create one private, unscheduled Typefully text draft via Composio |
+| 11 | `export_campaign_handoff` | Read | Export a dry-run Markdown/JSON campaign handoff checklist for human A3 review (`America/Lima` schedules, dedup keys, UTM/first-comment summary, zero secrets) |
+| 12 | `orchestrate_draft` | Write | Persist a local dry-run dispatch for a draft (never publishes or writes to Notion) |
+| 13 | `publisher_list_sets` | Read | List native workspace publication sets |
+| 14 | `publisher_get_set` | Read | Read a publication set and its revision |
+| 15 | `publisher_verify_set` | Read | Verify a publication set's account references against provider inventories |
+| 16 | `publisher_create_set` | Write | Create a native publication set (idempotent via client UUID) |
+| 17 | `publisher_update_set` | Write | Update a publication set using optimistic revision concurrency |
+| 18 | `publisher_session` | Read | Read current authenticated workspace and member role |
+| 19 | `publisher_list_connections` | Read | Read connected provider accounts and groups |
+| 20 | `publisher_list_channels` | Read | List all mapped destination channels, categories & provider routes |
+| 21 | `preview_notion_publisher_bridge` | Read | Read-only preview of Notion Publisher DB bridge, invariants & `publisherDiff` |
+| 22 | `publisher_list_notion` | Read | Read paginated Notion CMS inventory |
+| 23 | `publisher_import_notion` | Write | Import a Notion page as a linked native draft (no Notion write) |
+| 24 | `publisher_compare_notion` | Read | Compare baseline, local draft & current Notion text by field |
+| 25 | `publisher_pull_notion` | Write | Pull current Notion text into local draft with conflict resolution |
+| 26 | `publisher_push_notion` | Write | Push saved draft text to linked Notion record (requires compare + revision + `remoteEditedAt`) |
+| 27 | `publisher_reconcile_notion` | Write | Admin-only reconciliation of uncertain Notion write attempts (`confirm` / `keep_notion`) |
+| 28 | `publisher_list_drafts` | Read | List recent team drafts, optionally filtered by review status |
+| 29 | `publisher_get_draft` | Read | Read a draft and its current revision |
+| 30 | `publisher_create_draft` | Write | Create an unpublished local draft |
+| 31 | `publisher_update_draft` | Write | Update a draft with optimistic revision concurrency (resets approval) |
+| 32 | `publisher_review_draft` | Write | Submit, approve, or return a draft in the review workflow |
+| 33 | `publisher_typefully_status` | Read | Read private Typefully draft receipts & attempt history |
+| 34 | `publisher_create_typefully_draft` | Write | Create one private, unscheduled Typefully text draft via Composio |
