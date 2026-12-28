@@ -7,6 +7,7 @@ export const redditSettings = {
 } as const;
 // Local preview metadata is never projected onto unrelated Notion properties.
 const previewFields: Record<string, number> = {
+  devto_tags: 300,
   gumroad_price_cents: 10,
   gumroad_tags: 500,
   github_repo: 140,
