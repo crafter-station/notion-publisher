@@ -10,7 +10,9 @@ assert.equal(response.status,201);const token=await response.json();
 const client=new Client({name:'open-publisher-test',version:'1.0.0'});
 try {
  await client.connect(new StdioClientTransport({command:process.execPath,args:['scripts/open-publisher-mcp.mjs'],env:{...process.env,OPEN_PUBLISHER_URL:base,OPEN_PUBLISHER_TOKEN:token.token}}));
- const list=await client.listTools();assert.equal(list.tools.length,31);
+ const list=await client.listTools();assert.equal(list.tools.length,32);
+ const safetyTool=list.tools.find(t=>t.name==='get_safety_audit');assert(safetyTool);assert.equal(safetyTool.annotations.readOnlyHint,true);
+ const safetyRes=await client.callTool({name:'get_safety_audit',arguments:{}});assert(!safetyRes.isError);const safetyData=JSON.parse(safetyRes.content[0].text);assert.equal(safetyData.dryRunEnforced,true);assert.equal(safetyData.globalLiveGate,'off');assert.equal(safetyData.livePublishAllowed,false);assert.equal(safetyData.connectors.total,27);assert.equal(safetyData.mcp.toolCount,32);
  const snippetsTool=list.tools.find(t=>t.name==='list_content_snippets');assert(snippetsTool);assert.equal(snippetsTool.annotations.readOnlyHint,true);
  const snippetsRes=await client.callTool({name:'list_content_snippets',arguments:{}});assert(!snippetsRes.isError);const snippetsData=JSON.parse(snippetsRes.content[0].text);assert.equal(snippetsData.liveAllowed,false);assert(snippetsData.items.length>=3);
  const bridgeTool=list.tools.find(t=>t.name==='preview_notion_publisher_bridge');assert(bridgeTool);assert.equal(bridgeTool.annotations.readOnlyHint,true);

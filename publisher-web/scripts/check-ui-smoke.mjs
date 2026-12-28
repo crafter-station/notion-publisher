@@ -119,6 +119,13 @@ try {
     .getByText('Threads', { exact: true })
     .click();
   await page.locator('.op-check select').nth(1).selectOption('postiz');
+  // Verify Slice 14 one-click America/Lima best-time suggestion in Composer
+  await button('Sugerir mejor horario (Lima)').click();
+  await page.locator('[data-best-slot-notice="true"]').waitFor();
+  const suggestedSchedule = await page
+    .locator('.op-panel input[type=datetime-local]')
+    .inputValue();
+  assert.match(suggestedSchedule, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   const schedule = await page.evaluate(() => {
     const d = new Date(Date.now() + 2 * 86400000);
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -180,6 +187,7 @@ try {
   if (!(await event.count())) await button('Siguiente').click();
   await event.click();
   await card.waitFor();
+  await card.locator('[data-best-time-slots]').waitFor();
   await card.locator('[data-preview-channel]').first().waitFor();
   await shoot('03-calendar-desktop');
   await button('Semana').click();
@@ -263,6 +271,18 @@ try {
     animations: 'disabled',
   });
   await visit('/settings');
+  const safetyPanel = page.locator('[data-safety-audit="true"]');
+  await safetyPanel.waitFor();
+  await safetyPanel.locator('[data-live-gate-pill="off"]').waitFor();
+  await safetyPanel.locator('[data-safety-notion-invariants="true"]').waitFor();
+  await safetyPanel.locator('[data-mcp-snippet="true"] pre').waitFor();
+  await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
+  assert.equal(
+    await safetyPanel.locator('[data-connector-audit]').count(),
+    27,
+  );
+  await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
+  await shoot('10-settings-safety-audit-desktop');
   await page.setViewportSize(mobile);
   for (const path of [
     '/',
@@ -309,7 +329,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('8 routes, 2 viewports, 9 screenshots, 0 errors.', folder);
+  console.log('8 routes, 2 viewports, 10 screenshots, 0 errors.', folder);
 } finally {
   await browser.close();
 }
