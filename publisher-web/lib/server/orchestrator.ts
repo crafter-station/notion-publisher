@@ -1,4 +1,5 @@
 import { nativeRoutes, nativePreview } from './native-previews';
+import { STAGGER_MODES } from '../schedule-stagger';
 import {
   selectMediaVariantsForChannel,
   mediaProfile,
@@ -131,6 +132,7 @@ export const selection = {
   channels: z.array(z.string().min(1).max(80)).min(1).max(64).optional(),
   publicationSetId: z.uuid().optional(),
   scheduledAt: schedule.optional(),
+  staggerMode: z.enum(STAGGER_MODES).optional(),
   accountLabels: z
     .record(z.string().max(80), z.string().trim().min(1).max(600))
     .optional(),
@@ -496,11 +498,12 @@ export function orchestrate(
   approvals: Map<string, string>,
   duplicates: Set<string>,
   customRules?: ReadonlyMap<string, readonly Connector[]>,
+  itemSchedules?: readonly (string | null)[],
 ) {
   const catalog = connectors(customRules);
   let bytes = 0;
   const encoder = new TextEncoder();
-  const items = targets.map((target) => {
+  const items = targets.map((target, index) => {
     const connector = catalog.find((c) => c.id === target.connectorId)!;
     const { channelId, connectorId } = target;
     const label = accountLabel(target);
@@ -587,6 +590,7 @@ export function orchestrate(
         ...(a3Status === 'approved_once' ? [] : ['a3_' + a3Status]),
       ],
       status,
+      scheduledAt: itemSchedules?.[index] ?? null,
       payloadPreview: payload,
       externalRef: null,
     };

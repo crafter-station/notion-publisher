@@ -205,6 +205,7 @@ export const dispatchItems = sqliteTable('dispatch_items', {
   gateReasonsJson: text('gate_reasons_json').notNull(),
   payloadPreviewJson: text('payload_preview_json').notNull(),
   diagnosticsJson: text('diagnostics_json'),
+  scheduledAt: text('scheduled_at'),
   externalRef: text('external_ref'),
   createdAt: text('created_at').notNull(),
 }, t => [

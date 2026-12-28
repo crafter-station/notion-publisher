@@ -1,4 +1,5 @@
 import type { MediaItem } from '../media-preflight';
+import { computeStaggeredSchedule } from '../schedule-stagger';
 import { z } from 'zod';
 import { ApiError, context, respond } from './context';
 import { readInput, serializeDraft } from './drafts';
@@ -26,6 +27,7 @@ const patchSchema = z.union([
   z.strictObject({ action: z.literal('reverify') }),
   z.strictObject({ status: z.literal('canceled') }),
   z.strictObject({ scheduledAt: schedule }),
+  z.strictObject({ itemId: z.uuid(), scheduledAt: schedule }),
 ]);
 function date(value?: string | null) {
   if (!value) return null;
@@ -210,9 +212,48 @@ export async function executeDryRun(
     ? JSON.parse(previous.targets_json)
     : routeTargets(input, draft, set, customRules);
   const id = previous?.id ?? crypto.randomUUID();
-  const scheduledAt = previous
-    ? previous.scheduled_at
-    : date(input.scheduledAt);
+  let scheduledAt: string | null;
+  let itemSchedules: (string | null)[];
+  if (previous) {
+    const existingItems = await ctx.db
+      .prepare(
+        'SELECT channel_id,account_label,scheduled_at FROM dispatch_items WHERE run_id=? ORDER BY rowid',
+      )
+      .bind(previous.id)
+      .all<{
+        channel_id: string;
+        account_label: string | null;
+        scheduled_at: string | null;
+      }>();
+    itemSchedules = targets.map((target, index) => {
+      const matched = existingItems.results[index];
+      if (matched && matched.channel_id === target.channelId) {
+        return matched.scheduled_at ?? previous.scheduled_at;
+      }
+      const fallback = existingItems.results.find(
+        (row) => row.channel_id === target.channelId,
+      );
+      return fallback?.scheduled_at ?? previous.scheduled_at;
+    });
+    const nonNullSchedules = itemSchedules
+      .filter((s): s is string => Boolean(s))
+      .sort();
+    scheduledAt = nonNullSchedules[0] ?? previous.scheduled_at;
+  } else {
+    const baseScheduledAt = date(input.scheduledAt);
+    if (baseScheduledAt) {
+      const slots = computeStaggeredSchedule(
+        targets.map((t) => t.channelId),
+        baseScheduledAt,
+        input.staggerMode ?? 'same',
+      );
+      itemSchedules = slots.map((slot) => slot.scheduledAt);
+      scheduledAt = slots[0]?.scheduledAt ?? baseScheduledAt;
+    } else {
+      itemSchedules = targets.map(() => null);
+      scheduledAt = null;
+    }
+  }
   const now = new Date().toISOString();
   const { media, approvals, duplicates } = await checks(
     ctx,
@@ -229,8 +270,12 @@ export async function executeDryRun(
     approvals,
     duplicates,
     customRules,
+    itemSchedules,
   );
-  const status = scheduledAt && scheduledAt > now ? 'queued' : plan.status;
+  const hasFutureSchedule =
+    (scheduledAt && scheduledAt > now) ||
+    itemSchedules.some((s) => Boolean(s && s > now));
+  const status = hasFutureSchedule ? 'queued' : plan.status;
   const serialized = JSON.stringify(plan.items);
   if (new TextEncoder().encode(serialized).length > 900000)
     throw new ApiError(
@@ -287,10 +332,11 @@ export async function executeDryRun(
   statements.push(
     ctx.db
       .prepare(`INSERT INTO dispatch_items
-    (id,run_id,channel_id,connector_id,account_label,status,gate_reasons_json,payload_preview_json,diagnostics_json,created_at)
+    (id,run_id,channel_id,connector_id,account_label,status,gate_reasons_json,payload_preview_json,diagnostics_json,scheduled_at,created_at)
     SELECT j.value->>'id',r.id,j.value->>'channelId',j.value->>'connectorId',j.value->>'accountLabel',
       j.value->>'status',j.value->'gateReasons',j.value->'payloadPreview',
-      json_object('mediaPreflight',j.value->'mediaPreflight','captionValidation',j.value->'captionValidation','fallbackConnectors',j.value->'fallbackConnectors'),?
+      json_object('mediaPreflight',j.value->'mediaPreflight','captionValidation',j.value->'captionValidation','fallbackConnectors',j.value->'fallbackConnectors'),
+      j.value->>'scheduledAt',?
     FROM dispatch_runs r, json_each(?) j WHERE r.workspace_id=? AND r.id=? AND r.revision=? AND r.status!='canceled'`)
       .bind(now, serialized, ctx.workspaceId, id, revision),
   );
@@ -361,7 +407,9 @@ export async function listQueue(request: Request) {
   const rows = await ctx.db
     .prepare(`SELECT r.id,r.draft_id,r.draft_revision,d.title AS draft_title,r.publication_set_id,r.mode,r.status,r.scheduled_at,
     r.requested_by,r.notion_writeback_status,r.revision,r.created_at,r.updated_at,
-    (SELECT json_group_array(json_object('channelId',channel_id,'connectorId',connector_id,'accountLabel',account_label,'status',status,'gateReasons',json(i.gate_reasons_json),
+    (SELECT json_group_array(json_object('_ord',i.rowid,'id',i.id,'channelId',channel_id,'connectorId',connector_id,'accountLabel',account_label,'status',status,
+      'scheduledAt',COALESCE(i.scheduled_at,r.scheduled_at),
+      'gateReasons',json(i.gate_reasons_json),
       'diagnostics',json(i.diagnostics_json),
       'a3Status',COALESCE((SELECT CASE WHEN a.status='approved_once' AND
         (a.expires_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') OR d.revision!=r.draft_revision)
@@ -387,22 +435,52 @@ export async function listQueue(request: Request) {
       after ?? null,
     )
     .all<Row & { summaries: string }>();
-  const items = rows.results
-    .slice(0, 25)
-    .map((row) => ({ ...summary(row), items: JSON.parse(row.summaries) }));
+  const items = rows.results.slice(0, 25).map((row) => {
+    const parsed = (
+      JSON.parse(row.summaries) as Array<Record<string, unknown> & { _ord?: number }>
+    )
+      .sort((a, b) => Number(a._ord ?? 0) - Number(b._ord ?? 0))
+      .map(({ _ord: _unused, ...rest }) => rest);
+    return { ...summary(row), items: parsed };
+  });
   return respond({
     items,
     nextCursor: rows.results.length > 25 ? items.at(-1)?.id : null,
   });
 }
-export async function inspectDispatch(request:Request,id:string) {
-  const ctx=await context(request);
-  const row=await loadRun(ctx,id);
-  const records=await ctx.db.prepare(`SELECT channel_id,connector_id,account_label,payload_preview_json
-    FROM dispatch_items WHERE run_id=? ORDER BY rowid`).bind(row.id)
-    .all<{channel_id:string;connector_id:string;account_label:string|null;payload_preview_json:string}>();
-  return respond({run:summary(row),notionWritebackPlan:JSON.parse(row.notion_writeback_plan_json),
-    items:records.results.map(item=>({channelId:item.channel_id,connectorId:item.connector_id,accountLabel:item.account_label,payloadPreview:JSON.parse(item.payload_preview_json)}))});
+export async function inspectDispatch(request: Request, id: string) {
+  const ctx = await context(request);
+  const row = await loadRun(ctx, id);
+  const records = await ctx.db
+    .prepare(
+      `SELECT id,channel_id,connector_id,account_label,status,scheduled_at,gate_reasons_json,payload_preview_json
+    FROM dispatch_items WHERE run_id=? ORDER BY rowid`,
+    )
+    .bind(row.id)
+    .all<{
+      id: string;
+      channel_id: string;
+      connector_id: string;
+      account_label: string | null;
+      status: string;
+      scheduled_at: string | null;
+      gate_reasons_json: string;
+      payload_preview_json: string;
+    }>();
+  return respond({
+    run: summary(row),
+    notionWritebackPlan: JSON.parse(row.notion_writeback_plan_json),
+    items: records.results.map((item) => ({
+      id: item.id,
+      channelId: item.channel_id,
+      connectorId: item.connector_id,
+      accountLabel: item.account_label,
+      status: item.status,
+      scheduledAt: item.scheduled_at ?? row.scheduled_at,
+      gateReasons: JSON.parse(item.gate_reasons_json),
+      payloadPreview: JSON.parse(item.payload_preview_json),
+    })),
+  });
 }
 export async function updateDispatch(request: Request, id: string) {
   const ctx = await editor(request);
@@ -417,23 +495,88 @@ export async function updateDispatch(request: Request, id: string) {
   if (row.status === 'canceled') conflict();
   const action = input.data;
   if ('action' in action) return verify(ctx, row.draft_id, {}, row);
+  const now = new Date().toISOString();
+  if ('itemId' in action) {
+    const itemSchedule = date(action.scheduledAt);
+    const existing = await ctx.db
+      .prepare('SELECT id FROM dispatch_items WHERE id=? AND run_id=?')
+      .bind(action.itemId, id)
+      .first<{ id: string }>();
+    if (!existing)
+      throw new ApiError(404, 'item_not_found', 'Dispatch item not found.');
+    const guard =
+      "run_id IN (SELECT id FROM dispatch_runs WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled')";
+    const batchResults = await ctx.db.batch([
+      ctx.db
+        .prepare('UPDATE dispatch_items SET scheduled_at=? WHERE id=? AND ' + guard)
+        .bind(itemSchedule, action.itemId, ctx.workspaceId, id, row.revision),
+      ctx.db
+        .prepare(`UPDATE dispatch_runs SET
+          scheduled_at=(SELECT MIN(scheduled_at) FROM dispatch_items WHERE run_id=? AND scheduled_at IS NOT NULL),
+          status=CASE
+            WHEN EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=? AND scheduled_at IS NOT NULL AND scheduled_at>?) THEN 'queued'
+            ELSE (SELECT CASE WHEN SUM(status='stub_only')>0 THEN 'partial_stub' WHEN SUM(status!='dry_run_ready')>0 THEN 'blocked_by_gate' ELSE 'dry_run_verified' END FROM dispatch_items WHERE run_id=?)
+          END,
+          updated_at=?,revision=revision+1
+          WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled'`)
+        .bind(id, id, now, id, now, ctx.workspaceId, id, row.revision),
+    ]);
+    if (!batchResults.at(-1)?.meta.changes) conflict();
+    const updatedRun = await loadRun(ctx, id);
+    const updatedItems = await ctx.db
+      .prepare(
+        'SELECT id,channel_id,connector_id,account_label,status,scheduled_at FROM dispatch_items WHERE run_id=? ORDER BY rowid',
+      )
+      .bind(id)
+      .all<{
+        id: string;
+        channel_id: string;
+        connector_id: string;
+        account_label: string | null;
+        status: string;
+        scheduled_at: string | null;
+      }>();
+    return respond({
+      run: summary(updatedRun),
+      items: updatedItems.results.map((item) => ({
+        id: item.id,
+        channelId: item.channel_id,
+        connectorId: item.connector_id,
+        accountLabel: item.account_label,
+        status: item.status,
+        scheduledAt: item.scheduled_at ?? updatedRun.scheduled_at,
+      })),
+    });
+  }
   const scheduledAt = 'scheduledAt' in action ? date(action.scheduledAt) : null;
   const status =
     'status' in action ? 'canceled' : scheduledAt ? 'queued' : null;
-  const result = await ctx.db
-    .prepare(`UPDATE dispatch_runs SET scheduled_at=?,status=COALESCE(?,(
+  const statements: D1PreparedStatement[] = [];
+  if ('scheduledAt' in action) {
+    statements.push(
+      ctx.db
+        .prepare(
+          "UPDATE dispatch_items SET scheduled_at=? WHERE run_id IN (SELECT id FROM dispatch_runs WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled')",
+        )
+        .bind(scheduledAt, ctx.workspaceId, id, row.revision),
+    );
+  }
+  statements.push(
+    ctx.db
+      .prepare(`UPDATE dispatch_runs SET scheduled_at=?,status=COALESCE(?,(
     SELECT CASE WHEN SUM(status='stub_only')>0 THEN 'partial_stub' WHEN SUM(status!='dry_run_ready')>0 THEN 'blocked_by_gate' ELSE 'dry_run_verified' END
     FROM dispatch_items WHERE run_id=?)),updated_at=?,revision=revision+1 WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled'`)
-    .bind(
-      scheduledAt,
-      status,
-      id,
-      new Date().toISOString(),
-      ctx.workspaceId,
-      id,
-      row.revision,
-    )
-    .run();
-  if (!result.meta.changes) conflict();
+      .bind(
+        scheduledAt,
+        status,
+        id,
+        now,
+        ctx.workspaceId,
+        id,
+        row.revision,
+      ),
+  );
+  const results = await ctx.db.batch(statements);
+  if (!results.at(-1)?.meta.changes) conflict();
   return respond({ run: summary(await loadRun(ctx, id)) });
 }
