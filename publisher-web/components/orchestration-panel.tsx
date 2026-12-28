@@ -6,16 +6,28 @@ import {
   Bookmark,
   BookmarkPlus,
   Check,
+  FileText,
+  Link2,
+  MessageSquarePlus,
   Play,
+  Plus,
   Trash2,
   Wand2,
   Workflow,
 } from 'lucide-react';
 import { validateChannelCaption } from '../lib/caption-validator';
 import {
+  FIRST_COMMENT_LIMITS,
+  firstCommentSettingKey,
+  resolveFirstComment,
+  supportsFirstComment,
+  type FirstCommentChannel,
+} from '../lib/channel-settings';
+import {
   adaptCopyForChannel,
   type CopyAdaptationResult,
 } from '../lib/copy-adapter';
+import { applyUtmToText, slugifyUtm } from '../lib/utm-builder';
 import {
   mediaProfile,
   selectMediaVariantsForChannel,
@@ -51,6 +63,25 @@ type CampaignPreset = {
   preferredConnectors: Record<string, string>;
   staggerMode: StaggerMode;
   builtIn: boolean;
+};
+
+type SnippetCategory = 'cta' | 'hashtags' | 'first_comment' | 'bio' | 'general';
+
+type ContentSnippet = {
+  id: string;
+  name: string;
+  category: SnippetCategory;
+  content: string;
+  channelScope: string | null;
+  builtIn: boolean;
+};
+
+const SNIPPET_CATEGORY_LABELS: Record<SnippetCategory, string> = {
+  cta: 'CTA',
+  hashtags: 'Hashtags',
+  first_comment: 'Primer comentario',
+  bio: 'Bio',
+  general: 'General',
 };
 
 type AdaptationPreview = {
@@ -121,6 +152,18 @@ export function OrchestrationPanel({
     [presetNotice, setPresetNotice] = useState(''),
     [adaptations, setAdaptations] = useState<AdaptationPreview[] | null>(null),
     [adaptNotice, setAdaptNotice] = useState(''),
+    [snippets, setSnippets] = useState<ContentSnippet[]>([]),
+    [snippetsError, setSnippetsError] = useState(''),
+    [selectedSnippetId, setSelectedSnippetId] = useState(''),
+    [showCreateSnippet, setShowCreateSnippet] = useState(false),
+    [snippetName, setSnippetName] = useState(''),
+    [snippetCategory, setSnippetCategory] = useState<SnippetCategory>('cta'),
+    [snippetContent, setSnippetContent] = useState(''),
+    [snippetBusy, setSnippetBusy] = useState(false),
+    [snippetNotice, setSnippetNotice] = useState(''),
+    [utmCampaign, setUtmCampaign] = useState(''),
+    [utmNotice, setUtmNotice] = useState(''),
+    [utmError, setUtmError] = useState(''),
     [mediaState, setMediaState] = useState<{
       key: string;
       items: MediaItem[];
@@ -213,6 +256,16 @@ export function OrchestrationPanel({
     }
   }
 
+  async function refreshSnippets() {
+    try {
+      const data = await request<{ items: ContentSnippet[] }>('snippets');
+      setSnippets(Array.isArray(data.items) ? data.items : []);
+      setSnippetsError('');
+    } catch (e) {
+      setSnippetsError((e as Error).message);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     request<{ items: CampaignPreset[] }>('presets')
@@ -223,6 +276,15 @@ export function OrchestrationPanel({
       })
       .catch((e) => {
         if (active) setPresetsError((e as Error).message);
+      });
+    request<{ items: ContentSnippet[] }>('snippets')
+      .then((data) => {
+        if (!active) return;
+        setSnippets(Array.isArray(data.items) ? data.items : []);
+        setSnippetsError('');
+      })
+      .catch((e) => {
+        if (active) setSnippetsError((e as Error).message);
       });
     return () => {
       active = false;
@@ -378,6 +440,177 @@ export function OrchestrationPanel({
     onApplyAdaptedCopy(nextVersions, nextSettings);
     setAdaptNotice(
       'Adaptaciones aplicadas al borrador. Guarda el borrador para confirmar.',
+    );
+  }
+
+  const activeSnippet =
+    snippets.find((snippet) => snippet.id === selectedSnippetId) ?? null;
+  const builtInSnippets = snippets.filter((snippet) => snippet.builtIn);
+  const customSnippets = snippets.filter((snippet) => !snippet.builtIn);
+  const firstCommentChannels = channels.filter(supportsFirstComment);
+  const activeFirstCommentValue = firstCommentChannels.length
+    ? resolveFirstComment(settings, firstCommentChannels[0])
+    : '';
+  const tightestFirstCommentChannel = firstCommentChannels.reduce<
+    FirstCommentChannel | null
+  >((tightest, id) => {
+    if (!tightest) return id;
+    return FIRST_COMMENT_LIMITS[id] < FIRST_COMMENT_LIMITS[tightest]
+      ? id
+      : tightest;
+  }, null);
+  const tightestFirstCommentLimit = tightestFirstCommentChannel
+    ? FIRST_COMMENT_LIMITS[tightestFirstCommentChannel]
+    : null;
+  const normalizedUtmCampaign = slugifyUtm(utmCampaign);
+
+  function updateFirstCommentForActiveChannels(value: string) {
+    if (!firstCommentChannels.length) return;
+    const patch: Record<string, string> = {};
+    for (const id of firstCommentChannels) {
+      patch[firstCommentSettingKey(id)] = value;
+    }
+    if (!value && settings.first_comment) {
+      patch.first_comment = '';
+    }
+    if (onApplyAdaptedCopy) {
+      onApplyAdaptedCopy({}, patch);
+    } else {
+      for (const [k, v] of Object.entries(patch)) {
+        onSetting(k, v);
+      }
+    }
+  }
+
+  function appendSelectedSnippetToCopy() {
+    if (!activeSnippet || !onApplyAdaptedCopy || !canEdit) return;
+    const targets = channels.length ? channels : [channel];
+    const nextVersions: Record<string, string> = {};
+    for (const id of targets) {
+      const usePostizKey = id === channel && postiz;
+      const versionKey = usePostizKey ? postizVersionKey(id) : id;
+      const currentText = channelCopy(versions, body, id, usePostizKey);
+      nextVersions[versionKey] = currentText.trim()
+        ? `${currentText.trimEnd()}\n\n${activeSnippet.content}`
+        : activeSnippet.content;
+    }
+    onApplyAdaptedCopy(nextVersions);
+    setSnippetNotice(
+      `Snippet "${activeSnippet.name}" insertado en ${targets.length} canal(es).`,
+    );
+    setSnippetsError('');
+  }
+
+  function applySelectedSnippetAsFirstComment() {
+    if (!activeSnippet || !firstCommentChannels.length || !canEdit) return;
+    updateFirstCommentForActiveChannels(activeSnippet.content);
+    setSnippetNotice(
+      `Snippet "${activeSnippet.name}" aplicado al primer comentario (${firstCommentChannels.length} canal(es)).`,
+    );
+    setSnippetsError('');
+  }
+
+  async function saveNewSnippet() {
+    if (snippetBusy || !canEdit) return;
+    const trimmedName = snippetName.trim();
+    const trimmedContent = snippetContent.trim();
+    if (!trimmedName || !trimmedContent) {
+      setSnippetsError('Completa el nombre y el texto del snippet.');
+      return;
+    }
+    setSnippetBusy(true);
+    setSnippetsError('');
+    setSnippetNotice('');
+    try {
+      const created = await request<ContentSnippet>('snippets', 'POST', {
+        name: trimmedName,
+        category: snippetCategory,
+        content: trimmedContent,
+      });
+      await refreshSnippets();
+      setSelectedSnippetId(created.id);
+      setShowCreateSnippet(false);
+      setSnippetName('');
+      setSnippetContent('');
+      setSnippetNotice(`Snippet "${created.name}" guardado en el espacio.`);
+    } catch (e) {
+      setSnippetsError((e as Error).message);
+    } finally {
+      setSnippetBusy(false);
+    }
+  }
+
+  async function removeSelectedSnippet() {
+    if (!activeSnippet || activeSnippet.builtIn || snippetBusy || !canEdit)
+      return;
+    setSnippetBusy(true);
+    setSnippetsError('');
+    setSnippetNotice('');
+    try {
+      await request(
+        'snippets/' + encodeURIComponent(activeSnippet.id),
+        'DELETE',
+      );
+      setSelectedSnippetId('');
+      await refreshSnippets();
+      setSnippetNotice(`Snippet "${activeSnippet.name}" eliminado.`);
+    } catch (e) {
+      setSnippetsError((e as Error).message);
+    } finally {
+      setSnippetBusy(false);
+    }
+  }
+
+  function applyUtmToActiveChannels() {
+    if (!onApplyAdaptedCopy || !canEdit) return;
+    if (!normalizedUtmCampaign) {
+      setUtmError('Escribe un slug o nombre de campana UTM.');
+      setUtmNotice('');
+      return;
+    }
+    const targets = channels.length ? channels : [channel];
+    const nextVersions: Record<string, string> = {};
+    const nextSettings: Record<string, string> = {};
+    let totalUpdatedUrls = 0;
+    const touchedChannels = new Set<string>();
+
+    for (const id of targets) {
+      const usePostizKey = id === channel && postiz;
+      const versionKey = usePostizKey ? postizVersionKey(id) : id;
+      const currentText = channelCopy(versions, body, id, usePostizKey);
+      const res = applyUtmToText(currentText, {
+        channelId: id,
+        campaign: normalizedUtmCampaign,
+      });
+      if (res.updatedUrls > 0) {
+        nextVersions[versionKey] = res.text;
+        totalUpdatedUrls += res.updatedUrls;
+        touchedChannels.add(id);
+      }
+      const fc = resolveFirstComment(settings, id);
+      if (fc) {
+        const fcRes = applyUtmToText(fc, {
+          channelId: id,
+          campaign: normalizedUtmCampaign,
+        });
+        if (fcRes.updatedUrls > 0) {
+          nextSettings[firstCommentSettingKey(id)] = fcRes.text;
+          totalUpdatedUrls += fcRes.updatedUrls;
+          touchedChannels.add(id);
+        }
+      }
+    }
+
+    setUtmError('');
+    if (!totalUpdatedUrls) {
+      setUtmNotice(
+        'No se encontraron enlaces https:// para etiquetar en los canales activos.',
+      );
+      return;
+    }
+    onApplyAdaptedCopy(nextVersions, nextSettings);
+    setUtmNotice(
+      `UTM aplicado: ${totalUpdatedUrls} enlace(s) en ${touchedChannels.size} canal(es) · utm_campaign=${normalizedUtmCampaign}.`,
     );
   }
 
@@ -692,6 +925,236 @@ export function OrchestrationPanel({
               </div>
             )}
           </div>
+          <div className="op-tools-box" data-snippets-panel="true">
+            <div className="op-presets-head">
+              <label>
+                <span>
+                  <FileText size={14} /> Snippets reutilizables
+                </span>
+                <select
+                  aria-label="Snippets reutilizables"
+                  disabled={busy || snippetBusy}
+                  value={selectedSnippetId}
+                  onChange={(e) => {
+                    setSelectedSnippetId(e.target.value);
+                    setSnippetNotice('');
+                    setSnippetsError('');
+                  }}
+                >
+                  <option value="">Elegir un snippet...</option>
+                  {builtInSnippets.length > 0 && (
+                    <optgroup label="Snippets integrados">
+                      {builtInSnippets.map((snippet) => (
+                        <option key={snippet.id} value={snippet.id}>
+                          {snippet.name} ({SNIPPET_CATEGORY_LABELS[snippet.category]})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {customSnippets.length > 0 && (
+                    <optgroup label="Snippets guardados">
+                      {customSnippets.map((snippet) => (
+                        <option key={snippet.id} value={snippet.id}>
+                          {snippet.name} ({SNIPPET_CATEGORY_LABELS[snippet.category]})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+              <div className="op-row op-presets-actions">
+                <button
+                  type="button"
+                  disabled={
+                    !activeSnippet || !canEdit || !onApplyAdaptedCopy || busy
+                  }
+                  onClick={appendSelectedSnippetToCopy}
+                >
+                  Insertar en copy
+                </button>
+                {activeSnippet?.category === 'first_comment' &&
+                  firstCommentChannels.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={!canEdit || busy}
+                      onClick={applySelectedSnippetAsFirstComment}
+                    >
+                      Usar como primer comentario
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  disabled={!canEdit || busy || snippetBusy}
+                  onClick={() => {
+                    setShowCreateSnippet((open) => !open);
+                    setSnippetsError('');
+                  }}
+                >
+                  <Plus size={14} /> Nuevo snippet
+                </button>
+                {activeSnippet && !activeSnippet.builtIn && canEdit && (
+                  <button
+                    type="button"
+                    disabled={busy || snippetBusy}
+                    onClick={() => void removeSelectedSnippet()}
+                  >
+                    <Trash2 size={14} /> Eliminar snippet
+                  </button>
+                )}
+              </div>
+            </div>
+            {activeSnippet && (
+              <small className="op-snippet-preview">
+                {activeSnippet.content}
+              </small>
+            )}
+            {showCreateSnippet && (
+              <div className="op-preset-save-form">
+                <input
+                  aria-label="Nombre del snippet"
+                  placeholder="Nombre del snippet (ej. CTA demo)"
+                  maxLength={120}
+                  value={snippetName}
+                  disabled={snippetBusy}
+                  onChange={(e) => setSnippetName(e.target.value)}
+                />
+                <select
+                  aria-label="Categoria del snippet"
+                  value={snippetCategory}
+                  disabled={snippetBusy}
+                  onChange={(e) =>
+                    setSnippetCategory(e.target.value as SnippetCategory)
+                  }
+                >
+                  {Object.entries(SNIPPET_CATEGORY_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  aria-label="Texto del snippet"
+                  placeholder="Texto reutilizable (hasta 2000 caracteres)"
+                  rows={3}
+                  maxLength={2000}
+                  value={snippetContent}
+                  disabled={snippetBusy}
+                  onChange={(e) => setSnippetContent(e.target.value)}
+                />
+                <div className="op-row">
+                  <button
+                    type="button"
+                    className="op-primary"
+                    disabled={
+                      snippetBusy ||
+                      !snippetName.trim() ||
+                      !snippetContent.trim()
+                    }
+                    onClick={() => void saveNewSnippet()}
+                  >
+                    {snippetBusy ? 'Guardando...' : 'Guardar snippet'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={snippetBusy}
+                    onClick={() => {
+                      setShowCreateSnippet(false);
+                      setSnippetsError('');
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
+            {snippetNotice && <small className="op-ok">{snippetNotice}</small>}
+            {snippetsError && <p role="alert">{snippetsError}</p>}
+          </div>
+          <div className="op-tools-box" data-utm-builder="true">
+            <label className="op-tool-field">
+              <span>
+                <Link2 size={14} /> Constructor UTM por canal
+              </span>
+              <input
+                aria-label="Campana UTM"
+                placeholder="ej. lanzamiento-q2"
+                maxLength={120}
+                value={utmCampaign}
+                disabled={busy || !canEdit}
+                onChange={(e) => {
+                  setUtmCampaign(e.target.value);
+                  setUtmError('');
+                }}
+              />
+            </label>
+            <div className="op-row op-presets-actions">
+              <button
+                type="button"
+                disabled={
+                  busy ||
+                  !canEdit ||
+                  !onApplyAdaptedCopy ||
+                  !normalizedUtmCampaign
+                }
+                onClick={applyUtmToActiveChannels}
+              >
+                Aplicar UTM a canales activos
+              </button>
+              <small>
+                {normalizedUtmCampaign
+                  ? `utm_campaign=${normalizedUtmCampaign} · sin llamadas externas`
+                  : 'Etiqueta enlaces https:// con utm_source por canal'}
+              </small>
+            </div>
+            {utmNotice && <small className="op-ok">{utmNotice}</small>}
+            {utmError && <p role="alert">{utmError}</p>}
+          </div>
+          <div className="op-tools-box" data-first-comment-panel="true">
+            <label className="op-tool-field">
+              <span>
+                <MessageSquarePlus size={14} /> Primer comentario / Auto-plug
+              </span>
+              {firstCommentChannels.length > 0 ? (
+                <textarea
+                  aria-label="Primer comentario / Auto-plug"
+                  placeholder="Enlace, recurso o llamada a la accion para publicar como primer comentario..."
+                  rows={2}
+                  maxLength={2000}
+                  disabled={busy || !canEdit}
+                  value={activeFirstCommentValue}
+                  onChange={(e) =>
+                    updateFirstCommentForActiveChannels(e.target.value)
+                  }
+                />
+              ) : (
+                <small>
+                  Disponible para X, LinkedIn, Instagram, Threads, Bluesky,
+                  YouTube y Mastodon.
+                </small>
+              )}
+            </label>
+            {firstCommentChannels.length > 0 && (
+              <div className="op-row op-between">
+                <small>
+                  Canales activos:{' '}
+                  {firstCommentChannels.map(displayName).join(', ')}
+                </small>
+                {tightestFirstCommentLimit && (
+                  <small
+                    className={
+                      Array.from(activeFirstCommentValue).length >
+                      tightestFirstCommentLimit
+                        ? 'op-pv-over'
+                        : ''
+                    }
+                  >
+                    {Array.from(activeFirstCommentValue).length} /{' '}
+                    {tightestFirstCommentLimit} car.
+                  </small>
+                )}
+              </div>
+            )}
+          </div>
           {channels.map((id) => {
             const connector = connectorFor(id),
               options = eligible(id);
@@ -725,6 +1188,7 @@ export function OrchestrationPanel({
                     ? settings.substack_subtitle
                     : settings.medium_subtitle,
                 url: settings.hn_url,
+                firstComment: resolveFirstComment(settings, id) || undefined,
               },
             );
             const check = selectMediaVariantsForChannel(

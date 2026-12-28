@@ -4,6 +4,8 @@ import { POST as preflightDraft } from '../drafts/[id]/preflight/route';
 import { GET as listConnectors } from '../connectors/route';
 import { GET as listRoutingRules } from '../routing-rules/route';
 import { GET as listPresets } from '../presets/route';
+import { GET as listSnippets } from '../snippets/route';
+import { SNIPPET_CATEGORIES } from '../../../../lib/server/content-snippets';
 import { GET as getAnalytics } from '../analytics/route';
 import { ANALYTICS_RANGES } from '../../../../lib/analytics-core';
 import { GET as listQueue } from '../queue/route';
@@ -96,7 +98,7 @@ export async function POST(request: Request) {
         .record(z.string(), z.string())
         .optional()
         .describe(
-          'Channel-specific fields: reddit_title, reddit_subreddit, reddit_kind (self/link), reddit_link and reddit_flair. Local preview fields: devto_tags (comma separated), gumroad_price_cents, gumroad_tags, github_repo, github_tag, event_start, event_end, event_location. Omission preserves existing settings on updates.',
+          'Channel-specific fields: reddit_title, reddit_subreddit, reddit_kind (self/link), reddit_link and reddit_flair. Local preview fields: devto_tags (comma separated), first_comment, first_comment_<Channel> (X, LinkedIn, Instagram, Threads, Bluesky, YouTube, Mastodon), gumroad_price_cents, gumroad_tags, github_repo, github_tag, event_start, event_end, event_location. Omission preserves existing settings on updates.',
         ),
       versions: z.record(
         z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
@@ -130,6 +132,22 @@ export async function POST(request: Request) {
       description: 'List built-in starter and workspace-saved campaign channel presets with preferred connectors and stagger modes. Read-only; never publishes.',
       inputSchema: {}, annotations: read,
     }, () => result(listPresets(apiRequest('presets'))));
+    server.registerTool('list_content_snippets', {
+      description: 'List built-in starter and workspace-saved reusable content snippets (CTAs, hashtags, first-comment templates, bios). Read-only; never publishes.',
+      inputSchema: {
+        category: z.enum(SNIPPET_CATEGORIES).optional(),
+        channel: z.string().trim().min(1).max(80).optional(),
+      },
+      annotations: read,
+    }, ({ category, channel }) => {
+      const query = new URLSearchParams();
+      if (category) query.set('category', category);
+      if (channel) query.set('channel', channel);
+      const suffix = query.toString();
+      return result(
+        listSnippets(apiRequest('snippets' + (suffix ? '?' + suffix : ''))),
+      );
+    });
     server.registerTool('get_publisher_analytics', {
       description: 'Read local dry-run orchestration analytics, channel and connector readiness breakdown, A3 approval funnel, preflight telemetry, and America/Lima daily volume. Never reports external social engagement or publishes.',
       inputSchema: { range: z.enum(ANALYTICS_RANGES).optional() },

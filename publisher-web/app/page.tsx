@@ -1268,15 +1268,28 @@ export default function Home() {
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
                 onSetting={(key, value) =>
-                  setChannelSettings((prev) => ({ ...prev, [key]: value }))
+                  setChannelSettings((prev) => {
+                    if (!value) {
+                      const next = { ...prev };
+                      delete next[key];
+                      return next;
+                    }
+                    return { ...prev, [key]: value };
+                  })
                 }
                 onApplyAdaptedCopy={(nextVersions, nextSettings) => {
-                  setVersions((prev) => ({ ...prev, ...nextVersions }));
+                  if (Object.keys(nextVersions).length) {
+                    setVersions((prev) => ({ ...prev, ...nextVersions }));
+                  }
                   if (nextSettings && Object.keys(nextSettings).length) {
-                    setChannelSettings((prev) => ({
-                      ...prev,
-                      ...nextSettings,
-                    }));
+                    setChannelSettings((prev) => {
+                      const next = { ...prev };
+                      for (const [k, v] of Object.entries(nextSettings)) {
+                        if (!v) delete next[k];
+                        else next[k] = v;
+                      }
+                      return next;
+                    });
                   }
                 }}
               />

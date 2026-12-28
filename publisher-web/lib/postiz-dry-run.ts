@@ -1,3 +1,4 @@
+import { resolveFirstComment } from './channel-settings';
 import { postizIntegrations } from './postiz-integrations';
 import type { MediaItem } from './media-preflight';
 
@@ -181,6 +182,7 @@ export function compilePostizDryRunPayload({
     content,
     image: i ? [] : media.map((m) => ({ id: m.id, path: null })),
   }));
+  const firstComment = resolveFirstComment(s, channelId);
   const payload = {
     type: 'draft' as const,
     date: date ?? new Date().toISOString(),
@@ -190,6 +192,7 @@ export function compilePostizDryRunPayload({
       channelId === 'Skool' || !variants.length
         ? []
         : [{ integration: { id: integrationId ?? null }, settings, value }],
+    ...(firstComment ? { firstComment } : {}),
   };
   return { payload, issues };
 }

@@ -6,6 +6,7 @@ import {
   type MediaItem,
 } from '../media-preflight';
 import { validateChannelCaption } from '../caption-validator';
+import { resolveFirstComment } from '../channel-settings';
 import { compilePostizDryRunPayload } from './postiz-adapter';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
@@ -318,6 +319,7 @@ function preview(
 ) {
   const { connectorId: id, channelId, account } = target;
   const { title, mediaIds, channelSettings: s } = draft;
+  const firstComment = resolveFirstComment(s, channelId);
   const issues: string[] = [];
   const need = (condition: unknown, reason: string) => {
     if (!condition) issues.push(reason);
@@ -367,6 +369,7 @@ function preview(
           share,
           mediaIds,
           social_set_id: group ? Number(group) : null,
+          ...(firstComment ? { firstComment } : {}),
         };
       } catch {
         issues.push('invalid_thread_or_unsupported_media');
@@ -388,7 +391,12 @@ function preview(
       break;
     }
     case 'composio_linkedin':
-      payload = { text, mediaIds, mentions: 'plain_text' };
+      payload = {
+        text,
+        mediaIds,
+        mentions: 'plain_text',
+        ...(firstComment ? { firstComment } : {}),
+      };
       need(text.trim() || mediaIds.length, 'content_required');
       break;
     case 'composio_telegram':
@@ -409,6 +417,7 @@ function preview(
         description: text,
         videoId: mediaIds[0] ?? null,
         privacyStatus: 'private',
+        ...(firstComment ? { firstComment } : {}),
       };
       need(title.trim(), 'title_required');
       break;
@@ -423,6 +432,7 @@ function preview(
         ...(channelId === 'Devto'
           ? { tags: s.devto_tags?.split(',').map((tag) => tag.trim()) ?? [] }
           : {}),
+        ...(firstComment ? { firstComment } : {}),
       };
       break;
     case 'postiz':
@@ -558,6 +568,7 @@ export function orchestrate(
             : channelId === 'ProductHunt'
               ? settings.producthunt_topics
               : settings.devto_tags;
+    const firstComment = resolveFirstComment(settings, channelId);
     const captionValidation = validateChannelCaption(channelId, text, {
       connectorId,
       title:
@@ -572,6 +583,7 @@ export function orchestrate(
           ? settings.substack_subtitle
           : settings.medium_subtitle,
       url: settings.hn_url,
+      firstComment: firstComment || undefined,
     });
     const { payload, issues } = preview(
       { ...draft, mediaIds: mediaPreflight.selectedIds },

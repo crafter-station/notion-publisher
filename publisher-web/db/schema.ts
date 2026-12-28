@@ -287,3 +287,29 @@ export const campaignPresets = sqliteTable(
     ),
   ],
 );
+
+export const contentSnippets = sqliteTable(
+  'content_snippets',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id').notNull(),
+    name: text('name').notNull(),
+    category: text('category', {
+      enum: ['cta', 'hashtags', 'first_comment', 'bio', 'general'],
+    })
+      .notNull()
+      .default('general'),
+    content: text('content').notNull(),
+    channelScope: text('channel_scope').notNull().default(''),
+    createdBy: text('created_by').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('content_snippets_workspace_updated').on(t.workspaceId, t.updatedAt),
+    check(
+      'content_snippets_category',
+      sql`${t.category} IN ('cta','hashtags','first_comment','bio','general')`,
+    ),
+  ],
+);

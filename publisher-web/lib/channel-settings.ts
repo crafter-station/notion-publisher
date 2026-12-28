@@ -1,3 +1,45 @@
+export const FIRST_COMMENT_CHANNELS = [
+  'X',
+  'LinkedIn',
+  'Instagram',
+  'Threads',
+  'Bluesky',
+  'YouTube',
+  'Mastodon',
+] as const;
+
+export type FirstCommentChannel = (typeof FIRST_COMMENT_CHANNELS)[number];
+
+export const FIRST_COMMENT_LIMITS: Record<FirstCommentChannel, number> = {
+  X: 280,
+  Bluesky: 300,
+  Threads: 500,
+  Mastodon: 500,
+  Instagram: 2200,
+  LinkedIn: 1250,
+  YouTube: 10000,
+};
+
+export function supportsFirstComment(
+  channelId: string,
+): channelId is FirstCommentChannel {
+  return (FIRST_COMMENT_CHANNELS as readonly string[]).includes(channelId);
+}
+
+export function firstCommentSettingKey(channelId: string): string {
+  return `first_comment_${channelId}`;
+}
+
+export function resolveFirstComment(
+  settings: Record<string, string> | undefined,
+  channelId: string,
+): string {
+  if (!settings || !supportsFirstComment(channelId)) return '';
+  const perChannel = settings[firstCommentSettingKey(channelId)]?.trim();
+  if (perChannel) return perChannel;
+  return (settings.first_comment || settings.firstComment || '').trim();
+}
+
 export const redditSettings = {
   reddit_title: { notion: 'Reddit Title', type: 'rich_text', max: 300 },
   reddit_subreddit: { notion: 'Reddit Subreddit', type: 'rich_text', max: 100 },
@@ -7,6 +49,15 @@ export const redditSettings = {
 } as const;
 // Local preview metadata is never projected onto unrelated Notion properties.
 const previewFields: Record<string, number> = {
+  first_comment: 10000,
+  firstComment: 10000,
+  first_comment_X: 2000,
+  first_comment_LinkedIn: 3000,
+  first_comment_Instagram: 3000,
+  first_comment_Threads: 2000,
+  first_comment_Bluesky: 2000,
+  first_comment_YouTube: 10000,
+  first_comment_Mastodon: 2000,
   mastodon_visibility: 12,
   devto_tags: 300,
   postiz_variant_LinkedIn: 32,

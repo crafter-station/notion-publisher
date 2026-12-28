@@ -2,6 +2,7 @@ import {
   analyzeHackerNewsTitle,
   isValidHttpUrl,
 } from '../caption-validator';
+import { resolveFirstComment } from '../channel-settings';
 import type { MediaItem } from '../media-preflight';
 
 // Only public request structures belong here. Account credentials, upload URLs
@@ -91,7 +92,8 @@ export function nativePreview(
   }
   const videos = media.filter((m) => m.mime.startsWith('video/')).length;
   switch (id) {
-    case 'native_x':
+    case 'native_x': {
+      const firstComment = resolveFirstComment(settings, 'X');
       if (media.length > 4 || (videos && media.length !== 1))
         issues.push('invalid_x_media');
       return result('/2/tweets', {
@@ -99,7 +101,9 @@ export function nativePreview(
         ...(media.length
           ? { media: { media_ids: media.map((m) => m.id) } }
           : {}),
+        ...(firstComment ? { firstComment } : {}),
       });
+    }
     case 'native_telegram': {
       const chat = label
         ?.replace(/^https?:\/\/t\.me\//, '@')
@@ -119,6 +123,7 @@ export function nativePreview(
       });
     }
     case 'native_bluesky': {
+      const firstComment = resolveFirstComment(settings, 'Bluesky');
       if (media.length > 4) issues.push('too_many_images');
       const collection = 'app.bsky.feed.post';
       const images = media.map((m) => ({
@@ -136,9 +141,11 @@ export function nativePreview(
             ? { embed: { $type: 'app.bsky.embed.images', images } }
             : {}),
         },
+        ...(firstComment ? { firstComment } : {}),
       });
     }
     case 'native_mastodon': {
+      const firstComment = resolveFirstComment(settings, 'Mastodon');
       const visibility = settings.mastodon_visibility || 'private';
       if (!['public', 'unlisted', 'private', 'direct'].includes(visibility))
         issues.push('invalid_visibility');
@@ -148,6 +155,7 @@ export function nativePreview(
         status: text,
         visibility,
         media_ids: media.map((m) => m.id),
+        ...(firstComment ? { firstComment } : {}),
       });
     }
     case 'native_devto': {

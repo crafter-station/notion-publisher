@@ -11,6 +11,16 @@ const limits: Record<string, number> = {
   ProductHunt: 260,
 };
 
+const firstCommentLimits: Record<string, number> = {
+  X: 280,
+  Bluesky: 300,
+  Threads: 500,
+  Mastodon: 500,
+  Instagram: 2200,
+  LinkedIn: 1250,
+  YouTube: 10000,
+};
+
 const HN_CAPS_ALLOWLIST = new Set([
   'HN',
   'API',
@@ -96,6 +106,7 @@ export type CaptionOptions = {
   tagline?: string;
   subtitle?: string;
   url?: string;
+  firstComment?: string;
 };
 
 export function validateChannelCaption(
@@ -122,6 +133,7 @@ export function validateChannelCaption(
         options.title,
         options.tagline,
         options.subtitle,
+        options.firstComment,
         ...(options.tags ?? []),
       ].join('\n'),
     )
@@ -205,6 +217,23 @@ export function validateChannelCaption(
     charCount > 2000
   )
     errors.push('Shorten the Postiz TikTok caption to 2000 characters.');
+  const firstComment = options.firstComment?.trim() ?? '';
+  if (firstComment) {
+    const firstCommentMax = Object.hasOwn(firstCommentLimits, channelId)
+      ? firstCommentLimits[channelId]
+      : null;
+    if (!firstCommentMax) {
+      warnings.push(
+        'First comment auto-plug is not supported on ' + channelId + '.',
+      );
+    } else if (Array.from(firstComment).length > firstCommentMax) {
+      errors.push(
+        'Shorten the first comment to ' +
+          firstCommentMax +
+          ' characters or fewer.',
+      );
+    }
+  }
   return {
     channelId,
     charCount,

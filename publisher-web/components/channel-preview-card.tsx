@@ -19,6 +19,13 @@ import {
   validateChannelCaption,
 } from '../lib/caption-validator';
 import {
+  FIRST_COMMENT_LIMITS,
+  firstCommentSettingKey,
+  resolveFirstComment,
+  supportsFirstComment,
+  type FirstCommentChannel,
+} from '../lib/channel-settings';
+import {
   mediaProfile,
   selectMediaVariantsForChannel,
   type MediaItem,
@@ -104,6 +111,39 @@ function splitFold(text: string, limit = 210): { above: string; below: string } 
   };
 }
 
+function FirstCommentBlock({
+  text,
+  max,
+}: {
+  text: string;
+  max: number | null;
+}) {
+  if (!text) return null;
+  const count = Array.from(text).length;
+  const over = Boolean(max && count > max);
+  return (
+    <div className="op-pv-first-comment" data-first-comment-preview="true">
+      <div className="op-pv-first-comment-head">
+        <span className="op-tag route">
+          <MessageSquare size={12} /> Primer comentario / Auto-plug
+        </span>
+        {max && (
+          <small className={over ? 'op-pv-over' : ''}>
+            {count} / {max} car.
+          </small>
+        )}
+      </div>
+      <p className="op-pv-text">{text}</p>
+      {over && max && (
+        <div className="op-pv-alert error" role="alert">
+          <AlertTriangle size={14} />
+          El primer comentario supera el limite de {max} caracteres.
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ChannelPreviewCard({
   channelId,
   connectorId,
@@ -131,6 +171,11 @@ export function ChannelPreviewCard({
     .map((t) => t.trim())
     .filter(Boolean);
 
+  const firstComment = resolveFirstComment(settings, channelId);
+  const firstCommentLimit = supportsFirstComment(channelId)
+    ? FIRST_COMMENT_LIMITS[channelId as FirstCommentChannel]
+    : null;
+
   const captionCheck =
     diagnostics?.captionValidation ??
     validateChannelCaption(channelId, body, {
@@ -144,6 +189,7 @@ export function ChannelPreviewCard({
           ? settings.substack_subtitle
           : settings.medium_subtitle,
       url: settings.hn_url,
+      firstComment: firstComment || undefined,
     });
 
   const mediaCheck =
@@ -243,6 +289,7 @@ export function ChannelPreviewCard({
             Postly o Postiz.
           </div>
         )}
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
       </div>
     );
   }
@@ -297,6 +344,7 @@ export function ChannelPreviewCard({
           </div>
         )}
         <CharMeter count={charCount} max={3000} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
       </article>
     );
   }
@@ -377,6 +425,7 @@ export function ChannelPreviewCard({
           </div>
         )}
         <CharMeter count={count} max={cap} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
       </article>
     );
   }
@@ -547,6 +596,7 @@ export function ChannelPreviewCard({
           {body || `Añade la descripción para ${channelId}.`}
         </p>
         <CharMeter count={count} max={maxCap} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
       </article>
     );
   }
@@ -987,6 +1037,7 @@ export function ChannelPreviewCard({
         count={Array.from(body).length}
         max={captionCheck.maxChars}
       />
+      <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
     </article>
   );
 }
@@ -1152,6 +1203,16 @@ export function extractPreviewFromQueueItem(
   // Mastodon visibility
   if (typeof payload.visibility === 'string')
     settings.mastodon_visibility = payload.visibility;
+
+  // First comment / auto-plug
+  if (
+    typeof payload.firstComment === 'string' &&
+    payload.firstComment.trim() &&
+    supportsFirstComment(detailItem.channelId)
+  ) {
+    settings[firstCommentSettingKey(detailItem.channelId)] =
+      payload.firstComment.trim();
+  }
 
   return {
     channelId: detailItem.channelId,
