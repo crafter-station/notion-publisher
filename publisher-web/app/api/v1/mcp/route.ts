@@ -1,3 +1,7 @@
+import { GET as listConnectors } from '../connectors/route';
+import { GET as listQueue } from '../queue/route';
+import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
+import { selection } from '../../../../lib/server/orchestrator';
 import { GET as verifySet } from '../sets/[id]/verify/route';
 import { GET as listSets, POST as createSet } from '../sets/route';
 import { GET as getSet, PATCH as updateSet } from '../sets/[id]/route';
@@ -84,7 +88,7 @@ export async function POST(request: Request) {
         .record(z.string(), z.string())
         .optional()
         .describe(
-          'Channel-specific fields: reddit_title, reddit_subreddit, reddit_kind (self/link), reddit_link and reddit_flair. Omission preserves existing settings on updates.',
+          'Channel-specific fields: reddit_title, reddit_subreddit, reddit_kind (self/link), reddit_link and reddit_flair. Local preview fields: gumroad_price_cents, gumroad_tags, github_repo, github_tag, event_start, event_end, event_location. Omission preserves existing settings on updates.',
         ),
       versions: z.record(
         z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
@@ -94,6 +98,23 @@ export async function POST(request: Request) {
     const identity = { id: z.string().min(1).max(100) };
     const revision = z.number().int().positive();
     const params = (id: string) => ({ params: Promise.resolve({ id }) });
+    server.registerTool('list_connectors', {
+      description: 'List available channels, configuration presence and closed live gates.',
+      inputSchema: {}, annotations: read,
+    }, () => result(listConnectors(apiRequest('connectors'))));
+    server.registerTool('list_queue', {
+      description: 'List local dispatch previews. Use nextCursor as after.',
+      inputSchema: { status: z.string().optional(), connector: z.string().optional(), after: z.uuid().optional() },
+      annotations: read,
+    }, (filters) => {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+      return result(listQueue(apiRequest('queue?' + query)));
+    });
+    server.registerTool('orchestrate_draft', {
+      description: 'Persist a dry run for a draft and selected destinations. A schedule is local metadata only. Never publishes or writes to Notion.',
+      inputSchema: { id: z.uuid(), ...selection }, annotations: write,
+    }, ({ id, ...input }) => result(orchestrate(apiRequest('drafts/' + id + '/orchestrate', 'POST', input), params(id))));
     const setAccounts = z
       .array(
         z.object({
