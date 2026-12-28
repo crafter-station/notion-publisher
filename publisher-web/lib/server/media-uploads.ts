@@ -3,10 +3,10 @@ import { MAX_MEDIA_BYTES, MEDIA_PART_BYTES, privatePartSize } from './private-me
 type MediaContext = { db: D1Database; workspaceId: string; userId: string };
 export type MediaUpload = {
   id: string; workspace_id: string; draft_id: string; idempotency_key: string;
-  file_name: string; size: number; declared_type: string; upload_id: string | null;
+  variant_group: string | null; file_name: string; size: number; declared_type: string; upload_id: string | null;
   state: 'creating' | 'uploading' | 'completing' | 'ready' | 'aborted'; etag: string | null;
 };
-export type MediaInput = { draftId: string; idempotencyKey: string; fileName: string; size: number; declaredType: string };
+export type MediaInput = { variantGroup?: string; draftId: string; idempotencyKey: string; fileName: string; size: number; declaredType: string };
 // Internal persistence. HTTP callers must enforce write scope and editor role.
 export async function readMediaUpload(ctx: MediaContext, id: string): Promise<MediaUpload> {
   const row = await ctx.db.prepare('SELECT * FROM media_uploads WHERE workspace_id=? AND id=?').bind(ctx.workspaceId, id).first<MediaUpload>();
@@ -14,16 +14,18 @@ export async function readMediaUpload(ctx: MediaContext, id: string): Promise<Me
   return row;
 }
 export async function claimMediaUpload(ctx: MediaContext, input: MediaInput) {
+  if (input.variantGroup !== undefined && (typeof input.variantGroup !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(input.variantGroup)))
+    throw new Error('Invalid variant group.');
   if (!/^[A-Za-z0-9._:-]{1,200}$/.test(input.idempotencyKey) || !input.fileName.trim() || input.fileName.length > 255 || Array.from(input.fileName).some(char => char.charCodeAt(0) < 32) || !Number.isSafeInteger(input.size) || input.size < 1 || input.size > MAX_MEDIA_BYTES || !/^(image|video|audio)\/[a-zA-Z0-9.+-]+$/.test(input.declaredType))
     throw new Error('Invalid media upload metadata.');
   const id = crypto.randomUUID();
-  const result = await ctx.db.prepare(`INSERT INTO media_uploads (id,workspace_id,draft_id,idempotency_key,file_name,size,declared_type,state,created_by,created_at)
-    SELECT ?,workspace_id,id,?,?,?,?, 'creating',?,? FROM drafts WHERE workspace_id=? AND id=?
+  const result = await ctx.db.prepare(`INSERT INTO media_uploads (id,workspace_id,draft_id,idempotency_key,file_name,size,declared_type,variant_group,state,created_by,created_at)
+    SELECT ?,workspace_id,id,?,?,?,?,?, 'creating',?,? FROM drafts WHERE workspace_id=? AND id=?
     ON CONFLICT(workspace_id,idempotency_key) DO NOTHING`)
-    .bind(id, input.idempotencyKey, input.fileName, input.size, input.declaredType, ctx.userId, new Date().toISOString(), ctx.workspaceId, input.draftId).run();
+    .bind(id, input.idempotencyKey, input.fileName, input.size, input.declaredType, input.variantGroup ?? null, ctx.userId, new Date().toISOString(), ctx.workspaceId, input.draftId).run();
   const upload = await ctx.db.prepare('SELECT * FROM media_uploads WHERE workspace_id=? AND idempotency_key=?').bind(ctx.workspaceId, input.idempotencyKey).first<MediaUpload>();
   if (!upload) throw new Error('Draft not found in this workspace.');
-  if (upload.draft_id !== input.draftId || upload.file_name !== input.fileName || upload.size !== input.size || upload.declared_type !== input.declaredType)
+  if (upload.variant_group !== (input.variantGroup ?? null) || upload.draft_id !== input.draftId || upload.file_name !== input.fileName || upload.size !== input.size || upload.declared_type !== input.declaredType)
     throw new Error('Idempotency key already belongs to different media.');
   // Only the winner may create an R2 session. A duplicate still in creating is
   // uncertain, not permission to start another session.

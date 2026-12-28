@@ -72,6 +72,7 @@ async function inventory(ctx: Awaited<ReturnType<typeof context>>, id: string) {
     fileName: row.file_name,
     size: row.size,
     declaredType: row.declared_type,
+    ...(row.variant_group ? {variantGroup:row.variant_group} : {}),
     state: row.state,
     partBytes: MEDIA_PART_BYTES,
     parts: parts.results,

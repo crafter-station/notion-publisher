@@ -143,6 +143,7 @@ export const mediaUploads = sqliteTable('media_uploads', {
   fileName: text('file_name').notNull(),
   size: integer('size').notNull(),
   declaredType: text('declared_type').notNull(),
+  variantGroup: text('variant_group'),
   uploadId: text('upload_id'),
   state: text('state', { enum: ['creating', 'uploading', 'completing', 'ready', 'aborted'] }).notNull(),
   etag: text('etag'),
@@ -187,6 +188,7 @@ export const dispatchRuns = sqliteTable('dispatch_runs', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 }, t => [
+  index('dispatch_draft').on(t.workspaceId,t.draftId),
   index('dispatch_workspace_created').on(t.workspaceId,t.createdAt,t.id),
   index('dispatch_workspace_schedule').on(t.workspaceId,t.status,t.scheduledAt),
   check('dispatch_mode', sql`${t.mode} IN ('dry_run','live_blocked')`),
@@ -205,6 +207,28 @@ export const dispatchItems = sqliteTable('dispatch_items', {
   externalRef: text('external_ref'),
   createdAt: text('created_at').notNull(),
 }, t => [
+  index('dispatch_destination').on(t.channelId,t.accountLabel,t.runId),
   index('dispatch_run_connector').on(t.runId,t.connectorId),
   check('dispatch_item_status', sql`${t.status} IN ('dry_run_ready','blocked_by_gate','missing_config','stub_only','error')`),
+]);
+
+export const a3Approvals = sqliteTable('a3_approvals', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  draftId: text('draft_id').notNull().references(() => drafts.id),
+  draftRevision: integer('draft_revision').notNull(),
+  campaignLabel: text('campaign_label').notNull(),
+  channelId: text('channel_id').notNull(),
+  accountLabel: text('account_label').notNull().default(''),
+  status: text('status', {enum:['pending','approved_once','consumed','revoked']}).notNull(),
+  approvedBy: text('approved_by'),
+  approvedAt: text('approved_at'),
+  note: text('note').notNull().default(''),
+  expiresAt: text('expires_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, t => [
+  index('a3_draft_scope').on(t.workspaceId,t.draftId,t.draftRevision,t.channelId,t.accountLabel),
+  uniqueIndex('a3_active_scope').on(t.workspaceId,t.draftId,t.draftRevision,t.channelId,t.accountLabel).where(sql`${t.status} IN ('pending','approved_once')`),
+  check('a3_status',sql`${t.status} IN ('pending','approved_once','consumed','revoked')`),
 ]);
