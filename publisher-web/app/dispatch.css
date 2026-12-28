@@ -1422,3 +1422,305 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Auto-stagger batch scheduling box in Composer */
+.op-stagger-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--op-line);
+  background: #0d1624;
+}
+.op-stagger-preview {
+  display: grid;
+  gap: 8px;
+}
+.op-stagger-preview ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.op-stagger-preview li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #132034;
+  border: 1px solid #243651;
+  font-size: 12px;
+}
+.op-stagger-preview li strong {
+  color: #e6eefc;
+}
+.op-stagger-preview li > span:not(.op-tag) {
+  color: #a9bdd8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Slice 8 Calendar filters, Agenda view, and Detail/Reschedule drawer */
+.op-tz-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.op-cal-filters {
+  padding: 14px 18px;
+  margin-bottom: 18px;
+}
+.op-cal-filter-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #b2c2da;
+}
+.op-cal-filter-field select {
+  min-width: 170px;
+}
+.op-cal-a3-group {
+  gap: 6px;
+}
+.op-cal-a3-group button {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 12px;
+}
+.op-cal-count {
+  margin-left: auto;
+}
+.op-calendar {
+  grid-template-columns: minmax(0, 1fr) 390px;
+}
+.op button.op-event.selected {
+  box-shadow: 0 0 0 2px #96bdff;
+}
+.op-agenda {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--op-line);
+}
+.op-agenda-day {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--op-line);
+  background: #0e1725;
+}
+.op-agenda-day.chosen {
+  border-color: #5886dc;
+  background: #13223a;
+}
+.op-agenda-day h3 {
+  margin: 0;
+  text-transform: capitalize;
+}
+.op-agenda-list {
+  display: grid;
+  gap: 8px;
+}
+.op button.op-agenda-item {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 11px 14px;
+  border: 1px solid #2a3c57;
+  border-left: 3px solid #83adff;
+  background: #142338;
+  border-radius: 10px;
+}
+.op button.op-agenda-item.blocked_by_gate,
+.op button.op-agenda-item.partial_stub {
+  border-left-color: #ffc77f;
+}
+.op button.op-agenda-item.dry_run_verified {
+  border-left-color: #74dfbf;
+}
+.op button.op-agenda-item.selected {
+  border-color: #96bdff;
+  background: #1c3152;
+}
+.op-agenda-time {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.op-agenda-time strong {
+  font-size: 14px;
+  color: #edf4ff;
+}
+.op-agenda-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.op-agenda-main .op-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.op-agenda-badges {
+  justify-content: flex-end;
+}
+.op-agenda-badges .op-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Inline Detail & Reschedule Drawer */
+.op-drawer {
+  overflow: hidden;
+}
+.op-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 18px;
+  background: #172437;
+  border-bottom: 1px solid var(--op-line);
+}
+.op-drawer-head h2 {
+  margin: 4px 0;
+}
+.op-drawer-head h2 a:not(.op-button) {
+  color: #f0f5ff;
+}
+.op-drawer-head .op-button,
+.op-drawer-head button {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.op-drawer-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--op-line);
+  background: #0f1928;
+}
+.op-drawer-items button {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.op-drawer-body {
+  display: grid;
+  gap: 16px;
+  padding: 16px 18px;
+}
+.op-drawer-meta {
+  display: grid;
+  gap: 8px;
+}
+.op-drawer-meta .op-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.op-drawer-section {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--op-line);
+}
+.op-drawer-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+.op-quick-times {
+  gap: 6px;
+}
+.op-quick-times button {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.op-reschedule-form {
+  display: grid;
+  gap: 10px;
+}
+.op-reschedule-form label:not(.op-import-check) {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #b2c2da;
+}
+.op-reschedule-form input[type='datetime-local'] {
+  width: 100%;
+}
+.op-drawer-actions {
+  justify-content: space-between;
+  padding-top: 4px;
+}
+.op-drawer-actions button {
+  min-height: 34px;
+  font-size: 12px;
+}
+.op-drawer-notion {
+  padding-top: 12px;
+  border-top: 1px solid var(--op-line);
+  font-size: 13px;
+}
+.op-drawer-notion p {
+  margin-top: 8px;
+}
+.op-drawer-diff {
+  margin: 10px 0 0;
+  display: grid;
+  gap: 6px;
+}
+.op-drawer-diff > div {
+  display: grid;
+  grid-template-columns: 36% minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--op-line);
+}
+.op-drawer-diff dd {
+  margin: 0;
+  color: var(--op-quiet);
+}
+@media (max-width: 1080px) {
+  .op-calendar {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .op-cal-filters {
+    padding: 12px;
+  }
+  .op-cal-filter-field {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .op-cal-filter-field select {
+    flex: 1;
+    min-width: 0;
+  }
+  .op-cal-count {
+    margin-left: 0;
+  }
+  .op button.op-agenda-item {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .op-agenda-badges {
+    justify-content: flex-start;
+  }
+}
