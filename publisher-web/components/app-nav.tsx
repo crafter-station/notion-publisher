@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BarChart3,
   CalendarDays,
   Layers3,
   PenLine,
@@ -17,6 +18,7 @@ const pages = [
   ['/queue', 'Cola', Layers3],
   ['/calendar', 'Calendario', CalendarDays],
   ['/connectors', 'Conectores', Plug],
+  ['/analytics', 'Analítica', BarChart3],
   ['/sources', 'Fuentes', Database],
   ['/reviews', 'Revisiones y A3', ClipboardCheck],
   ['/settings', 'Ajustes', Settings],
