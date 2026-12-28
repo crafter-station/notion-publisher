@@ -15,6 +15,7 @@ import { GET as getSafetyAuditRoute } from '../safety-audit/route';
 import { ANALYTICS_RANGES } from '../../../../lib/analytics-core';
 import { GET as listQueue } from '../queue/route';
 import { GET as listMediaAssets } from '../media/route';
+import { DELETE as deleteUnusedMediaAsset } from '../media/[id]/route';
 import { GET as exportQueue } from '../queue/export/route';
 import { HANDOFF_FORMATS } from '../../../../lib/campaign-handoff';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
@@ -234,7 +235,7 @@ export async function POST(request: Request) {
       };
     });
     server.registerTool('orchestrate_draft', {
-      description: 'Persist a dry run for a draft and selected destinations. A schedule is local metadata only. Never publishes or writes to Notion.',
+      description: 'Persist a dry run. Duplicate destinations warn by default. Set dedupPolicy to block to prevent duplicates across connectors. Set autoFallback to simulate a compatible media route. Schedules are local metadata only. Never publishes or writes to Notion.',
       inputSchema: { id: z.uuid(), ...selection }, annotations: write,
     }, ({ id, ...input }) => result(orchestrate(apiRequest('drafts/' + id + '/orchestrate', 'POST', input), params(id))));
     const setAccounts = z
@@ -683,6 +684,17 @@ export async function POST(request: Request) {
         if (q) query.set('q', q);
         return result(listMediaAssets(apiRequest('media?' + query)));
       },
+    );
+    server.registerTool(
+      'delete_unused_media_asset',
+      {
+        description:
+          'Remove an unused asset from the workspace library. Requires write access. Drafts and active dispatches protect referenced assets. Private storage bytes are retained.',
+        inputSchema: { id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/) },
+        annotations: { ...write, destructiveHint: true },
+      },
+      ({ id }) =>
+        result(deleteUnusedMediaAsset(apiRequest('media/' + id, 'DELETE'), params(id))),
     );
     await server.connect(transport);
     try {

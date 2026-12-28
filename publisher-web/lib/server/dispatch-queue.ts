@@ -170,10 +170,15 @@ async function checks(
       }>(),
     db
       .prepare(
-        `SELECT DISTINCT i.channel_id,i.account_label FROM dispatch_items i JOIN dispatch_runs r ON r.id=i.run_id WHERE r.workspace_id=? AND r.draft_id=? AND r.status!='canceled' AND r.id!=?`,
+        `SELECT i.channel_id,i.account_label,i.run_id,i.connector_id FROM dispatch_items i JOIN dispatch_runs r ON r.id=i.run_id WHERE r.workspace_id=? AND r.draft_id=? AND r.status!='canceled' AND r.id!=? AND COALESCE(i.diagnostics_json->>'duplicateBlocked',0)=0 ORDER BY r.rowid DESC`,
       )
       .bind(workspaceId, draftId, excludeRun ?? '')
-      .all<{ channel_id: string; account_label: string | null }>(),
+      .all<{
+        channel_id: string;
+        account_label: string | null;
+        run_id: string;
+        connector_id: string;
+      }>(),
   ]);
   const byId = new Map(uploads.results.map((item) => [item.id, item]));
   const media = mediaIds.map(
@@ -188,8 +193,11 @@ async function checks(
         : row.status,
     ]),
   );
-  const duplicates = new Set(
-    active.results.map((row) => scopeKey(row.channel_id, row.account_label)),
+  const duplicates = new Map(
+    active.results.map((row) => [
+      scopeKey(row.channel_id, row.account_label),
+      { runId: row.run_id, connectorId: row.connector_id },
+    ]),
   );
   return { media, approvals, duplicates };
 }
@@ -199,6 +207,7 @@ export async function executeDryRun(
   input: z.infer<typeof inputSchema>,
   previous?: Row,
   readOnly = false,
+  retryConflict = true,
 ) {
   const draft = await loadDraft(ctx, draftId);
   if (
@@ -215,9 +224,15 @@ export async function executeDryRun(
   const set = previous
     ? undefined
     : await resolveSet(ctx, input.publicationSetId, draft.publicationSet);
-  const targets: Target[] = previous
-    ? JSON.parse(previous.targets_json)
-    : routeTargets(input, draft, set, customRules);
+  const saved = previous ? JSON.parse(previous.targets_json) : undefined;
+  // Older runs stored only the target array.
+  const targets: Target[] = Array.isArray(saved)
+    ? saved
+    : (saved?.targets ?? routeTargets(input, draft, set, customRules));
+  const options = saved?.options ?? {
+    dedupPolicy: input.dedupPolicy,
+    autoFallback: input.autoFallback,
+  };
   const id = previous?.id ?? crypto.randomUUID();
   let scheduledAt: string | null;
   let itemSchedules: (string | null)[];
@@ -278,12 +293,30 @@ export async function executeDryRun(
     duplicates,
     customRules,
     itemSchedules,
+    options,
+    id,
   );
   const hasFutureSchedule =
     (scheduledAt && scheduledAt > now) ||
     itemSchedules.some((s) => Boolean(s && s > now));
-  const status = hasFutureSchedule ? 'queued' : plan.status;
-  const serialized = JSON.stringify(plan.items);
+  const status =
+    hasFutureSchedule &&
+    plan.items.some((item) => !item.diagnostics.duplicateBlocked)
+      ? 'queued'
+      : plan.status;
+  const serialized = JSON.stringify(
+    plan.items.map((item) => ({
+      id: item.id,
+      channelId: item.channelId,
+      connectorId: item.connectorId,
+      accountLabel: item.accountLabel,
+      status: item.status,
+      scheduledAt: item.scheduledAt,
+      gateReasons: item.gateReasons,
+      payloadPreview: item.payloadPreview,
+      diagnostics: item.diagnostics,
+    })),
+  );
   if (new TextEncoder().encode(serialized).length > 900000)
     throw new ApiError(
       413,
@@ -307,14 +340,30 @@ export async function executeDryRun(
   // D1 batches are transactional. Replace items while the old revision still
   // matches, then advance it last so a concurrent cancellation wins safely.
   // Reject an old plan if an editor detached media while preflight was running.
-  const currentDraft = 'EXISTS (SELECT 1 FROM drafts WHERE workspace_id=? AND id=? AND revision=?)';
+  let currentDraft =
+    'EXISTS (SELECT 1 FROM drafts WHERE workspace_id=? AND id=? AND revision=?)';
   const draftVersion = [ctx.workspaceId, draftId, draft.revision];
+  // Recheck unblocked scopes inside the D1 transaction. A competing insert
+  // invalidates the whole plan, including a reverify's item replacement.
+  if (options.dedupPolicy === 'block') {
+    const scopes = plan.items
+      .filter((item) => !item.diagnostics.duplicateBlocked)
+      .map((item) => [item.channelId, item.accountLabel]);
+    currentDraft += ` AND NOT EXISTS (
+      SELECT 1 FROM dispatch_runs active JOIN dispatch_items other ON active.id=other.run_id
+      JOIN json_each(?) scope ON other.channel_id=scope.value->>0 AND other.account_label IS scope.value->>1
+      WHERE active.workspace_id=? AND active.draft_id=? AND active.id!=? AND active.status!='canceled'
+        AND COALESCE(other.diagnostics_json->>'duplicateBlocked',0)=0)`;
+    draftVersion.push(JSON.stringify(scopes), ctx.workspaceId, draftId, id);
+  }
   const guard =
     "run_id IN (SELECT id FROM dispatch_runs WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled')";
   if (previous) {
     statements.push(
       ctx.db
-        .prepare(`DELETE FROM dispatch_items WHERE ${guard} AND ${currentDraft}`)
+        .prepare(
+          `DELETE FROM dispatch_items WHERE ${guard} AND ${currentDraft}`,
+        )
         .bind(ctx.workspaceId, id, revision, ...draftVersion),
     );
   } else {
@@ -329,7 +378,7 @@ export async function executeDryRun(
           draftId,
           draft.revision,
           set?.id ?? null,
-          JSON.stringify(targets),
+          JSON.stringify({ targets, options }),
           status,
           scheduledAt,
           ctx.userId,
@@ -346,7 +395,7 @@ export async function executeDryRun(
     (id,run_id,channel_id,connector_id,account_label,status,gate_reasons_json,payload_preview_json,diagnostics_json,scheduled_at,created_at)
     SELECT j.value->>'id',r.id,j.value->>'channelId',j.value->>'connectorId',j.value->>'accountLabel',
       j.value->>'status',j.value->'gateReasons',j.value->'payloadPreview',
-      json_object('mediaPreflight',j.value->'mediaPreflight','captionValidation',j.value->'captionValidation','fallbackConnectors',j.value->'fallbackConnectors'),
+      j.value->'diagnostics',
       j.value->>'scheduledAt',?
     FROM dispatch_runs r, json_each(?) j WHERE r.workspace_id=? AND r.id=? AND r.revision=? AND r.status!='canceled' AND ${currentDraft}`)
       .bind(now, serialized, ctx.workspaceId, id, revision, ...draftVersion),
@@ -368,7 +417,11 @@ export async function executeDryRun(
         ),
     );
   const results = await ctx.db.batch(statements);
-  if (!results.at(-1)?.meta.changes) conflict();
+  if (!results.at(-1)?.meta.changes) {
+    if (retryConflict && options.dedupPolicy === 'block')
+      return executeDryRun(ctx, draftId, input, previous, readOnly, false);
+    conflict();
+  }
   return {
     status: previous ? 200 : 201,
     data: {
@@ -431,7 +484,7 @@ export async function listQueue(request: Request) {
       'duplicateWarning',CASE WHEN r.status!='canceled' AND EXISTS(
         SELECT 1 FROM dispatch_items other JOIN dispatch_runs active ON active.id=other.run_id
         WHERE active.workspace_id=r.workspace_id AND active.draft_id=r.draft_id AND active.status!='canceled'
-        AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
+        AND COALESCE(other.diagnostics_json->>'duplicateBlocked',0)=0 AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
         THEN 'active_dispatch_exists' END)) FROM dispatch_items i WHERE i.run_id=r.id) AS summaries
     ${joinDraft} WHERE r.workspace_id=? AND (? IS NULL OR r.status=?)
     AND (? IS NULL OR EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=r.id AND connector_id=?))
@@ -449,7 +502,9 @@ export async function listQueue(request: Request) {
     .all<Row & { summaries: string }>();
   const items = rows.results.slice(0, 25).map((row) => {
     const parsed = (
-      JSON.parse(row.summaries) as Array<Record<string, unknown> & { _ord?: number }>
+      JSON.parse(row.summaries) as Array<
+        Record<string, unknown> & { _ord?: number }
+      >
     )
       .sort((a, b) => Number(a._ord ?? 0) - Number(b._ord ?? 0))
       .map(({ _ord: _unused, ...rest }) => rest);
@@ -503,7 +558,7 @@ export async function exportQueueHandoff(request: Request) {
         'duplicateWarning',CASE WHEN r.status!='canceled' AND EXISTS(
           SELECT 1 FROM dispatch_items other JOIN dispatch_runs active ON active.id=other.run_id
           WHERE active.workspace_id=r.workspace_id AND active.draft_id=r.draft_id AND active.status!='canceled'
-          AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
+          AND COALESCE(other.diagnostics_json->>'duplicateBlocked',0)=0 AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
           THEN 'active_dispatch_exists' END
       )) FROM dispatch_items i WHERE i.run_id=r.id) AS detailed_items
       ${joinDraft}
@@ -640,7 +695,7 @@ export async function inspectDispatch(request: Request, id: string) {
   const row = await loadRun(ctx, id);
   const records = await ctx.db
     .prepare(
-      `SELECT id,channel_id,connector_id,account_label,status,scheduled_at,gate_reasons_json,payload_preview_json
+      `SELECT id,channel_id,connector_id,account_label,status,scheduled_at,diagnostics_json,gate_reasons_json,payload_preview_json
     FROM dispatch_items WHERE run_id=? ORDER BY rowid`,
     )
     .bind(row.id)
@@ -651,6 +706,7 @@ export async function inspectDispatch(request: Request, id: string) {
       account_label: string | null;
       status: string;
       scheduled_at: string | null;
+      diagnostics_json: string | null;
       gate_reasons_json: string;
       payload_preview_json: string;
     }>();
@@ -664,6 +720,9 @@ export async function inspectDispatch(request: Request, id: string) {
       accountLabel: item.account_label,
       status: item.status,
       scheduledAt: item.scheduled_at ?? row.scheduled_at,
+      diagnostics: item.diagnostics_json
+        ? JSON.parse(item.diagnostics_json)
+        : undefined,
       gateReasons: JSON.parse(item.gate_reasons_json),
       payloadPreview: JSON.parse(item.payload_preview_json),
     })),
@@ -695,7 +754,9 @@ export async function updateDispatch(request: Request, id: string) {
       "run_id IN (SELECT id FROM dispatch_runs WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled')";
     const batchResults = await ctx.db.batch([
       ctx.db
-        .prepare('UPDATE dispatch_items SET scheduled_at=? WHERE id=? AND ' + guard)
+        .prepare(
+          'UPDATE dispatch_items SET scheduled_at=? WHERE id=? AND ' + guard,
+        )
         .bind(itemSchedule, action.itemId, ctx.workspaceId, id, row.revision),
       ctx.db
         .prepare(`UPDATE dispatch_runs SET
@@ -753,15 +814,7 @@ export async function updateDispatch(request: Request, id: string) {
       .prepare(`UPDATE dispatch_runs SET scheduled_at=?,status=COALESCE(?,(
     SELECT CASE WHEN SUM(status='stub_only')>0 THEN 'partial_stub' WHEN SUM(status!='dry_run_ready')>0 THEN 'blocked_by_gate' ELSE 'dry_run_verified' END
     FROM dispatch_items WHERE run_id=?)),updated_at=?,revision=revision+1 WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled'`)
-      .bind(
-        scheduledAt,
-        status,
-        id,
-        now,
-        ctx.workspaceId,
-        id,
-        row.revision,
-      ),
+      .bind(scheduledAt, status, id, now, ctx.workspaceId, id, row.revision),
   );
   const results = await ctx.db.batch(statements);
   if (!results.at(-1)?.meta.changes) conflict();

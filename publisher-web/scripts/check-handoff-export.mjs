@@ -269,7 +269,7 @@ try {
       }),
     );
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 37);
+    assert.equal(tools.tools.length, 38);
     const tool = tools.tools.find((t) => t.name === 'export_campaign_handoff');
     assert(tool, 'export_campaign_handoff MCP tool must be registered');
     assert.equal(tool.annotations.readOnlyHint, true);
@@ -309,5 +309,5 @@ try {
 }
 
 console.log(
-  'Campaign handoff export checks passed (unit, Markdown & JSON REST API, America/Lima, zero-secret-leak, and 37-tool MCP).',
+  'Campaign handoff export checks passed (unit, Markdown & JSON REST API, America/Lima, zero-secret-leak, and 38-tool MCP).',
 );

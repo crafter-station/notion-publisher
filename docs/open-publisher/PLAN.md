@@ -124,7 +124,7 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 
 ## 6. Dry-run roadmap
 
-### Completed in dry-run mode (Slices 1–23)
+### Completed in dry-run mode (Slices 1–24)
 - **Slice 1 (`21ca26a`, `59ac508`):** Merged `codex/open-publisher-review-2026-09-29` with `main` (keeping all Postly fixes & live-gate hardening), fixed local D1 migrations, verified the original catalog on loopback.
 - **Slice 2 (`3b23b04`, `272faf1`, `957e055`, `294f1ac`):** Built D1 `dispatch_runs` + `dispatch_items` queue schema (`0010_dispatch_queue.sql`), initial orchestration engine, authenticated `/api/v1/connectors`, `/api/v1/drafts/[id]/orchestrate`, `/api/v1/queue`, `/api/v1/queue/[id]`, and MCP tool parity.
 - **Slice 3** added media preflight, caption validation, connector fallbacks and the one-time A3 approval ledger.
@@ -148,6 +148,7 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 - **Slice 21** added team roles and inline A3 decisions with reviewer notes in Reviews.
 - **Slice 22** added window-aware Calendar suggestions and regression coverage for Slices 18–21.
 - **Slice 23** adds the media library, demo media metadata, the read-only `list_media_assets` tool, and the campaign view in Queue.
+- **Slice 24** adds optional cross-provider duplicate blocking and automatic media fallback in the composer, REST API, and MCP. Tool #38 removes unused media metadata with write access. `scripts/check-dedup-and-fallback.mjs` covers concurrent requests, fallback, and removal safeguards.
 
 ## Status as of 2026-12-28
 
@@ -161,34 +162,34 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 | Copy adaptation, campaign presets, snippets, UTM parameters, and first comments | Done | `scripts/check-copy-adapter-and-presets.mjs` and `scripts/check-snippets-utm-plug.mjs` exercise these editor tools. |
 | Private uploads, draft attachments, and variant selection | Done | `lib/server/media-api.ts` tracks multipart uploads. `lib/media-preflight.ts` selects the largest compatible supplied variant. |
 | Automatic compression, aspect conversion, dimensions, and duration | Stub | `db/schema.ts` stores size, declared MIME type, and variant group. The user supplies the variants. |
-| Media library, search, usage, preflight badges, and safe removal | Done | `GET /api/v1/media`, `/media`, and `list_media_assets` expose workspace metadata. Removal is local and restricted to unused assets. |
+| Media library, search, usage, preflight badges, and safe removal | Done | `GET /api/v1/media`, `/media`, and `list_media_assets` expose workspace metadata. `delete_unused_media_asset` removes unused D1 entries and retains private bytes. |
 | Catalog, coverage matrix, connector modes, and config checks | Done | `scripts/check-channel-catalog.mjs` checks 50 unique destinations. `scripts/check-native-adapters.mjs` checks 27 connectors and 12 native previews. |
 | Postly, Typefully, Composio, native, product, and event previews | Done | `lib/server/orchestrator.ts` builds channel payloads and reports missing configuration, account, and content requirements. |
 | Postiz discovery and request inspection | Done | `scripts/check-postiz-and-notion-bridge.mjs` and `scripts/check-connector-probe.mjs` cover 34 integration variants, GET discovery, and local payloads. |
 | Skool, Restream, and ONCE delivery | Stub | `connectors()` reports `discover_only`, `dry_run_only`, and `stub_only` respectively. Their previews use `operation: 'none'`. |
 | Per-channel media and caption validation | Done | `lib/media-preflight.ts` and `lib/caption-validator.ts` check size, MIME type, X video plans, Dev.to video, TikTok combinations, and text limits. |
 | Provider preferences, fallback ranking, and readiness probes | Done | `routeTargets` applies overrides and routing rules. `orchestrate` ranks alternatives by media fit and config. `lib/server/connector-probe.ts` reports readiness. |
-| Automatic failover on disconnection or provider limits | Stub | The orchestrator lists alternatives. It does not switch accounts or retry a send. Most probes inspect configuration only. |
+| Automatic fallback for media limits | Done | With `autoFallback: true`, the dry run uses the highest-ranked compatible alternative and records the original connector and reason. Disconnection recovery and live retries remain outside this simulation. |
 | Persistent queue, item diagnostics, filters, rescheduling, and cancellation | Done | `lib/server/dispatch-queue.ts` stores runs, targets, schedules, and per-item previews in D1. |
 | Duplicate detection across active dispatches | Done | `scopeKey` and the queue query flag the same draft, channel, and account across connectors. |
-| Hard duplicate prevention across providers | Stub | `active_dispatch_exists` is a warning. Multiple local simulations can coexist. |
+| Hard duplicate prevention across providers | Done | `dedupPolicy: "block"` blocks a matching destination and records the active run and connector. D1 rechecks the scope during the write. The default is `"warn"`. |
 | JSON and CSV batches, campaign groups, and Markdown and JSON handoffs | Done | `app/queue/page.tsx` groups runs by draft. `/api/v1/queue/export` accepts `draftId` and includes Lima schedules and A3 status. |
 | Calendar, staggered slots, best times, channel windows, and evergreen previews | Done | `scripts/check-calendar-and-stagger.mjs` and `scripts/check-evergreen-and-windows.mjs` cover local schedules in `America/Lima`. |
 | Team roles, draft review, and one-time A3 decisions | Done | `lib/server/a3-approvals.ts` checks human role, account, channel, draft revision, and expiry. `scripts/check-reviews-and-roles.mjs` covers notes and revocation. |
 | Local analytics, A3 funnel, and CSV export | Done | `scripts/check-analytics.mjs` checks dry-run metrics and Lima date buckets. |
 | Notion inventory, linked import, comparison, and local pull | Done | `scripts/check-notion-import.mjs` and `scripts/check-notion-sync.mjs` cover linked drafts and conflict handling. |
 | Publisher bridge and writeback previews | Done | `scripts/check-notion-bridge.mjs` checks six field policies. `X Post`, `Twitter Post`, and `Postly Plan` stay separate and protected. |
-| MCP over stdio and HTTP | Done | `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` cover the same 37 tools. A3 decisions require a signed-in human. |
-| Full UI action coverage in MCP | Stub | The tool catalog supports media listing. Library deletion and team administration remain outside MCP. |
+| MCP over stdio and HTTP | Done | `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` cover the same 38 tools. A3 decisions require a signed-in human. |
+| Full UI action coverage in MCP | Stub | MCP supports media listing and write-scoped removal of unused assets. Team administration remains outside MCP. |
 | Safety audit, webhook authentication, and live gates | Done | `scripts/check-safety-and-slots.mjs` checks the web gate and secret handling. Root `src/connectors/live-gate.ts` defines backend gate conditions. |
-| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 17 checks, including media and campaigns. |
+| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 18 checks, including duplicate blocking and media fallback. |
 | External media transfer, publishing, scheduling, and provider receipts | Pending (A3) | Web dispatch returns `liveAllowed: false` and `externalRef: null`. A local schedule never triggers a provider send. |
 | Notion delivery writeback and external draft changes | Pending (A3) | The bridge returns `notionWritten: false`. External write tools are outside this dry-run workflow. Schema changes remain prohibited. |
 | Deployment | Pending (A3) | The [local runbook](HOW-TO-RUN.md) ends at build and verification. Deployment requires separate owner authorization. |
 
 ### Verification targets
 
-Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 17 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
+Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 18 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
 
 ### Pending human review
 

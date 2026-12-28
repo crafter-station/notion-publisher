@@ -19,13 +19,13 @@ type AssetRow = {
 // A detached file can still be selected in an earlier, active simulation.
 const attached = `EXISTS (
   SELECT 1 FROM drafts d, json_each(d.media_ids) m
-  WHERE d.workspace_id=u.workspace_id AND d.id=u.draft_id AND m.value=u.id
+  WHERE d.workspace_id=u.workspace_id AND m.value=u.id
 )`;
 const selectedChannels = `
   SELECT DISTINCT i.channel_id
   FROM dispatch_runs r JOIN dispatch_items i ON i.run_id=r.id,
        json_each(i.diagnostics_json, '$.mediaPreflight.selectedIds') m
-  WHERE r.workspace_id=u.workspace_id AND r.draft_id=u.draft_id
+  WHERE r.workspace_id=u.workspace_id
     AND r.status!='canceled' AND m.value=u.id`;
 
 function presentAsset(row: AssetRow, canEdit: boolean) {

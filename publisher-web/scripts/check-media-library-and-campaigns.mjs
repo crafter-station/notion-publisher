@@ -192,7 +192,7 @@ try {
     new StreamableHTTPClientTransport(endpoint, { requestInit: { headers } }),
   );
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 37);
+  assert.equal(tools.length, 38);
   assert.equal(tools[36].name, 'list_media_assets');
   assert.equal(tools[36].annotations.readOnlyHint, true);
   const result = await client.callTool({

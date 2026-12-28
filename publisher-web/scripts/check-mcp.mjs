@@ -10,8 +10,15 @@ assert.equal(response.status,201);const token=await response.json();
 const client=new Client({name:'open-publisher-test',version:'1.0.0'});
 try {
  await client.connect(new StdioClientTransport({command:process.execPath,args:['scripts/open-publisher-mcp.mjs'],env:{...process.env,OPEN_PUBLISHER_URL:base,OPEN_PUBLISHER_TOKEN:token.token}}));
- const list=await client.listTools();assert.equal(list.tools.length,37);
- const mediaTool = list.tools.at(-1);
+ const list=await client.listTools();assert.equal(list.tools.length,38);
+ const removeTool = list.tools[37];
+ assert.equal(removeTool.name, 'delete_unused_media_asset');
+ assert.equal(removeTool.annotations.readOnlyHint, false);
+ assert.equal(removeTool.annotations.destructiveHint, true);
+ const missingAsset = await client.callTool({ name: removeTool.name, arguments: { id: crypto.randomUUID() } });
+ assert.equal(missingAsset.isError, true);
+ assert.equal(JSON.parse(missingAsset.content[0].text).error.code, 'media_not_found');
+ const mediaTool = list.tools[36];
  assert.equal(mediaTool.name, 'list_media_assets');
  assert.equal(mediaTool.annotations.readOnlyHint, true);
  const invalidMedia = await client.callTool({ name: mediaTool.name, arguments: { kind: 'text' } });
@@ -28,7 +35,7 @@ try {
  const probeRes=await client.callTool({name:'probe_connector_health',arguments:{}});assert(!probeRes.isError);const probeData=JSON.parse(probeRes.content[0].text);assert.equal(probeData.liveGate,'dry-run');assert.equal(probeData.liveAllowed,false);assert.equal(probeData.externalMutationsPerformed,false);assert.equal(probeData.items.length,27);
  const probePostiz=await client.callTool({name:'probe_connector_health',arguments:{connectorId:'postiz'}});assert(!probePostiz.isError);const probePostizData=JSON.parse(probePostiz.content[0].text);assert.equal(probePostizData.items.length,1);assert.equal(probePostizData.items[0].connectorId,'postiz');assert.equal(probePostizData.items[0].postizDiscovery.method,'GET');
  const safetyTool=list.tools.find(t=>t.name==='get_safety_audit');assert(safetyTool);assert.equal(safetyTool.annotations.readOnlyHint,true);
- const safetyRes=await client.callTool({name:'get_safety_audit',arguments:{}});assert(!safetyRes.isError);const safetyData=JSON.parse(safetyRes.content[0].text);assert.equal(safetyData.dryRunEnforced,true);assert.equal(safetyData.globalLiveGate,'off');assert.equal(safetyData.livePublishAllowed,false);assert.equal(safetyData.connectors.total,27);assert.equal(safetyData.mcp.toolCount,37);
+ const safetyRes=await client.callTool({name:'get_safety_audit',arguments:{}});assert(!safetyRes.isError);const safetyData=JSON.parse(safetyRes.content[0].text);assert.equal(safetyData.dryRunEnforced,true);assert.equal(safetyData.globalLiveGate,'off');assert.equal(safetyData.livePublishAllowed,false);assert.equal(safetyData.connectors.total,27);assert.equal(safetyData.mcp.toolCount,38);
  const snippetsTool=list.tools.find(t=>t.name==='list_content_snippets');assert(snippetsTool);assert.equal(snippetsTool.annotations.readOnlyHint,true);
  const snippetsRes=await client.callTool({name:'list_content_snippets',arguments:{}});assert(!snippetsRes.isError);const snippetsData=JSON.parse(snippetsRes.content[0].text);assert.equal(snippetsData.liveAllowed,false);assert(snippetsData.items.length>=3);
  const bridgeTool=list.tools.find(t=>t.name==='preview_notion_publisher_bridge');assert(bridgeTool);assert.equal(bridgeTool.annotations.readOnlyHint,true);

@@ -17,7 +17,7 @@ export const WEBHOOK_DRY_RUN_ROUTES = [
   '/webhooks/publish-restream',
 ] as const;
 
-export const MCP_TOOL_COUNT = 37;
+export const MCP_TOOL_COUNT = 38;
 
 export type SafetyAuditContext = {
   db: D1Database;

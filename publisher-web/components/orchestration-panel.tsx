@@ -143,6 +143,8 @@ export function OrchestrationPanel({
     [selected, select] = useState<string[]>([channel]),
     [labels, setLabels] = useState<Record<string, string>>({}),
     [overrides, choose] = useState<Record<string, string>>({}),
+    [blockDuplicates, setBlockDuplicates] = useState(false),
+    [autoFallback, setAutoFallback] = useState(false),
     [schedule, date] = useState(''),
     [bestSlotNotice, setBestSlotNotice] = useState(''),
     [staggerMode, setStaggerMode] = useState<StaggerMode>('same'),
@@ -633,6 +635,8 @@ export function OrchestrationPanel({
           'POST',
           {
             channels,
+            dedupPolicy: blockDuplicates ? 'block' : 'warn',
+            autoFallback,
             publicationSetId: publicationSet?.id,
             accountLabels: Object.fromEntries(
               channels
@@ -1454,6 +1458,32 @@ export function OrchestrationPanel({
               })()}
             </div>
           )}
+          <div className="op-choices">
+            <label>
+              <input
+                type="checkbox"
+                checked={blockDuplicates}
+                disabled={busy}
+                onChange={(e) => {
+                  setBlockDuplicates(e.target.checked);
+                  set(null);
+                }}
+              />
+              Bloquear duplicados entre conectores
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={autoFallback}
+                disabled={busy}
+                onChange={(e) => {
+                  setAutoFallback(e.target.checked);
+                  set(null);
+                }}
+              />
+              Cambiar de conector si los archivos no son compatibles
+            </label>
+          </div>
           <button
             className="op-primary"
             disabled={
@@ -1510,18 +1540,11 @@ export function OrchestrationPanel({
                 Ver simulación en la cola →
               </Link>
               {result.items.map((item, i) => (
-                <ItemRow
-                  key={i}
-                  item={{ ...item, diagnostics: item }}
-                  catalog={catalog.data}
-                />
+                <ItemRow key={i} item={item} catalog={catalog.data} />
               ))}
               <Preview
                 detail={result}
-                runItems={result.items.map((item) => ({
-                  ...item,
-                  diagnostics: item,
-                }))}
+                runItems={result.items}
                 draftTitle={result.run.draftTitle}
               />
             </output>

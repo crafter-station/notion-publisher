@@ -130,6 +130,8 @@ export function connectors(
 }
 export const schedule = z.iso.datetime({ offset: true }).nullable();
 export const selection = {
+  dedupPolicy: z.enum(['warn', 'block']).optional(),
+  autoFallback: z.boolean().optional(),
   channels: z.array(z.string().min(1).max(80)).min(1).max(64).optional(),
   publicationSetId: z.uuid().optional(),
   scheduledAt: schedule.optional(),
@@ -518,44 +520,83 @@ export function orchestrate(
   linked: boolean,
   media: MediaItem[],
   approvals: Map<string, string>,
-  duplicates: Set<string>,
+  duplicates: Map<string, { runId: string; connectorId: string }>,
   customRules?: ReadonlyMap<string, readonly Connector[]>,
   itemSchedules?: readonly (string | null)[],
+  options: Pick<Input, 'dedupPolicy' | 'autoFallback'> = {},
+  runId = crypto.randomUUID(),
 ) {
   const catalog = connectors(customRules);
   let bytes = 0;
   const encoder = new TextEncoder();
-  const items = targets.map((target, index) => {
-    const connector = catalog.find((c) => c.id === target.connectorId)!;
-    const { channelId, connectorId } = target;
-    const label = accountLabel(target);
+  const items = targets.map((primary, index) => {
+    const { channelId, connectorId: originalConnectorId } = primary;
+    const label = accountLabel(primary);
     const scope = scopeKey(channelId, label);
     const a3Status = approvals.get(scope) ?? 'pending';
-    const duplicateWarning = duplicates.has(scope)
-      ? 'active_dispatch_exists'
-      : null;
-    duplicates.add(scope);
-    const mediaPreflight = selectMediaVariantsForChannel(
-      media,
-      channelId,
-      connectorId,
-    );
-    const fallbackConnectors = candidatesFor(channelId, customRules).filter(
-      (id) => id !== connectorId,
-    );
-    const recommended = mediaPreflight.recommendedFallbackConnector;
+    const existing = duplicates.get(scope);
+    const duplicateWarning = existing ? 'active_dispatch_exists' : null;
+    const blocked = existing && options.dedupPolicy === 'block';
+    const check = (id: Connector) =>
+      selectMediaVariantsForChannel(media, channelId, id);
+    const initial = check(originalConnectorId);
+    const recommended = initial.recommendedFallbackConnector;
+    const alternatives = candidatesFor(channelId, customRules)
+      .filter((id) => id !== originalConnectorId)
+      .map((id) => {
+        const candidate = catalog.find((c) => c.id === id)!;
+        const preflight = check(id);
+        const pro = preflight.warnings.includes('requires_pro');
+        const score =
+          (preflight.status === 'blocked' ? 100 : 0) +
+          (pro ? 50 : 0) +
+          (candidate.configured ? 0 : 10) +
+          (id === recommended ? 0 : 1);
+        const viable =
+          preflight.status !== 'blocked' &&
+          !pro &&
+          !['stub_only', 'discover_only'].includes(candidate.capabilityMode);
+        return { id, preflight, score, viable };
+      })
+      .sort((a, b) => a.score - b.score);
+    const reason = initial.warnings.includes('requires_pro')
+      ? 'requires_pro'
+      : initial.status === 'blocked'
+        ? initial.rejected.some((r) => r.reason === 'exceeds_upload_limit')
+          ? 'exceeds_upload_limit'
+          : 'media_blocked'
+        : null;
+    const fallback =
+      options.autoFallback && reason && !blocked
+        ? alternatives.find((candidate) => candidate.viable)
+        : undefined;
+    const connectorId = fallback?.id ?? originalConnectorId;
+    const connector = catalog.find((c) => c.id === connectorId)!;
+    // Provider-specific account IDs cannot be reused by another adapter.
+    const target = fallback
+      ? { channelId, connectorId, accountLabel: primary.accountLabel }
+      : primary;
+    const mediaPreflight = fallback?.preflight ?? initial;
+    const fallbackConnectors = alternatives
+      .map((c) => c.id)
+      .filter((id) => id !== connectorId);
     if (recommended && !fallbackConnectors.includes(recommended as Connector))
       delete mediaPreflight.recommendedFallbackConnector;
-    const score = (id: Connector) => {
-      const check = selectMediaVariantsForChannel(media, channelId, id);
-      return (
-        (check.status === 'blocked' ? 100 : 0) +
-        (check.warnings.includes('requires_pro') ? 50 : 0) +
-        (catalog.find((c) => c.id === id)?.configured ? 0 : 10) +
-        (id === recommended ? 0 : 1)
-      );
+    if (!existing) duplicates.set(scope, { runId, connectorId });
+    const diagnostics = {
+      mediaPreflight,
+      fallbackConnectors,
+      ...(blocked
+        ? {
+            duplicateBlocked: true,
+            existingRunId: existing.runId,
+            existingConnectorId: existing.connectorId,
+          }
+        : {}),
+      ...(fallback
+        ? { fallbackApplied: true, originalConnectorId, fallbackReason: reason }
+        : {}),
     };
-    fallbackConnectors.sort((a, b) => score(a) - score(b));
     const text = copyFor(draft, target);
     const settings = draft.channelSettings;
     const rawTags =
@@ -605,13 +646,15 @@ export function orchestrate(
         'Reduce draft size or select fewer destinations.',
       );
     const stub = connector.capabilityMode !== 'live_gated';
-    const status = stub
-      ? 'stub_only'
-      : !connector.configured
-        ? 'missing_config'
-        : issues.length
-          ? 'error'
-          : 'dry_run_ready';
+    const status = blocked
+      ? 'blocked_by_gate'
+      : stub
+        ? 'stub_only'
+        : !connector.configured
+          ? 'missing_config'
+          : issues.length
+            ? 'error'
+            : 'dry_run_ready';
     return {
       id: crypto.randomUUID(),
       channelId: target.channelId,
@@ -622,10 +665,12 @@ export function orchestrate(
       captionValidation,
       a3Status,
       duplicateWarning,
+      diagnostics: { ...diagnostics, captionValidation },
       capabilityMode: connector.capabilityMode,
       liveAllowed: false,
       gateReasons: [
         ...connector.gateReasons,
+        ...(blocked ? ['active_dispatch_exists'] : []),
         ...issues,
         ...(a3Status === 'approved_once' ? [] : ['a3_' + a3Status]),
       ],

@@ -344,7 +344,7 @@ export async function seedDemoWorkspace(request: Request) {
     false,
     [],
     approvalsMap,
-    new Set<string>(),
+    new Map(),
     customRules,
     itemSchedules,
   );

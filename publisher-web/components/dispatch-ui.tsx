@@ -35,6 +35,12 @@ export type Diagnostics = {
   mediaPreflight: ReturnType<typeof selectMediaVariantsForChannel>;
   captionValidation: ReturnType<typeof validateChannelCaption>;
   fallbackConnectors: string[];
+  duplicateBlocked?: boolean;
+  existingRunId?: string;
+  existingConnectorId?: string;
+  fallbackApplied?: boolean;
+  originalConnectorId?: string;
+  fallbackReason?: 'requires_pro' | 'exceeds_upload_limit' | 'media_blocked';
 };
 export type Item = {
   id?: string;
@@ -386,11 +392,22 @@ export function ItemRow({
       .filter((id) => id !== i.connectorId);
   return (
     <div className="op-destination">
-      {i.duplicateWarning && (
+      {(d?.duplicateBlocked || i.duplicateWarning) && (
         <div className="op-alert">
           <AlertTriangle size={16} />
-          Posible duplicado. Ya hay otra simulación activa para esta cuenta y
-          canal.
+          {d?.duplicateBlocked ? (
+            <span>
+              Duplicado bloqueado.{' '}
+              {d.existingRunId && (
+                <Link href={'/queue#run-' + d.existingRunId}>
+                  Ver simulación anterior
+                  {d.existingConnectorId && ` con ${provider(d.existingConnectorId)}`}
+                </Link>
+              )}
+            </span>
+          ) : (
+            'Posible duplicado. Ya hay otra simulación activa para esta cuenta y canal.'
+          )}
         </div>
       )}
       <div className="op-row">
@@ -402,10 +419,24 @@ export function ItemRow({
             <Clock3 size={12} /> {formatLimaStamp(i.scheduledAt)} Lima
           </span>
         )}
-        <Badge value={mode(i.connectorId) || i.status} />
+        <Badge
+          value={
+            d?.duplicateBlocked ? i.status : mode(i.connectorId) || i.status
+          }
+        />
       </div>
       <div className="op-row">
         <span className="op-tag route">{provider(i.connectorId)}</span>
+        {d?.fallbackApplied && d.originalConnectorId && (
+          <span className="op-tag pending">
+            Cambio automático desde {provider(d.originalConnectorId)} ·{' '}
+            {d.fallbackReason === 'requires_pro'
+              ? 'El vídeo requiere Pro'
+              : d.fallbackReason === 'exceeds_upload_limit'
+                ? 'Archivo demasiado grande'
+                : 'Archivos incompatibles'}
+          </span>
+        )}
         {alternatives.length > 0 && <small>Alternativas</small>}
         {alternatives.map((a) => (
           <span className="op-tag" key={a}>

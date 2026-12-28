@@ -220,11 +220,20 @@ try {
   await staggerSelect.selectOption('stagger_15m');
   await page.locator('[data-stagger-preview="stagger_15m"] li').nth(1).waitFor();
   await staggerSelect.selectOption('same');
+  for (const label of ['Bloquear duplicados entre conectores', 'Cambiar de conector si los archivos no son compatibles']) {
+    const toggle = page.getByLabel(label);
+    assert.equal(await toggle.isChecked(), false);
+    await toggle.check();
+  }
   const response = page.waitForResponse((r) =>
     r.url().endsWith('/orchestrate'),
   );
   await button('Simular lote (Dry-Run)').click();
-  const { run, items } = await (await response).json();
+  const simulation = await response;
+  const options = simulation.request().postDataJSON();
+  assert.equal(options.dedupPolicy, 'block');
+  assert.equal(options.autoFallback, true);
+  const { run, items } = await simulation.json();
   assert.equal(items.length, 2);
   assert(
     items.some((i) => i.channelId === 'Threads' && i.connectorId === 'postiz'),
