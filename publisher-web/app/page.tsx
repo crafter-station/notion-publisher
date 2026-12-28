@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
 import { PublicationSetPicker, type PublicationSetSnapshot } from '../components/publication-set-picker';
+import { OrchestrationPanel } from '../components/orchestration-panel';
 import { MediaManager } from '../components/media-manager';
 import Link from 'next/link';
 import { TypefullyExport } from '../components/typefully-export';
@@ -258,6 +259,12 @@ export default function Home() {
       })
       .catch((e) => setMessage(e.message));
   }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   async function save() {
     setSaving(true);
     setMessage('');
@@ -591,9 +598,9 @@ export default function Home() {
             <Link href="/settings">Equipo y agentes</Link>
           </nav>
           <div className="page-heading">
-            <div className="eyebrow">TU PRÓXIMA PUBLICACIÓN</div>
-            <h1>Una buena idea empieza aquí.</h1>
-            <p>Escribe una vez. Dale a cada canal su propia voz.</p>
+            <div className="eyebrow">CONTENIDO</div>
+            <h1>Editor de publicaciones</h1>
+            <p>Adapta el texto y comprueba cada destino antes de simular.</p>
           </div>
           {signedIn && <PublicationSetPicker value={publicationSet} onChange={setPublicationSet} onBusyChange={busy => {setSaving(busy); setSetOperation(busy);}} disabled={saving} canEdit={role === 'administrator' || role === 'editor'} />}
           <div className="composer-shell">
@@ -1154,6 +1161,19 @@ export default function Home() {
                 />
               </label>
               <hr />
+              <OrchestrationPanel
+                key={[channel, record?.id, record?.revision, isPostizCopy].join(':')}
+                record={record}
+                disabled={dirty || saving || loading || role === 'approver'}
+                channel={channel}
+                title={title}
+                body={base}
+                versions={versions}
+                settings={channelSettings}
+                mediaIds={mediaIds}
+                postiz={isPostizCopy}
+                onTags={(tags) => setChannelSettings({ ...channelSettings, devto_tags: tags })}
+              />
               <div className="review-controls">
                 <h3>
                   {status === 'approved'
