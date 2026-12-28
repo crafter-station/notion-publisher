@@ -20,7 +20,7 @@ const BRIDGE_POLICY_LABELS: Record<string, string> = {
 };
 
 function formatBridgeValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
+  if (value === null || value === undefined || value === '') return '-';
   if (typeof value === 'boolean')
     return value ? 'Sí (marcado)' : 'No (desmarcado)';
   if (typeof value === 'string') return value;
@@ -453,7 +453,7 @@ export default function Sources() {
               </div>
               <div>
                 <dt>Postly Plan (intacto)</dt>
-                <dd>{activeBridgeRow.postlyPlan || '—'}</dd>
+                <dd>{activeBridgeRow.postlyPlan || '-'}</dd>
               </div>
             </dl>
 

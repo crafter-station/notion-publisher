@@ -7,8 +7,10 @@ import {
   ExternalLink,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
+import { getUpcomingBestTimeSlotsLima } from '../lib/best-time-slots';
 import {
   formatLimaStamp,
   LIMA_TIMEZONE_LABEL,
@@ -188,6 +190,9 @@ export function CalendarDetailDrawer({
   const activeConnector = catalog.find(
     (c) => c.id === activeItem?.connectorId,
   );
+  const recommendedLimaSlots = activeItem
+    ? getUpcomingBestTimeSlotsLima(activeItem.channelId)
+    : [];
 
   return (
     <article
@@ -345,6 +350,33 @@ export function CalendarDetailDrawer({
                   Mañana 18:30 Lima
                 </button>
               </div>
+              {recommendedLimaSlots.length > 0 && (
+                <div
+                  className="op-best-slots"
+                  data-best-time-slots={activeItem.channelId}
+                >
+                  <small className="op-best-slots-label">
+                    <Sparkles size={12} aria-hidden="true" />
+                    Horarios recomendados para {channel(activeItem.channelId)}{' '}
+                    (Lima)
+                  </small>
+                  <div className="op-row op-quick-times">
+                    {recommendedLimaSlots.map((slot) => (
+                      <button
+                        key={slot.time}
+                        type="button"
+                        disabled={busy}
+                        title={`${slot.limaLabel} - ${slot.rationale}`}
+                        onClick={() =>
+                          rescheduleTo(new Date(slot.iso).toISOString())
+                        }
+                      >
+                        {slot.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <form className="op-reschedule-form" onSubmit={handleCustomSubmit}>
                 <label>
                   Fecha y hora en America/Lima

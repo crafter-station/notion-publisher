@@ -6,6 +6,7 @@ import {
   Bookmark,
   BookmarkPlus,
   Check,
+  Clock3,
   FileText,
   Link2,
   MessageSquarePlus,
@@ -15,6 +16,7 @@ import {
   Wand2,
   Workflow,
 } from 'lucide-react';
+import { suggestNextBestSlotLima } from '../lib/best-time-slots';
 import { validateChannelCaption } from '../lib/caption-validator';
 import {
   FIRST_COMMENT_LIMITS,
@@ -37,6 +39,7 @@ import { channelCopy, postizVersionKey } from '../lib/postiz-versions';
 import {
   computeStaggeredSchedule,
   LIMA_TIMEZONE_LABEL,
+  limaInputFromIso,
   type StaggerMode,
 } from '../lib/schedule-stagger';
 import {
@@ -141,6 +144,7 @@ export function OrchestrationPanel({
     [labels, setLabels] = useState<Record<string, string>>({}),
     [overrides, choose] = useState<Record<string, string>>({}),
     [schedule, date] = useState(''),
+    [bestSlotNotice, setBestSlotNotice] = useState(''),
     [staggerMode, setStaggerMode] = useState<StaggerMode>('same'),
     [presets, setPresets] = useState<CampaignPreset[]>([]),
     [presetsError, setPresetsError] = useState(''),
@@ -1355,17 +1359,43 @@ export function OrchestrationPanel({
               </div>
             );
           })}
-          <label>
-            Fecha y hora opcionales
-            <input
-              type="datetime-local"
-              value={schedule}
-              onChange={(e) => {
-                date(e.target.value);
+          <div className="op-schedule-row">
+            <label>
+              Fecha y hora opcionales
+              <input
+                type="datetime-local"
+                value={schedule}
+                onChange={(e) => {
+                  date(e.target.value);
+                  setBestSlotNotice('');
+                  set(null);
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="op-best-time-btn"
+              disabled={busy}
+              onClick={() => {
+                const targetChannel = channels[0] ?? channel;
+                const suggestion = suggestNextBestSlotLima(targetChannel);
+                date(limaInputFromIso(suggestion.iso));
+                setBestSlotNotice(
+                  `${displayName(targetChannel)}: ${suggestion.limaLabel} - ${suggestion.rationale}`,
+                );
                 set(null);
+                fail('');
               }}
-            />
-          </label>
+            >
+              <Clock3 size={14} aria-hidden="true" />
+              Sugerir mejor horario (Lima)
+            </button>
+          </div>
+          {bestSlotNotice && (
+            <small className="op-best-slot-hint" data-best-slot-notice="true">
+              {bestSlotNotice}
+            </small>
+          )}
           {batch && schedule && channels.length > 0 && (
             <div className="op-stagger-box">
               <label>

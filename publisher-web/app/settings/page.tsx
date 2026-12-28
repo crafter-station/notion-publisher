@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AgentConnection } from './agent-connection';
+import { SafetyAuditPanel } from './safety-audit-panel';
 type Token = {
   id: string;
   name: string;
@@ -132,6 +133,7 @@ export default function Settings() {
       <h1>Tu equipo. Tus herramientas.</h1>
       <p>Controla quién participa y qué pueden hacer tus agentes.</p>
       {error && <output className="settings-error">{error}</output>}
+      <SafetyAuditPanel />
       <section className="settings-card" id="agents">
         <h2>Acceso de agentes</h2>
         <p>

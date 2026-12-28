@@ -7,6 +7,7 @@ import { GET as listPresets } from '../presets/route';
 import { GET as listSnippets } from '../snippets/route';
 import { SNIPPET_CATEGORIES } from '../../../../lib/server/content-snippets';
 import { GET as getAnalytics } from '../analytics/route';
+import { GET as getSafetyAuditRoute } from '../safety-audit/route';
 import { ANALYTICS_RANGES } from '../../../../lib/analytics-core';
 import { GET as listQueue } from '../queue/route';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
@@ -159,6 +160,11 @@ export async function POST(request: Request) {
         ),
       ),
     );
+    server.registerTool('get_safety_audit', {
+      description: 'Read the local Safety & Live-Gate audit: enforced dry-run state, connector env key presence (names only, never secret values), D1 migration status, Notion Publisher DB invariants, root webhook dry-run routes, and MCP summary. Read-only; never publishes.',
+      inputSchema: {},
+      annotations: read,
+    }, () => result(getSafetyAuditRoute(apiRequest('safety-audit'))));
     server.registerTool('list_queue', {
       description: 'List local dispatch previews. Use nextCursor as after.',
       inputSchema: { status: z.string().optional(), connector: z.string().optional(), after: z.uuid().optional() },
