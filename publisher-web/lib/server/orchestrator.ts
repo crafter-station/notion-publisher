@@ -162,6 +162,8 @@ const aliases = new Map([
   ['GitHub', 'GitHubReleases'],
   ['Luma', 'LumaEventPage'],
   ['Twitter', 'X'],
+  ['DevTo', 'Devto'],
+  ['Dev.to', 'Devto'],
 ]);
 export const canonical = (id: string) => aliases.get(id) ?? id;
 function invalid(message: string): never {

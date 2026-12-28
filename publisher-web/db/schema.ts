@@ -252,3 +252,38 @@ export const routingRules = sqliteTable(
     ),
   ],
 );
+
+export const campaignPresets = sqliteTable(
+  'campaign_presets',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id').notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    channelsJson: text('channels_json').notNull(),
+    preferredConnectorsJson: text('preferred_connectors_json')
+      .notNull()
+      .default('{}'),
+    staggerMode: text('stagger_mode', {
+      enum: [
+        'same',
+        'stagger_15m',
+        'stagger_30m',
+        'stagger_60m',
+        'lima_windows',
+      ],
+    })
+      .notNull()
+      .default('same'),
+    createdBy: text('created_by').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('campaign_presets_workspace_updated').on(t.workspaceId, t.updatedAt),
+    check(
+      'campaign_presets_stagger_mode',
+      sql`${t.staggerMode} IN ('same','stagger_15m','stagger_30m','stagger_60m','lima_windows')`,
+    ),
+  ],
+);
