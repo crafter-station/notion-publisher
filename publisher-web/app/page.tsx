@@ -46,6 +46,7 @@ export default function Home() {
     Record<string, string>
   >({});
   const [publicationSet, setPublicationSet] = useState<PublicationSetSnapshot | null>(null);
+  const [variantGroups, setVariantGroups] = useState<Record<string, string>>({});
   const [mediaIds, setMediaIds] = useState<string[]>([]);
   const [postizCopy, setPostizCopy] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -88,7 +89,7 @@ export default function Home() {
       mediaIds,
       publicationSet,
     }),
-    dirty = snapshot !== saved;
+    dirty = snapshot !== saved || Object.keys(variantGroups).length > 0;
   async function reconcileNotion(
     attemptId: string,
     action: 'confirm' | 'keep_notion',
@@ -202,6 +203,7 @@ export default function Home() {
         setVersions(data.versions);
         setChannelSettings(data.channelSettings || {});
         setMediaIds(data.mediaIds || []);
+        setVariantGroups({});
         setPublicationSet(data.publicationSet || null);
         setRecord({ id: data.id, revision: data.revision });
         setStatus(data.status);
@@ -278,6 +280,7 @@ export default function Home() {
           body: JSON.stringify({
             ...JSON.parse(sent),
             revision: record?.revision,
+            variantGroups: Object.keys(variantGroups).length ? variantGroups : undefined,
           }),
         },
       );
@@ -287,6 +290,7 @@ export default function Home() {
       setRecord({ id: data.id, revision: data.revision });
       setStatus(data.status);
       setSaved(sent);
+      setVariantGroups({});
       await refresh();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'No se pudo guardar.');
@@ -314,6 +318,7 @@ export default function Home() {
       setVersions(data.versions);
       setChannelSettings(data.channelSettings || {});
       setMediaIds(data.mediaIds || []);
+      setVariantGroups({});
         setPublicationSet(data.publicationSet || null);
       setRecord({ id: data.id, revision: data.revision });
       setStatus(data.status);
@@ -350,6 +355,7 @@ export default function Home() {
         setVersions(data.versions);
         setChannelSettings(data.channelSettings || {});
         setMediaIds(data.mediaIds || []);
+        setVariantGroups({});
         setPublicationSet(data.publicationSet || null);
         setSyncPlan(null);
         setNotion(data.notion);
@@ -385,6 +391,7 @@ export default function Home() {
     setVersions({});
     setChannelSettings({});
     setMediaIds([]);
+    setVariantGroups({});
     setPublicationSet(null);
     setRecord(null);
     setNotion(null);
@@ -961,6 +968,9 @@ export default function Home() {
                   <MediaManager
                     key={record?.id || 'new'}
                     draftId={record?.id || null}
+                    revision={record?.revision}
+                    groups={variantGroups}
+                    onGroup={(id, value) => setVariantGroups(previous => ({ ...previous, [id]: value }))}
                     mediaIds={mediaIds}
                     disabled={loading || saving || role === 'approver'}
                     onAttach={(id) =>
@@ -968,9 +978,14 @@ export default function Home() {
                         ids.includes(id) ? ids : [...ids, id],
                       )
                     }
-                    onRemove={(id) =>
-                      setMediaIds((ids) => ids.filter((value) => value !== id))
-                    }
+                    onRemove={(id) => {
+                      setMediaIds((ids) => ids.filter((value) => value !== id));
+                      setVariantGroups(previous => {
+                        const next = { ...previous };
+                        delete next[id];
+                        return next;
+                      });
+                    }}
                   />
                   {channel === 'Reddit' && !isPostizCopy && (
                     <fieldset className="reddit-fields">
@@ -1171,6 +1186,7 @@ export default function Home() {
                 versions={versions}
                 settings={channelSettings}
                 mediaIds={mediaIds}
+                groups={variantGroups}
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
                 onSetting={(key, value) => setChannelSettings({ ...channelSettings, [key]: value })}

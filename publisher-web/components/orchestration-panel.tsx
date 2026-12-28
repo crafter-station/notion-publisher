@@ -33,6 +33,7 @@ type Props = {
   versions: Record<string, string>;
   settings: Record<string, string>;
   mediaIds: string[];
+  groups: Record<string, string>;
   postiz: boolean;
   publicationSet: PublicationSetSnapshot | null;
   onSetting: (key: string, s: string) => void;
@@ -46,6 +47,7 @@ export function OrchestrationPanel({
   versions,
   settings,
   mediaIds,
+  groups,
   postiz,
   publicationSet,
   onSetting,
@@ -53,6 +55,7 @@ export function OrchestrationPanel({
   const catalog = useList<Connector>('connectors');
   const [batch, toggle] = useState(false),
     [selected, select] = useState<string[]>([channel]),
+    [labels, setLabels] = useState<Record<string, string>>({}),
     [overrides, choose] = useState<Record<string, string>>({}),
     [schedule, date] = useState(''),
     [media, store] = useState<MediaItem[]>([]),
@@ -138,7 +141,7 @@ export function OrchestrationPanel({
     return () => {
       active = false;
     };
-  }, [mediaIds]);
+  }, [mediaIds, record?.revision]);
 
   async function simulate() {
     if (!record || disabled || busy) return;
@@ -155,6 +158,18 @@ export function OrchestrationPanel({
           {
             channels,
             publicationSetId: publicationSet?.id,
+            accountLabels: Object.fromEntries(
+              channels
+                .filter(
+                  (id) =>
+                    !publicationSet &&
+                    ['native_x', 'native_telegram'].includes(
+                      connectorFor(id),
+                    ) &&
+                    labels[id]?.trim(),
+                )
+                .map((id) => [id, labels[id].trim()]),
+            ),
             preferredConnectors: Object.fromEntries(
               channels.map((id) => [id, connectorFor(id)]),
             ),
@@ -256,7 +271,14 @@ export function OrchestrationPanel({
                 tags: settings.devto_tags?.split(',').map((t) => t.trim()),
               },
             );
-            const check = selectMediaVariantsForChannel(media, id, connector);
+            const check = selectMediaVariantsForChannel(
+              media.map((m) => ({
+                ...m,
+                variantGroup: groups[m.id] ?? m.variantGroup,
+              })),
+              id,
+              connector,
+            );
             return (
               <div className="op-check" key={id}>
                 <label>
@@ -344,6 +366,39 @@ export function OrchestrationPanel({
                     </small>
                   </>
                 )}
+                {!publicationSet &&
+                  ['native_x', 'native_telegram'].includes(connector) && (
+                    <label>
+                      {id === 'X' ? 'Cuenta de X' : 'Canal de Telegram'}
+                      <input
+                        value={labels[id] ?? ''}
+                        placeholder={
+                          id === 'X' ? '@cuenta' : '@canal o t.me/canal'
+                        }
+                        maxLength={100}
+                        onChange={(e) => {
+                          setLabels({ ...labels, [id]: e.target.value });
+                          set(null);
+                        }}
+                      />
+                    </label>
+                  )}
+                {connector === 'native_mastodon' && (
+                  <label>
+                    Visibilidad
+                    <select
+                      value={settings.mastodon_visibility || 'private'}
+                      onChange={(e) =>
+                        onSetting('mastodon_visibility', e.target.value)
+                      }
+                    >
+                      <option value="private">Solo seguidores</option>
+                      <option value="unlisted">Sin listar</option>
+                      <option value="public">Pública</option>
+                      <option value="direct">Directa</option>
+                    </select>
+                  </label>
+                )}
                 {id === 'Devto' && (
                   <label>
                     Etiquetas de Dev.to
@@ -364,8 +419,10 @@ export function OrchestrationPanel({
                     <MediaStatus value={check} />
                   )}
                   <small>
-                    {mediaProfile(id, connector).maxBytes / 1048576} MB por
-                    archivo
+                    {connector === 'resend_email'
+                      ? 'Solo texto'
+                      : mediaProfile(id, connector).maxBytes / 1048576 +
+                        ' MB por archivo'}
                   </small>
                 </div>
                 {check.recommendedFallbackConnector && (
