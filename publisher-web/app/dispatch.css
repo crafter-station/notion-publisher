@@ -1724,3 +1724,100 @@ body {
     justify-content: flex-start;
   }
 }
+
+/* Slice 9: Campaign presets & deterministic local copy adapter */
+.op-presets-box,
+.op-adapter-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: #0f1826;
+  min-width: 0;
+}
+.op-presets-head {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.op-presets-head label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.op-presets-head label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.op-presets-actions {
+  flex-wrap: wrap;
+}
+.op-preset-save-form {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--op-line);
+}
+.op-preset-save-form input {
+  width: 100%;
+  min-width: 0;
+}
+.op-adapter-panel {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--op-line);
+  min-width: 0;
+}
+.op-adapter-list {
+  display: grid;
+  gap: 8px;
+  max-height: 300px;
+  overflow: auto;
+  min-width: 0;
+}
+.op-adapter-item {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  background: #142033;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.op-adapter-changes,
+.op-adapter-warnings {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+.op-adapter-changes {
+  color: #bfd0e8;
+}
+.op-adapter-warnings {
+  color: #ffc77f;
+}
+.op-adapter-item details summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #a9c3f8;
+}
+.op-adapter-item pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: #0b111b;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.op-presets-box .op-ok,
+.op-adapter-box .op-ok {
+  color: #74dfbf;
+}

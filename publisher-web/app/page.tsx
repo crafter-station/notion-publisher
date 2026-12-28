@@ -1251,6 +1251,7 @@ export default function Home() {
                 key={[channel, record?.id, isPostizCopy].join(':')}
                 record={record}
                 disabled={dirty || saving || loading || role === 'approver'}
+                canEdit={role !== 'approver' && !saving && !loading}
                 channel={channel}
                 title={title}
                 body={base}
@@ -1260,7 +1261,18 @@ export default function Home() {
                 groups={variantGroups}
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
-                onSetting={(key, value) => setChannelSettings({ ...channelSettings, [key]: value })}
+                onSetting={(key, value) =>
+                  setChannelSettings((prev) => ({ ...prev, [key]: value }))
+                }
+                onApplyAdaptedCopy={(nextVersions, nextSettings) => {
+                  setVersions((prev) => ({ ...prev, ...nextVersions }));
+                  if (nextSettings && Object.keys(nextSettings).length) {
+                    setChannelSettings((prev) => ({
+                      ...prev,
+                      ...nextSettings,
+                    }));
+                  }
+                }}
               />
               <div className="review-controls">
                 <h3>
