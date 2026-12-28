@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { base } from './local-test-url.mjs';
+
+const folder = join(homedir(), 'build/open-publisher-night/screens');
+await mkdir(folder, { recursive: true });
+const desktop = { width: 1440, height: 900 },
+  mobile = { width: 390, height: 844 };
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+});
+try {
+  const page = await browser.newPage({
+    viewport: desktop,
+    timezoneId: 'America/Lima',
+  });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error')
+      errors.push('console ' + new URL(page.url()).pathname);
+  });
+  page.on('pageerror', (e) =>
+    errors.push(e.name + ' ' + new URL(page.url()).pathname),
+  );
+  page.on('response', (r) => {
+    if (r.status() >= 400)
+      errors.push(r.status() + ' ' + new URL(r.url()).pathname);
+  });
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).origin === base
+      ? route.continue()
+      : route.abort(),
+  );
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  async function visit(path) {
+    console.log('Visiting', path);
+    const response = await page.goto(base + path, { waitUntil: 'networkidle' });
+    assert(response?.ok());
+    await page.locator('.op-nav').waitFor();
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      'Horizontal overflow on ' + path,
+    );
+  }
+  async function shoot(name) {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.screenshot({
+      path: join(folder, name + '.png'),
+      animations: 'disabled',
+    });
+  }
+  await visit('/signin-with-chatgpt?return_to=/');
+  const title = 'Fotografía urbana · ' + Date.now().toString(36).toUpperCase();
+  await page.getByLabel('Título interno').fill(title);
+  await page.locator('#post-0').fill('[embed video]');
+  await page.locator('.op-panel .op-warn').first().waitFor();
+  await page
+    .locator('#post-0')
+    .fill(
+      'Busca la luz que rebota en las fachadas. Al atardecer, una pared clara puede iluminar todo un retrato. ¿Cuál es tu rincón favorito para fotografiar la ciudad?',
+    );
+  await button('Guardar borrador').click();
+  const schedule = await page.evaluate(() => {
+    const d = new Date(Date.now() + 2 * 86400000);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+  });
+  await page.locator('.op-panel input[type=datetime-local]').fill(schedule);
+  const response = page.waitForResponse((r) =>
+    r.url().endsWith('/orchestrate'),
+  );
+  await button('Simular orquestacion (Dry-Run)').click();
+  const { run } = await (await response).json();
+  assert.equal(run.mode, 'dry_run');
+  await page.locator('.op-result a').waitFor();
+  await shoot('01-editor-desktop');
+  await page.locator('.op-result a').click();
+  await page.waitForURL('**/queue#run-' + run.id);
+  const card = page.locator('#run-' + run.id);
+  await card.waitFor();
+  await page.getByLabel('Buscar simulaciones').fill(title);
+  await card.locator('.op-preview>summary').click();
+  await card.locator('pre').first().waitFor();
+  await shoot('02-queue-desktop');
+  await card.locator('.op-preview>summary').click();
+  await page.setViewportSize(mobile);
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await shoot('06-queue-mobile');
+  await page.setViewportSize(desktop);
+  await visit('/calendar');
+  const event = page.getByTitle(title, { exact: true });
+  if (!(await event.count())) await button('Siguiente').click();
+  await event.click();
+  await card.waitFor();
+  await shoot('03-calendar-desktop');
+  await button('Semana').click();
+  await event.waitFor();
+  await button('Hoy').click();
+  await button('Mes').click();
+  await visit('/connectors');
+  assert.equal(await page.locator('.op-providers article').count(), 15);
+  await shoot('04-connectors-desktop');
+  await button('Canales · 48').click();
+  assert.equal(await page.locator('.op-matrix>div').count(), 49);
+  await page.getByLabel('Buscar canal o conector').fill('Bluesky');
+  assert((await page.locator('.op-matrix>div').count()) < 49);
+  await visit('/reviews');
+  await page.getByLabel('Borrador para A3').selectOption(run.draftId);
+  await button('Solicitar A3').click();
+  await page
+    .locator('.op-a3 .op-decision')
+    .filter({ hasText: title })
+    .first()
+    .waitFor();
+  await shoot('05-reviews-a3-desktop');
+  for (const path of ['/sources', '/settings']) await visit(path);
+  await page.setViewportSize(mobile);
+  for (const path of [
+    '/',
+    '/queue',
+    '/calendar',
+    '/connectors',
+    '/reviews',
+    '/sources',
+    '/settings',
+  ])
+    await visit(path);
+  assert.deepEqual(errors, []);
+  console.log('7 routes, 2 viewports, 6 screenshots, 0 errors.', folder);
+} finally {
+  await browser.close();
+}
