@@ -80,7 +80,26 @@ try {
       animations: 'disabled',
     });
   }
+  async function ensureDemoSeed() {
+    const response = await page.request.post(base + '/api/v1/demo-seed', {
+      data: {},
+      headers: { origin: base },
+    });
+    const status = response.status();
+    assert.ok(
+      status === 200 || status === 201,
+      `POST /api/v1/demo-seed must succeed before route screenshots (got ${status})`,
+    );
+    const body = await response.json();
+    assert.equal(body.seeded, true);
+    assert.equal(body.dryRunOnly, true);
+    assert.equal(body.liveAllowed, false);
+    assert.equal(body.externalCallsMade, 0);
+    assert.equal(body.xAndThreadsSeparate, true);
+    return body;
+  }
   await visit('/signin-with-chatgpt?return_to=/');
+  await ensureDemoSeed();
   // Verify Slice 17 accessibility landmarks: skip-link + single <main id="main-content">
   const skipLink = page.locator('[data-skip-link="true"]');
   await skipLink.waitFor({ state: 'attached' });
@@ -410,11 +429,15 @@ try {
   await page.keyboard.press('Escape');
   await quickJumpDialog.waitFor({ state: 'detached' });
   await page.setViewportSize(mobile);
+  await ensureDemoSeed();
   const mobileCaptures = new Map([
     ['/', '11-editor-mobile'],
     ['/calendar', '12-calendar-mobile'],
     ['/connectors', '13-connectors-mobile'],
     ['/analytics', '14-analytics-mobile'],
+    ['/reviews', '15-reviews-mobile'],
+    ['/sources', '16-sources-mobile'],
+    ['/settings', '17-settings-mobile'],
   ]);
   for (const path of [
     '/',
@@ -464,7 +487,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('8 routes, 2 viewports, 14 screenshots, 0 errors.', folder);
+  console.log('8 routes, 2 viewports, 17 screenshots, 0 errors.', folder);
 } finally {
   await browser.close();
 }

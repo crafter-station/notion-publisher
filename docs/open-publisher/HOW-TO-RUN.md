@@ -107,17 +107,43 @@ Included checks (`scripts/run-verification-suite.mjs`):
 
 ### Playwright Headless UI Smoke Tests
 
-Start a local `vinext dev` server (e.g., on port `3015`), then run `scripts/check-ui-smoke.mjs` against it:
+`npm run test:ui-smoke` starts an isolated `vinext dev` server on `http://127.0.0.1:3016` (override the port with `SMOKE_PORT`), strips every `*_PUBLISH_LIVE` flag, waits for `/signin-with-chatgpt` and `/api/v1/session`, runs `scripts/check-ui-smoke.mjs`, tears the server down, and exits with that script's status.
+
+```bash
+npm run test:ui-smoke
+```
+
+The smoke signs in through `/signin-with-chatgpt?return_to=/`, loads the local dry-run demo with `POST /api/v1/demo-seed` before the route tour, then walks all 8 routes (`/`, `/queue`, `/calendar`, `/connectors`, `/analytics`, `/reviews`, `/sources`, `/settings`) at desktop `1440x900` and mobile `390x844`. It keeps the Composer, snippet/UTM/first-comment, preview card, Queue Markdown handoff, Calendar, Connectors probe, Postiz dry-run, Analytics, Reviews A3, Sources Notion bridge, Settings safety audit, and Quick Jump (`Ctrl+K` / `?`, load demo, clear demo) checks. After the Quick Jump clear it seeds the demo again so the mobile pass is also demo-backed.
+
+To run the browser script against a server you already started:
 
 ```bash
 # Terminal 1
-npx vinext dev --port 3015 --hostname 127.0.0.1
+npx vinext dev --port 3016 --hostname 127.0.0.1
 
 # Terminal 2
-TEST_BASE_URL=http://127.0.0.1:3015 node scripts/check-ui-smoke.mjs
+TEST_BASE_URL=http://127.0.0.1:3016 node scripts/check-ui-smoke.mjs
 ```
 
-If using a custom Chromium binary, also set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Desktop (`1440x900`) and mobile (`390x844`) screenshots are saved locally under `~/build/open-publisher-night/screens/`.
+If using a custom Chromium binary, also set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. The run writes 17 screenshots under `~/build/open-publisher-night/screens/` and expects 0 console, page, or HTTP >= 400 errors:
+
+1. `01-editor-desktop.png`
+2. `02-queue-desktop.png`
+3. `03-calendar-desktop.png`
+4. `04-connectors-desktop.png`
+5. `05-reviews-a3-desktop.png`
+6. `06-queue-mobile.png`
+7. `07-preview-cards-desktop.png`
+8. `08-analytics-desktop.png`
+9. `09-sources-notion-bridge-desktop.png`
+10. `10-settings-safety-audit-desktop.png`
+11. `11-editor-mobile.png`
+12. `12-calendar-mobile.png`
+13. `13-connectors-mobile.png`
+14. `14-analytics-mobile.png`
+15. `15-reviews-mobile.png`
+16. `16-sources-mobile.png`
+17. `17-settings-mobile.png`
 
 ---
 
@@ -247,6 +273,7 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 | `OPEN_PUBLISHER_TEST_URL` | Local HTTP test server URL read by `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` |
 | `PUBLISHER_TEST_BASE_URL` | Optional alias passed by `scripts/run-verification-suite.mjs` |
 | `VERIFICATION_PORT` | Isolated port used by `scripts/run-verification-suite.mjs` (default `3015`) |
+| `SMOKE_PORT` | Isolated port used by `scripts/run-ui-smoke.mjs` (default `3016`) |
 | `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` | Optional local Chromium path for `scripts/check-ui-smoke.mjs` |
 
 ---

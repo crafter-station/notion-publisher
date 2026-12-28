@@ -13,6 +13,7 @@
     "format": "oxfmt",
     "typecheck": "tsc --noEmit",
     "test:dry-run": "node scripts/run-verification-suite.mjs",
+    "test:ui-smoke": "node scripts/run-ui-smoke.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
