@@ -168,3 +168,6 @@ export class TypefullyService {
     return { dry_run: false, called_publish: true, payload, response };
   }
 }
+
+export { TypefullyClient } from './typefully.client';
+export type { TypefullyPost, TypefullyDraftInput as TypefullyApiDraftInput } from './typefully.client';

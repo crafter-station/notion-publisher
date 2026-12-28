@@ -294,3 +294,22 @@ test('queue start and missing-content notes write Postly Plan in source', () => 
   assert.match(webhook, /postly_plan: `Missing:/);
   assert.equal(webhook.includes('post_id: `Missing:'), false);
 });
+
+test('optional Postly diagnostics can both be absent without losing publication IDs', async () => {
+  const patches: any[] = [];
+  captureWarnings();
+  globalThis.fetch = async (_, init) => {
+    const { properties } = JSON.parse(String(init?.body));
+    patches.push(properties);
+    const missing = ['Postly Error', 'Postly Plan'].find(key => properties[key]);
+    return missing
+      ? new Response(JSON.stringify({ message: missing + ' is not a property that exists.' }), { status: 400 })
+      : new Response('{}');
+  };
+  const result = await updatePostlyMetadata('legacy', {
+    post_id: 'instagram: 123', postly_error: '', postly_plan: 'instagram: published',
+  });
+  assert.equal(result.success, true);
+  assert.deepEqual(result.skipped, ['Postly Error', 'Postly Plan']);
+  assert.deepEqual(Object.keys(patches[2]), ['Post ID']);
+});

@@ -314,3 +314,6 @@ export function resolvePostizIntegrations(): { identifier: string; id: string }[
 export function listWiredPostizChannels(): PostizChannelCapability[] {
   return POSTIZ_CHANNEL_CATALOG.slice();
 }
+
+export { PostizClient } from './postiz.client';
+export type { PostizEntry } from './postiz.client';

@@ -263,7 +263,6 @@ export function classifySnapshotColumns(raw: unknown): {
     if (row.properties && typeof row.properties === 'object') continue;
     for (const key of Object.keys(row)) {
       const trimmed = key.trim();
-      if (isKnownColumnName(trimmed, known)) continue;
       const handler = handlerForColumn(trimmed);
       if (handler?.mapsTo) {
         if (isKnownColumnName(handler.mapsTo, known)) {
@@ -280,7 +279,7 @@ export function classifySnapshotColumns(raw: unknown): {
         ignored.set(trimmed, handler.ignoreReason);
         continue;
       }
-      unknown.add(trimmed);
+      if (!isKnownColumnName(trimmed, known)) unknown.add(trimmed);
     }
   }
 
