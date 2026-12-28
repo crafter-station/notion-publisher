@@ -10,6 +10,11 @@ import {
   type Connector,
   type Draft,
 } from './dispatch-ui';
+import {
+  DEMO_CLEARED_EVENT,
+  DEMO_SEEDED_EVENT,
+  EmptyStateCard,
+} from './empty-state-card';
 type Approval = {
   id: string;
   draftId: string;
@@ -26,6 +31,8 @@ export function Approvals() {
   const ledger = useList<Approval>('approvals'),
     drafts = useList<Draft>('drafts'),
     catalog = useList<Connector>('connectors');
+  const { reload: reloadLedger } = ledger;
+  const { reload: reloadDrafts } = drafts;
   const [draftId, pick] = useState(''),
     [destination, choose] = useState('X'),
     [account, label] = useState(''),
@@ -38,6 +45,18 @@ export function Approvals() {
       .then((s) => setRole(s.role))
       .catch((e) => fail(e.message));
   }, []);
+  useEffect(() => {
+    const onDemoChanged = () => {
+      reloadLedger();
+      reloadDrafts();
+    };
+    window.addEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+    window.addEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    return () => {
+      window.removeEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+      window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    };
+  }, [reloadLedger, reloadDrafts]);
   const selected = drafts.data.find((d) => d.id === draftId);
   async function save(id?: string, status?: string) {
     if (!id && !selected) return;
@@ -139,7 +158,16 @@ export function Approvals() {
       {ledger.busy ? (
         <p>Cargando aprobaciones…</p>
       ) : !visible.length ? (
-        <p className="op-empty">No hay solicitudes activas.</p>
+        <EmptyStateCard
+          compact
+          testId="reviews-a3"
+          title="No active A3 approvals"
+          description="Load the local dry-run demo campaign to inspect a pending one-time A3 approval, or compose a new draft."
+          onSeeded={() => {
+            ledger.reload();
+            drafts.reload();
+          }}
+        />
       ) : (
         visible.map((a) => (
           <div className="op-between op-decision" key={a.id}>

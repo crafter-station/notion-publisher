@@ -20,6 +20,11 @@ import {
   type Run,
   type Connector,
 } from '../../components/dispatch-ui';
+import {
+  DEMO_CLEARED_EVENT,
+  DEMO_SEEDED_EVENT,
+  EmptyStateCard,
+} from '../../components/empty-state-card';
 
 const sampleJson = JSON.stringify(
   {
@@ -96,6 +101,7 @@ export default function Queue() {
   if (status) filters.set('status', status);
   if (connector) filters.set('connector', connector);
   const queue = useList<Run>('queue?' + filters);
+  const { reload: reloadQueue } = queue;
   const catalog = useList<Connector>('connectors');
 
   const matches = queue.data.filter((r) =>
@@ -145,6 +151,16 @@ export default function Queue() {
     if (!queue.busy && location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, [queue.busy]);
+
+  useEffect(() => {
+    const onDemoChanged = () => reloadQueue();
+    window.addEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+    window.addEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    return () => {
+      window.removeEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+      window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    };
+  }, [reloadQueue]);
 
   async function runBatchImport() {
     if (!importText.trim() || importBusy) return;
@@ -256,7 +272,7 @@ export default function Queue() {
   }
 
   return (
-    <main className="op op-page op-queue">
+    <div className="op op-page op-queue">
       <div className="op-between op-heading">
         <div>
           <span className="op-kicker">Planificación</span>
@@ -469,10 +485,37 @@ export default function Queue() {
       {queue.busy ? (
         <p>Actualizando la cola…</p>
       ) : !runs.length ? (
-        <div className="op-empty">
-          No hay simulaciones para esta selección.{' '}
-          <Link href="/">Abrir el editor</Link>
-        </div>
+        <EmptyStateCard
+          testId="queue"
+          title={
+            queue.data.length === 0
+              ? 'Your dry-run queue is empty'
+              : 'No simulations match the active filters'
+          }
+          description={
+            queue.data.length === 0
+              ? 'Load a local 6-channel dry-run demo campaign with staggered America/Lima slots, or draft a new post in the Composer.'
+              : 'Reset your search/status filters or load the local dry-run demo campaign to inspect scheduled runs.'
+          }
+          onSeeded={() => queue.reload()}
+          secondaryAction={
+            status || connector || search || duplicates || pending ? (
+              <button
+                type="button"
+                className="op-button"
+                onClick={() => {
+                  setStatus('');
+                  setConnector('');
+                  setSearch('');
+                  showDuplicates(false);
+                  showPending(false);
+                }}
+              >
+                Clear filters
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         runs.map((run) => (
           <RunCard
@@ -483,6 +526,6 @@ export default function Queue() {
           />
         ))
       )}
-    </main>
+    </div>
   );
 }

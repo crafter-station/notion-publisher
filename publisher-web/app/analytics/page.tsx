@@ -38,6 +38,11 @@ import {
   provider,
   request,
 } from '../../components/dispatch-ui';
+import {
+  DEMO_CLEARED_EVENT,
+  DEMO_SEEDED_EVENT,
+  EmptyStateCard,
+} from '../../components/empty-state-card';
 
 const RANGE_OPTIONS: readonly { value: AnalyticsRange; label: string }[] = [
   { value: '7d', label: '7d' },
@@ -123,6 +128,16 @@ export default function AnalyticsPage() {
       active = false;
     };
   }, [range, requestKey]);
+
+  useEffect(() => {
+    const onDemoChanged = () => setRefreshTick((n) => n + 1);
+    window.addEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+    window.addEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    return () => {
+      window.removeEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+      window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    };
+  }, []);
 
   const loading = state.key !== requestKey;
   const report = state.report;
@@ -214,7 +229,7 @@ export default function AnalyticsPage() {
     : 0;
 
   return (
-    <main className="op op-page" data-analytics-range={range}>
+    <div className="op op-page" data-analytics-range={range}>
       <div className="op-heading op-between">
         <div>
           <span className="op-kicker">Telemetría local</span>
@@ -361,18 +376,13 @@ export default function AnalyticsPage() {
           </dl>
 
           {report.summary.totalRuns === 0 ? (
-            <section className="op-card op-empty op-analytics-empty">
-              <BarChart3 size={28} />
-              <h2>Sin simulaciones en este rango</h2>
-              <p>
-                Aún no hay corridas de orquestación registradas para el filtro
-                seleccionado. Crea o guarda un borrador y ejecuta una simulación
-                Dry-Run para generar telemetría local.
-              </p>
-              <Link href="/" className="op-button op-primary">
-                Ir al Editor y simular
-              </Link>
-            </section>
+            <EmptyStateCard
+              testId="analytics"
+              icon={<BarChart3 size={22} />}
+              title="No local telemetry in this range"
+              description="Load a local 6-channel dry-run demo campaign to populate channel readiness charts, America/Lima daily series, preflight scorecards, and A3 funnel metrics."
+              onSeeded={() => setRefreshTick((n) => n + 1)}
+            />
           ) : (
             <>
               <section className="op-card op-analytics-card op-analytics-card-full">
@@ -810,6 +820,6 @@ export default function AnalyticsPage() {
           </section>
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

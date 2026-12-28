@@ -29,8 +29,17 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <a
+          href="#main-content"
+          className="op-skip-link"
+          data-skip-link="true"
+        >
+          Skip to main content
+        </a>
         <AppNav />
-        {children}
+        <main id="main-content" tabIndex={-1} className="op-main-landmark">
+          {children}
+        </main>
       </body>
     </html>
   );

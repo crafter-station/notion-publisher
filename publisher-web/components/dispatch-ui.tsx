@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -239,11 +239,12 @@ export function useList<T>(path: string) {
       active = false;
     };
   }, [path, requestKey]);
+  const reload = useCallback(() => trigger((i) => i + 1), []);
   return {
     data: state.data,
     busy: state.key !== requestKey,
     error: state.key === requestKey ? state.error : '',
-    reload: () => trigger((i) => i + 1),
+    reload,
   };
 }
 export const stamp = (iso: string) =>

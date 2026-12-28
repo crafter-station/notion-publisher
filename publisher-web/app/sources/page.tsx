@@ -10,6 +10,7 @@ import type {
   NotionBridgeRow,
 } from '../../lib/notion-bridge-preview';
 import type { ConnectionInventory } from '../../lib/server/connections';
+import { EmptyStateCard } from '../../components/empty-state-card';
 
 const BRIDGE_POLICY_LABELS: Record<string, string> = {
   read_only: 'Solo lectura',
@@ -255,7 +256,7 @@ export default function Sources() {
   );
   const routes = [...new Set(channelCatalog.flatMap((c) => [...c.routes]))];
   return (
-    <main className="settings-page ecosystem-page">
+    <div className="settings-page ecosystem-page">
       <Link className="back-link" href="/">
         ← Volver al editor
       </Link>
@@ -717,7 +718,24 @@ export default function Sources() {
             {busy ? 'Consultando…' : 'Actualizar lectura'}
           </button>
         </div>
-        {!data && !busy && !error && <p>Consulta Notion para ver los registros disponibles.</p>}
+        {!data && !busy && !error && (
+          <EmptyStateCard
+            compact
+            testId="sources-cms"
+            icon={<Database size={18} />}
+            title="Notion CMS is strictly read & preview-only"
+            description="Fetch read-only Notion records above or load a local 6-channel dry-run demo campaign directly into your workspace without writing to Notion."
+          />
+        )}
+        {data && data.items.length === 0 && (
+          <EmptyStateCard
+            compact
+            testId="sources-cms-empty"
+            icon={<Database size={18} />}
+            title="No Notion records returned"
+            description="Load a local dry-run demo campaign to test the full multi-channel workflow locally while Notion remains untouched."
+          />
+        )}
         {error && <output className="settings-error">{error}</output>}
         {data && (
           <>
@@ -899,6 +917,6 @@ export default function Sources() {
           ))}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

@@ -26,6 +26,13 @@ import { channelCatalog } from '../lib/channels';
 import { threadChannels, threadPosts, threadText } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
 import { Feather, PanelLeftClose, Settings2, Smartphone } from 'lucide-react';
+import { DryRunQuickstart } from '../components/dry-run-quickstart';
+import {
+  DEMO_CLEARED_EVENT,
+  DEMO_SEEDED_EVENT,
+  EmptyStateCard,
+  type DemoSeedResult,
+} from '../components/empty-state-card';
 type DraftResponse = {
   id: string;
   revision: number;
@@ -492,12 +499,30 @@ export default function Home() {
     copy = channelCopy(versions, base, channel, isPostizCopy);
   const supportsThread = threadChannels.includes(channel);
   const posts = supportsThread ? threadPosts(copy) : [copy];
+  useEffect(() => {
+    const onDemoChanged = () => {
+      if (signedIn) {
+        void refresh().catch(() => {});
+      }
+    };
+    window.addEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+    window.addEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    return () => {
+      window.removeEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+      window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    };
+  }, [signedIn]);
+  function handleDemoLoaded(result: DemoSeedResult) {
+    void refresh()
+      .then(() => load(result.ids.draftId))
+      .catch(() => {});
+  }
   function updatePosts(next: string[]) {
     // Thread edits always create a channel version: shared copy stays intact.
     setVersions({ ...versions, [versionKey]: threadText(next) });
   }
   return (
-    <main className={`publisher ${sidebar ? '' : 'compact'}`}>
+    <div className={`publisher ${sidebar ? '' : 'compact'}`}>
       <aside className="rail">
         <ModeSwitcher
           mode={mode}
@@ -537,6 +562,16 @@ export default function Home() {
           </button>
           <div className="draft-list">
             <div className="eyebrow">BORRADORES</div>
+            {signedIn && drafts.length === 0 && (
+              <EmptyStateCard
+                compact
+                showComposerLink={false}
+                testId="composer-drafts"
+                title="No drafts yet"
+                description="Load a local 6-channel dry-run demo campaign or start writing in the editor."
+                onSeeded={handleDemoLoaded}
+              />
+            )}
             {drafts.map((d) => (
               <button
                 key={d.id}
@@ -658,6 +693,13 @@ export default function Home() {
             <h1>Editor de publicaciones</h1>
             <p>Adapta el texto y comprueba cada destino antes de simular.</p>
           </div>
+          {signedIn && (
+            <DryRunQuickstart
+              hasDrafts={drafts.length > 0}
+              hasAdaptedDraft={Object.keys(versions).length > 0}
+              onDemoLoaded={handleDemoLoaded}
+            />
+          )}
           {signedIn && <PublicationSetPicker value={publicationSet} onChange={setPublicationSet} onBusyChange={busy => {setSaving(busy); setSetOperation(busy);}} disabled={saving} canEdit={role === 'administrator' || role === 'editor'} />}
           <div className="composer-shell">
             <section className="composer">
@@ -1404,6 +1446,6 @@ export default function Home() {
           </section>
         )}
       </section>
-    </main>
+    </div>
   );
 }

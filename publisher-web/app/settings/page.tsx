@@ -125,7 +125,7 @@ export default function Settings() {
     }
   }
   return (
-    <main className="settings-page">
+    <div className="settings-page">
       <Link href="/" className="back-link">
         ← Volver al editor
       </Link>
@@ -279,6 +279,6 @@ export default function Settings() {
         </section>
       )}
       <AgentConnection />
-    </main>
+    </div>
   );
 }

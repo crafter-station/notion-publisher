@@ -1,6 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import {Approvals} from '../../components/approvals';
+import { Approvals } from '../../components/approvals';
+import {
+  DEMO_CLEARED_EVENT,
+  DEMO_SEEDED_EVENT,
+  EmptyStateCard,
+} from '../../components/empty-state-card';
 import Link from 'next/link';
 type ReviewStatus = 'in_review' | 'approved' | 'draft';
 type Draft = { id: string; title: string; revision: number; status: string; updated_at: string };
@@ -23,7 +28,16 @@ export default function Reviews() {
       });
     return () => controller.abort();
   }, [status, attempt]);
-  return <main className="settings-page review-page">
+  useEffect(() => {
+    const onDemoChanged = () => setAttempt((value) => value + 1);
+    window.addEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+    window.addEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    return () => {
+      window.removeEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+      window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    };
+  }, []);
+  return <div className="settings-page review-page">
     <Link className="back-link" href="/">← Volver al editor</Link>
     <div className="eyebrow">OPEN PUBLISHER / EQUIPO</div>
     <h1>Revisiones del equipo</h1>
@@ -37,13 +51,25 @@ export default function Reviews() {
     {current?.error && <output className="settings-error">{current.error}</output>}
     {current && !current.error && <>
       <p>{current.items.length} registros · Hasta 100 resultados recientes por estado.</p>
-      {current.items.length === 0 ? <section className="settings-card"><h2>{status === 'in_review' ? 'No hay revisiones pendientes' : 'No hay contenido en este estado'}</h2><p>Los borradores enviados a revisión aparecerán en Pendientes.</p></section> :
+      {current.items.length === 0 ? (
+        <EmptyStateCard
+          testId="reviews"
+          title={
+            status === 'in_review'
+              ? 'No drafts pending review'
+              : 'No drafts in this review state'
+          }
+          description="Load the local dry-run demo campaign to seed an in-review multi-channel draft and pending A3 approval, or start in the Composer."
+          onSeeded={() => setAttempt((value) => value + 1)}
+        />
+      ) : (
         <ul className="review-list">{current.items.map(item => <li className="settings-card" key={item.id}>
           <div><h2><Link href={'/?draft=' + encodeURIComponent(item.id)}>{item.title || 'Sin título'}</Link></h2>
           <p>Versión {item.revision} · {labels[status]}</p>
           <p>Actualizado: <time dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString('es', {timeZone: 'America/Lima'})} (Lima)</time></p></div>
           <Link className="review-open" href={'/?draft=' + encodeURIComponent(item.id)}>Abrir contenido →</Link>
-        </li>)}</ul>}
+        </li>)}</ul>
+      )}
     </>}
-  </main>;
+  </div>;
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   CalendarDays,
   CalendarPlus,
@@ -32,6 +32,11 @@ import {
   type Run,
   type Simulation,
 } from '../../components/dispatch-ui';
+import {
+  DEMO_CLEARED_EVENT,
+  DEMO_SEEDED_EVENT,
+  EmptyStateCard,
+} from '../../components/empty-state-card';
 
 type CalendarView = 'week' | 'month' | 'agenda';
 type A3Filter = 'all' | 'approved' | 'pending';
@@ -88,7 +93,7 @@ export default function Calendar() {
   return hydrated ? (
     <LocalCalendar />
   ) : (
-    <main className="op op-page">Cargando calendario…</main>
+    <div className="op op-page">Cargando calendario…</div>
   );
 }
 
@@ -96,6 +101,21 @@ function LocalCalendar() {
   const queue = useList<Run>('queue');
   const drafts = useList<Draft>('drafts');
   const catalog = useList<Connector>('connectors');
+  const { reload: reloadQueue } = queue;
+  const { reload: reloadDrafts } = drafts;
+
+  useEffect(() => {
+    const onDemoChanged = () => {
+      reloadQueue();
+      reloadDrafts();
+    };
+    window.addEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+    window.addEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    return () => {
+      window.removeEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+      window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    };
+  }, [reloadQueue, reloadDrafts]);
 
   const todayKey = getLimaParts(new Date()).dateKey;
   const [focusKey, setFocusKey] = useState(todayKey);
@@ -253,7 +273,7 @@ function LocalCalendar() {
         : formatLimaMonthTitle(focusKey);
 
   return (
-    <main className="op op-page">
+    <div className="op op-page">
       <div className="op-heading op-between">
         <div>
           <span className="op-kicker">Planificación</span>
@@ -373,6 +393,19 @@ function LocalCalendar() {
         </div>
       </section>
 
+      {!queue.busy && allScheduledRuns.length === 0 && (
+        <EmptyStateCard
+          testId="calendar"
+          icon={<CalendarDays size={22} />}
+          title="No scheduled dry-run slots yet"
+          description="Load a local 6-channel dry-run demo campaign with staggered America/Lima (09:00, 13:00, 18:30) slots, or open the Composer to schedule your own draft."
+          onSeeded={() => {
+            queue.reload();
+            drafts.reload();
+          }}
+        />
+      )}
+
       <div className="op-calendar">
         <section className="op-card op-month">
           <div className="op-between">
@@ -407,11 +440,32 @@ function LocalCalendar() {
           {view === 'agenda' ? (
             <div className="op-agenda" data-calendar-view="agenda">
               {agendaGroups.length === 0 ? (
-                <div className="op-empty">
-                  <p>
-                    No hay simulaciones programadas con los filtros actuales.
-                  </p>
-                </div>
+                <EmptyStateCard
+                  compact
+                  testId="calendar-agenda"
+                  icon={<ListTodo size={18} />}
+                  title="No scheduled runs in Agenda view"
+                  description="Load the local dry-run demo campaign with staggered America/Lima windows or clear active filters."
+                  onSeeded={() => {
+                    queue.reload();
+                    drafts.reload();
+                  }}
+                  secondaryAction={
+                    hasActiveFilters ? (
+                      <button
+                        type="button"
+                        className="op-button"
+                        onClick={() => {
+                          setChannelFilter('');
+                          setConnectorFilter('');
+                          setA3Filter('all');
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    ) : undefined
+                  }
+                />
               ) : (
                 agendaGroups.map((group) => (
                   <section
@@ -673,6 +727,6 @@ function LocalCalendar() {
           {error || queue.error || drafts.error || catalog.error}
         </p>
       )}
-    </main>
+    </div>
   );
 }

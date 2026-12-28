@@ -503,7 +503,7 @@ export default function Connectors() {
   );
 
   return (
-    <main className="op op-page">
+    <div className="op op-page">
       <div className="op-heading op-between">
         <div>
           <span className="op-kicker">Distribución</span>
@@ -1202,6 +1202,6 @@ export default function Connectors() {
           </section>
         </>
       )}
-    </main>
+    </div>
   );
 }
