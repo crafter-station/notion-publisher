@@ -48,7 +48,7 @@ export async function context(request: Request, write = false) {
       );
     const path = new URL(request.url).pathname;
     if (
-      !/^\/api\/v1\/(drafts(?:\/[^/]+(?:\/(?:review|notion|typefully))?)?|media(?:\/[^/]+)?|sets(?:\/[^/]+(?:\/verify)?)?|session|channels|connections|notion(?:\/import)?|mcp)$/.test(
+      !/^\/api\/v1\/(drafts(?:\/[^/]+(?:\/(?:review|notion|typefully|orchestrate))?)?|media(?:\/[^/]+)?|sets(?:\/[^/]+(?:\/verify)?)?|session|channels|connectors|queue(?:\/[^/]+)?|connections|notion(?:\/import)?|mcp)$/.test(
         path,
       )
     )
