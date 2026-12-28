@@ -1,7 +1,9 @@
+import type { MediaItem } from '../media-preflight';
 import { z } from 'zod';
 import { ApiError, context, respond } from './context';
 import { readInput, serializeDraft } from './drafts';
 import {
+  scopeKey,
   connectorIds,
   inputSchema,
   orchestrate,
@@ -130,11 +132,63 @@ function conflict(): never {
     'The run changed or was canceled. Refresh the queue.',
   );
 }
+async function checks(
+  ctx: Ctx,
+  draftId: string,
+  revision: number,
+  mediaIds: string[],
+  excludeRun?: string,
+) {
+  const { db, workspaceId } = ctx;
+  const [uploads, ledger, active] = await Promise.all([
+    db
+      .prepare(
+        `SELECT id,size AS bytes,declared_type AS mime,variant_group AS variantGroup FROM media_uploads WHERE workspace_id=? AND draft_id=? AND state='ready' AND id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(workspaceId, draftId, JSON.stringify(mediaIds))
+      .all<MediaItem>(),
+    db
+      .prepare(
+        `SELECT channel_id,account_label,status,expires_at FROM a3_approvals WHERE workspace_id=? AND draft_id=? AND draft_revision=? ORDER BY rowid`,
+      )
+      .bind(workspaceId, draftId, revision)
+      .all<{
+        channel_id: string;
+        account_label: string;
+        status: string;
+        expires_at: string | null;
+      }>(),
+    db
+      .prepare(
+        `SELECT DISTINCT i.channel_id,i.account_label FROM dispatch_items i JOIN dispatch_runs r ON r.id=i.run_id WHERE r.workspace_id=? AND r.draft_id=? AND r.status!='canceled' AND r.id!=?`,
+      )
+      .bind(workspaceId, draftId, excludeRun ?? '')
+      .all<{ channel_id: string; account_label: string | null }>(),
+  ]);
+  const byId = new Map(uploads.results.map((item) => [item.id, item]));
+  const media = mediaIds.map(
+    (id) => byId.get(id) ?? { id, bytes: 0, mime: '' },
+  );
+  const now = new Date().toISOString();
+  const approvals = new Map(
+    ledger.results.map((row) => [
+      scopeKey(row.channel_id, row.account_label),
+      row.expires_at && row.expires_at <= now && row.status === 'approved_once'
+        ? 'revoked'
+        : row.status,
+    ]),
+  );
+  const duplicates = new Set(
+    active.results.map((row) => scopeKey(row.channel_id, row.account_label)),
+  );
+  return { media, approvals, duplicates };
+}
 async function verify(
   ctx: Ctx,
   draftId: string,
   input: z.infer<typeof inputSchema>,
   previous?: Row,
+  readOnly = false,
 ) {
   const draft = await loadDraft(ctx, draftId);
   if (
@@ -158,7 +212,21 @@ async function verify(
     ? previous.scheduled_at
     : date(input.scheduledAt);
   const now = new Date().toISOString();
-  const plan = orchestrate(draft, targets, draft.linked);
+  const { media, approvals, duplicates } = await checks(
+    ctx,
+    draftId,
+    draft.revision,
+    draft.mediaIds,
+    previous?.id,
+  );
+  const plan = orchestrate(
+    draft,
+    targets,
+    draft.linked,
+    media,
+    approvals,
+    duplicates,
+  );
   const status = scheduledAt && scheduledAt > now ? 'queued' : plan.status;
   const serialized = JSON.stringify(plan.items);
   if (new TextEncoder().encode(serialized).length > 900000)
@@ -167,6 +235,14 @@ async function verify(
       'preview_too_large',
       'Reduce draft size or select fewer destinations.',
     );
+  if (readOnly)
+    return respond({
+      ...plan,
+      draftId,
+      draftRevision: draft.revision,
+      liveAllowed: false,
+      persisted: false,
+    });
   const writeback = JSON.stringify(plan.notionWritebackPlan);
   const statements: D1PreparedStatement[] = [];
   const revision = previous?.revision ?? 1;
@@ -237,8 +313,12 @@ async function verify(
     previous ? 200 : 201,
   );
 }
-export async function createDispatch(request: Request, id: string) {
-  const ctx = await editor(request);
+export async function createDispatch(
+  request: Request,
+  id: string,
+  readOnly = false,
+) {
+  const ctx = readOnly ? await context(request) : await editor(request);
   const input = inputSchema.safeParse(await readInput(request));
   if (!input.success)
     throw new ApiError(
@@ -246,7 +326,7 @@ export async function createDispatch(request: Request, id: string) {
       'invalid_dispatch',
       'Only dry-run destination and schedule options are accepted.',
     );
-  return verify(ctx, id, input.data);
+  return verify(ctx, id, input.data, undefined, readOnly);
 }
 export async function listQueue(request: Request) {
   const ctx = await context(request);
@@ -264,7 +344,12 @@ export async function listQueue(request: Request) {
   const rows = await ctx.db
     .prepare(`SELECT r.id,r.draft_id,r.draft_revision,d.title AS draft_title,r.publication_set_id,r.mode,r.status,r.scheduled_at,
     r.requested_by,r.notion_writeback_status,r.revision,r.created_at,r.updated_at,
-    (SELECT json_group_array(json_object('channelId',channel_id,'connectorId',connector_id,'accountLabel',account_label,'status',status,'gateReasons',json(gate_reasons_json))) FROM dispatch_items WHERE run_id=r.id) AS summaries
+    (SELECT json_group_array(json_object('channelId',channel_id,'connectorId',connector_id,'accountLabel',account_label,'status',status,'gateReasons',json(i.gate_reasons_json),
+      'duplicateWarning',CASE WHEN r.status!='canceled' AND EXISTS(
+        SELECT 1 FROM dispatch_items other JOIN dispatch_runs active ON active.id=other.run_id
+        WHERE active.workspace_id=r.workspace_id AND active.draft_id=r.draft_id AND active.status!='canceled'
+        AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
+        THEN 'active_dispatch_exists' END)) FROM dispatch_items i WHERE i.run_id=r.id) AS summaries
     ${joinDraft} WHERE r.workspace_id=? AND (? IS NULL OR r.status=?)
     AND (? IS NULL OR EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=r.id AND connector_id=?))
     AND (? IS NULL OR (r.created_at,r.id)<(?,?)) ORDER BY r.created_at DESC,r.id DESC LIMIT 26`)
