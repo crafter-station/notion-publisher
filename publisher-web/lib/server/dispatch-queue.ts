@@ -306,20 +306,23 @@ export async function executeDryRun(
   const revision = previous?.revision ?? 1;
   // D1 batches are transactional. Replace items while the old revision still
   // matches, then advance it last so a concurrent cancellation wins safely.
+  // Reject an old plan if an editor detached media while preflight was running.
+  const currentDraft = 'EXISTS (SELECT 1 FROM drafts WHERE workspace_id=? AND id=? AND revision=?)';
+  const draftVersion = [ctx.workspaceId, draftId, draft.revision];
   const guard =
     "run_id IN (SELECT id FROM dispatch_runs WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled')";
   if (previous) {
     statements.push(
       ctx.db
-        .prepare('DELETE FROM dispatch_items WHERE ' + guard)
-        .bind(ctx.workspaceId, id, revision),
+        .prepare(`DELETE FROM dispatch_items WHERE ${guard} AND ${currentDraft}`)
+        .bind(ctx.workspaceId, id, revision, ...draftVersion),
     );
   } else {
     statements.push(
       ctx.db
         .prepare(`INSERT INTO dispatch_runs
       (id,workspace_id,draft_id,draft_revision,publication_set_id,targets_json,mode,status,scheduled_at,requested_by,notion_writeback_status,notion_writeback_plan_json,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,'dry_run',?,?,?,'preview_only',?,?,?)`)
+      SELECT ?,?,?,?,?,?,'dry_run',?,?,?,'preview_only',?,?,? WHERE ${currentDraft}`)
         .bind(
           id,
           ctx.workspaceId,
@@ -333,6 +336,7 @@ export async function executeDryRun(
           writeback,
           now,
           now,
+          ...draftVersion,
         ),
     );
   }
@@ -344,14 +348,14 @@ export async function executeDryRun(
       j.value->>'status',j.value->'gateReasons',j.value->'payloadPreview',
       json_object('mediaPreflight',j.value->'mediaPreflight','captionValidation',j.value->'captionValidation','fallbackConnectors',j.value->'fallbackConnectors'),
       j.value->>'scheduledAt',?
-    FROM dispatch_runs r, json_each(?) j WHERE r.workspace_id=? AND r.id=? AND r.revision=? AND r.status!='canceled'`)
-      .bind(now, serialized, ctx.workspaceId, id, revision),
+    FROM dispatch_runs r, json_each(?) j WHERE r.workspace_id=? AND r.id=? AND r.revision=? AND r.status!='canceled' AND ${currentDraft}`)
+      .bind(now, serialized, ctx.workspaceId, id, revision, ...draftVersion),
   );
   if (previous)
     statements.push(
       ctx.db
         .prepare(`UPDATE dispatch_runs SET status=?,draft_revision=?,notion_writeback_plan_json=?,updated_at=?,revision=revision+1
-    WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled'`)
+    WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled' AND ${currentDraft}`)
         .bind(
           status,
           draft.revision,
@@ -360,6 +364,7 @@ export async function executeDryRun(
           ctx.workspaceId,
           id,
           revision,
+          ...draftVersion,
         ),
     );
   const results = await ctx.db.batch(statements);
@@ -464,16 +469,17 @@ export async function exportQueueHandoff(request: Request) {
       status: z.enum(statuses).optional(),
       connector: z.enum(connectorIds).optional(),
       runId: z.uuid().optional(),
+      draftId: z.uuid().optional(),
     })
     .safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!filters.success) {
     throw new ApiError(
       400,
       'invalid_export_filter',
-      'Invalid handoff export query. Use format=json|markdown and optional status, connector, or runId.',
+      'Invalid handoff export query. Use format=json|markdown and optional status, connector, runId, or draftId.',
     );
   }
-  const { format, status, connector, runId } = filters.data;
+  const { format, status, connector, runId, draftId } = filters.data;
 
   const runRows = await ctx.db
     .prepare(`SELECT r.id,r.draft_id,r.draft_revision,d.title AS draft_title,r.publication_set_id,r.mode,r.status,r.scheduled_at,
@@ -504,6 +510,7 @@ export async function exportQueueHandoff(request: Request) {
       WHERE r.workspace_id=?
       AND (? IS NULL OR r.status=?)
       AND (? IS NULL OR r.id=?)
+      AND (? IS NULL OR r.draft_id=?)
       AND (? IS NULL OR EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=r.id AND connector_id=?))
       ORDER BY r.created_at DESC,r.id DESC
       LIMIT 100`)
@@ -513,6 +520,8 @@ export async function exportQueueHandoff(request: Request) {
       status ?? null,
       runId ?? null,
       runId ?? null,
+      draftId ?? null,
+      draftId ?? null,
       connector ?? null,
       connector ?? null,
     )
@@ -602,6 +611,7 @@ export async function exportQueueHandoff(request: Request) {
       status: status ?? null,
       connector: connector ?? null,
       runId: runId ?? null,
+      draftId,
     },
     runs,
   });

@@ -48,6 +48,7 @@ export type CampaignHandoffInput = {
     status?: string | null;
     connector?: string | null;
     runId?: string | null;
+    draftId?: string;
   };
   runs: HandoffRunInput[];
 };
@@ -135,6 +136,7 @@ export type CampaignHandoffReport = {
     status: string | null;
     connector: string | null;
     runId: string | null;
+    draftId?: string;
   };
   summary: CampaignHandoffSummary;
   runs: HandoffNormalizedRun[];
@@ -478,6 +480,7 @@ export function buildCampaignHandoff(
       status: input.filters?.status ?? null,
       connector: input.filters?.connector ?? null,
       runId: input.filters?.runId ?? null,
+      ...(input.filters?.draftId ? { draftId: input.filters.draftId } : {}),
     },
     summary: {
       totalRuns: runs.length,
@@ -529,6 +532,7 @@ export function renderCampaignHandoffMarkdown(
     `- **Workspace ID:** \`${report.workspaceId}\``,
     `- **Generated (${report.timezoneLabel}):** \`${report.generatedAtLimaIso}\` (${report.generatedAtLimaLabel})`,
     `- **Active Filters:** status=\`${report.filters.status ?? 'all'}\`, connector=\`${report.filters.connector ?? 'all'}\`, runId=\`${report.filters.runId ?? 'all'}\``,
+    ...(report.filters.draftId ? [`- **Campaign draft:** \`${report.filters.draftId}\``] : []),
     `- **Campaign Runs:** ${report.summary.totalRuns} total (${report.summary.activeRuns} active, ${report.summary.queuedRuns} scheduled)`,
     `- **Destinations:** ${report.summary.totalItems} total (${report.summary.readyDryRunItems} dry-run ready)`,
     `- **A3 Human Approval:** ${report.summary.pendingA3Items} pending, ${report.summary.approvedA3Items} approved once`,

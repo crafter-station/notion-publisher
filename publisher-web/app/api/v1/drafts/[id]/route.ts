@@ -111,9 +111,19 @@ export async function PATCH(request: Request, { params }: Params) {
           'Usa hasta 100 letras, números, guiones o guiones bajos por grupo.',
         );
     }
+    // Recheck readiness atomically in case an unused asset was removed after validation.
     const update = ctx.db
       .prepare(
-        "UPDATE drafts SET title=?,body=?,versions=?,channel_settings=COALESCE(?,channel_settings),media_ids=COALESCE(?,media_ids),publication_set=COALESCE(?,publication_set),revision=revision+1,updated_by=?,updated_at=?,status='draft' WHERE id=? AND workspace_id=? AND revision=?",
+        `UPDATE drafts SET title=?,body=?,versions=?,channel_settings=COALESCE(?,channel_settings),
+          media_ids=COALESCE(?,media_ids),publication_set=COALESCE(?,publication_set),
+          revision=revision+1,updated_by=?,updated_at=?,status='draft'
+        WHERE id=? AND workspace_id=? AND revision=?
+          AND NOT EXISTS (
+            SELECT 1 FROM json_each(?) m WHERE NOT EXISTS (
+              SELECT 1 FROM media_uploads u WHERE u.id=m.value AND u.draft_id=drafts.id
+                AND u.workspace_id=drafts.workspace_id AND u.state='ready'
+            )
+          )`,
       )
       .bind(
         input.title,
@@ -127,6 +137,7 @@ export async function PATCH(request: Request, { params }: Params) {
         id,
         ctx.workspaceId,
         raw.revision,
+        input.mediaIds ?? '[]',
       );
     // Keep group edits and the revision bump atomic. A stale revision changes neither.
     const result = groups

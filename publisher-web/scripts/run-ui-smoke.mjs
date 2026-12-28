@@ -209,7 +209,7 @@ async function main() {
     process.exitCode = smokeCode;
     return;
   }
-  console.log('[ui-smoke] PASS — 8 routes, desktop + mobile, 17 screenshots.');
+  console.log('[ui-smoke] PASS — 9 routes, desktop + mobile, 21 screenshots.');
 }
 
 main().catch((error) => {

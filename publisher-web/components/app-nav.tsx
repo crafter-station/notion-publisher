@@ -6,6 +6,7 @@ import {
   BarChart3,
   CalendarDays,
   Command,
+  Images,
   Layers3,
   PenLine,
   Plug,
@@ -20,6 +21,7 @@ const pages = [
   ['/', 'Editor', PenLine],
   ['/queue', 'Cola', Layers3],
   ['/calendar', 'Calendario', CalendarDays],
+  ['/media', 'Medios', Images],
   ['/connectors', 'Conectores', Plug],
   ['/analytics', 'Analítica', BarChart3],
   ['/sources', 'Fuentes', Database],
@@ -68,8 +70,14 @@ export function AppNav() {
               href={href}
               aria-current={path === href ? 'page' : undefined}
               ref={(node) => {
-                if (node && path === href && node.parentElement)
-                  node.parentElement.scrollLeft = node.offsetLeft - 40;
+                const nav = node?.parentElement;
+                if (!node || !nav || path !== href) return;
+                if (
+                  node.offsetLeft < nav.scrollLeft ||
+                  node.offsetLeft + node.offsetWidth >
+                    nav.scrollLeft + nav.clientWidth
+                )
+                  nav.scrollLeft = node.offsetLeft;
               }}
             >
               <Icon size={15} aria-hidden="true" />

@@ -14,6 +14,7 @@ import { GET as getAnalytics } from '../analytics/route';
 import { GET as getSafetyAuditRoute } from '../safety-audit/route';
 import { ANALYTICS_RANGES } from '../../../../lib/analytics-core';
 import { GET as listQueue } from '../queue/route';
+import { GET as listMediaAssets } from '../media/route';
 import { GET as exportQueue } from '../queue/export/route';
 import { HANDOFF_FORMATS } from '../../../../lib/campaign-handoff';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
@@ -664,6 +665,24 @@ export async function POST(request: Request) {
             apiRequest('evergreen/preview', 'POST', input),
           ),
         ),
+    );
+    server.registerTool(
+      'list_media_assets',
+      {
+        description:
+          'List workspace media metadata, draft and channel usage, and dry-run compatibility checks. Optionally filter by media kind and search text.',
+        inputSchema: {
+          kind: z.enum(['image', 'video']).optional(),
+          q: z.string().trim().optional(),
+        },
+        annotations: read,
+      },
+      ({ kind, q }) => {
+        const query = new URLSearchParams();
+        if (kind) query.set('kind', kind);
+        if (q) query.set('q', q);
+        return result(listMediaAssets(apiRequest('media?' + query)));
+      },
     );
     await server.connect(transport);
     try {

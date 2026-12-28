@@ -22,7 +22,7 @@ Most open-source schedulers (including Postiz) try to re-implement every social 
 | --- | --- | --- |
 | 2026-09-09 | `docs/provider-map.md` | Product name is **Open Publisher**; dark-mode default; preserve 4 categories (Events, Products, Social, Music/Podcast); Notion remains authoritative until deliberate cutover. |
 | 2026-09-22 | `docs/agent-first-plan.md`, `docs/tiktok-editor-contract.md` | Preserve 3 layers (CMS -> Providers -> Destinations); add agent execution parity; TikTok requires single video or photos-only (never mixed). |
-| 2026-09-27/29 | `docs/publication-sets-2026-09-27.md`, `docs/review-handoff-2026-09-29.md` | Publication sets, Typefully-inspired editor modes, 48-destination catalog, Postiz 34-variant reference catalog, D1 + vinext web app on branch `codex/open-publisher-review-2026-09-29`. |
+| 2026-09-27/29 | `docs/publication-sets-2026-09-27.md`, `docs/review-handoff-2026-09-29.md` | Publication sets, Typefully-inspired editor modes, original destination catalog, Postiz 34-variant reference catalog, D1 + vinext web app on branch `codex/open-publisher-review-2026-09-29`. |
 | 2026-10-24/30 | Memory (`nacho.md`, Content OS) | Ignacio's core thesis: social schedulers already expose APIs and can be orchestrated by agents; `Cuentas` in Content OS tracks 56 accounts across 10 Postly workspaces + scheduler provenance. |
 | 2026-11-17 | Memory (Notion Publisher DB) | `X Post` and `Twitter Post` are distinct fields and **must never be merged** (`X Post` preferred for X; `Twitter Post` fallback and used by Postly for Threads). |
 | 2026-12-01 | Grok Bot & Publisher Bot transcripts | Scheduler strategy decided by Ignacio: **Typefully + Postly + native publishing** as primary combination; Postiz stays secondary / dry-run. |
@@ -34,7 +34,9 @@ Most open-source schedulers (including Postiz) try to re-implement every social 
 
 ## 3. Orchestration-Layer Architecture
 
-### 3.1 Core Domain Model (4 Entities)
+The following sections describe the target design. The [status audit](#status-as-of-2026-12-28) identifies what the web app implements today.
+
+### 3.1 Core domain model
 
 ```text
 Piece (Draft / Campaign Item)
@@ -51,7 +53,7 @@ Every publishing provider implements a uniform, side-effect-free-by-default adap
 
 - `id`, `name`, `layer` (`social` | `products` | `events` | `music_podcast`)
 - `capabilityMode`: `live_gated` | `dry_run_only` | `discover_only` | `stub_only`
-- `supportedChannels`: list of destination IDs from the 48-channel catalog
+- `supportedChannels`: list of destination IDs from the 50-destination catalog
 - `mediaLimits`: max file size (bytes), allowed MIME types, video support, multi-image carousel rules, plan caveats (e.g., `requiresProForXVideo`)
 - `checkConfig(env)`: read-only presence check (never prints/exposes secret values)
 - `evaluateGate(env, approval)`: always evaluates global live gate + connector flag + config + A3 approval; returns `{ liveAllowed, reasons[] }`
@@ -77,31 +79,37 @@ Given a `(channelId, piece, mediaVariants, preferredConnector?)`:
 
 ---
 
-## 4. Channel Coverage Matrix (48 Destinations x Providers)
+## 4. Channel coverage matrix (50 destinations / 27 connectors)
 
-| Category | Channels | Primary Provider | Fallback / Secondary | Current Mode |
-| --- | --- | --- | --- | --- |
-| **Social (Core)** | X / Twitter | Typefully (set 33552) | Postly, Postiz | `live_gated` (dry-run) |
-| **Social (Core)** | Threads | Postly (theveller.io) | Typefully, Postiz | `live_gated` (dry-run) |
-| **Social (Core)** | LinkedIn | Composio LinkedIn / Typefully | Postly, Postiz | `live_gated` (dry-run) |
-| **Social (Core)** | Facebook | Postly (The Veller) | Postiz (Composio FB 401) | `live_gated` (dry-run) |
-| **Social (Core)** | Bluesky, Mastodon | Typefully (non-Pro <=10 MB) | Postly, Postiz | `live_gated` (dry-run) |
-| **Social (Core)** | Substack | Typefully (set 33552) | None | `live_gated` (dry-run) |
-| **Social (Visual/Video)** | Instagram, TikTok, Pinterest | Postly (<=5 MB) | Postiz | `live_gated` (dry-run) |
-| **Social (Video/Live)** | YouTube | Composio YouTube / Postly | Postiz | `live_gated` (dry-run) |
-| **Social (Live)** | Restream, Twitch, Kick | Restream (dry-run only) / Postiz | None | `dry_run_only` / `postiz_api` |
-| **Social (Dev/Blogs)** | Dev.to | Postly (@theveller, no video) | Postiz | `live_gated` (dry-run) |
-| **Social (Dev/Blogs)** | Hashnode, WordPress, Ghost, Blogger, Medium, Email, Listmonk | Postly / Postiz | Cross-fallback | `live_gated` (dry-run) |
-| **Social (Community/Chat)** | Reddit | Composio Reddit | Postiz | `live_gated` (dry-run) |
-| **Social (Community/Chat)** | Telegram, Discord | Composio / Postly | Postiz | `live_gated` (dry-run) |
-| **Social (Community/Chat)** | WhatsApp, Slack, Google Business | Postly / Postiz | None | `live_gated` (dry-run) |
-| **Social (Long-tail)** | Tumblr, VK, MeWe, Lemmy, Whop, Farcaster, Nostr, Dribbble, Moltbook | Postiz (external API) | None | `postiz_api` (dry-run) |
-| **Events** | Luma Event Page | Luma | None | `live_gated` (dry-run) |
-| **Events** | Eventbrite | Composio Eventbrite | None | `live_gated` (dry-run) |
-| **Products** | Gumroad Storefront | Gumroad | None | `live_gated` (dry-run) |
-| **Products** | GitHub Releases | GitHub (TheVeller) | None | `live_gated` (dry-run) |
-| **Products / Community** | Skool / MySkool | Skool (discover-only) | Postiz (if enabled) | `discover_only` (no fake write) |
-| **Music / Podcast** | Spotify, Apple Music, YouTube Music, Amazon Music, Tidal, Deezer, Pandora | ONCE.app | None | `stub_only` (explicit stub) |
+[The channel catalog](../../publisher-web/lib/channels.ts) contains 37 social, 2 event, 4 product, and 7 music and podcast destinations. The [orchestrator](../../publisher-web/lib/server/orchestrator.ts) registers 27 connectors, including 12 [native previews](../../publisher-web/lib/server/native-previews.ts). Its routing map also has a `Restream` key outside the destination catalog. Restream is dry-run only.
+
+The table follows `candidatesFor` before workspace rules or explicit overrides. All routes have `liveAllowed: false`. Skool supports discovery only. ONCE is a stub.
+
+| Category | Destinations | Default connector | Alternatives in order |
+| --- | --- | --- | --- |
+| Social | X | Typefully | Postly, native X, Postiz |
+| Social | Threads | Postly | Typefully, Postiz |
+| Social | LinkedIn | Composio LinkedIn | Postly, Typefully, Postiz |
+| Social | Bluesky | Typefully | Postly, native Bluesky, Postiz |
+| Social | Mastodon | Typefully | Native Mastodon, Postiz |
+| Social | Instagram, Facebook, TikTok, Pinterest, Google Business Profile, WordPress | Postly | Postiz |
+| Social | YouTube | Composio YouTube | Postly, Postiz |
+| Social | Telegram | Composio Telegram | Postly, native Telegram, Postiz |
+| Social | Discord, Reddit | Composio for each network | Postiz |
+| Social | Dev.to, Hashnode | Postly | Native adapter for each site, Postiz |
+| Social | Ghost | Postly | Native Ghost |
+| Social | Email | Postly | Resend |
+| Social | WhatsApp, Blogger | Postly | None |
+| Social | Medium | Native Medium | Postiz |
+| Social | Substack, Hacker News | Native adapter for each site | None |
+| Social | Slack, Twitch, Tumblr, VK, MeWe, Lemmy, Whop, Farcaster, Nostr, Kick, Dribbble, Listmonk, Moltbook | Postiz | None |
+| Events | Luma Event Page | Luma | None |
+| Events | Eventbrite | Composio Eventbrite | None |
+| Products | Gumroad Storefront | Gumroad | None |
+| Products | GitHub Releases | GitHub | None |
+| Products | Product Hunt | Native Product Hunt | None |
+| Products | Skool | Skool | None |
+| Music and podcast | Spotify, Apple Music, YouTube Music, Amazon Music, Tidal, Deezer, Pandora | ONCE | None |
 
 ---
 
@@ -114,11 +122,11 @@ Given a `(channelId, piece, mediaVariants, preferredConnector?)`:
 
 ---
 
-## 6. Phased Roadmap & Tonight's Autonomous Scope
+## 6. Dry-run roadmap
 
-### Completed in dry-run mode (Slices 1–22)
-- **Slice 1 (`21ca26a`, `59ac508`):** Merged `codex/open-publisher-review-2026-09-29` with `main` (keeping all Postly fixes & live-gate hardening), fixed local D1 migrations, verified 48 destinations on loopback.
-- **Slice 2 (`3b23b04`, `272faf1`, `957e055`, `294f1ac`):** Built D1 `dispatch_runs` + `dispatch_items` queue schema (`0010_dispatch_queue.sql`), 10-connector orchestration engine, authenticated `/api/v1/connectors`, `/api/v1/drafts/[id]/orchestrate`, `/api/v1/queue`, `/api/v1/queue/[id]`, and MCP tool parity.
+### Completed in dry-run mode (Slices 1–23)
+- **Slice 1 (`21ca26a`, `59ac508`):** Merged `codex/open-publisher-review-2026-09-29` with `main` (keeping all Postly fixes & live-gate hardening), fixed local D1 migrations, verified the original catalog on loopback.
+- **Slice 2 (`3b23b04`, `272faf1`, `957e055`, `294f1ac`):** Built D1 `dispatch_runs` + `dispatch_items` queue schema (`0010_dispatch_queue.sql`), initial orchestration engine, authenticated `/api/v1/connectors`, `/api/v1/drafts/[id]/orchestrate`, `/api/v1/queue`, `/api/v1/queue/[id]`, and MCP tool parity.
 - **Slice 3** added media preflight, caption validation, connector fallbacks and the one-time A3 approval ledger.
 - **Slice 4** connected Composer, Queue, Calendar and the connector coverage matrix.
 - **Slice 5** added Notion writeback previews, the Postiz adapter and responsive Chromium checks.
@@ -135,14 +143,52 @@ Given a `(channelId, piece, mediaVariants, preferredConnector?)`:
 - **Slice 16** added account readiness, local connector probes and Postiz request previews.
 - **Slice 17** added idempotent demo data, Quickstart, Quick Jump and accessibility landmarks.
 - **Slice 18** added Markdown and JSON campaign handoffs with dry-run warnings.
-- **Slice 19** added demo-backed responsive checks for eight routes and fixed mobile navigation.
-- **Slice 20** added per-channel Lima windows and evergreen simulations, bringing MCP coverage to 36 tools.
+- **Slice 19** added demo-backed responsive checks for the original route set and fixed mobile navigation.
+- **Slice 20** added per-channel Lima windows and evergreen simulations and their MCP tools.
 - **Slice 21** added team roles and inline A3 decisions with reviewer notes in Reviews.
 - **Slice 22** added window-aware Calendar suggestions and regression coverage for Slices 18–21.
+- **Slice 23** adds the media library, demo media metadata, the read-only `list_media_assets` tool, and the campaign view in Queue.
 
-### Verification baseline
+## Status as of 2026-12-28
 
-The local pass covers 177/177 root tests and 16/16 dry-run checks, including both MCP transports. Playwright captures 17 screenshots across eight routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
+**Done** covers the local dry-run workflow. **Stub** marks a limited implementation or an unimplemented part of the design. **Pending (A3)** marks an external action that still requires explicit human authorization. An A3 record alone cannot enable live delivery. Evidence paths are relative to `publisher-web/` unless marked as repository root.
+
+| Planned capability | Status | Evidence or remaining gap |
+| --- | --- | --- |
+| Web workspace, navigation, accessibility, and responsive layouts | Done | `components/app-nav.tsx`, `components/quick-jump-palette.tsx`, and `scripts/check-ui-smoke.mjs` cover 9 routes at two widths. |
+| Drafts, channel versions, threads, tags, and Reddit and TikTok settings | Done | `lib/server/drafts.ts`, `lib/thread-content.ts`, and `lib/channel-settings.ts` keep channel copy and settings separate. |
+| Account inventories and reusable publication sets | Done | `lib/server/publication-sets.ts` and `scripts/check-publication-sets.mjs` cover account references and revisions. |
+| Copy adaptation, campaign presets, snippets, UTM parameters, and first comments | Done | `scripts/check-copy-adapter-and-presets.mjs` and `scripts/check-snippets-utm-plug.mjs` exercise these editor tools. |
+| Private uploads, draft attachments, and variant selection | Done | `lib/server/media-api.ts` tracks multipart uploads. `lib/media-preflight.ts` selects the largest compatible supplied variant. |
+| Automatic compression, aspect conversion, dimensions, and duration | Stub | `db/schema.ts` stores size, declared MIME type, and variant group. The user supplies the variants. |
+| Media library, search, usage, preflight badges, and safe removal | Done | `GET /api/v1/media`, `/media`, and `list_media_assets` expose workspace metadata. Removal is local and restricted to unused assets. |
+| Catalog, coverage matrix, connector modes, and config checks | Done | `scripts/check-channel-catalog.mjs` checks 50 unique destinations. `scripts/check-native-adapters.mjs` checks 27 connectors and 12 native previews. |
+| Postly, Typefully, Composio, native, product, and event previews | Done | `lib/server/orchestrator.ts` builds channel payloads and reports missing configuration, account, and content requirements. |
+| Postiz discovery and request inspection | Done | `scripts/check-postiz-and-notion-bridge.mjs` and `scripts/check-connector-probe.mjs` cover 34 integration variants, GET discovery, and local payloads. |
+| Skool, Restream, and ONCE delivery | Stub | `connectors()` reports `discover_only`, `dry_run_only`, and `stub_only` respectively. Their previews use `operation: 'none'`. |
+| Per-channel media and caption validation | Done | `lib/media-preflight.ts` and `lib/caption-validator.ts` check size, MIME type, X video plans, Dev.to video, TikTok combinations, and text limits. |
+| Provider preferences, fallback ranking, and readiness probes | Done | `routeTargets` applies overrides and routing rules. `orchestrate` ranks alternatives by media fit and config. `lib/server/connector-probe.ts` reports readiness. |
+| Automatic failover on disconnection or provider limits | Stub | The orchestrator lists alternatives. It does not switch accounts or retry a send. Most probes inspect configuration only. |
+| Persistent queue, item diagnostics, filters, rescheduling, and cancellation | Done | `lib/server/dispatch-queue.ts` stores runs, targets, schedules, and per-item previews in D1. |
+| Duplicate detection across active dispatches | Done | `scopeKey` and the queue query flag the same draft, channel, and account across connectors. |
+| Hard duplicate prevention across providers | Stub | `active_dispatch_exists` is a warning. Multiple local simulations can coexist. |
+| JSON and CSV batches, campaign groups, and Markdown and JSON handoffs | Done | `app/queue/page.tsx` groups runs by draft. `/api/v1/queue/export` accepts `draftId` and includes Lima schedules and A3 status. |
+| Calendar, staggered slots, best times, channel windows, and evergreen previews | Done | `scripts/check-calendar-and-stagger.mjs` and `scripts/check-evergreen-and-windows.mjs` cover local schedules in `America/Lima`. |
+| Team roles, draft review, and one-time A3 decisions | Done | `lib/server/a3-approvals.ts` checks human role, account, channel, draft revision, and expiry. `scripts/check-reviews-and-roles.mjs` covers notes and revocation. |
+| Local analytics, A3 funnel, and CSV export | Done | `scripts/check-analytics.mjs` checks dry-run metrics and Lima date buckets. |
+| Notion inventory, linked import, comparison, and local pull | Done | `scripts/check-notion-import.mjs` and `scripts/check-notion-sync.mjs` cover linked drafts and conflict handling. |
+| Publisher bridge and writeback previews | Done | `scripts/check-notion-bridge.mjs` checks six field policies. `X Post`, `Twitter Post`, and `Postly Plan` stay separate and protected. |
+| MCP over stdio and HTTP | Done | `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` cover the same 37 tools. A3 decisions require a signed-in human. |
+| Full UI action coverage in MCP | Stub | The tool catalog supports media listing. Library deletion and team administration remain outside MCP. |
+| Safety audit, webhook authentication, and live gates | Done | `scripts/check-safety-and-slots.mjs` checks the web gate and secret handling. Root `src/connectors/live-gate.ts` defines backend gate conditions. |
+| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 17 checks, including media and campaigns. |
+| External media transfer, publishing, scheduling, and provider receipts | Pending (A3) | Web dispatch returns `liveAllowed: false` and `externalRef: null`. A local schedule never triggers a provider send. |
+| Notion delivery writeback and external draft changes | Pending (A3) | The bridge returns `notionWritten: false`. External write tools are outside this dry-run workflow. Schema changes remain prohibited. |
+| Deployment | Pending (A3) | The [local runbook](HOW-TO-RUN.md) ends at build and verification. Deployment requires separate owner authorization. |
+
+### Verification targets
+
+Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 17 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
 
 ### Pending human review
 

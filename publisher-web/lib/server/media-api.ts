@@ -32,7 +32,7 @@ function bucket() {
     );
   return value;
 }
-async function mediaContext(request: Request, write = false) {
+export async function mediaContext(request: Request, write = false) {
   const ctx = await context(request, write);
   if (write && ctx.role === 'approver')
     throw new ApiError(
@@ -44,7 +44,7 @@ async function mediaContext(request: Request, write = false) {
 }
 async function getUpload(ctx: Awaited<ReturnType<typeof context>>, id: string) {
   const exists = await ctx.db
-    .prepare('SELECT id FROM media_uploads WHERE workspace_id=? AND id=?')
+    .prepare("SELECT id FROM media_uploads WHERE workspace_id=? AND id=? AND state!='aborted'")
     .bind(ctx.workspaceId, id)
     .first();
   if (!exists)
@@ -77,6 +77,7 @@ async function inventory(ctx: Awaited<ReturnType<typeof context>>, id: string) {
     partBytes: MEDIA_PART_BYTES,
     parts: parts.results,
     attached,
+    metadataOnly: !row.upload_id && row.state === 'ready',
     publishingVerified: false,
   };
 }
@@ -139,7 +140,7 @@ export async function inspectMedia(request: Request, id: string) {
   const ctx = await mediaContext(request);
   if (new URL(request.url).searchParams.get('download') === '1') {
     const row = await getUpload(ctx, id);
-    if (row.state !== 'ready')
+    if (row.state !== 'ready' || !row.upload_id)
       throw new ApiError(
         409,
         'media_not_ready',

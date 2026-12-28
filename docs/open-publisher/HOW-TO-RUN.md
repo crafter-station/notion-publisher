@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified Dry-Run Verification Suite (Slices 8–22)
+### Unified dry-run verification suite (Slices 8–23)
 
-Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 16 Slice 8–22 checks (expected result `16/16`), prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
+The runner starts an isolated `vinext dev` server on `http://127.0.0.1:3015`. To use a different port, set `VERIFICATION_PORT`. The runner strips all `*_PUBLISH_LIVE` flags from the child environment and waits for `/signin-with-chatgpt` and `/api/v1/session`. It runs 17 dry-run checks, prints the results, and stops the server. Expect `17/17`. Any failure returns a nonzero exit code.
 
 ```bash
 npm run test:dry-run
@@ -98,15 +98,24 @@ Included checks (`scripts/run-verification-suite.mjs`):
 5. `scripts/check-notion-bridge.mjs` — read-only Publisher DB bridge fixtures, 6 field policies, `X Post`/`Twitter Post` separation & draft import
 6. `scripts/check-postiz-and-notion-bridge.mjs` — 34 Postiz variants, GET-only discovery, 27 health records & Notion writeback diff invariants
 7. `scripts/check-snippets-utm-plug.mjs` — deterministic UTM builder, D1 snippets CRUD + MCP, first-comment auto-plug validation
-8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 36-tool MCP parity
+8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 37-tool MCP parity
 9. `scripts/check-connector-probe.mjs` — `POST /api/v1/connectors/probe` (dry-run readiness, env names only, fallback routes, Postiz GET-only check) & `POST /api/v1/postiz/dry-run` (clean-room draft compiler, `America/Lima` -> ISO UTC, `<POSTIZ_API_KEY>` curl preview)
 10. `scripts/check-demo-seed.mjs` — `POST` & `DELETE /api/v1/demo-seed` (idempotent local D1 dry-run seeding, `[DRY-RUN DEMO]` tagging, 6-channel staggered `America/Lima` campaign with X/Threads separated, sentinel preservation, zero external calls)
 11. `scripts/check-handoff-export.mjs` — `GET /api/v1/queue/export?format=markdown|json` & MCP `export_campaign_handoff` (A3 handoff checklist, `America/Lima` timestamps, dedup keys, UTM & first-comment summaries, dry-run markers, zero secrets)
-12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (36 tools) & authenticated draft flows
-13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 36 tools, optimistic concurrency & Origin check
+12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (37 tools) & authenticated draft flows
+13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 37 tools, optimistic concurrency & Origin check
 14. `scripts/check-evergreen-and-windows.mjs` — per-channel `America/Lima` scheduling windows, evergreen recurring dry-run queue (X and Threads stay separate), dedup keys, and MCP tools `list_evergreen_and_windows` / `simulate_evergreen_schedule`
 15. `scripts/check-reviews-and-roles.mjs` — `/api/v1/team` list, invite, role change, removal, and administrator protection, plus the A3 lifecycle (create, approve once with a reviewer note, revoke with a note, stale invalidation). No role and no approval sends live.
 16. `scripts/check-slices-18-21-coverage.mjs` — handoff edge cases, demo-backed route and API contracts, evergreen and best-time logic, session roles and A3 note persistence.
+17. `scripts/check-media-library-and-campaigns.mjs` checks the workspace media list, compatibility flags, the read-only `list_media_assets` tool, and campaign grouping.
+
+### Inspect the demo media and campaigns
+
+1. Open **Medios** at [`/media`](http://127.0.0.1:3015/media) on the local server. Load the dry-run demo from Quickstart. When the workspace has no media, the demo adds sample metadata to D1 without uploading files.
+2. Try `GET /api/v1/media?kind=image&q=portada` or the equivalent filters in **Medios**. The optional `kind` filter accepts `image` or `video`. The optional `q` filter matches file names, draft titles, and variant groups without regard to case.
+3. Check the badges before opening a linked draft. The local size limits are 5,242,880 bytes for Postly and 10,485,760 bytes for Typefully non-Pro. X video requires Pro on Typefully. Dev.to rejects video. TikTok accepts one video or photos only. These checks describe compatibility and do not verify delivery.
+4. Editors and administrators can remove unused assets. `DELETE /api/v1/media/{id}` hides the asset in D1 and leaves private storage untouched. A draft attachment or selection in an active simulation blocks removal.
+5. Open [`/queue`](http://127.0.0.1:3015/queue) and switch from **Ejecuciones** to **Campañas**. Compare channel counts, ready and blocked items, preflight issues, A3 coverage, and the schedule range in `America/Lima`. Runs share a campaign when they have the same `draftId`. Campaign totals exclude canceled runs. Open the draft in the editor or export the campaign handoff as Markdown or JSON. The handoff includes up to 100 matching runs, newest first.
 
 ### Playwright Headless UI Smoke Tests
 
@@ -116,7 +125,7 @@ Included checks (`scripts/run-verification-suite.mjs`):
 npm run test:ui-smoke
 ```
 
-The smoke signs in through `/signin-with-chatgpt?return_to=/`, loads the local dry-run demo with `POST /api/v1/demo-seed` before the route tour, then walks all 8 routes (`/`, `/queue`, `/calendar`, `/connectors`, `/analytics`, `/reviews`, `/sources`, `/settings`) at desktop `1440x900` and mobile `390x844`. It keeps the Composer, snippet/UTM/first-comment, preview card, Queue Markdown handoff, Calendar, Connectors probe, Postiz dry-run, Analytics, Reviews A3, Sources Notion bridge, Settings safety audit, and Quick Jump (`Ctrl+K` / `?`, load demo, clear demo) checks. On `/reviews` it also checks the Team Roles panel (active role, capability matrix, and administrator team form) and the A3 summary strip, editor link, and inline approve/cancel control. Cancelling that confirm does not record a decision. After the Quick Jump clear it seeds the demo again so the mobile pass is also demo-backed.
+The smoke signs in through `/signin-with-chatgpt?return_to=/`, loads the local dry-run demo with `POST /api/v1/demo-seed` before the route tour, then walks all 9 routes (`/`, `/queue`, `/media`, `/calendar`, `/connectors`, `/analytics`, `/reviews`, `/sources`, `/settings`) at desktop `1440x900` and mobile `390x844`. It keeps the Composer, snippet/UTM/first-comment, preview card, Queue campaign view and Markdown handoff, Media library, Calendar, Connectors probe, Postiz dry-run, Analytics, Reviews A3, Sources Notion bridge, Settings safety audit, and Quick Jump (`Ctrl+K` / `?`, load demo, clear demo) checks. On `/reviews` it also checks the Team Roles panel (active role, capability matrix, and administrator team form) and the A3 summary strip, editor link, and inline approve/cancel control. Cancelling that confirm does not record a decision. After the Quick Jump clear it seeds the demo again so the mobile pass is also demo-backed.
 
 To run the browser script against a server you already started:
 
@@ -128,7 +137,7 @@ npx vinext dev --port 3016 --hostname 127.0.0.1
 TEST_BASE_URL=http://127.0.0.1:3016 node scripts/check-ui-smoke.mjs
 ```
 
-If using a custom Chromium binary, also set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. The run writes 17 screenshots under `~/build/open-publisher-night/screens/` and expects 0 console, page, or HTTP >= 400 errors:
+If using a custom Chromium binary, also set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. The run writes 21 screenshots under `~/build/open-publisher-night/screens/` and expects 0 console, page, or HTTP >= 400 errors:
 
 1. `01-editor-desktop.png`
 2. `02-queue-desktop.png`
@@ -147,6 +156,10 @@ If using a custom Chromium binary, also set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 15. `15-reviews-mobile.png`
 16. `16-sources-mobile.png`
 17. `17-settings-mobile.png`
+18. `18-media-desktop.png`
+19. `19-media-mobile.png`
+20. `20-campaigns-desktop.png`
+21. `21-campaigns-mobile.png`
 
 ---
 
@@ -313,8 +326,8 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 - **Dry-run connector probe & clean-room Postiz inspector:** `POST /api/v1/connectors/probe` and MCP `probe_connector_health` inspect env var names, fallback routes, and rate-limit/retry guidance without writing to external APIs (and only run read-only `GET /api/public/v1/integrations` for Postiz when configured). `POST /api/v1/postiz/dry-run` compiles Postiz `/api/public/v1/posts` draft payloads locally, converts `America/Lima` timestamps to ISO UTC, and returns a safe `curl` preview using `<POSTIZ_API_KEY>` without sending HTTP POST requests.
 - **One-time A3 approvals:** Per `(draft x channel x account)` approvals are tracked in D1 (`0011_a3_approvals.sql`) and reset on draft content edits. `/reviews` shows a summary (pending, approved once, stale or expired, total), status and channel filters, an inline two-step confirm with an optional reviewer note, and a link back to the editor. Approving never sends live.
 - **Team roles on `/reviews`:** The signed-in role (administrator, approver, or editor) and a short capability matrix are always visible. Administrators can list members and invitations, invite or change an editor/approver, and remove a non-administrator with an inline confirm. Other roles see a read-only notice. No role can turn on a live send.
-- **Local Dry-Run Demo Seeder & Keyboard Quick-Jump:** `POST /api/v1/demo-seed` idempotently seeds one `[DRY-RUN DEMO]` 6-channel campaign (`X`, `Threads`, `LinkedIn`, `Bluesky`, `Devto`, `Hashnode` — keeping `X` and `Threads` strictly separate) with staggered `America/Lima` windows, one reusable snippet, one campaign preset, and one pending A3 approval in local D1 with zero external network calls; `DELETE /api/v1/demo-seed` removes only demo-tagged records. Use `Cmd+K` / `Ctrl+K` or `?` (or the top-nav Quick Jump button) to jump across all 8 routes or trigger safe local actions (`Load Dry-Run Demo`, `Open Safety Audit`, `Clear Dry-Run Demo Data`).
-- **Markdown Campaign Handoff Export:** `GET /api/v1/queue/export?format=markdown|json`, the one-click `Export Markdown Handoff` button on `/queue`, and MCP `export_campaign_handoff` generate a scannable dry-run A3 review checklist with `America/Lima` schedules, connector routes, dedup keys, UTM/first-comment summaries, and automatic secret redaction.
+- **Local Dry-Run Demo Seeder & Keyboard Quick-Jump:** `POST /api/v1/demo-seed` idempotently seeds one `[DRY-RUN DEMO]` 6-channel campaign (`X`, `Threads`, `LinkedIn`, `Bluesky`, `Devto`, `Hashnode` — keeping `X` and `Threads` strictly separate) with staggered `America/Lima` windows, one reusable snippet, one campaign preset, and one pending A3 approval, and sample media metadata if the library is empty. The demo uses local D1 and makes no external requests. `DELETE /api/v1/demo-seed` removes only demo-tagged records. Use `Cmd+K` / `Ctrl+K` or `?` (or the top-nav Quick Jump button) to jump across all 9 routes or trigger safe local actions (`Load Dry-Run Demo`, `Open Safety Audit`, `Clear Dry-Run Demo Data`).
+- **Markdown Campaign Handoff Export:** `GET /api/v1/queue/export?format=markdown|json`, the **Exportar informe (Markdown)** button on `/queue`, and MCP `export_campaign_handoff` generate a scannable dry-run A3 review checklist with `America/Lima` schedules, connector routes, dedup keys, UTM/first-comment summaries, and automatic secret redaction.
 
 ---
 
@@ -345,9 +358,9 @@ The compatibility bridge targets the existing Notion `Publisher` database (`coll
 
 ---
 
-## 8. 36-Tool MCP Endpoint (`/api/v1/mcp`)
+## 8. 37-Tool MCP Endpoint (`/api/v1/mcp`)
 
-Open Publisher exposes full agent parity via a Streamable HTTP MCP server at `POST /api/v1/mcp` (with a local stdio proxy for desktop/CLI clients).
+Open Publisher exposes the same 37 tools over Streamable HTTP at `POST /api/v1/mcp` and over stdio for desktop and CLI clients. For dry-run inspection, use a read token. External write tools are outside this procedure.
 
 ### HTTP Transport
 
@@ -364,7 +377,7 @@ OPEN_PUBLISHER_TOKEN=<your-op-token> \
 node publisher-web/scripts/open-publisher-mcp.mjs
 ```
 
-### Complete 36-Tool Catalog
+### Complete 37-Tool Catalog
 
 | # | Tool Name | Access | Summary |
 | --- | --- | --- | --- |
@@ -387,7 +400,7 @@ node publisher-web/scripts/open-publisher-mcp.mjs
 | 17 | `publisher_update_set` | Write | Update a publication set using optimistic revision concurrency |
 | 18 | `publisher_session` | Read | Read current authenticated workspace and member role |
 | 19 | `publisher_list_connections` | Read | Read connected provider accounts and groups |
-| 20 | `publisher_list_channels` | Read | List all mapped destination channels, categories & provider routes |
+| 20 | `publisher_list_channels` | Read | List all 50 destinations, their categories, and provider routes |
 | 21 | `preview_notion_publisher_bridge` | Read | Read-only preview of Notion Publisher DB bridge, invariants & `publisherDiff` |
 | 22 | `publisher_list_notion` | Read | Read paginated Notion CMS inventory |
 | 23 | `publisher_import_notion` | Write | Import a Notion page as a linked native draft (no Notion write) |
@@ -404,6 +417,7 @@ node publisher-web/scripts/open-publisher-mcp.mjs
 | 34 | `publisher_create_typefully_draft` | Write | Create one private, unscheduled Typefully text draft via Composio |
 | 35 | `list_evergreen_and_windows` | Read | List per-channel `America/Lima` scheduling windows and evergreen recurring rules |
 | 36 | `simulate_evergreen_schedule` | Read | Simulate a dry-run recurring schedule that respects those windows (never publishes) |
+| 37 | `list_media_assets` | Read | List workspace media, draft and channel usage, and preflight flags. Optional filters are `kind` and `q`. |
 
 Slice 20 adds migration `0017_evergreen_and_windows`, `GET`/`PUT /api/v1/scheduling-windows`, evergreen CRUD at `/api/v1/evergreen`, and `POST /api/v1/evergreen/preview`. Every simulation stays `dryRunOnly: true`, `liveAllowed: false`, and `externalCallsMade: 0`. X and Threads keep separate windows, slots, and dedup keys. The calendar page shows "Ventanas horarias (Lima) & Cola Evergreen" for editing windows and previewing the queue.
 

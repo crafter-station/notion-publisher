@@ -3,6 +3,9 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
+  ChevronDown,
+  Layers,
+  List,
   Search,
   RefreshCw,
   Upload,
@@ -14,6 +17,8 @@ import {
 import {
   useList,
   RunCard,
+  Badge,
+  ItemRow,
   provider,
   states,
   channel,
@@ -21,6 +26,8 @@ import {
   type Run,
   type Connector,
 } from '../../components/dispatch-ui';
+import { groupCampaigns } from '../../lib/campaigns';
+import { formatLimaStamp } from '../../lib/schedule-stagger';
 import {
   DEMO_CLEARED_EVENT,
   DEMO_SEEDED_EVENT,
@@ -85,6 +92,7 @@ type ImportResponse = {
 };
 
 export default function Queue() {
+  const [view, setView] = useState<'runs' | 'campaigns'>('runs');
   const [status, setStatus] = useState('');
   const [connector, setConnector] = useState('');
   const [search, setSearch] = useState('');
@@ -135,6 +143,7 @@ export default function Queue() {
             (!pending || i.a3Status === 'pending'),
         )),
   );
+  const campaigns = view === 'campaigns' ? groupCampaigns(runs, connector) : [];
   const stats = [
     ['Simulaciones activas', active.length],
     [
@@ -274,26 +283,29 @@ export default function Queue() {
     );
   }
 
-  async function exportMarkdownHandoff() {
+  async function exportHandoff(format: 'markdown' | 'json', draftId?: string) {
     if (handoffBusy) return;
     setHandoffBusy(true);
     setHandoffError('');
     try {
-      const params = new URLSearchParams({ format: 'markdown' });
+      const params = new URLSearchParams({ format });
+      if (draftId) params.set('draftId', draftId);
       if (status) params.set('status', status);
       if (connector) params.set('connector', connector);
       const res = await fetch('/api/v1/queue/export?' + params.toString(), {
         cache: 'no-store',
       });
       if (!res.ok) {
-        throw new Error('Could not export Markdown handoff. Please retry.');
+        throw new Error('No se pudo exportar el informe. Vuelve a intentarlo.');
       }
-      const markdown = await res.text();
+      const markdown = format === 'markdown';
       const stamp = new Date().toISOString().slice(0, 10);
       triggerDownload(
-        `open-publisher-handoff-${stamp}.md`,
-        markdown,
-        'text/markdown;charset=utf-8',
+        `open-publisher-handoff-${draftId ? draftId + '-' : ''}${stamp}.${markdown ? 'md' : 'json'}`,
+        await res.text(),
+        markdown
+          ? 'text/markdown;charset=utf-8'
+          : 'application/json;charset=utf-8',
       );
     } catch (e) {
       setHandoffError((e as Error).message);
@@ -345,10 +357,10 @@ export default function Queue() {
             type="button"
             data-export-markdown-handoff="true"
             disabled={!runs.length || handoffBusy}
-            onClick={() => void exportMarkdownHandoff()}
+            onClick={() => void exportHandoff('markdown')}
           >
             <FileText size={15} />
-            {handoffBusy ? 'Exporting…' : 'Export Markdown Handoff'}
+            {handoffBusy ? 'Exportando…' : 'Exportar informe (Markdown)'}
           </button>
           <Link className="op-button" href="/calendar">
             <CalendarDays size={16} />
@@ -451,6 +463,24 @@ export default function Queue() {
           </div>
         ))}
       </dl>
+      <fieldset className="op-row op-triage" aria-label="Vista de la cola">
+        <button
+          type="button"
+          aria-pressed={view === 'runs'}
+          onClick={() => setView('runs')}
+        >
+          <List size={15} />
+          Ejecuciones
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === 'campaigns'}
+          onClick={() => setView('campaigns')}
+        >
+          <Layers size={15} />
+          Campañas
+        </button>
+      </fieldset>
       <div className="op-row op-tools">
         <label className="op-search">
           <Search size={17} />
@@ -516,7 +546,9 @@ export default function Queue() {
           A3 pendiente
         </button>
         <small>
-          {runs.length} {runs.length === 1 ? 'resultado' : 'resultados'}
+          {view === 'campaigns'
+            ? `${campaigns.length} ${campaigns.length === 1 ? 'campaña' : 'campañas'}`
+            : `${runs.length} ${runs.length === 1 ? 'resultado' : 'resultados'}`}
         </small>
       </div>
       {(queue.error || catalog.error || handoffError) && (
@@ -556,6 +588,110 @@ export default function Queue() {
             ) : undefined
           }
         />
+      ) : view === 'campaigns' ? (
+        campaigns.map((campaign) => (
+          <article key={campaign.draftId} className="op-card op-run">
+            <header className="op-between">
+              <div>
+                <h2>{campaign.draftTitle || 'Sin título'}</h2>
+                <small>
+                  <CalendarDays size={14} />
+                  {campaign.firstScheduledAt
+                    ? formatLimaStamp(campaign.firstScheduledAt)
+                    : 'Sin fecha activa'}
+                  {campaign.lastScheduledAt &&
+                  campaign.lastScheduledAt !== campaign.firstScheduledAt
+                    ? ' – ' + formatLimaStamp(campaign.lastScheduledAt)
+                    : ''}
+                  {' · America/Lima'}
+                </small>
+              </div>
+              <Link
+                className="op-button"
+                href={'/?draft=' + encodeURIComponent(campaign.draftId)}
+              >
+                Abrir en Editor
+              </Link>
+            </header>
+            <div className="op-destination">
+              {campaign.itemCount ? (
+                <div className="op-row">
+                  <strong>
+                    {campaign.channelCount}{' '}
+                    {campaign.channelCount === 1 ? 'canal' : 'canales'}
+                  </strong>
+                  <span className="op-tag dry_run_ready">
+                    Listos (dry-run) · {campaign.ready}
+                  </span>
+                  <span
+                    className={
+                      campaign.blocked ? 'op-tag blocked_by_gate' : 'op-tag'
+                    }
+                  >
+                    Bloqueados · {campaign.blocked}
+                  </span>
+                  <span
+                    className={
+                      campaign.preflightIssues ? 'op-tag error' : 'op-tag'
+                    }
+                  >
+                    Alertas de preflight · {campaign.preflightIssues}
+                  </span>
+                  <span className="op-tag route">
+                    A3 aprobados · {campaign.approved}/{campaign.itemCount}
+                  </span>
+                  <span>A3 pendientes · {campaign.pending}</span>
+                </div>
+              ) : (
+                <p>Sin destinos activos</p>
+              )}
+            </div>
+            <details className="op-preview">
+              <summary>
+                <List size={15} />
+                {campaign.runs.length}{' '}
+                {campaign.runs.length === 1 ? 'ejecución' : 'ejecuciones'} y sus
+                destinos
+                <ChevronDown size={15} />
+              </summary>
+              {campaign.runs.map((run) => (
+                <section key={run.id}>
+                  <header className="op-between">
+                    <strong>
+                      v{run.draftRevision} · {formatLimaStamp(run.createdAt)}{' '}
+                      Lima
+                    </strong>
+                    <Badge value={run.status} />
+                  </header>
+                  {run.items.map((item, index) => (
+                    <ItemRow
+                      key={item.id ?? index}
+                      item={item}
+                      catalog={catalog.data}
+                    />
+                  ))}
+                </section>
+              ))}
+            </details>
+            <footer className="op-row">
+              <small>Informe de campaña</small>
+              <button
+                type="button"
+                disabled={handoffBusy}
+                onClick={() => void exportHandoff('markdown', campaign.draftId)}
+              >
+                <FileText size={14} /> Markdown
+              </button>
+              <button
+                type="button"
+                disabled={handoffBusy}
+                onClick={() => void exportHandoff('json', campaign.draftId)}
+              >
+                <Download size={14} /> JSON
+              </button>
+            </footer>
+          </article>
+        ))
       ) : (
         runs.map((run) => (
           <RunCard

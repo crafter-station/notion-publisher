@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Command,
   Database,
+  Images,
   Layers3,
   PenLine,
   Plug,
@@ -59,6 +60,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     keywords: 'calendar calendario schedule lima stagger agenda week month',
     href: '/calendar',
     icon: CalendarDays,
+  },
+  {
+    id: 'route-media',
+    group: 'routes',
+    label: 'Medios',
+    hint: '/media',
+    keywords: 'media library biblioteca imágenes vídeos archivos preflight',
+    href: '/media',
+    icon: Images,
   },
   {
     id: 'route-connectors',

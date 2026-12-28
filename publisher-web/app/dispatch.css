@@ -839,13 +839,18 @@ fieldset.op-a3-filters {
 .publisher .mobile-navigation a {
   display: none;
 }
-@media (max-width: 1250px) {
+@media (min-width: 1081px) and (max-width: 1560px) {
   .op-nav a {
-    padding-inline: 9px;
+    padding-inline: 7px;
+    gap: 5px;
   }
+}
+@media (max-width: 1420px) {
   .op-nav a svg {
     display: none;
   }
+}
+@media (max-width: 1250px) {
   .op-providers {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -4383,4 +4388,43 @@ summary:focus-visible,
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+.op-assets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.op-asset {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 19px;
+}
+.op-asset header {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.op-asset header > svg {
+  color: var(--op-blue);
+  flex-shrink: 0;
+}
+.op-asset header div {
+  min-width: 0;
+}
+.op-asset p {
+  font-size: 13px;
+}
+.op-asset footer {
+  margin-top: auto;
+  border-top: 1px solid var(--op-line);
+  padding-top: 12px;
+}
+.op-asset footer .op-between {
+  min-height: 34px;
+  margin-bottom: 4px;
+}
+.op-asset footer button {
+  min-height: 32px;
+  padding: 5px 9px;
 }

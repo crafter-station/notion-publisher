@@ -170,6 +170,7 @@ assert(cookie);
 const routes = {
   '/': 'drafts',
   '/queue': 'queue',
+  '/media': 'media',
   '/calendar': 'scheduling-windows',
   '/connectors': 'connectors',
   '/analytics': 'analytics?range=30d&format=json',
@@ -249,5 +250,5 @@ try {
 }
 
 console.log(
-  'Slices 18–21 passed with window-aware suggestions and eight route contracts.',
+  'Slices 18–21 passed with window-aware suggestions and nine route contracts.',
 );

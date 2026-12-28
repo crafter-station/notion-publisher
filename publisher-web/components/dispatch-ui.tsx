@@ -176,6 +176,7 @@ export async function request<T>(
     throw new Error(
       (
         {
+          media_in_use: 'Un borrador o una simulación usa este archivo. Actualiza la lista.',
           invalid_schedule: 'Elige una fecha futura.',
           invalid_target:
             'El canal no está disponible para la ruta o conjunto elegido.',

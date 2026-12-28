@@ -152,3 +152,20 @@ export function selectMediaVariantsForChannel(
     ...(fallback ? { recommendedFallbackConnector: fallback } : {}),
   };
 }
+
+export function assetPreflight(size: number, declaredType: string) {
+  const check = (connector: string) => {
+    const { maxBytes, allowedMime } = mediaProfile('', connector);
+    return {
+      maxBytes,
+      compatible: size <= maxBytes && allowedMime.includes(declaredType),
+    };
+  };
+  return {
+    postly: check('postly'),
+    typefullyNonPro: check('typefully'),
+    typefullyXVideoRequiresPro: declaredType.startsWith('video/'),
+    devtoVideoWarning: declaredType.startsWith('video/'),
+    tiktokNote: 'One video or photos only. Do not mix videos and photos.',
+  };
+}

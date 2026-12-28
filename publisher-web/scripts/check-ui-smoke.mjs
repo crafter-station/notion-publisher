@@ -48,6 +48,7 @@ try {
       return {
         innerWidth: window.innerWidth,
         scrollWidth: html.scrollWidth,
+        navOverflow: nav ? nav.querySelector('nav').scrollWidth - nav.querySelector('nav').clientWidth : 0,
         hasNav: Boolean(nav),
         hasMain: Boolean(main),
         navBottom: navRect ? Math.round(navRect.bottom) : null,
@@ -55,6 +56,8 @@ try {
         navHeight: navRect ? Math.round(navRect.height) : null,
       };
     });
+    if (metrics.innerWidth === desktop.width)
+      assert.equal(metrics.navOverflow, 0, 'Desktop navigation clips a route on ' + path);
     assert(
       metrics.scrollWidth <= metrics.innerWidth,
       `Horizontal overflow on ${path} (${metrics.scrollWidth}px > ${metrics.innerWidth}px)`,
@@ -270,7 +273,45 @@ try {
   await page.setViewportSize(mobile);
   await assertResponsiveLayout('/queue (mobile)');
   await shoot('06-queue-mobile');
+  await button('Campañas').click();
+  const campaign = page.locator('.op-run').filter({ hasText: title });
+  await campaign.getByText('2 canales', { exact: true }).waitFor();
+  await campaign.getByText(/A3 aprobados/).waitFor();
+  await campaign.getByText(/America\/Lima/).waitFor();
+  assert.equal(await campaign.getByRole('link', { name: 'Abrir en Editor' }).getAttribute('href'), '/?draft=' + run.draftId);
+  await assertResponsiveLayout('/queue (campaigns, mobile)');
+  await campaign.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: join(folder, '21-campaigns-mobile.png'),
+    animations: 'disabled',
+  });
   await page.setViewportSize(desktop);
+  await campaign.locator('summary').click();
+  await assertResponsiveLayout('/queue (campaigns, desktop)');
+  await shoot('20-campaigns-desktop');
+  for (const name of ['Markdown', 'JSON']) {
+    const exported = page.waitForResponse(r => r.url().includes('/queue/export?') && r.url().includes('draftId=' + run.draftId));
+    await campaign.getByRole('button', { name, exact: true }).click();
+    const result = await exported;
+    assert(result.ok());
+    if (name === 'JSON') {
+      const report = await result.json();
+      assert.deepEqual(report.runs.map(row => row.draftId), [run.draftId]);
+    } else assert((await result.text()).includes(title));
+  }
+  await button('Ejecuciones').click();
+  await card.waitFor();
+  await visit('/media');
+  const asset = page.locator('.op-asset').first();
+  await asset.waitFor();
+  await asset.getByText(/Postly/).waitFor();
+  await asset.getByText(/^Typefully sin Pro/).waitFor();
+  await asset.getByRole('link').waitFor();
+  await shoot('18-media-desktop');
+  await page.getByLabel('Tipo de medio').selectOption('image');
+  await page.getByLabel('Buscar medios').fill('no-match-' + crypto.randomUUID());
+  await button('Limpiar filtros').click();
+  await asset.waitFor();
   await visit('/calendar');
   await page.locator('.op-tz-badge').waitFor();
   await checkWindowSuggestion();
@@ -441,7 +482,7 @@ try {
   );
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   await shoot('10-settings-safety-audit-desktop');
-  // Verify Slice 17 Quick-Jump modal (Ctrl+K, 8 routes, safe actions, Escape close, ? shortcut)
+  // Verify Slice 17 Quick-Jump modal (Ctrl+K, 9 routes, safe actions, Escape close, ? shortcut)
   await page.keyboard.press('Control+k');
   const quickJumpDialog = page.locator('[data-quick-jump-dialog="true"]');
   await quickJumpDialog.waitFor();
@@ -449,8 +490,8 @@ try {
   assert.equal(await quickJumpDialog.getAttribute('aria-modal'), 'true');
   assert.equal(
     await quickJumpDialog.locator('[data-quick-jump-route]').count(),
-    8,
-    'Quick-Jump palette must list all 8 routes',
+    9,
+    'Quick-Jump palette must list all 9 routes',
   );
   await quickJumpDialog.locator('[data-quick-jump-action="load-demo"]').waitFor();
   await quickJumpDialog
@@ -487,6 +528,7 @@ try {
   await ensureDemoSeed();
   const mobileCaptures = new Map([
     ['/', '11-editor-mobile'],
+    ['/media', '19-media-mobile'],
     ['/calendar', '12-calendar-mobile'],
     ['/connectors', '13-connectors-mobile'],
     ['/analytics', '14-analytics-mobile'],
@@ -497,6 +539,7 @@ try {
   for (const path of [
     '/',
     '/queue',
+    '/media',
     '/calendar',
     '/connectors',
     '/analytics',
@@ -543,7 +586,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('8 routes, 2 viewports, 17 screenshots, 0 errors.', folder);
+  console.log('9 routes, 2 viewports, 21 screenshots, 0 errors.', folder);
 } finally {
   await browser.close();
 }

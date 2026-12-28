@@ -245,6 +245,24 @@ export async function getDemoSeedStatus(request: Request) {
   });
 }
 
+function demoMedia(ctx: Ctx, draftId: string) {
+  const samples = [
+    { file: 'portada-demo.webp', type: 'image/webp', size: 786432 },
+    { file: 'avance-demo.mp4', type: 'video/mp4', size: 7340032 },
+    { file: 'tutorial-demo.mp4', type: 'video/mp4', size: 12582912 },
+  ].map(sample => ({ ...sample, id: crypto.randomUUID() }));
+
+  // A null upload_id distinguishes metadata-only fixtures from completed R2 uploads.
+  return ctx.db.prepare(`
+    INSERT INTO media_uploads
+      (id, workspace_id, draft_id, idempotency_key, file_name, size, declared_type, state, created_by, created_at)
+    SELECT j.value->>'id', ?, ?, 'demo:' || (j.value->>'id'), j.value->>'file',
+      j.value->>'size', j.value->>'type', 'ready', ?, ?
+    FROM json_each(?) j
+    WHERE NOT EXISTS (SELECT 1 FROM media_uploads WHERE workspace_id=? AND state='ready')`)
+    .bind(ctx.workspaceId, draftId, ctx.userId, new Date().toISOString(), JSON.stringify(samples), ctx.workspaceId);
+}
+
 export async function seedDemoWorkspace(request: Request) {
   const ctx = await context(request, true);
   requireEditorRole(ctx);
@@ -252,6 +270,7 @@ export async function seedDemoWorkspace(request: Request) {
   const existing = await readExistingState(ctx, ids);
 
   if (existing.complete) {
+    await demoMedia(ctx, ids.draftId).run();
     return respond(
       {
         seeded: true,
@@ -395,6 +414,7 @@ export async function seedDemoWorkspace(request: Request) {
         now,
         now,
       ),
+    demoMedia(ctx, ids.draftId),
     ctx.db
       .prepare(
         `INSERT INTO dispatch_runs

@@ -422,7 +422,7 @@ try {
       }),
     );
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 36);
+    assert.equal(tools.tools.length, 37);
     for (const name of ['list_evergreen_and_windows', 'simulate_evergreen_schedule']) {
       const tool = tools.tools.find((item) => item.name === name);
       assert(tool, name);
