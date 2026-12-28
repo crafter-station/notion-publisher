@@ -1,3 +1,5 @@
+import { analyzeHackerNewsTitle } from './caption-validator';
+
 // Matches lib/thread-content.ts four-newline delimiter so adapted X threads
 // remain 100% compatible with the Composer thread editor and Typefully adapter.
 const THREAD_DELIMITER = '\n\n\n\n';
@@ -37,6 +39,10 @@ const CHANNEL_ALIASES: Record<string, string> = {
   Luma: 'LumaEventPage',
   Gumroad: 'GumroadStorefront',
   GitHub: 'GitHubReleases',
+  'Product Hunt': 'ProductHunt',
+  PH: 'ProductHunt',
+  'Hacker News': 'HackerNews',
+  HN: 'HackerNews',
 };
 
 const CHANNEL_LIMITS: Record<string, number> = {
@@ -51,6 +57,7 @@ const CHANNEL_LIMITS: Record<string, number> = {
   Telegram: 4096,
   Reddit: 40000,
   Facebook: 63206,
+  ProductHunt: 260,
 };
 
 const LINKEDIN_FOLD_CHARS = 210;
@@ -397,12 +404,12 @@ function sanitizeDevtoTag(raw: string): string {
     .slice(0, 30);
 }
 
-function extractDevtoTags(title: string, body: string): string[] {
+function extractDevtoTags(title: string, body: string, maxTags = 4): string[] {
   const tags: string[] = [];
   const seen = new Set<string>();
 
   const pushTag = (raw: string, checkStopWord: boolean) => {
-    if (tags.length >= 4) return;
+    if (tags.length >= maxTags) return;
     const clean = sanitizeDevtoTag(raw);
     if (clean.length < 2) return;
     if (/^\d+$/.test(clean)) return;
@@ -685,6 +692,109 @@ export function adaptCopyForChannel(
     if (!changes.length) {
       changes.push(
         `Texto listo para TikTok (${charLen(adaptedText)}/${limit} caracteres).`,
+      );
+    }
+  } else if (
+    channelId === 'Hashnode' ||
+    channelId === 'Medium' ||
+    channelId === 'Ghost'
+  ) {
+    if (!adaptedText.trim() && title) {
+      adaptedText = `# ${title}`;
+      changes.push(
+        `Se genero un cuerpo Markdown inicial desde el titulo para ${channelId}.`,
+      );
+    }
+    suggestedTags = extractDevtoTags(title, adaptedText, 5);
+    changes.push(
+      `Etiquetas sugeridas para ${channelId} (${suggestedTags.length}/5): ${suggestedTags.join(', ')}.`,
+    );
+    if (!title) {
+      warnings.push(
+        `Agrega un titulo interno para completar el borrador en ${channelId}.`,
+      );
+    }
+    if (!adaptedText.trim()) {
+      warnings.push(`Agrega contenido Markdown para publicar en ${channelId}.`);
+    }
+  } else if (channelId === 'Substack') {
+    if (!title) {
+      warnings.push(
+        'Agrega un asunto de una linea en el titulo interno para Substack.',
+      );
+    } else if (/[\r\n]/.test(title)) {
+      warnings.push('El asunto de Substack no puede contener saltos de linea.');
+    }
+    if (!adaptedText.trim()) {
+      warnings.push(
+        'Agrega el cuerpo en Markdown para el borrador de newsletter en Substack.',
+      );
+    }
+    if (!changes.length) {
+      changes.push(
+        `Borrador de Substack listo (${charLen(adaptedText)} caracteres en Markdown).`,
+      );
+    }
+  } else if (channelId === 'ProductHunt') {
+    const limit = CHANNEL_LIMITS.ProductHunt;
+    const originalLen = charLen(adaptedText);
+    if (originalLen > limit) {
+      adaptedText = condenseToLimit(adaptedText, limit);
+      changes.push(
+        `Se condenso la descripcion de Product Hunt de ${originalLen} a ${charLen(adaptedText)} caracteres (limite ${limit}).`,
+      );
+      warnings.push(
+        `La descripcion superaba los ${limit} caracteres de Product Hunt y fue condensada.`,
+      );
+    }
+    suggestedTags = extractDevtoTags(title, adaptedText, 3);
+    changes.push(
+      `Temas sugeridos para Product Hunt (${suggestedTags.length}/3): ${suggestedTags.join(', ')}.`,
+    );
+    if (!title) {
+      warnings.push(
+        'Agrega el nombre del producto y un tagline <= 60 caracteres para Product Hunt.',
+      );
+    }
+  } else if (channelId === 'HackerNews') {
+    const hn = analyzeHackerNewsTitle(title);
+    if (countHashtags(adaptedText) > 0) {
+      adaptedText = normalizeBlockWhitespace(
+        adaptedText.replace(/(^|\s)#([a-zA-Z0-9_\u00C0-\u024F]{2,40})/g, '$1$2'),
+      );
+      changes.push(
+        'Se limpiaron simbolos # de hashtags para ajustar el tono sobrio de Hacker News.',
+      );
+    }
+    if (!hn.title) {
+      warnings.push(
+        'Define un titulo sobrio de hasta 80 caracteres (p. ej. "Show HN: ...") para Hacker News.',
+      );
+    } else {
+      if (hn.tooLong) {
+        warnings.push(
+          `El titulo de Hacker News mide ${hn.charCount} caracteres y excede el limite de 80.`,
+        );
+      }
+      if (hn.hasExclamation) {
+        warnings.push(
+          'Elimina signos de exclamacion (!) del titulo de Hacker News.',
+        );
+      }
+      if (hn.hasExcessiveCaps) {
+        warnings.push(
+          'Evita mayusculas sostenidas en el titulo de Hacker News.',
+        );
+      }
+      if (hn.hasClickbait) {
+        warnings.push(
+          'Se detecto frase promocional o clickbait en el titulo de Hacker News.',
+        );
+      }
+    }
+    if (!changes.length) {
+      changes.push(
+        `Texto revisado para Hacker News (${charLen(adaptedText)} caracteres).`,
       );
     }
   } else if (channelId === 'Email') {

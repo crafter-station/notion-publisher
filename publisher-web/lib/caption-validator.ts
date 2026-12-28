@@ -8,13 +8,96 @@ const limits: Record<string, number> = {
   LinkedIn: 3000,
   Facebook: 63206,
   Reddit: 40000,
+  ProductHunt: 260,
 };
-type CaptionOptions = {
+
+const HN_CAPS_ALLOWLIST = new Set([
+  'HN',
+  'API',
+  'APIS',
+  'SDK',
+  'CLI',
+  'SQL',
+  'MCP',
+  'HTTP',
+  'HTTPS',
+  'JSON',
+  'HTML',
+  'CSS',
+  'URL',
+  'LLM',
+  'LLMS',
+  'OSS',
+  'SQLITE',
+  'WASM',
+  'LLVM',
+  'CUDA',
+  'SIMD',
+  'RISC',
+  'GRPC',
+  'REST',
+  'YAML',
+  'TOML',
+  'JSONL',
+  'OPEN',
+  'SHOW',
+  'ASK',
+]);
+
+const HN_CLICKBAIT_RE =
+  /\b(you won'?t believe|mind[- ]blowing|game[- ]changer|insane|shocking|10x your|secret hack|must[- ]see|revolutionary|destroys?|click here|unbelievable)\b/i;
+
+export function isValidHttpUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !parsed.username &&
+      !parsed.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function analyzeHackerNewsTitle(rawTitle: string) {
+  const title = rawTitle.trim();
+  const charCount = Array.from(title).length;
+  const hasExclamation = /!/.test(title);
+  const words = title.match(/[A-Za-z]{4,}/g) ?? [];
+  const shoutingWords = words.filter(
+    (word) => word === word.toUpperCase() && !HN_CAPS_ALLOWLIST.has(word),
+  );
+  const letters = title.replace(/[^A-Za-z]/g, '');
+  const upperLetters = title.replace(/[^A-Z]/g, '');
+  const highUpperRatio =
+    letters.length >= 10 && upperLetters.length / letters.length > 0.45;
+  const hasExcessiveCaps = shoutingWords.length >= 2 || highUpperRatio;
+  const hasClickbait = HN_CLICKBAIT_RE.test(title);
+  const isShowHn = /^Show HN:/i.test(title);
+  return {
+    title,
+    charCount,
+    tooLong: charCount > 80,
+    hasExclamation,
+    hasExcessiveCaps,
+    hasClickbait,
+    isShowHn,
+  };
+}
+
+export type CaptionOptions = {
   title?: string;
   subreddit?: string;
   tags?: string[];
   connectorId?: string;
+  tagline?: string;
+  subtitle?: string;
+  url?: string;
 };
+
 export function validateChannelCaption(
   channelId: string,
   caption: string,
@@ -34,7 +117,13 @@ export function validateChannelCaption(
     errors.push('Remove empty thread posts.');
   if (
     /\[\s*(?:embed\s+video|todo|tbd|link)\s*\]|\{\{[\s\S]*?\}\}/i.test(
-      [caption, options.title, ...(options.tags ?? [])].join('\n'),
+      [
+        caption,
+        options.title,
+        options.tagline,
+        options.subtitle,
+        ...(options.tags ?? []),
+      ].join('\n'),
     )
   )
     errors.push('Replace placeholder text with final copy or a real link.');
@@ -49,6 +138,64 @@ export function validateChannelCaption(
     const tags = options.tags ?? [];
     if (!tags.length || tags.length > 4 || tags.some((t) => !t.trim()))
       errors.push('Provide one to four non-empty Dev.to tags.');
+  }
+  if (channelId === 'Hashnode') {
+    if (!options.title?.trim()) errors.push('Provide a Hashnode title.');
+    if (!caption.trim()) errors.push('Add a Markdown body.');
+    const tags = (options.tags ?? []).filter((t) => t.trim());
+    if (tags.length > 5) errors.push('Provide up to five Hashnode tags.');
+  }
+  if (channelId === 'Medium') {
+    if (!options.title?.trim()) errors.push('Provide a Medium title.');
+    if (!caption.trim()) errors.push('Add a Markdown body.');
+    const tags = (options.tags ?? []).filter((t) => t.trim());
+    if (tags.length > 5) errors.push('Provide up to five Medium tags.');
+  }
+  if (channelId === 'Ghost') {
+    if (!options.title?.trim()) errors.push('Provide a Ghost post title.');
+    if (!caption.trim()) errors.push('Add a Markdown body.');
+  }
+  if (channelId === 'Substack') {
+    if (!options.title?.trim() || /[\r\n]/.test(options.title))
+      errors.push('Provide a single-line Substack subject.');
+    if (!caption.trim()) errors.push('Add a Markdown newsletter body.');
+  }
+  if (channelId === 'ProductHunt') {
+    if (!options.title?.trim())
+      errors.push('Provide a Product Hunt product name.');
+    if (!caption.trim())
+      errors.push('Provide a Product Hunt description (1 to 260 characters).');
+    const tagline = options.tagline?.trim();
+    if (options.tagline !== undefined) {
+      if (!tagline || Array.from(tagline).length > 60)
+        errors.push('Provide a Product Hunt tagline of 1 to 60 characters.');
+    } else if (options.connectorId === 'native_producthunt') {
+      errors.push('Provide a Product Hunt tagline of 1 to 60 characters.');
+    }
+    const topics = (options.tags ?? []).filter((t) => t.trim());
+    if (topics.length > 3)
+      errors.push('Provide up to three Product Hunt topics.');
+  }
+  if (channelId === 'HackerNews') {
+    const hn = analyzeHackerNewsTitle(options.title ?? '');
+    if (!hn.title || hn.tooLong)
+      errors.push('Provide a Hacker News title of 1 to 80 characters.');
+    if (hn.hasExclamation)
+      warnings.push('Remove exclamation marks from the Hacker News title.');
+    if (hn.hasExcessiveCaps)
+      warnings.push('Avoid excessive capitalization in the Hacker News title.');
+    if (hn.hasClickbait)
+      warnings.push('Remove clickbait phrasing from the Hacker News title.');
+    const rawUrl = options.url?.trim() ?? '';
+    const hasText = Boolean(caption.trim());
+    if (rawUrl && !isValidHttpUrl(rawUrl))
+      errors.push('Provide a valid HTTP(S) URL for Hacker News.');
+    if (!rawUrl && !hasText)
+      errors.push('Provide either a URL or a text body for Hacker News.');
+    if (rawUrl && hasText)
+      warnings.push(
+        'Hacker News submissions accept either a URL or text body, not both.',
+      );
   }
   if (options.connectorId === 'composio_linkedin')
     warnings.push('LinkedIn mentions render as plain text.');

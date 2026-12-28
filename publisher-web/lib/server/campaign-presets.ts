@@ -84,7 +84,7 @@ const BUILT_IN_PRESET_IDS = new Set(BUILT_IN_CAMPAIGN_PRESETS.map((p) => p.id));
 const createPresetSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(300).optional(),
-  channels: z.array(z.string().trim().min(1).max(80)).min(1).max(48),
+  channels: z.array(z.string().trim().min(1).max(80)).min(1).max(64),
   preferredConnectors: z
     .record(z.string().trim().min(1).max(80), z.enum(connectorIds))
     .optional(),

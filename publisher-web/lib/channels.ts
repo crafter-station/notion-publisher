@@ -4,7 +4,7 @@ const destinations = [
     name: 'Substack',
     category: 'Social',
     logo: '',
-    routes: ['Typefully vía Composio'],
+    routes: ['Typefully vía Composio', 'Nativo'],
   },
   {
     name: 'Instagram',
@@ -88,13 +88,13 @@ const destinations = [
     name: 'Ghost',
     category: 'Social',
     logo: 'ghost.png',
-    routes: ['Postly'],
+    routes: ['Postly', 'Nativo'],
   },
   {
     name: 'Hashnode',
     category: 'Social',
     logo: 'hashnode.png',
-    routes: ['Postly', 'Postiz'],
+    routes: ['Postly', 'Postiz', 'Nativo'],
   },
   {
     name: 'Dev.to',
@@ -130,7 +130,7 @@ const destinations = [
     name: 'Medium',
     category: 'Social',
     logo: 'medium.png',
-    routes: ['Postiz'],
+    routes: ['Postiz', 'Nativo'],
   },
   {
     name: 'Discord',
@@ -283,6 +283,18 @@ const destinations = [
     routes: ['Postiz'],
   },
   { name: 'Moltbook', category: 'Social', logo: '', routes: ['Postiz'] },
+  {
+    name: 'Product Hunt',
+    category: 'Productos',
+    logo: '',
+    routes: ['Nativo'],
+  },
+  {
+    name: 'Hacker News',
+    category: 'Social',
+    logo: '',
+    routes: ['Nativo'],
+  },
 ] as const;
 
 // These IDs are persisted in draft versions and consumed by API/MCP clients.

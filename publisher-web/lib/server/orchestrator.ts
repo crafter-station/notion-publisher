@@ -164,6 +164,10 @@ const aliases = new Map([
   ['Twitter', 'X'],
   ['DevTo', 'Devto'],
   ['Dev.to', 'Devto'],
+  ['Product Hunt', 'ProductHunt'],
+  ['PH', 'ProductHunt'],
+  ['Hacker News', 'HackerNews'],
+  ['HN', 'HackerNews'],
 ]);
 export const canonical = (id: string) => aliases.get(id) ?? id;
 function invalid(message: string): never {
@@ -325,6 +329,12 @@ function preview(
     case 'native_bluesky':
     case 'native_mastodon':
     case 'native_devto':
+    case 'native_hashnode':
+    case 'native_medium':
+    case 'native_ghost':
+    case 'native_substack':
+    case 'native_producthunt':
+    case 'native_hackernews':
     case 'resend_email':
       return nativePreview(
         id,
@@ -538,6 +548,16 @@ export function orchestrate(
     fallbackConnectors.sort((a, b) => score(a) - score(b));
     const text = copyFor(draft, target);
     const settings = draft.channelSettings;
+    const rawTags =
+      channelId === 'Hashnode'
+        ? settings.hashnode_tags
+        : channelId === 'Medium'
+          ? settings.medium_tags
+          : channelId === 'Ghost'
+            ? settings.ghost_tags
+            : channelId === 'ProductHunt'
+              ? settings.producthunt_topics
+              : settings.devto_tags;
     const captionValidation = validateChannelCaption(channelId, text, {
       connectorId,
       title:
@@ -545,7 +565,13 @@ export function orchestrate(
           ? settings.reddit_title || draft.title
           : draft.title,
       subreddit: settings.reddit_subreddit,
-      tags: settings.devto_tags?.split(',').map((tag) => tag.trim()),
+      tags: rawTags?.split(',').map((tag) => tag.trim()),
+      tagline: settings.producthunt_tagline,
+      subtitle:
+        channelId === 'Substack'
+          ? settings.substack_subtitle
+          : settings.medium_subtitle,
+      url: settings.hn_url,
     });
     const { payload, issues } = preview(
       { ...draft, mediaIds: mediaPreflight.selectedIds },

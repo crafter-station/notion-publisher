@@ -18,6 +18,12 @@ const profiles: Record<string, [number, string[]]> = {
   native_bluesky: [1, images],
   native_mastodon: [8, visual],
   native_devto: [5, images],
+  native_hashnode: [5, images],
+  native_medium: [5, images],
+  native_ghost: [5, images],
+  native_substack: [10, images],
+  native_producthunt: [10, visual],
+  native_hackernews: [0, []],
   resend_email: [0, []],
   postly: [5, visual],
   typefully: [10, visual],
@@ -39,7 +45,14 @@ export function mediaProfile(channelId: string, connectorId: string) {
   const [mb, mimes] = Object.hasOwn(profiles, connectorId)
     ? profiles[connectorId]
     : [0, []];
-  const imagesOnly = channelId === 'Devto' || channelId === 'Dev.to';
+  const imagesOnly = [
+    'Devto',
+    'Dev.to',
+    'Hashnode',
+    'Medium',
+    'Ghost',
+    'Substack',
+  ].includes(channelId);
   return {
     maxBytes: mb * MiB,
     allowedMime: imagesOnly ? mimes.filter((m) => images.includes(m)) : mimes,
