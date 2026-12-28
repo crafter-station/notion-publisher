@@ -98,12 +98,12 @@ Included checks (`scripts/run-verification-suite.mjs`):
 5. `scripts/check-notion-bridge.mjs` — read-only Publisher DB bridge fixtures, 6 field policies, `X Post`/`Twitter Post` separation & draft import
 6. `scripts/check-postiz-and-notion-bridge.mjs` — 34 Postiz variants, GET-only discovery, 27 health records & Notion writeback diff invariants
 7. `scripts/check-snippets-utm-plug.mjs` — deterministic UTM builder, D1 snippets CRUD + MCP, first-comment auto-plug validation
-8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 41-tool MCP parity
+8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 42-tool MCP parity
 9. `scripts/check-connector-probe.mjs` — `POST /api/v1/connectors/probe` (dry-run readiness, env names only, fallback routes, Postiz GET-only check) & `POST /api/v1/postiz/dry-run` (clean-room draft compiler, `America/Lima` -> ISO UTC, `<POSTIZ_API_KEY>` curl preview)
 10. `scripts/check-demo-seed.mjs` — `POST` & `DELETE /api/v1/demo-seed` (idempotent local D1 dry-run seeding, `[DRY-RUN DEMO]` tagging, 6-channel staggered `America/Lima` campaign with X/Threads separated, sentinel preservation, zero external calls)
 11. `scripts/check-handoff-export.mjs` — `GET /api/v1/queue/export?format=markdown|json` & MCP `export_campaign_handoff` (A3 handoff checklist, `America/Lima` timestamps, dedup keys, UTM & first-comment summaries, dry-run markers, zero secrets)
-12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (41 tools) & authenticated draft flows
-13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 41 tools, optimistic concurrency & Origin check
+12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (42 tools) & authenticated draft flows
+13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 42 tools, optimistic concurrency & Origin check
 14. `scripts/check-evergreen-and-windows.mjs` — per-channel `America/Lima` scheduling windows, evergreen recurring dry-run queue (X and Threads stay separate), dedup keys, and MCP tools `list_evergreen_and_windows` / `simulate_evergreen_schedule`
 15. `scripts/check-reviews-and-roles.mjs` — `/api/v1/team` list, invite, role change, removal, and administrator protection, plus the A3 lifecycle (create, approve once with a reviewer note, revoke with a note, stale invalidation). No role and no approval sends live.
 16. `scripts/check-slices-18-21-coverage.mjs` — handoff edge cases, demo-backed route and API contracts, evergreen and best-time logic, session roles and A3 note persistence.
@@ -111,6 +111,7 @@ Included checks (`scripts/run-verification-suite.mjs`):
 18. `scripts/check-dedup-and-fallback.mjs` checks duplicate warnings and blocking, concurrent requests, automatic media fallback, and safe removal through MCP.
 19. `scripts/check-media-dimensions.mjs` checks PNG, GIF, JPEG, and WebP measurement, declared width, height, and duration, library and MCP fields, and separate X and Threads hints.
 20. `scripts/check-team-mcp.mjs` checks administrator read and write tokens, the invite, role update, list, and remove lifecycle (`emailSent: false`), administrator removal protection, and non-admin rejection. A3 decisions stay human-only.
+21. `scripts/check-media-variant-plan.mjs` checks the dry-run variant planner: an image over 5,242,880 bytes, a 9:16 video that is ready for TikTok and unsupported on Dev.to, separate X and Threads results, sanitized local ffmpeg and ImageMagick filenames, a 404 for a missing asset, and read-only MCP `plan_media_variants`.
 
 ### Slice 24 orchestration options
 
@@ -126,6 +127,10 @@ In Composer, enable either checkbox before simulating. The same options work wit
 ### Slice 25 media dimensions
 
 `POST /api/v1/media` accepts optional `width`, `height`, and `durationSec`. The first image part is measured from PNG, GIF, JPEG, or WebP headers when width and height are empty. Declared dimensions are kept. Video duration is declared and is not sniffed. `GET /api/v1/media` and MCP `list_media_assets` return `width`, `height`, `durationSec`, `aspectRatio`, `orientation`, and `dimensionHints`. Hint channels name `X` and `Threads` separately. `X Post` and `Twitter Post` stay separate Notion fields and are not media channels.
+
+### Slice 27 media variant planning
+
+`GET /api/v1/media/{id}/variant-plan` and MCP `plan_media_variants` plan variants for `x`, `threads`, `instagram`, `tiktok`, `linkedin`, `devto`, `youtube`, and `bluesky`. Optional `channels` limits the list. Each row is `ready`, `needs_variant`, or `unsupported`, with target width, height, aspect, byte cap, MIME, reasons, and a local command. The server sets `serverTranscode: false` and does not run ffmpeg or ImageMagick. On **Medios**, **Plan de variantes (dry-run)** loads the plan and can copy the command. The Postly cap is 5,242,880 bytes. Dev.to rejects video. TikTok video targets 9:16. Instagram accepts 4:5 and 9:16. X video includes the Typefully non-Pro caveat. X and Threads are separate channels. `X Post` and `Twitter Post` are not media channels. Server-side binary compression remains unimplemented.
 
 ### Slice 26 team administration
 
@@ -380,9 +385,9 @@ The compatibility bridge targets the existing Notion `Publisher` database (`coll
 
 ---
 
-## 8. 41-Tool MCP Endpoint (`/api/v1/mcp`)
+## 8. 42-Tool MCP Endpoint (`/api/v1/mcp`)
 
-Open Publisher exposes the same 41 tools over Streamable HTTP at `POST /api/v1/mcp` and over stdio for desktop and CLI clients. For dry-run inspection, use a read token. External write tools are outside this procedure. A3 approval decisions stay human-only.
+Open Publisher exposes the same 42 tools over Streamable HTTP at `POST /api/v1/mcp` and over stdio for desktop and CLI clients. For dry-run inspection, use a read token. External write tools are outside this procedure. A3 approval decisions stay human-only.
 
 ### HTTP Transport
 
@@ -399,7 +404,7 @@ OPEN_PUBLISHER_TOKEN=<your-op-token> \
 node publisher-web/scripts/open-publisher-mcp.mjs
 ```
 
-### Complete 41-Tool Catalog
+### Complete 42-Tool Catalog
 
 | # | Tool Name | Access | Summary |
 | --- | --- | --- | --- |
@@ -444,6 +449,7 @@ node publisher-web/scripts/open-publisher-mcp.mjs
 | 39 | `list_team_members` | Read | List workspace members and invitations. Administrator only. |
 | 40 | `invite_team_member` | Write | Locally authorize or update an editor or approver. `emailSent` is false. Administrator and write scope required. |
 | 41 | `remove_team_member` | Write | Remove a non-administrator member and invitation and revoke their tokens. Refuses administrator removal. |
+| 42 | `plan_media_variants` | Read | Plan dry-run media variants for an asset id. Optional `channels` (max 20). Returns a local ffmpeg or ImageMagick command and does not transcode. X and Threads stay separate. |
 
 Slice 20 adds migration `0017_evergreen_and_windows`, `GET`/`PUT /api/v1/scheduling-windows`, evergreen CRUD at `/api/v1/evergreen`, and `POST /api/v1/evergreen/preview`. Every simulation stays `dryRunOnly: true`, `liveAllowed: false`, and `externalCallsMade: 0`. X and Threads keep separate windows, slots, and dedup keys. The calendar page shows "Ventanas horarias (Lima) & Cola Evergreen" for editing windows and previewing the queue.
 

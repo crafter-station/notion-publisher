@@ -16,6 +16,7 @@ import { ANALYTICS_RANGES } from '../../../../lib/analytics-core';
 import { GET as listQueue } from '../queue/route';
 import { GET as listMediaAssets } from '../media/route';
 import { DELETE as deleteUnusedMediaAsset } from '../media/[id]/route';
+import { GET as planMediaVariants } from '../media/[id]/variant-plan/route';
 import { GET as exportQueue } from '../queue/export/route';
 import { HANDOFF_FORMATS } from '../../../../lib/campaign-handoff';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
@@ -734,6 +735,29 @@ export async function POST(request: Request) {
       },
       ({ email }) =>
         result(removeTeamMember(apiRequest('team', 'DELETE', { email }))),
+    );
+    server.registerTool(
+      'plan_media_variants',
+      {
+        description:
+          'Plan dry-run media variants for one asset. Returns per-channel status and a local ffmpeg or ImageMagick command. Does not transcode, upload, or publish. X and Threads stay separate from each other and from X Post and Twitter Post.',
+        inputSchema: {
+          id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
+          channels: z.array(z.string()).max(20).optional(),
+        },
+        annotations: read,
+      },
+      ({ id, channels }) => {
+        const query = new URLSearchParams();
+        if (channels?.length) query.set('channels', channels.join(','));
+        const suffix = query.size ? '?' + query : '';
+        return result(
+          planMediaVariants(
+            apiRequest('media/' + id + '/variant-plan' + suffix),
+            params(id),
+          ),
+        );
+      },
     );
     await server.connect(transport);
     try {

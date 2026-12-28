@@ -151,6 +151,7 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 - **Slice 24** adds optional cross-provider duplicate blocking and automatic media fallback in the composer, REST API, and MCP. Tool #38 removes unused media metadata with write access. `scripts/check-dedup-and-fallback.mjs` covers concurrent requests, fallback, and removal safeguards.
 - **Slice 25** stores nullable width, height, and duration on media uploads. Image part 1 is measured from PNG, GIF, JPEG, and WebP headers when those fields are empty. Video duration is declared, not sniffed. `GET /api/v1/media` and `list_media_assets` return dimensions, aspect ratio, orientation, and separate X and Threads hints. `/media` shows Spanish size and aspect badges. Compression and aspect conversion stay unimplemented.
 - **Slice 26** adds three Team Administration MCP tools backed by `/api/v1/team`: `list_team_members` (#39), `invite_team_member` (#40), and `remove_team_member` (#41). An invite locally authorizes or updates an editor or approver and returns `emailSent: false`. Removal refuses administrators and revokes the removed member's tokens. A3 decisions stay human-only. `scripts/check-team-mcp.mjs` covers read and write administrator tokens, the invite, role update, list, and remove lifecycle, administrator protection, and non-admin rejection.
+- **Slice 27** adds dry-run media variant planning. `buildMediaVariantPlan` plans `x`, `threads`, `instagram`, `tiktok`, `linkedin`, `devto`, `youtube`, and `bluesky` separately. `GET /api/v1/media/{id}/variant-plan` and read-only MCP tool #42 `plan_media_variants` return status, target frame, byte cap, MIME, and a local ffmpeg or ImageMagick command. `/media` shows Listo, Requiere variante, and No soportado. The server does not transcode. The Postly cap is 5,242,880 bytes. Dev.to rejects video. TikTok video targets 9:16. Instagram accepts 4:5 and 9:16. X video carries the Typefully non-Pro caveat. X and Threads stay separate, as do `X Post` and `Twitter Post`. `scripts/check-media-variant-plan.mjs` is check 21.
 
 ## Status as of 2026-12-28
 
@@ -164,7 +165,8 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 | Copy adaptation, campaign presets, snippets, UTM parameters, and first comments | Done | `scripts/check-copy-adapter-and-presets.mjs` and `scripts/check-snippets-utm-plug.mjs` exercise these editor tools. |
 | Private uploads, draft attachments, and variant selection | Done | `lib/server/media-api.ts` tracks multipart uploads. `lib/media-preflight.ts` selects the largest compatible supplied variant. |
 | Image and video dimensions and duration hints | Done | `lib/media-dimensions.ts` sniffs PNG, GIF, JPEG, and WebP. Migration `0018_media_dimensions.sql` stores nullable width, height, and duration. `/media` shows Spanish size and aspect badges. X and Threads stay separate. |
-| Automatic compression and aspect conversion | Stub | The library stores measured dimensions and warns on framing. It does not compress or convert files. The user still supplies variants. |
+| Per-channel variant planning | Done | `lib/media-variant-planner.ts`, `GET /api/v1/media/{id}/variant-plan`, MCP `plan_media_variants`, and `/media`. Planning is dry-run only and returns a local command. |
+| Automatic compression and aspect conversion | Stub | Variant planning is Done. Server-side binary compression and aspect conversion remain Stub. The user runs the copied local command. |
 | Media library, search, usage, preflight badges, and safe removal | Done | `GET /api/v1/media`, `/media`, and `list_media_assets` expose workspace metadata. `delete_unused_media_asset` removes unused D1 entries and retains private bytes. |
 | Catalog, coverage matrix, connector modes, and config checks | Done | `scripts/check-channel-catalog.mjs` checks 50 unique destinations. `scripts/check-native-adapters.mjs` checks 27 connectors and 12 native previews. |
 | Postly, Typefully, Composio, native, product, and event previews | Done | `lib/server/orchestrator.ts` builds channel payloads and reports missing configuration, account, and content requirements. |
@@ -182,17 +184,17 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 | Local analytics, A3 funnel, and CSV export | Done | `scripts/check-analytics.mjs` checks dry-run metrics and Lima date buckets. |
 | Notion inventory, linked import, comparison, and local pull | Done | `scripts/check-notion-import.mjs` and `scripts/check-notion-sync.mjs` cover linked drafts and conflict handling. |
 | Publisher bridge and writeback previews | Done | `scripts/check-notion-bridge.mjs` checks six field policies. `X Post`, `Twitter Post`, and `Postly Plan` stay separate and protected. |
-| MCP over stdio and HTTP | Done | `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` cover the same 41 tools. A3 decisions require a signed-in human. |
-| Full UI action coverage in MCP | Done | 41 tools. `list_team_members`, `invite_team_member`, and `remove_team_member` cover team administration. A3 decisions stay human-only. |
+| MCP over stdio and HTTP | Done | `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` cover the same 42 tools. A3 decisions require a signed-in human. |
+| Full UI action coverage in MCP | Done | 42 tools. `plan_media_variants` plans media variants as a dry run. `list_team_members`, `invite_team_member`, and `remove_team_member` cover team administration. A3 decisions stay human-only. |
 | Safety audit, webhook authentication, and live gates | Done | `scripts/check-safety-and-slots.mjs` checks the web gate and secret handling. Root `src/connectors/live-gate.ts` defines backend gate conditions. |
-| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 20 checks, including media dimensions, duplicate blocking, media fallback, and team MCP. |
+| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 21 checks, including media variant planning, media dimensions, duplicate blocking, media fallback, and team MCP. |
 | External media transfer, publishing, scheduling, and provider receipts | Pending (A3) | Web dispatch returns `liveAllowed: false` and `externalRef: null`. A local schedule never triggers a provider send. |
 | Notion delivery writeback and external draft changes | Pending (A3) | The bridge returns `notionWritten: false`. External write tools are outside this dry-run workflow. Schema changes remain prohibited. |
 | Deployment | Pending (A3) | The [local runbook](HOW-TO-RUN.md) ends at build and verification. Deployment requires separate owner authorization. |
 
 ### Verification targets
 
-Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 20 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
+Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 21 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
 
 ### Pending human review
 

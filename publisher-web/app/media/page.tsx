@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  Copy,
   FileAudio,
   FileImage,
   FileVideo,
@@ -11,6 +12,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import type { MediaVariantPlanItem } from '../../lib/media-variant-planner';
 import { channel, request, useList } from '../../components/dispatch-ui';
 import {
   DEMO_CLEARED_EVENT,
@@ -41,6 +43,9 @@ function AssetCard({
   reload: () => void;
 }) {
   const [removing, setRemoving] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [plan, setPlan] = useState<MediaVariantPlanItem[] | null>(null);
+  const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
   const Icon =
     asset.kind === 'image'
@@ -50,6 +55,30 @@ function AssetCard({
         : FileAudio;
   const { postly, typefullyNonPro, devtoVideoWarning } = asset.preflight;
   const used = asset.attached || asset.channels.length > 0;
+
+  async function planVariants() {
+    setPlanning(true);
+    setError('');
+    try {
+      const body = await request<{ channels: MediaVariantPlanItem[] }>(
+        'media/' + encodeURIComponent(asset.id) + '/variant-plan',
+      );
+      setPlan(body.channels);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPlanning(false);
+    }
+  }
+
+  async function copyCommand(channelId: string, command: string) {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopied(channelId);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   async function remove() {
     if (
@@ -150,6 +179,52 @@ function AssetCard({
         TikTok admite un solo vídeo o solo fotos.
       </p>
       <footer>
+        <div className="op-row">
+          <button
+            type="button"
+            disabled={planning}
+            onClick={() => void planVariants()}
+          >
+            {planning ? 'Calculando…' : 'Plan de variantes (dry-run)'}
+          </button>
+        </div>
+        {plan && (
+          <div className="op-row">
+            {plan.map((entry) => (
+              <div key={entry.channel}>
+                <span
+                  className={
+                    'op-tag ' +
+                    (entry.status === 'ready'
+                      ? 'dry_run_ready'
+                      : entry.status === 'needs_variant'
+                        ? 'pending'
+                        : 'blocked_by_gate')
+                  }
+                >
+                  {entry.channel} ·{' '}
+                  {entry.status === 'ready'
+                    ? 'Listo'
+                    : entry.status === 'needs_variant'
+                      ? 'Requiere variante'
+                      : 'No soportado'}
+                </span>
+                {entry.localCommand && (
+                  <small>
+                    <code>{entry.localCommand}</code>
+                    <button
+                      type="button"
+                      onClick={() => void copyCommand(entry.channel, entry.localCommand)}
+                    >
+                      <Copy size={14} />{' '}
+                      {copied === entry.channel ? 'Copiado' : 'Copiar'}
+                    </button>
+                  </small>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         <div className="op-between">
           <small>
             {asset.attached

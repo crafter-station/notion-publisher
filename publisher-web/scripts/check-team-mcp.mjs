@@ -132,7 +132,7 @@ try {
     const client = await connect(token.token);
     try {
       const listedTools = await client.listTools();
-      assert.equal(listedTools.tools.length, 41);
+      assert.equal(listedTools.tools.length, 42);
       const listTool = listedTools.tools.find(
         (tool) => tool.name === 'list_team_members',
       );
