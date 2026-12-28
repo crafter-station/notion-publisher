@@ -13,7 +13,16 @@ const PROPERTY_PATTERNS: RegExp[] = [
   /['"']([^'"]+)['"']\s*:\s*\{\s*(?:status|url|rich_text|select|multi_select|date|title|files|checkbox|relation)\b/g,
 ];
 
-const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', '.git', 'data', 'downloads']);
+const SKIP_DIR_NAMES = new Set([
+  'node_modules',
+  'dist',
+  '.git',
+  'data',
+  'downloads',
+  '.next',
+  '.vinext',
+  '.wrangler',
+]);
 
 const SKIP_FILE_SUFFIXES = ['.test.ts', '.test.js'];
 

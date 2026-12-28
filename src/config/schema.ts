@@ -235,6 +235,9 @@ export const PUBLISHER_SCHEMA: SchemaBase = {
     ['skoolPostUrl', 'Skool Post URL', 'url'],
     ['oncePublishStatus', 'ONCE Publish Status', 'status'],
     ['onceUrl', 'ONCE URL', 'url'],
+    ['porAprobar', 'Por aprobar', 'checkbox', { readOnly: true }],
+    ['vence', 'Vence', 'date', { readOnly: true }],
+    ['urlPublicada', 'URL publicada', 'url'],
   ]),
 };
 
