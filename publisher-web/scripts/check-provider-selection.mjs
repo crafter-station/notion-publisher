@@ -11,7 +11,7 @@ const fixture={
 };
 for(const name of ['postly','postiz','typefully','reddit'])fixture[name+'Connections']=async()=>{calls.push(name);return {provider:name};};
 globalThis.selectionFixture=fixture;
-const source=(await readFile(new URL('../app/api/v1/connections/route.ts',import.meta.url),'utf8')).replace(/import[\s\S]*?from\s+['"][^'"]+['"];\s*/g,'');
+const source=(await Promise.all(['../lib/server/connection-readers.ts','../app/api/v1/connections/route.ts'].map(path=>readFile(new URL(path,import.meta.url),'utf8')))).join('\nconst readers = connectionReaders;\n').replace(/import[\s\S]*?from\s+['"][^'"]+['"];\s*/g,'');
 const js=ts.transpileModule('const { '+Object.keys(fixture).join(',')+' }=globalThis.selectionFixture;\n'+source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 try {
   const {GET}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));

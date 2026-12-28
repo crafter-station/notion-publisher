@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-const base='http://localhost:3000', workspace='crafter-station';
+import { base } from './local-test-url.mjs';
+const workspace='crafter-station';
 const run=sql=>execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','d1','execute','DB','--local','--config','wrangler.local.json','--command',sql],{stdio:'pipe'});
 const people=['editor','approver'].map(role=>({role,id:randomUUID(),tokenId:randomUUID(),token:'op_'+randomBytes(32).toString('hex')}));
 for(const p of people)p.email=p.id+'@local-test.invalid';

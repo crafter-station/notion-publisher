@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-const base = 'http://localhost:3000';
+import { base } from './local-test-url.mjs';
 assert.equal((await fetch(base + '/api/v1/connections')).status, 401);
 const login = await fetch(base + '/signin-with-chatgpt?return_to=/', { redirect: 'manual' });
 const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin: base, 'Content-Type': 'application/json' };

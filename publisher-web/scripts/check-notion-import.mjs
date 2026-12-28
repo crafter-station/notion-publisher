@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-const base='http://localhost:3000';
+import { base } from './local-test-url.mjs';
 const login=await fetch(base+'/signin-with-chatgpt?return_to=/',{redirect:'manual'});
 const headers={cookie:login.headers.get('set-cookie').split(';')[0],origin:base,'Content-Type':'application/json'};
 const pageId='3d6da243-5b46-8169-8dee-ebb512574f3b';
