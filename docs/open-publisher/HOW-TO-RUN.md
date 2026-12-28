@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified Dry-Run Verification Suite (Slices 8–20)
+### Unified Dry-Run Verification Suite (Slices 8–21)
 
-Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 14 Slice 8–20 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
+Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 15 Slice 8–21 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
 
 ```bash
 npm run test:dry-run
@@ -105,6 +105,7 @@ Included checks (`scripts/run-verification-suite.mjs`):
 12. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery (36 tools) & authenticated draft flows
 13. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 36 tools, optimistic concurrency & Origin check
 14. `scripts/check-evergreen-and-windows.mjs` — per-channel `America/Lima` scheduling windows, evergreen recurring dry-run queue (X and Threads stay separate), dedup keys, and MCP tools `list_evergreen_and_windows` / `simulate_evergreen_schedule`
+15. `scripts/check-reviews-and-roles.mjs` — `/api/v1/team` list, invite, role change, removal, and administrator protection, plus the A3 lifecycle (create, approve once with a reviewer note, revoke with a note, stale invalidation). No role and no approval sends live.
 
 ### Playwright Headless UI Smoke Tests
 
@@ -114,7 +115,7 @@ Included checks (`scripts/run-verification-suite.mjs`):
 npm run test:ui-smoke
 ```
 
-The smoke signs in through `/signin-with-chatgpt?return_to=/`, loads the local dry-run demo with `POST /api/v1/demo-seed` before the route tour, then walks all 8 routes (`/`, `/queue`, `/calendar`, `/connectors`, `/analytics`, `/reviews`, `/sources`, `/settings`) at desktop `1440x900` and mobile `390x844`. It keeps the Composer, snippet/UTM/first-comment, preview card, Queue Markdown handoff, Calendar, Connectors probe, Postiz dry-run, Analytics, Reviews A3, Sources Notion bridge, Settings safety audit, and Quick Jump (`Ctrl+K` / `?`, load demo, clear demo) checks. After the Quick Jump clear it seeds the demo again so the mobile pass is also demo-backed.
+The smoke signs in through `/signin-with-chatgpt?return_to=/`, loads the local dry-run demo with `POST /api/v1/demo-seed` before the route tour, then walks all 8 routes (`/`, `/queue`, `/calendar`, `/connectors`, `/analytics`, `/reviews`, `/sources`, `/settings`) at desktop `1440x900` and mobile `390x844`. It keeps the Composer, snippet/UTM/first-comment, preview card, Queue Markdown handoff, Calendar, Connectors probe, Postiz dry-run, Analytics, Reviews A3, Sources Notion bridge, Settings safety audit, and Quick Jump (`Ctrl+K` / `?`, load demo, clear demo) checks. On `/reviews` it also checks the Team Roles panel (active role, capability matrix, and administrator team form) and the A3 summary strip, editor link, and inline approve/cancel control. Cancelling that confirm does not record a decision. After the Quick Jump clear it seeds the demo again so the mobile pass is also demo-backed.
 
 To run the browser script against a server you already started:
 
@@ -309,7 +310,8 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 - **Zero secret leaks:** Health and audit payloads report only boolean `configured` status and environment variable **names** (`requiredEnvKeys`, `missingEnvKeys`), never values.
 - **Honest capability modes:** `skool` (`discover_only`), `restream` (`dry_run_only`), and `once` (`stub_only`) explicitly declare their limits and never fabricate external publish IDs.
 - **Dry-run connector probe & clean-room Postiz inspector:** `POST /api/v1/connectors/probe` and MCP `probe_connector_health` inspect env var names, fallback routes, and rate-limit/retry guidance without writing to external APIs (and only run read-only `GET /api/public/v1/integrations` for Postiz when configured). `POST /api/v1/postiz/dry-run` compiles Postiz `/api/public/v1/posts` draft payloads locally, converts `America/Lima` timestamps to ISO UTC, and returns a safe `curl` preview using `<POSTIZ_API_KEY>` without sending HTTP POST requests.
-- **One-time A3 approvals:** Per `(draft x channel x account)` approvals are tracked in D1 (`0011_a3_approvals.sql`) and reset on draft content edits.
+- **One-time A3 approvals:** Per `(draft x channel x account)` approvals are tracked in D1 (`0011_a3_approvals.sql`) and reset on draft content edits. `/reviews` shows a summary (pending, approved once, stale or expired, total), status and channel filters, an inline two-step confirm with an optional reviewer note, and a link back to the editor. Approving never sends live.
+- **Team roles on `/reviews`:** The signed-in role (administrator, approver, or editor) and a short capability matrix are always visible. Administrators can list members and invitations, invite or change an editor/approver, and remove a non-administrator with an inline confirm. Other roles see a read-only notice. No role can turn on a live send.
 - **Local Dry-Run Demo Seeder & Keyboard Quick-Jump:** `POST /api/v1/demo-seed` idempotently seeds one `[DRY-RUN DEMO]` 6-channel campaign (`X`, `Threads`, `LinkedIn`, `Bluesky`, `Devto`, `Hashnode` — keeping `X` and `Threads` strictly separate) with staggered `America/Lima` windows, one reusable snippet, one campaign preset, and one pending A3 approval in local D1 with zero external network calls; `DELETE /api/v1/demo-seed` removes only demo-tagged records. Use `Cmd+K` / `Ctrl+K` or `?` (or the top-nav Quick Jump button) to jump across all 8 routes or trigger safe local actions (`Load Dry-Run Demo`, `Open Safety Audit`, `Clear Dry-Run Demo Data`).
 - **Markdown Campaign Handoff Export:** `GET /api/v1/queue/export?format=markdown|json`, the one-click `Export Markdown Handoff` button on `/queue`, and MCP `export_campaign_handoff` generate a scannable dry-run A3 review checklist with `America/Lima` schedules, connector routes, dedup keys, UTM/first-comment summaries, and automatic secret redaction.
 

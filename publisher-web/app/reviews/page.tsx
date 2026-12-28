@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Approvals } from '../../components/approvals';
+import { TeamRolesPanel } from '../../components/team-roles-panel';
 import {
   DEMO_CLEARED_EVENT,
   DEMO_SEEDED_EVENT,
@@ -43,6 +44,7 @@ export default function Reviews() {
     <h1>Revisiones del equipo</h1>
     <p>Abre el contenido para revisar sus versiones por canal. La aprobación corresponde a una versión concreta y se invalida al editarla.</p>
     <Approvals/>
+    <TeamRolesPanel/>
     <nav className="review-filters" aria-label="Estado de revisión">
       {(Object.keys(labels) as ReviewStatus[]).map(value => <button key={value} aria-pressed={status === value} onClick={() => setStatus(value)}>{labels[value]}</button>)}
       <button onClick={() => setAttempt(value => value + 1)} disabled={!current}>Actualizar</button>

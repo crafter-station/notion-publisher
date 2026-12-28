@@ -329,13 +329,49 @@ try {
   await button('30d').click();
   await page.locator('[data-analytics-range="30d"]').waitFor();
   await visit('/reviews');
+  const teamPanel = page.locator('[data-team-roles="true"]');
+  await teamPanel.waitFor();
+  await teamPanel
+    .locator('[data-session-badge="true"][data-role-badge="administrator"]')
+    .waitFor();
+  await teamPanel.locator('[data-role-matrix="true"]').waitFor();
+  await teamPanel.locator('[data-team-manage="true"]').waitFor();
   await page.getByLabel('Borrador para A3').selectOption(run.draftId);
   await button('Solicitar A3').click();
-  await page
+  const decision = page
     .locator('.op-a3 .op-decision')
     .filter({ hasText: title })
-    .first()
-    .waitFor();
+    .first();
+  await decision.waitFor();
+  const a3Summary = page.locator('[data-a3-summary="true"]');
+  await a3Summary.waitFor();
+  assert.equal(await a3Summary.locator('[data-a3-kpi]').count(), 4);
+  const editorLink = decision.getByRole('link', { name: 'Abrir en el editor' });
+  await editorLink.waitFor();
+  assert(
+    (await editorLink.getAttribute('href'))?.includes(run.draftId),
+    'A3 row must link back to the draft editor',
+  );
+  let approvalPatched = false;
+  const watchApprovalPatch = (request) => {
+    if (
+      request.method() === 'PATCH' &&
+      request.url().includes('/api/v1/approvals/')
+    )
+      approvalPatched = true;
+  };
+  page.on('request', watchApprovalPatch);
+  await decision
+    .getByRole('button', { name: 'Aprobar una vez', exact: true })
+    .click();
+  await decision.getByLabel('Nota del revisor').fill('Nota de humo, sin confirmar');
+  await decision.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await decision.getByLabel('Nota del revisor').waitFor({ state: 'detached' });
+  page.off('request', watchApprovalPatch);
+  assert.equal(approvalPatched, false, 'Cancel must not record the A3 decision');
+  await page.locator('[data-a3-filter="history"]').click();
+  await page.locator('[data-a3-filter="all"]').click();
+  await decision.waitFor();
   await shoot('05-reviews-a3-desktop');
   await visit('/sources');
   const bridgeSection = page.locator('[data-notion-bridge="true"]');
