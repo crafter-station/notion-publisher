@@ -3,7 +3,7 @@ import { base } from './local-test-url.mjs';
 import { api, draftInput } from './dispatch-fixture.mjs';
 assert.equal((await fetch(base + '/api/v1/connectors')).status, 401);
 const { items } = await api('connectors');
-assert.equal(items.length, 15);
+assert.equal(items.length, 21);
 assert(
   items.every(
     (c) =>
@@ -116,5 +116,5 @@ await api(
   400,
 );
 console.log(
-  '15 gated connectors, validated previews, account routing, stubs and Notion plan passed.',
+  '21 gated connectors, validated previews, account routing, stubs and Notion plan passed.',
 );

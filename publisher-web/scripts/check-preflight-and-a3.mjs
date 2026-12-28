@@ -81,7 +81,7 @@ assert(
 assert(!validate('Reddit', 'Body', { title: 'Title' }).valid);
 assert.equal((await fetch(base + '/api/v1/approvals')).status, 401);
 const connectors = (await api('connectors')).items;
-assert.equal(connectors.length, 15);
+assert.equal(connectors.length, 21);
 for (const [id, mode] of Object.entries({
   once: 'stub_only',
   restream: 'dry_run_only',
@@ -121,7 +121,7 @@ const inspect = async () =>
 const first = await inspect();
 assert.equal(first.a3Status, 'approved_once');
 assert.equal(first.liveAllowed, false);
-assert.deepEqual(first.fallbackConnectors, ['postly', 'postiz']);
+assert.deepEqual(first.fallbackConnectors, ['postly', 'native_x', 'postiz']);
 assert.equal(first.duplicateWarning, null);
 const run = await api(path + 'orchestrate', 'POST', options, 201);
 assert.equal(run.items[0].duplicateWarning, null);
@@ -248,5 +248,5 @@ assert.deepEqual(attached.items[0].payloadPreview.mediaIds, [mediaIds[1]]);
 assert.equal(attached.items[0].mediaPreflight.status, 'auto_selected_variant');
 assert(attached.items[1].gateReasons.includes('requires_pro'));
 console.log(
-  'Media variants, captions, 15 connectors, scoped one-time approvals, revision safety and cross-provider duplicates passed.',
+  'Media variants, captions, 21 connectors, scoped one-time approvals, revision safety and cross-provider duplicates passed.',
 );

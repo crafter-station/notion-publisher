@@ -72,6 +72,12 @@ export type Simulation = {
   notionWritebackPlan: Detail['notionWritebackPlan'];
 };
 const names: Record<string, string> = {
+  native_x: 'X API',
+  native_telegram: 'Telegram Bot',
+  native_bluesky: 'Bluesky ATProto',
+  native_mastodon: 'Mastodon API',
+  native_devto: 'Dev.to API',
+  resend_email: 'Resend',
   postly: 'Postly',
   typefully: 'Typefully',
   skool: 'Skool',

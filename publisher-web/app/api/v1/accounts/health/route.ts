@@ -75,20 +75,28 @@ export const GET = (request: Request) =>
         const status =
           c.capabilityMode === 'discover_only'
             ? 'read_only'
-            : c.capabilityMode !== 'dry_run'
+            : c.capabilityMode !== 'live_gated'
               ? 'stub_only'
               : !c.configured
                 ? 'missing_config'
-                : (await connected(c.id).catch(() => false))
-                  ? 'connected'
-                  : 'disconnected';
+                : c.id.startsWith('native_') || c.id === 'resend_email'
+                  ? 'read_only'
+                  : (await connected(c.id).catch(() => false))
+                    ? 'connected'
+                    : 'disconnected';
         return {
           id: c.id,
           status,
           configured: c.configured,
           capabilityMode: c.capabilityMode,
           liveAllowed: false,
-          caveats: caveats[c.id] ?? [],
+          caveats:
+            caveats[c.id] ??
+            (c.id.startsWith('native_') || c.id === 'resend_email'
+              ? [
+                  'Solo se verifica la configuración local. La cuenta no se ha autenticado.',
+                ]
+              : []),
         };
       }),
     );

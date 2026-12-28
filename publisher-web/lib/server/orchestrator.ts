@@ -1,3 +1,4 @@
+import { nativeRoutes, nativePreview } from './native-previews';
 import {
   selectMediaVariantsForChannel,
   mediaProfile,
@@ -55,6 +56,7 @@ const definitions = {
     ['YouTube'],
     [...composio, 'COMPOSIO_YOUTUBE_CONNECTED_ACCOUNT_ID'],
   ],
+  ...nativeRoutes,
   once: ['music_podcast', channelsFor('ONCE'), ['ONCE_API_KEY']],
   postiz: [
     'social',
@@ -97,10 +99,10 @@ export function connectors() {
           ? 'discover_only'
           : id === 'restream'
             ? 'dry_run_only'
-            : 'dry_run';
+            : 'live_gated';
     const gateReasons = ['global_live_gate_off'];
     if (!configured) gateReasons.push('missing_config');
-    if (capabilityMode !== 'dry_run')
+    if (capabilityMode !== 'live_gated')
       gateReasons.push(...new Set(['stub_only', capabilityMode]));
     return {
       id,
@@ -294,6 +296,21 @@ function preview(
   };
   let payload: object = {};
   switch (id) {
+    case 'native_x':
+    case 'native_telegram':
+    case 'native_bluesky':
+    case 'native_mastodon':
+    case 'native_devto':
+    case 'resend_email':
+      return nativePreview(
+        id,
+        title,
+        text,
+        s,
+        mediaIds.map((key) => media.find((m) => m.id === key)!),
+        target.accountLabel,
+      );
+
     case 'once':
     case 'skool':
     case 'restream':
@@ -523,7 +540,7 @@ export function orchestrate(
         'preview_too_large',
         'Reduce draft size or select fewer destinations.',
       );
-    const stub = connector.capabilityMode !== 'dry_run';
+    const stub = connector.capabilityMode !== 'live_gated';
     const status = stub
       ? 'stub_only'
       : !connector.configured

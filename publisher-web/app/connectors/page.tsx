@@ -25,6 +25,13 @@ const layers = [
   ['Música y podcast', 'music_podcast'],
 ];
 const notes: Record<string, string> = {
+  native_x: 'Hasta 280 caracteres. Identidad propia de X.',
+  native_telegram: 'Un vídeo de hasta 50 MB o una foto de hasta 10 MB.',
+  native_bluesky: 'Hasta 300 caracteres por publicación.',
+  native_mastodon: 'Hasta 500 caracteres. Visibilidad privada por defecto.',
+  native_devto: 'Markdown y entre 1 y 4 etiquetas. Solo imágenes.',
+  resend_email:
+    'Boletín de Crafter. Se simula un correo por suscriptor sin cargar destinatarios.',
   postly: '5 MB por archivo. Dev.to solo admite imágenes.',
   typefully:
     '10 MB sin Pro para Bluesky y Mastodon. El vídeo en X requiere Pro.',

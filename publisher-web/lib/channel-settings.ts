@@ -7,6 +7,7 @@ export const redditSettings = {
 } as const;
 // Local preview metadata is never projected onto unrelated Notion properties.
 const previewFields: Record<string, number> = {
+  mastodon_visibility: 12,
   devto_tags: 300,
   postiz_variant_LinkedIn: 32,
   postiz_variant_Instagram: 32,

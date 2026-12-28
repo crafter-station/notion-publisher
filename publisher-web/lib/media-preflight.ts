@@ -13,6 +13,12 @@ const audio = ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/ogg'];
 // Conservative local planning ceilings. Only the Postly and Typefully
 // non-Pro constraints below are based on the project's provider observations.
 const profiles: Record<string, [number, string[]]> = {
+  native_x: [5, visual],
+  native_telegram: [50, visual],
+  native_bluesky: [1, images],
+  native_mastodon: [8, visual],
+  native_devto: [5, images],
+  resend_email: [0, []],
   postly: [5, visual],
   typefully: [10, visual],
   postiz: [100, visual],
@@ -66,7 +72,13 @@ export function selectMediaVariantsForChannel(
         reason = 'does not support this media type';
       else if (!Number.isSafeInteger(item.bytes) || item.bytes < 1)
         reason = 'invalid_size';
-      else if (item.bytes > profile.maxBytes) reason = 'exceeds_upload_limit';
+      else if (
+        item.bytes > profile.maxBytes ||
+        (connectorId === 'native_telegram' &&
+          images.includes(item.mime) &&
+          item.bytes > 10 * MiB)
+      )
+        reason = 'exceeds_upload_limit';
       else if (winner) reason = 'larger_compatible_variant_selected';
       if (reason) rejected.push({ id: item.id, reason });
       else winner = item;
