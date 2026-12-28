@@ -161,8 +161,8 @@ function assertAuditShape(payload, knownSecretValues = []) {
     }
   }
 
-  assert(payload.migrations.count >= 17);
-  assert.equal(payload.migrations.latest, '0017_evergreen_and_windows');
+  assert(payload.migrations.count >= 18);
+  assert.equal(payload.migrations.latest, '0018_media_dimensions');
 
   assert.deepEqual(payload.notionInvariants, {
     collection: 'collection://23bda243-5b46-81f8-9470-000b99ae1182',

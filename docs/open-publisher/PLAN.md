@@ -124,7 +124,7 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 
 ## 6. Dry-run roadmap
 
-### Completed in dry-run mode (Slices 1–24)
+### Completed in dry-run mode (Slices 1–25)
 - **Slice 1 (`21ca26a`, `59ac508`):** Merged `codex/open-publisher-review-2026-09-29` with `main` (keeping all Postly fixes & live-gate hardening), fixed local D1 migrations, verified the original catalog on loopback.
 - **Slice 2 (`3b23b04`, `272faf1`, `957e055`, `294f1ac`):** Built D1 `dispatch_runs` + `dispatch_items` queue schema (`0010_dispatch_queue.sql`), initial orchestration engine, authenticated `/api/v1/connectors`, `/api/v1/drafts/[id]/orchestrate`, `/api/v1/queue`, `/api/v1/queue/[id]`, and MCP tool parity.
 - **Slice 3** added media preflight, caption validation, connector fallbacks and the one-time A3 approval ledger.
@@ -149,6 +149,7 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 - **Slice 22** added window-aware Calendar suggestions and regression coverage for Slices 18–21.
 - **Slice 23** adds the media library, demo media metadata, the read-only `list_media_assets` tool, and the campaign view in Queue.
 - **Slice 24** adds optional cross-provider duplicate blocking and automatic media fallback in the composer, REST API, and MCP. Tool #38 removes unused media metadata with write access. `scripts/check-dedup-and-fallback.mjs` covers concurrent requests, fallback, and removal safeguards.
+- **Slice 25** stores nullable width, height, and duration on media uploads. Image part 1 is measured from PNG, GIF, JPEG, and WebP headers when those fields are empty. Video duration is declared, not sniffed. `GET /api/v1/media` and `list_media_assets` return dimensions, aspect ratio, orientation, and separate X and Threads hints. `/media` shows Spanish size and aspect badges. Compression and aspect conversion stay unimplemented.
 
 ## Status as of 2026-12-28
 
@@ -161,7 +162,8 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 | Account inventories and reusable publication sets | Done | `lib/server/publication-sets.ts` and `scripts/check-publication-sets.mjs` cover account references and revisions. |
 | Copy adaptation, campaign presets, snippets, UTM parameters, and first comments | Done | `scripts/check-copy-adapter-and-presets.mjs` and `scripts/check-snippets-utm-plug.mjs` exercise these editor tools. |
 | Private uploads, draft attachments, and variant selection | Done | `lib/server/media-api.ts` tracks multipart uploads. `lib/media-preflight.ts` selects the largest compatible supplied variant. |
-| Automatic compression, aspect conversion, dimensions, and duration | Stub | `db/schema.ts` stores size, declared MIME type, and variant group. The user supplies the variants. |
+| Image and video dimensions and duration hints | Done | `lib/media-dimensions.ts` sniffs PNG, GIF, JPEG, and WebP. Migration `0018_media_dimensions.sql` stores nullable width, height, and duration. `/media` shows Spanish size and aspect badges. X and Threads stay separate. |
+| Automatic compression and aspect conversion | Stub | The library stores measured dimensions and warns on framing. It does not compress or convert files. The user still supplies variants. |
 | Media library, search, usage, preflight badges, and safe removal | Done | `GET /api/v1/media`, `/media`, and `list_media_assets` expose workspace metadata. `delete_unused_media_asset` removes unused D1 entries and retains private bytes. |
 | Catalog, coverage matrix, connector modes, and config checks | Done | `scripts/check-channel-catalog.mjs` checks 50 unique destinations. `scripts/check-native-adapters.mjs` checks 27 connectors and 12 native previews. |
 | Postly, Typefully, Composio, native, product, and event previews | Done | `lib/server/orchestrator.ts` builds channel payloads and reports missing configuration, account, and content requirements. |
@@ -182,14 +184,14 @@ The table follows `candidatesFor` before workspace rules or explicit overrides. 
 | MCP over stdio and HTTP | Done | `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` cover the same 38 tools. A3 decisions require a signed-in human. |
 | Full UI action coverage in MCP | Stub | MCP supports media listing and write-scoped removal of unused assets. Team administration remains outside MCP. |
 | Safety audit, webhook authentication, and live gates | Done | `scripts/check-safety-and-slots.mjs` checks the web gate and secret handling. Root `src/connectors/live-gate.ts` defines backend gate conditions. |
-| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 18 checks, including duplicate blocking and media fallback. |
+| Demo Quickstart and local verification | Done | `lib/server/demo-seed.ts` seeds D1 fixtures. `scripts/run-verification-suite.mjs` registers 19 checks, including media dimensions, duplicate blocking, and media fallback. |
 | External media transfer, publishing, scheduling, and provider receipts | Pending (A3) | Web dispatch returns `liveAllowed: false` and `externalRef: null`. A local schedule never triggers a provider send. |
 | Notion delivery writeback and external draft changes | Pending (A3) | The bridge returns `notionWritten: false`. External write tools are outside this dry-run workflow. Schema changes remain prohibited. |
 | Deployment | Pending (A3) | The [local runbook](HOW-TO-RUN.md) ends at build and verification. Deployment requires separate owner authorization. |
 
 ### Verification targets
 
-Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 18 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
+Run `npm run schema:verify` at the repository root. In `publisher-web/`, run typecheck, lint, the 19 dry-run checks, build, and UI smoke. Playwright captures 21 screenshots across 9 routes at 1440×900 and 390×844. See [HOW-TO-RUN.md](HOW-TO-RUN.md) for commands and screenshot names.
 
 ### Pending human review
 

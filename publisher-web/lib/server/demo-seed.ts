@@ -6,6 +6,7 @@ import {
   type StaggerMode,
 } from '../schedule-stagger';
 import { ApiError, context, respond } from './context';
+import { ensureMediaDimensionColumns } from './ensure-media-dimensions';
 import {
   orchestrate,
   routeTargets,
@@ -247,17 +248,17 @@ export async function getDemoSeedStatus(request: Request) {
 
 function demoMedia(ctx: Ctx, draftId: string) {
   const samples = [
-    { file: 'portada-demo.webp', type: 'image/webp', size: 786432 },
-    { file: 'avance-demo.mp4', type: 'video/mp4', size: 7340032 },
-    { file: 'tutorial-demo.mp4', type: 'video/mp4', size: 12582912 },
+    { file: 'portada-demo.webp', type: 'image/webp', size: 786432, width: 1200, height: 675, durationSec: null },
+    { file: 'avance-demo.mp4', type: 'video/mp4', size: 7340032, width: 1080, height: 1920, durationSec: 18 },
+    { file: 'tutorial-demo.mp4', type: 'video/mp4', size: 12582912, width: 1920, height: 1080, durationSec: 142 },
   ].map(sample => ({ ...sample, id: crypto.randomUUID() }));
 
   // A null upload_id distinguishes metadata-only fixtures from completed R2 uploads.
   return ctx.db.prepare(`
     INSERT INTO media_uploads
-      (id, workspace_id, draft_id, idempotency_key, file_name, size, declared_type, state, created_by, created_at)
+      (id, workspace_id, draft_id, idempotency_key, file_name, size, declared_type, width, height, duration_sec, state, created_by, created_at)
     SELECT j.value->>'id', ?, ?, 'demo:' || (j.value->>'id'), j.value->>'file',
-      j.value->>'size', j.value->>'type', 'ready', ?, ?
+      j.value->>'size', j.value->>'type', j.value->>'width', j.value->>'height', j.value->>'durationSec', 'ready', ?, ?
     FROM json_each(?) j
     WHERE NOT EXISTS (SELECT 1 FROM media_uploads WHERE workspace_id=? AND state='ready')`)
     .bind(ctx.workspaceId, draftId, ctx.userId, new Date().toISOString(), JSON.stringify(samples), ctx.workspaceId);
@@ -266,6 +267,7 @@ function demoMedia(ctx: Ctx, draftId: string) {
 export async function seedDemoWorkspace(request: Request) {
   const ctx = await context(request, true);
   requireEditorRole(ctx);
+  await ensureMediaDimensionColumns(ctx.db);
   const ids = await demoIdsFor(ctx.workspaceId);
   const existing = await readExistingState(ctx, ids);
 

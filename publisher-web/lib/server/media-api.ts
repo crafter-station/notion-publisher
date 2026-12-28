@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:workers';
+import { parseDeclaredDimensions, sniffImageDimensions } from '../media-dimensions';
 import { ApiError, context, respond } from './context';
+import { ensureMediaDimensionColumns } from './ensure-media-dimensions';
 import { readInput } from './drafts';
 import {
   beginMediaCompletion,
@@ -106,6 +108,17 @@ export async function createMedia(request: Request) {
       'invalid_media',
       'Indica borrador, clave de carga, nombre, tamaño y tipo de archivo válidos.',
     );
+  let dimensions: ReturnType<typeof parseDeclaredDimensions>;
+  try {
+    dimensions = parseDeclaredDimensions(input);
+  } catch {
+    throw new ApiError(
+      400,
+      'invalid_media',
+      'Revisa el ancho, el alto y la duración del archivo.',
+    );
+  }
+  await ensureMediaDimensionColumns(ctx.db);
   const draft = await ctx.db
     .prepare('SELECT id FROM drafts WHERE workspace_id=? AND id=?')
     .bind(ctx.workspaceId, input.draftId)
@@ -114,7 +127,7 @@ export async function createMedia(request: Request) {
     throw new ApiError(404, 'draft_not_found', 'No se encontró el borrador.');
   let claim;
   try {
-    claim = await claimMediaUpload(ctx, input as MediaInput);
+    claim = await claimMediaUpload(ctx, { ...(input as MediaInput), ...dimensions });
   } catch {
     throw new ApiError(
       409,
@@ -200,6 +213,7 @@ async function boundedPart(request: Request, expected: number) {
 }
 export async function uploadMediaPart(request: Request, id: string) {
   const ctx = await mediaContext(request, true);
+  await ensureMediaDimensionColumns(ctx.db);
   const row = await getUpload(ctx, id);
   if (row.state !== 'uploading')
     throw new ApiError(409, 'media_state', 'La carga no admite nuevas partes.');
@@ -254,6 +268,22 @@ export async function uploadMediaPart(request: Request, id: string) {
           'media_part_uncertain',
           'Consulta el estado antes de repetir la transferencia.',
         );
+    }
+  }
+  if (
+    partNumber === 1 &&
+    row.declared_type.startsWith('image/') &&
+    row.width == null &&
+    row.height == null
+  ) {
+    const sniffed = sniffImageDimensions(new Uint8Array(bytes), row.declared_type);
+    if (sniffed) {
+      await ctx.db
+        .prepare(
+          'UPDATE media_uploads SET width=?, height=? WHERE workspace_id=? AND id=? AND width IS NULL AND height IS NULL',
+        )
+        .bind(sniffed.width, sniffed.height, ctx.workspaceId, id)
+        .run();
     }
   }
   return respond({ id, partNumber, uploaded: true });

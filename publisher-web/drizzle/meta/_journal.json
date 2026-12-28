@@ -127,6 +127,13 @@
       "when": 1798451400000,
       "tag": "0017_evergreen_and_windows",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798455000000,
+      "tag": "0018_media_dimensions",
+      "breakpoints": true
     }
   ]
 }

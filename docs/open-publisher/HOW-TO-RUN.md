@@ -10,7 +10,7 @@ Runbook for local development, dry-run verification, safety guarantees, Notion c
 
 - **Node.js:** `>= 22.13.0` (verified on `v22.23.1`)
 - **npm:** bundled with Node.js
-- **Local D1 (SQLite):** managed automatically by `wrangler` / `vinext` using `publisher-web/wrangler.local.json` and the 18 Drizzle SQL migrations in `publisher-web/drizzle/` (`0000_dapper_cannonball` through `0017_evergreen_and_windows`).
+- **Local D1 (SQLite):** managed automatically by `wrangler` / `vinext` using `publisher-web/wrangler.local.json` and the 19 Drizzle SQL migrations in `publisher-web/drizzle/` (`0000_dapper_cannonball` through `0018_media_dimensions`).
 - **Playwright Chromium (optional, for UI smoke screenshots):** installed via `playwright` devDependency or pointed to an existing binary via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
 Install dependencies once per workspace:
@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified dry-run verification suite (Slices 8–24)
+### Unified dry-run verification suite (Slices 8–25)
 
-The runner starts an isolated `vinext dev` server on `http://127.0.0.1:3015`. To use a different port, set `VERIFICATION_PORT`. The runner strips all `*_PUBLISH_LIVE` flags from the child environment and waits for `/signin-with-chatgpt` and `/api/v1/session`. It runs 18 dry-run checks, prints the results, and stops the server. Expect `18/18`. Any failure returns a nonzero exit code.
+The runner starts an isolated `vinext dev` server on `http://127.0.0.1:3015`. To use a different port, set `VERIFICATION_PORT`. The runner strips all `*_PUBLISH_LIVE` flags from the child environment and waits for `/signin-with-chatgpt` and `/api/v1/session`. It runs 19 dry-run checks, prints the results, and stops the server. Expect `19/19`. Any failure returns a nonzero exit code.
 
 ```bash
 npm run test:dry-run
@@ -109,6 +109,7 @@ Included checks (`scripts/run-verification-suite.mjs`):
 16. `scripts/check-slices-18-21-coverage.mjs` — handoff edge cases, demo-backed route and API contracts, evergreen and best-time logic, session roles and A3 note persistence.
 17. `scripts/check-media-library-and-campaigns.mjs` checks the workspace media list, compatibility flags, the read-only `list_media_assets` tool, and campaign grouping.
 18. `scripts/check-dedup-and-fallback.mjs` checks duplicate warnings and blocking, concurrent requests, automatic media fallback, and safe removal through MCP.
+19. `scripts/check-media-dimensions.mjs` checks PNG, GIF, JPEG, and WebP measurement, declared width, height, and duration, library and MCP fields, and separate X and Threads hints.
 
 ### Slice 24 orchestration options
 
@@ -121,11 +122,15 @@ In Composer, enable either checkbox before simulating. The same options work wit
 - `dedupPolicy` defaults to `"warn"`. With `"block"`, a matching draft, channel, and account across connectors returns `blocked_by_gate` with `duplicateBlocked`, `existingRunId`, and `existingConnectorId` in item diagnostics. Canceled runs and blocked duplicates do not reserve a destination.
 - `autoFallback` defaults to `false`. When media fails preflight or requires Typefully Pro, the simulator tries the highest-ranked compatible alternative, excluding discovery and stub routes. Check `fallbackApplied`, `originalConnectorId`, and `fallbackReason` in diagnostics. Configuration and account gates still apply. If no alternative qualifies, the original preview remains.
 
+### Slice 25 media dimensions
+
+`POST /api/v1/media` accepts optional `width`, `height`, and `durationSec`. The first image part is measured from PNG, GIF, JPEG, or WebP headers when width and height are empty. Declared dimensions are kept. Video duration is declared and is not sniffed. `GET /api/v1/media` and MCP `list_media_assets` return `width`, `height`, `durationSec`, `aspectRatio`, `orientation`, and `dimensionHints`. Hint channels name `X` and `Threads` separately. `X Post` and `Twitter Post` stay separate Notion fields and are not media channels.
+
 ### Inspect the demo media and campaigns
 
 1. Open **Medios** at [`/media`](http://127.0.0.1:3015/media) on the local server. Load the dry-run demo from Quickstart. When the workspace has no media, the demo adds sample metadata to D1 without uploading files.
 2. Try `GET /api/v1/media?kind=image&q=portada` or the equivalent filters in **Medios**. The optional `kind` filter accepts `image` or `video`. The optional `q` filter matches file names, draft titles, and variant groups without regard to case.
-3. Check the badges before opening a linked draft. The local size limits are 5,242,880 bytes for Postly and 10,485,760 bytes for Typefully non-Pro. X video requires Pro on Typefully. Dev.to rejects video. TikTok accepts one video or photos only. These checks describe compatibility and do not verify delivery.
+3. Check the badges before opening a linked draft. Pixel size, aspect ratio, duration, and per-channel dimension hints appear next to the size limits. `X` and `Threads` stay separate hint channels. The local size limits are 5,242,880 bytes for Postly and 10,485,760 bytes for Typefully non-Pro. X video requires Pro on Typefully. Dev.to rejects video. TikTok accepts one video or photos only. These checks describe compatibility and do not verify delivery.
 4. Editors and administrators can remove unused assets. `DELETE /api/v1/media/{id}` hides the asset in D1 and leaves private storage untouched. A draft attachment or selection in an active simulation blocks removal.
 5. Open [`/queue`](http://127.0.0.1:3015/queue) and switch from **Ejecuciones** to **Campañas**. Compare channel counts, ready and blocked items, preflight issues, A3 coverage, and the schedule range in `America/Lima`. Runs share a campaign when they have the same `draftId`. Campaign totals exclude canceled runs. Open the draft in the editor or export the campaign handoff as Markdown or JSON. The handoff includes up to 100 matching runs, newest first.
 
@@ -429,7 +434,7 @@ node publisher-web/scripts/open-publisher-mcp.mjs
 | 34 | `publisher_create_typefully_draft` | Write | Create one private, unscheduled Typefully text draft via Composio |
 | 35 | `list_evergreen_and_windows` | Read | List per-channel `America/Lima` scheduling windows and evergreen recurring rules |
 | 36 | `simulate_evergreen_schedule` | Read | Simulate a dry-run recurring schedule that respects those windows (never publishes) |
-| 37 | `list_media_assets` | Read | List workspace media, draft and channel usage, and preflight flags. Optional filters are `kind` and `q`. |
+| 37 | `list_media_assets` | Read | List workspace media, draft and channel usage, preflight flags, and separate X and Threads dimension hints. Optional filters are `kind` and `q`. |
 | 38 | `delete_unused_media_asset` | Write | Pass the asset `id`. Draft references and active dispatch selections block removal. Private bytes remain in storage. |
 
 Slice 20 adds migration `0017_evergreen_and_windows`, `GET`/`PUT /api/v1/scheduling-windows`, evergreen CRUD at `/api/v1/evergreen`, and `POST /api/v1/evergreen/preview`. Every simulation stays `dryRunOnly: true`, `liveAllowed: false`, and `externalCallsMade: 0`. X and Threads keep separate windows, slots, and dedup keys. The calendar page shows "Ventanas horarias (Lima) & Cola Evergreen" for editing windows and previewing the queue.

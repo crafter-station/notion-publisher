@@ -671,7 +671,7 @@ export async function POST(request: Request) {
       'list_media_assets',
       {
         description:
-          'List workspace media metadata, draft and channel usage, and dry-run compatibility checks. Optionally filter by media kind and search text.',
+          'List workspace media metadata, draft and channel usage, dry-run compatibility checks, and separate X and Threads dimension hints. Optionally filter by media kind and search text.',
         inputSchema: {
           kind: z.enum(['image', 'video']).optional(),
           q: z.string().trim().optional(),

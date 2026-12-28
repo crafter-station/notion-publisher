@@ -19,6 +19,20 @@ import {
 } from '../../components/empty-state-card';
 import type { MediaAsset } from '../../lib/server/media-library';
 
+const ORIENTATION_LABEL = {
+  landscape: 'Horizontal',
+  portrait: 'Vertical',
+  square: 'Cuadrada',
+} as const;
+
+function formatDuration(seconds: number) {
+  const whole = Math.round(seconds);
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  if (minutes === 0) return `${whole} s`;
+  return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
+}
+
 function AssetCard({
   asset,
   reload,
@@ -95,6 +109,41 @@ function AssetCard({
           <span className="op-tag blocked_by_gate">Dev.to · Sin vídeo</span>
         )}
       </div>
+      <div className="op-row">
+        <span
+          className={
+            'op-tag ' + (asset.width && asset.height ? 'dry_run_ready' : 'pending')
+          }
+        >
+          {asset.width && asset.height
+            ? `${asset.width}×${asset.height}`
+            : 'Sin medidas'}
+        </span>
+        {asset.aspectRatio && asset.orientation && (
+          <span className="op-tag dry_run_ready">
+            {asset.aspectRatio} · {ORIENTATION_LABEL[asset.orientation]}
+          </span>
+        )}
+        {asset.durationSec != null && (
+          <span className="op-tag dry_run_ready">
+            {formatDuration(asset.durationSec)}
+          </span>
+        )}
+      </div>
+      {asset.dimensionHints.length > 0 && (
+        <div className="op-row">
+          {asset.dimensionHints.map((hint) => (
+            <span
+              key={hint.channel + hint.message}
+              className={
+                'op-tag ' + (hint.level === 'ready' ? 'dry_run_ready' : 'pending')
+              }
+            >
+              {hint.channel} · {hint.message}
+            </span>
+          ))}
+        </div>
+      )}
       <p>
         {asset.preflight.typefullyXVideoRequiresPro &&
           'Publicar vídeo en X con Typefully requiere Pro. '}

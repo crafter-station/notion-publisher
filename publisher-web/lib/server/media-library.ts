@@ -1,5 +1,7 @@
+import { evaluateDimensionHints, formatAspectRatio } from '../media-dimensions';
 import { assetPreflight } from '../media-preflight';
 import { ApiError, respond } from './context';
+import { ensureMediaDimensionColumns } from './ensure-media-dimensions';
 import { mediaContext } from './media-api';
 
 type AssetRow = {
@@ -10,11 +12,20 @@ type AssetRow = {
   declaredType: string;
   size: number;
   variantGroup: string | null;
+  width: number | null;
+  height: number | null;
+  durationSec: number | null;
   createdAt: string;
   attached: number;
   metadataOnly: number;
   channels: string;
 };
+
+function measured(value: unknown) {
+  if (value == null || value === '') return null;
+  const number = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
 
 // A detached file can still be selected in an earlier, active simulation.
 const attached = `EXISTS (
@@ -30,9 +41,20 @@ const selectedChannels = `
 
 function presentAsset(row: AssetRow, canEdit: boolean) {
   const channels: string[] = JSON.parse(row.channels);
+  const kind = row.declaredType.split('/')[0];
+  const width = measured(row.width);
+  const height = measured(row.height);
+  const durationSec = measured(row.durationSec);
+  const aspect = width && height ? formatAspectRatio(width, height) : null;
   return {
     ...row,
-    kind: row.declaredType.split('/')[0],
+    kind,
+    width,
+    height,
+    durationSec,
+    aspectRatio: aspect?.label ?? null,
+    orientation: aspect?.orientation ?? null,
+    dimensionHints: evaluateDimensionHints({ kind, width, height, durationSec }),
     attached: Boolean(row.attached),
     metadataOnly: Boolean(row.metadataOnly),
     channels,
@@ -49,11 +71,13 @@ export async function listMedia(request: Request) {
   const q = (params.get('q') ?? '').trim().toLowerCase();
   if (kind !== null && kind !== 'image' && kind !== 'video')
     throw new ApiError(400, 'invalid_media_kind', 'Elige imagen o vídeo.');
+  await ensureMediaDimensionColumns(ctx.db);
   const rows = await ctx.db
     .prepare(`
     SELECT u.id, u.draft_id AS draftId, owner.title AS draftTitle,
       u.file_name AS fileName, u.declared_type AS declaredType, u.size,
-      u.variant_group AS variantGroup, u.created_at AS createdAt,
+      u.variant_group AS variantGroup, u.width, u.height,
+      u.duration_sec AS durationSec, u.created_at AS createdAt,
       u.upload_id IS NULL AS metadataOnly, ${attached} AS attached,
       (SELECT json_group_array(channel_id) FROM (${selectedChannels} ORDER BY i.channel_id)) AS channels
     FROM media_uploads u JOIN drafts owner ON owner.id=u.draft_id AND owner.workspace_id=u.workspace_id
