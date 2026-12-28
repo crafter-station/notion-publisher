@@ -84,7 +84,7 @@ export default function Sources() {
   const [connections, setConnections] = useState<ConnectionInventory[]>([]);
   const [connectionError, setConnectionError] = useState('');
   const [connectionsLoading, setConnectionsLoading] = useState(true);
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   async function load(cursor?: string) {
     if (pending.current) return;
@@ -115,25 +115,6 @@ export default function Sources() {
       setBusy(false);
     }
   }
-  useEffect(() => {
-    let active = true;
-    void readInventory()
-      .then((result) => {
-        if (active) setData(result);
-      })
-      .catch((e) => {
-        if (active)
-          setError(
-            e instanceof Error ? e.message : 'No se pudo consultar Notion.',
-          );
-      })
-      .finally(() => {
-        if (active) setBusy(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -371,6 +352,7 @@ export default function Sources() {
             {busy ? 'Consultando…' : 'Actualizar lectura'}
           </button>
         </div>
+        {!data && !busy && !error && <p>Consulta Notion para ver los registros disponibles.</p>}
         {error && <output className="settings-error">{error}</output>}
         {data && (
           <>
