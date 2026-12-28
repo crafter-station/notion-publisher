@@ -6,15 +6,16 @@ const login = await fetch(base + '/signin-with-chatgpt?return_to=/', {
 const cookie = login.headers.get('set-cookie')?.split(';')[0];
 assert(cookie, 'Local sign-in required');
 export async function api(path, method = 'GET', body, expected = 200) {
+  const binary = body instanceof Uint8Array;
   const response = await fetch(base + '/api/v1/' + path, {
     method,
     headers: {
       cookie,
       origin: base,
-      'Content-Type': 'application/json',
+      'Content-Type': binary ? 'application/octet-stream' : 'application/json',
       connection: 'close',
     },
-    body: JSON.stringify(body),
+    body: binary ? body : JSON.stringify(body),
     redirect: 'error',
   });
   const value = await response.json();

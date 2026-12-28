@@ -10,7 +10,7 @@ assert.equal(response.status,201);const token=await response.json();
 const client=new Client({name:'open-publisher-test',version:'1.0.0'});
 try {
  await client.connect(new StdioClientTransport({command:process.execPath,args:['scripts/open-publisher-mcp.mjs'],env:{...process.env,OPEN_PUBLISHER_URL:base,OPEN_PUBLISHER_TOKEN:token.token}}));
- const list=await client.listTools();assert.equal(list.tools.length,24);
+ const list=await client.listTools();assert.equal(list.tools.length,26);
  const push=list.tools.find(t=>t.name==='publisher_push_notion');assert(push);assert(push.inputSchema.required.includes('remoteEditedAt'));
  const missing=await client.callTool({name:'publisher_push_notion',arguments:{id:'nonexistent-stdio-fixture',revision:1,remoteEditedAt:'2026-09-14T00:00:00.000Z'}});assert.equal(missing.isError,true);assert.equal(JSON.parse(missing.content[0].text).error.code,'notion_link_missing');
  const connections=await client.callTool({name:'publisher_list_connections',arguments:{}});assert(!connections.isError);assert(Array.isArray(JSON.parse(connections.content[0].text).items));

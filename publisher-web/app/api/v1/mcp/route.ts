@@ -1,3 +1,6 @@
+import { GET as listApprovals } from '../approvals/route';
+import { approvalFilters } from '../../../../lib/server/a3-approvals';
+import { POST as preflightDraft } from '../drafts/[id]/preflight/route';
 import { GET as listConnectors } from '../connectors/route';
 import { GET as listQueue } from '../queue/route';
 import { POST as orchestrate } from '../drafts/[id]/orchestrate/route';
@@ -88,7 +91,7 @@ export async function POST(request: Request) {
         .record(z.string(), z.string())
         .optional()
         .describe(
-          'Channel-specific fields: reddit_title, reddit_subreddit, reddit_kind (self/link), reddit_link and reddit_flair. Local preview fields: gumroad_price_cents, gumroad_tags, github_repo, github_tag, event_start, event_end, event_location. Omission preserves existing settings on updates.',
+          'Channel-specific fields: reddit_title, reddit_subreddit, reddit_kind (self/link), reddit_link and reddit_flair. Local preview fields: devto_tags (comma separated), gumroad_price_cents, gumroad_tags, github_repo, github_tag, event_start, event_end, event_location. Omission preserves existing settings on updates.',
         ),
       versions: z.record(
         z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
@@ -98,6 +101,18 @@ export async function POST(request: Request) {
     const identity = { id: z.string().min(1).max(100) };
     const revision = z.number().int().positive();
     const params = (id: string) => ({ params: Promise.resolve({ id }) });
+    server.registerTool('list_approvals', {
+      description: 'List one-time human decisions, including expired and superseded revisions. Never grants approval.',
+      inputSchema: approvalFilters, annotations: read,
+    }, (filters) => {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+      return result(listApprovals(apiRequest('approvals?' + query)));
+    });
+    server.registerTool('preflight_draft', {
+      description: 'Check captions, media, alternatives, duplicates and one-time approvals without creating a dispatch or consuming approval.',
+      inputSchema: { id: z.uuid(), ...selection }, annotations: read,
+    }, ({ id, ...input }) => result(preflightDraft(apiRequest('drafts/' + id + '/preflight', 'POST', input), params(id))));
     server.registerTool('list_connectors', {
       description: 'List available channels, configuration presence and closed live gates.',
       inputSchema: {}, annotations: read,
