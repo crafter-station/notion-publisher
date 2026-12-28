@@ -2,9 +2,41 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { Database, FilePlus2, Lock, ShieldCheck } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { connectionProviders } from '../../lib/connection-providers';
+import type {
+  NotionBridgePreviewResponse,
+  NotionBridgeRow,
+} from '../../lib/notion-bridge-preview';
 import type { ConnectionInventory } from '../../lib/server/connections';
+
+const BRIDGE_POLICY_LABELS: Record<string, string> = {
+  read_only: 'Solo lectura',
+  preserve: 'Conservar',
+  delivery_record: 'Registro de entrega',
+  read_merge_write: 'Leer-mezclar-escribir',
+  clear_on_success: 'Limpiar al confirmar',
+};
+
+function formatBridgeValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean')
+    return value ? 'Sí (marcado)' : 'No (desmarcado)';
+  if (typeof value === 'string') return value;
+  if (
+    typeof value === 'object' &&
+    'start' in value &&
+    typeof (value as { start?: unknown }).start === 'string'
+  ) {
+    const dateValue = value as { start: string; end?: string | null };
+    return dateValue.end
+      ? `${dateValue.start} → ${dateValue.end}`
+      : dateValue.start;
+  }
+  if (typeof value === 'number') return String(value);
+  return JSON.stringify(value);
+}
 type Inventory = {
   checkedAt: string;
   properties: { name: string; type: string }[];
@@ -84,8 +116,51 @@ export default function Sources() {
   const [connections, setConnections] = useState<ConnectionInventory[]>([]);
   const [connectionError, setConnectionError] = useState('');
   const [connectionsLoading, setConnectionsLoading] = useState(true);
+  const [bridge, setBridge] = useState<NotionBridgePreviewResponse | null>(
+    null,
+  );
+  const [bridgeLoading, setBridgeLoading] = useState(true);
+  const [bridgeError, setBridgeError] = useState('');
+  const [selectedBridgeId, setSelectedBridgeId] = useState('');
+  const [loadingLocalDraft, setLoadingLocalDraft] = useState(false);
+  const [localDraftError, setLocalDraftError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+
+  async function loadAsLocalDraft(row: NotionBridgeRow) {
+    if (loadingLocalDraft) return;
+    setLoadingLocalDraft(true);
+    setLocalDraftError('');
+    try {
+      const response = await fetch('/api/v1/drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: row.draftPayload.title,
+          body: row.draftPayload.body,
+          versions: row.draftPayload.versions,
+        }),
+      });
+      const result = (await response.json()) as {
+        id?: string;
+        error?: { message: string };
+      };
+      if (!response.ok || !result.id) {
+        throw new Error(
+          result.error?.message ||
+            'No se pudo crear el borrador local en modo dry-run.',
+        );
+      }
+      window.location.assign('/?draft=' + encodeURIComponent(result.id));
+    } catch (e) {
+      setLocalDraftError(
+        e instanceof Error
+          ? e.message
+          : 'No se pudo crear el borrador local.',
+      );
+      setLoadingLocalDraft(false);
+    }
+  }
   async function load(cursor?: string) {
     if (pending.current) return;
     pending.current = true;
@@ -131,6 +206,45 @@ export default function Sources() {
       controller.abort();
     };
   }, []);
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    void fetch('/api/v1/notion/bridge', { signal: controller.signal })
+      .then(async (response) => {
+        const result = (await response.json()) as NotionBridgePreviewResponse & {
+          error?: { message: string };
+        };
+        if (!response.ok) {
+          throw new Error(
+            result.error?.message ||
+              'No se pudo cargar la vista previa del puente de Notion.',
+          );
+        }
+        if (!active) return;
+        setBridge(result);
+        setSelectedBridgeId(result.selectedId);
+        setBridgeError('');
+      })
+      .catch((e) => {
+        if (!active || (e instanceof Error && e.name === 'AbortError')) return;
+        setBridgeError(
+          e instanceof Error
+            ? e.message
+            : 'No se pudo cargar la vista previa del puente de Notion.',
+        );
+      })
+      .finally(() => {
+        if (active) setBridgeLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+  const activeBridgeRow: NotionBridgeRow | null = bridge
+    ? bridge.items.find((item) => item.id === selectedBridgeId) ??
+      bridge.selected
+    : null;
   const visible = channelCatalog.filter(
     (c) =>
       (category === 'Todos' || c.category === category) &&
@@ -156,10 +270,10 @@ export default function Sources() {
         destino.
       </p>
       <nav className="layer-map" aria-label="Capas de Open Publisher">
-        <a href="#cms">
+        <a href="#notion-bridge">
           <small>01 / CONTENIDO</small>
-          <strong>Notion CMS</strong>
-          <span>Registro del equipo</span>
+          <strong>Puente Notion DB</strong>
+          <span>Solo lectura y diff dry-run</span>
         </a>
         <a href="#providers">
           <small>02 / ORQUESTACIÓN</small>
@@ -172,6 +286,257 @@ export default function Sources() {
           <span>4 categorías de publicación</span>
         </a>
       </nav>
+      <section
+        id="notion-bridge"
+        className="op-notion-bridge"
+        data-notion-bridge="true"
+        data-bridge-collection={
+          bridge?.collection ??
+          'collection://23bda243-5b46-81f8-9470-000b99ae1182'
+        }
+      >
+        <div className="op-bridge-head">
+          <div>
+            <div className="eyebrow">
+              PUENTE DE COMPATIBILIDAD / NOTION PUBLISHER DB
+            </div>
+            <h2>
+              <Database size={20} aria-hidden="true" />
+              Puente Notion Publisher DB (Solo lectura y vista previa)
+            </h2>
+            <p className="op-bridge-subtitle">
+              Inspecciona el mapeo no destructivo sobre la base existente de
+              Notion antes de cualquier confirmación real.
+            </p>
+          </div>
+          <div className="op-bridge-badges">
+            <span className="op-bridge-pill safe">
+              <ShieldCheck size={14} aria-hidden="true" />
+              Sin cambios de esquema ni escrituras a Notion
+            </span>
+            <span className="op-bridge-pill mode">
+              {bridge?.mode === 'live_read_only'
+                ? 'Modo lectura en vivo (solo lectura)'
+                : 'Modo fixture local (dry-run)'}
+            </span>
+          </div>
+        </div>
+
+        <div className="op-bridge-collection-bar">
+          <span className="op-bridge-collection-label">Colección origen</span>
+          <code className="op-bridge-collection-code">
+            {bridge?.collection ??
+              'collection://23bda243-5b46-81f8-9470-000b99ae1182'}
+          </code>
+        </div>
+
+        <div
+          className="op-bridge-invariants"
+          aria-label="Invariantes protegidos del puente Notion"
+        >
+          <span className="op-bridge-invariant">
+            <Lock size={12} aria-hidden="true" />
+            X Post separado e intacto
+          </span>
+          <span className="op-bridge-invariant">
+            <Lock size={12} aria-hidden="true" />
+            Twitter Post separado e intacto
+          </span>
+          <span className="op-bridge-invariant">
+            <Lock size={12} aria-hidden="true" />
+            Postly Plan intacto
+          </span>
+          <span className="op-bridge-invariant">
+            <Lock size={12} aria-hidden="true" />
+            Por aprobar y Vence: solo lectura
+          </span>
+          <span className="op-bridge-invariant">
+            <Lock size={12} aria-hidden="true" />
+            Post ID: leer-mezclar-escribir
+          </span>
+        </div>
+
+        {bridgeLoading && (
+          <output className="op-bridge-status">
+            Cargando vista previa del puente de Notion…
+          </output>
+        )}
+        {bridgeError && (
+          <output className="settings-error">{bridgeError}</output>
+        )}
+        {bridge?.liveError && (
+          <output className="op-bridge-warn">{bridge.liveError}</output>
+        )}
+
+        {bridge && activeBridgeRow && (
+          <div className="op-bridge-body">
+            <div className="op-bridge-controls">
+              <label className="op-bridge-select-label">
+                <span>
+                  {bridge.mode === 'live_read_only'
+                    ? 'Registro de Notion (solo lectura)'
+                    : 'Fixture local de vista previa (dry-run)'}
+                </span>
+                <select
+                  aria-label="Registro del puente Notion Publisher DB"
+                  value={activeBridgeRow.id}
+                  onChange={(e) => setSelectedBridgeId(e.target.value)}
+                >
+                  {bridge.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title}
+                      {item.status ? ` · ${item.status}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="op-bridge-cta">
+                <button
+                  type="button"
+                  className="op-bridge-primary-btn"
+                  disabled={loadingLocalDraft}
+                  onClick={() => void loadAsLocalDraft(activeBridgeRow)}
+                >
+                  <FilePlus2 size={15} aria-hidden="true" />
+                  {loadingLocalDraft
+                    ? 'Cargando borrador local…'
+                    : 'Cargar como borrador local (dry-run)'}
+                </button>
+                <small>
+                  Crea un borrador local en el editor manteniendo X Post
+                  separado. No escribe nada en Notion.
+                </small>
+              </div>
+            </div>
+
+            {localDraftError && (
+              <output className="settings-error">{localDraftError}</output>
+            )}
+
+            <dl className="op-bridge-meta-grid">
+              <div>
+                <dt>Por aprobar (solo lectura)</dt>
+                <dd>
+                  <span
+                    className={
+                      activeBridgeRow.porAprobar
+                        ? 'op-bridge-flag warn'
+                        : 'op-bridge-flag ok'
+                    }
+                  >
+                    {activeBridgeRow.porAprobar
+                      ? 'Marcado · Sí'
+                      : 'Desmarcado · No'}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Vence (solo lectura)</dt>
+                <dd>{activeBridgeRow.vence ?? 'Sin fecha'}</dd>
+              </div>
+              <div>
+                <dt>URL publicada</dt>
+                <dd>
+                  {activeBridgeRow.urlPublicada ? (
+                    <a
+                      href={activeBridgeRow.urlPublicada}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {activeBridgeRow.urlPublicada}
+                    </a>
+                  ) : (
+                    'Pendiente de entrega confirmada'
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Postly Plan (intacto)</dt>
+                <dd>{activeBridgeRow.postlyPlan || '—'}</dd>
+              </div>
+            </dl>
+
+            <div className="op-bridge-split-posts">
+              <article
+                className="op-bridge-snippet"
+                data-bridge-field="X Post"
+              >
+                <header>
+                  <strong>X Post</strong>
+                  <span>Separado · Mapea solo a X</span>
+                </header>
+                <p>{activeBridgeRow.xPost || 'Sin contenido en X Post.'}</p>
+              </article>
+              <article
+                className="op-bridge-snippet"
+                data-bridge-field="Twitter Post"
+              >
+                <header>
+                  <strong>Twitter Post</strong>
+                  <span>Separado · Nunca se fusiona con X Post</span>
+                </header>
+                <p>
+                  {activeBridgeRow.twitterPost ||
+                    'Sin contenido en Twitter Post.'}
+                </p>
+              </article>
+            </div>
+
+            <div className="op-bridge-diff-section">
+              <div className="op-bridge-diff-head">
+                <h3>Vista previa de diff (publisherDiff · solo lectura)</h3>
+                <span className="op-bridge-diff-meta">
+                  {activeBridgeRow.diff.diff.length} campos auditados · 0
+                  escrituras · confirmación humana requerida
+                </span>
+              </div>
+              <div className="op-bridge-table-wrap">
+                <table
+                  className="op-bridge-table"
+                  data-bridge-diff-table="true"
+                >
+                  <thead>
+                    <tr>
+                      <th>Campo</th>
+                      <th>Política</th>
+                      <th>Antes</th>
+                      <th>Después</th>
+                      <th>Nota</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeBridgeRow.diff.diff.map((entry) => (
+                      <tr key={entry.field}>
+                        <td>
+                          <strong>{entry.field}</strong>
+                        </td>
+                        <td>
+                          <span
+                            className={`op-bridge-policy ${entry.policy}`}
+                          >
+                            {BRIDGE_POLICY_LABELS[entry.policy] ?? entry.policy}
+                          </span>
+                          <small className="op-bridge-policy-code">
+                            {entry.policy}
+                          </small>
+                        </td>
+                        <td className="op-bridge-cell-val">
+                          {formatBridgeValue(entry.before)}
+                        </td>
+                        <td className="op-bridge-cell-val">
+                          {formatBridgeValue(entry.after)}
+                        </td>
+                        <td className="op-bridge-cell-note">{entry.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
       <section id="channels" className="catalog-section">
         <div className="source-heading">
           <div>

@@ -19,6 +19,7 @@ import { ApiError, context, handle } from '../../../../lib/server/context';
 import { readInput } from '../../../../lib/server/drafts';
 import { GET as session } from '../session/route';
 import { GET as notionInventory } from '../notion/route';
+import { GET as notionBridgePreview } from '../notion/bridge/route';
 import { POST as notionImport } from '../notion/import/route';
 import {
   GET as notionCompare,
@@ -251,6 +252,33 @@ export async function POST(request: Request) {
         annotations: read,
       },
       () => result(channels(apiRequest('channels'))),
+    );
+    server.registerTool(
+      'preview_notion_publisher_bridge',
+      {
+        description:
+          'Read-only preview of the Notion Publisher DB compatibility bridge (collection://23bda243-5b46-81f8-9470-000b99ae1182). Returns collection metadata, protected invariants (X Post and Twitter Post strictly separate, zero schema changes), and computed publisherDiff without writing to Notion.',
+        inputSchema: {
+          fixtureId: z
+            .string()
+            .min(1)
+            .max(120)
+            .optional()
+            .describe(
+              'Optional local fixture ID (e.g. fixture-launch-thread, fixture-release-digest) or Notion page ID when live read-only Notion is configured.',
+            ),
+        },
+        annotations: read,
+      },
+      ({ fixtureId }) =>
+        result(
+          notionBridgePreview(
+            apiRequest(
+              'notion/bridge' +
+                (fixtureId ? '?fixtureId=' + encodeURIComponent(fixtureId) : ''),
+            ),
+          ),
+        ),
     );
     server.registerTool(
       'publisher_list_notion',

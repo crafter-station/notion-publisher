@@ -188,3 +188,30 @@ export async function readNotionPage(
     );
   return row;
 }
+
+export function isNotionConfigured(): boolean {
+  const config = env as unknown as {
+    NOTION_TOKEN?: string;
+    NOTION_DATABASE_ID?: string;
+  };
+  return Boolean(config.NOTION_TOKEN && config.NOTION_DATABASE_ID);
+}
+
+// Strictly read-only query used by the Publisher DB compatibility bridge preview.
+// Never mutates Notion schema, databases, or pages.
+export async function readNotionBridgePages(
+  limit = 10,
+): Promise<NotionPage[]> {
+  const config = env as unknown as {
+    NOTION_TOKEN?: string;
+    NOTION_DATABASE_ID?: string;
+  };
+  if (!config.NOTION_TOKEN || !config.NOTION_DATABASE_ID) return [];
+  const read = notionReader(config.NOTION_TOKEN);
+  const id = encodeURIComponent(config.NOTION_DATABASE_ID);
+  const page = (await read('databases/' + id + '/query', {
+    page_size: Math.min(Math.max(1, limit), 20),
+    sorts: [{ timestamp: 'last_edited_time', direction: 'descending' }],
+  })) as { results: NotionPage[] };
+  return (page.results ?? []).filter((row) => !row.archived && !row.in_trash);
+}
