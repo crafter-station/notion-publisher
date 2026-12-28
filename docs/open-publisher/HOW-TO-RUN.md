@@ -1,0 +1,365 @@
+# Open Publisher — How to Run & Verify
+
+Runbook for local development, dry-run verification, safety guarantees, Notion compatibility bridge rules, and MCP integration across the root backend (`src/`) and web workspace (`publisher-web/`).
+
+> **Safety notice:** All workflows in this repository default to **strict dry-run**. Never enable any `*_PUBLISH_LIVE` flag, deploy, or write live external posts without explicit owner authorization. Never commit secret values to code or documentation.
+
+---
+
+## 1. Prerequisites
+
+- **Node.js:** `>= 22.13.0` (verified on `v22.23.1`)
+- **npm:** bundled with Node.js
+- **Local D1 (SQLite):** managed automatically by `wrangler` / `vinext` using `publisher-web/wrangler.local.json` and the 17 Drizzle SQL migrations in `publisher-web/drizzle/` (`0000_dapper_cannonball` through `0016_content_snippets`).
+- **Playwright Chromium (optional, for UI smoke screenshots):** installed via `playwright` devDependency or pointed to an existing binary via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+
+Install dependencies once per workspace:
+
+```bash
+# Root backend
+npm install
+
+# Web workspace
+cd publisher-web && npm install
+```
+
+---
+
+## 2. Root Backend Commands (`crafter-station/notion-publisher`)
+
+Run from the repository root:
+
+```bash
+# Compile TypeScript to dist/
+npm run build
+
+# Run full unit & contract test suite (177 tests, including schema:verify)
+npm test
+
+# Verify all Notion property reads are declared in src/config/schema.ts
+# and match schema/notion-snapshot.json
+npm run schema:verify
+
+# Verify capability registry self-check
+npm run capabilities:check
+
+# Start local backend dev server (requires .env with required vars below)
+npm run dev
+
+# Run compiled backend
+npm start
+```
+
+---
+
+## 3. `publisher-web` Commands (Local Dev, Build, Tests & Playwright)
+
+Run from `publisher-web/`:
+
+### Local D1 migrations (first run or after adding migrations)
+
+```bash
+npx wrangler d1 migrations apply site-creator-d1 --local --config wrangler.local.json
+```
+
+### Development, Typecheck, Lint & Build
+
+```bash
+# Start local vinext dev server (default: http://localhost:3000)
+npm run dev
+
+# Start on a custom loopback host/port
+npx vinext dev --port 3015 --hostname 127.0.0.1
+
+# TypeScript strict typecheck (no emit)
+npm run typecheck
+
+# Lint with oxlint
+npm run lint
+
+# Production build (vinext / Cloudflare Workers bundle)
+npm run build
+```
+
+### Unified Dry-Run Verification Suite (Slices 8–14)
+
+Starts an isolated local `vinext dev` server on `http://127.0.0.1:3015` (override port with `VERIFICATION_PORT`), strips any `*_PUBLISH_LIVE` flags from its child environment, waits for `/signin-with-chatgpt` + `/api/v1/session` readiness, runs all 10 Slice 8–14 checks, prints a PASS/FAIL summary, tears down the server cleanly on exit or error, and exits non-zero if any check fails:
+
+```bash
+npm run test:dry-run
+```
+
+Included checks (`scripts/run-verification-suite.mjs`):
+
+1. `scripts/check-calendar-and-stagger.mjs` — `America/Lima` stagger scheduling (`same`, `stagger_15m/30m/60m`, `lima_windows`) & queue reschedule API
+2. `scripts/check-copy-adapter-and-presets.mjs` — deterministic copy adapter, `/api/v1/presets` CRUD & MCP `list_campaign_presets`
+3. `scripts/check-analytics.mjs` — dry-run analytics aggregator, `America/Lima` bucketing, A3 funnel, JSON & RFC 4180 CSV export
+4. `scripts/check-native-adapters.mjs` — 27 connectors, 12 gated native previews, media preflight & Telegram/video rules
+5. `scripts/check-notion-bridge.mjs` — read-only Publisher DB bridge fixtures, 6 field policies, `X Post`/`Twitter Post` separation & draft import
+6. `scripts/check-postiz-and-notion-bridge.mjs` — 34 Postiz variants, GET-only discovery, 27 health records & Notion writeback diff invariants
+7. `scripts/check-snippets-utm-plug.mjs` — deterministic UTM builder, D1 snippets CRUD + MCP, first-comment auto-plug validation
+8. `scripts/check-safety-and-slots.mjs` — `GET /api/v1/safety-audit`, zero-secret-leak check, `America/Lima` best-time slots & 32-tool MCP parity
+9. `scripts/check-mcp.mjs` — stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) tool discovery & authenticated draft flows
+10. `scripts/check-mcp-http.mjs` — Streamable HTTP MCP (`/api/v1/mcp`) read/write scopes, 32 tools, optimistic concurrency & Origin check
+
+### Playwright Headless UI Smoke Tests
+
+Start a local `vinext dev` server (e.g., on port `3015`), then run `scripts/check-ui-smoke.mjs` against it:
+
+```bash
+# Terminal 1
+npx vinext dev --port 3015 --hostname 127.0.0.1
+
+# Terminal 2
+TEST_BASE_URL=http://127.0.0.1:3015 node scripts/check-ui-smoke.mjs
+```
+
+If using a custom Chromium binary, also set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Desktop (`1440x900`) and mobile (`390x844`) screenshots are saved locally under `~/build/open-publisher-night/screens/`.
+
+---
+
+## 4. Environment Variables (Names Only)
+
+Never commit or print secret values. Configure local variables in `.env` (root backend) or `publisher-web/.dev.vars` (Cloudflare Workers local dev bindings), both gitignored.
+
+### Root Backend — Core & Server
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | HTTP server port (default `3000`) |
+| `HOST` | Bind host |
+| `NODE_ENV` | Runtime environment |
+| `WEBHOOK_TOKEN` | Required (`>= 32` chars) to boot root HTTP server; `Authorization: Bearer` on all `/webhooks/*` |
+| `PUBLISHER_WEBHOOK_TOKEN` | Dedicated secret for Notion button webhook (empty disables it) |
+| `PUBLISHER_REPORT_TIMEZONE` | Daily report timezone |
+
+### Root Backend — Notion & Content OS
+
+| Variable | Purpose |
+| --- | --- |
+| `NOTION_TOKEN` | Notion API integration token (required by root backend) |
+| `NOTION_VERSION` | Optional Notion API version override |
+| `NOTION_DATABASE_ID` | Legacy unified `Publisher` database ID |
+| `NOTION_CONTENT_OS_PARENT_PAGE_ID` | Optional override for Content OS parent page ID |
+| `NOTION_CANALES_DATABASE_ID` | Optional override for `Canales` database ID |
+| `NOTION_CUENTAS_DATABASE_ID` | Optional override for `Cuentas` database ID |
+| `NOTION_PIEZAS_DATABASE_ID` | Optional override for `Piezas` database ID |
+| `NOTION_PUBLICACIONES_DATABASE_ID` | Optional override for `Publicaciones` database ID |
+| `NOTION_PRODUCTOS_DATABASE_ID` | Optional override for `🥇 My Templates` read-only catalog ID |
+| `NOTION_PUBLICACION_READY_STATUSES` | Optional override for ready publication statuses |
+| `NOTION_PROP_<BASE>_<KEY>` | Optional per-property name override (e.g., `NOTION_PROP_PIEZAS_NOMBRE`) |
+
+### Root Backend — Provider Credentials & Background Queues
+
+| Variable | Purpose |
+| --- | --- |
+| `GUMROAD_TOKEN` | Gumroad API token (required by root backend) |
+| `GUMROAD_AUTOPILOT_ENABLED` | Enable Gumroad autopilot loop (default `false`) |
+| `GUMROAD_AUTOPILOT_DATABASE_ID` | Gumroad autopilot source database ID |
+| `GUMROAD_AUTOPILOT_INTERVAL_MS` | Autopilot poll interval |
+| `GUMROAD_AUTOPILOT_RUN_ON_START` | Run autopilot immediately on start |
+| `GUMROAD_AUTOPILOT_DAILY_LIMIT` | Daily publish quota |
+| `GUMROAD_AUTOPILOT_TIMEZONE` | Autopilot quota timezone (default `America/Lima`) |
+| `POSTLY_API_KEY` | Postly API key (required by root backend) |
+| `POSTLY_WORKSPACE_ID` | Postly workspace ID (required by root backend) |
+| `POSTLY_TARGET_PLATFORMS` | Comma-separated Postly target platforms (required by root backend) |
+| `POSTLY_AUDIENCE_GROUP` | Optional Postly audience group |
+| `POSTLY_QUEUE_ENABLED` | Enable Postly queue poller (default `false`) |
+| `POSTLY_QUEUE_DATABASE_ID` | Postly queue Notion database ID |
+| `POSTLY_QUEUE_INTERVAL_MS` | Queue poll interval |
+| `POSTLY_QUEUE_RUN_ON_START` | Run queue poller on startup |
+| `POSTLY_QUEUE_BLOCK_ON_PENDING_POSTS` | Block queue when pending posts exist |
+| `POSTLY_QUEUE_PENDING_BLOCK_WINDOW_MS` | Pending post blocking window |
+| `LUMA_API_KEY` | Optional Luma calendar API key |
+| `GITHUB_TOKEN` | Optional GitHub PAT for Releases |
+| `SKOOL_API_KEY` | Optional MySkool API key (read/discover only) |
+| `SKOOL_GROUP_ID` | Optional default Skool group ID |
+| `COMPOSIO_API_KEY` | Optional Composio API key |
+| `COMPOSIO_USER_ID` | Composio entity/user ID |
+| `COMPOSIO_CONNECTED_ACCOUNT_ID` | Default Composio Reddit connected account ID |
+| `COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID` | Dedicated Composio Typefully connected account ID |
+| `COMPOSIO_REDDIT_SUBREDDIT` | Optional fallback subreddit |
+| `COMPOSIO_EVENTBRITE_ORGANIZATION_ID` | Eventbrite organization ID |
+| `COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID` | Composio Eventbrite connected account ID |
+| `COMPOSIO_EVENTBRITE_CURRENCY` | Default Eventbrite currency (default `USD`) |
+| `COMPOSIO_EVENTBRITE_TOOLKIT_VERSION` | Composio Eventbrite toolkit version |
+| `POSTIZ_API_KEY` | Optional external Postiz Public API key |
+| `POSTIZ_API_BASE` | Optional self-hosted/cloud Postiz API base URL |
+| `POSTIZ_INTEGRATIONS` | `identifier:id` integration map |
+| `POSTIZ_DISCORD_CHANNEL` | Optional default Postiz Discord channel |
+| `POSTIZ_SLACK_CHANNEL` | Optional default Postiz Slack channel |
+| `POSTIZ_SKOOL_GROUP` | Optional default Postiz Skool group |
+| `POSTIZ_SKOOL_LABEL` | Optional default Postiz Skool label |
+| `POSTIZ_LISTMONK_LIST` | Optional default Postiz Listmonk list |
+| `TYPEFULLY_API_KEY` | Optional Typefully API key |
+| `TYPEFULLY_SOCIAL_SET_ID` | Typefully social set ID |
+| `TYPEFULLY_JOURNAL_DIRECTORY` | Local Typefully draft journal directory |
+| `RESTREAM_ACCESS_TOKEN` | Optional Restream OAuth access token (connector stays dry-run only) |
+| `RESTREAM_CLIENT_ID` | Optional Restream OAuth client ID |
+| `RESTREAM_CLIENT_SECRET` | Optional Restream OAuth client secret |
+| `RESTREAM_REFRESH_TOKEN` | Optional Restream OAuth refresh token |
+
+### Root Backend — Live Gate Flags (Keep Unset / Off)
+
+| Variable | Purpose |
+| --- | --- |
+| `CONTENT_OS_PUBLISH_LIVE` | Global Content OS live gate (must be `"true"` + all Content OS checks) |
+| `POSTLY_PUBLISH_LIVE` | Per-connector Postly live gate (default off) |
+| `GUMROAD_PUBLISH_LIVE` | Per-connector Gumroad live gate (default off) |
+| `GUMROAD_AUTOPILOT_PUBLISH_LIVE` | Gumroad autopilot live toggle (default off) |
+| `LUMA_PUBLISH_LIVE` | Per-connector Luma live gate (default off) |
+| `GITHUB_PUBLISH_LIVE` | Per-connector GitHub Releases live gate (default off) |
+| `COMPOSIO_PUBLISH_LIVE` | Per-connector Composio live gate (default off) |
+| `POSTIZ_PUBLISH_LIVE` | Per-connector Postiz live gate (default off) |
+| `TYPEFULLY_PUBLISH_LIVE` | Per-connector Typefully live gate (default off) |
+
+### `publisher-web` — Runtime Bindings, Native Adapters, MCP & Test Runner
+
+| Variable | Purpose |
+| --- | --- |
+| `NOTION_TOKEN` | Optional Notion read-only bridge token (falls back to local fixtures when unset) |
+| `NOTION_DATABASE_ID` | Optional Notion Publisher DB ID for read-only inspection |
+| `OPEN_PUBLISHER_LIVE_NOTION_WRITE` | Explicit opt-in gate for live Notion write check scripts (keep unset) |
+| `POSTLY_API_KEY`, `POSTLY_WORKSPACE_ID` | Presence-checked by connector health & safety audit |
+| `POSTIZ_API_KEY`, `POSTIZ_BASE_URL`, `POSTIZ_API_BASE_URL` | External Postiz API read-only integration discovery |
+| `COMPOSIO_API_KEY`, `COMPOSIO_USER_ID` | Composio base config presence |
+| `COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID`, `COMPOSIO_REDDIT_CONNECTED_ACCOUNT_ID`, `COMPOSIO_LINKEDIN_CONNECTED_ACCOUNT_ID`, `COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID`, `COMPOSIO_EVENTBRITE_ORGANIZATION_ID`, `COMPOSIO_TELEGRAM_CONNECTED_ACCOUNT_ID`, `COMPOSIO_DISCORD_CONNECTED_ACCOUNT_ID`, `COMPOSIO_YOUTUBE_CONNECTED_ACCOUNT_ID` | Per-toolkit Composio presence keys |
+| `GUMROAD_TOKEN`, `GITHUB_TOKEN`, `LUMA_API_KEY`, `SKOOL_API_KEY`, `RESTREAM_ACCESS_TOKEN`, `ONCE_API_KEY` | Product, event, live & music connector presence keys |
+| `BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD` | Native Bluesky adapter presence keys (dry-run only) |
+| `MASTODON_BASE_URL`, `MASTODON_ACCESS_TOKEN` | Native Mastodon adapter presence keys (dry-run only) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Native Telegram adapter presence keys (dry-run only) |
+| `DEVTO_API_KEY` | Native Dev.to adapter presence key (dry-run only) |
+| `HASHNODE_TOKEN`, `HASHNODE_PUBLICATION_ID` | Native Hashnode adapter presence keys (dry-run only) |
+| `MEDIUM_INTEGRATION_TOKEN`, `MEDIUM_AUTHOR_ID` | Native Medium adapter presence keys (dry-run only) |
+| `GHOST_ADMIN_URL`, `GHOST_ADMIN_API_KEY` | Native Ghost adapter presence keys (dry-run only) |
+| `SUBSTACK_PUBLICATION_URL`, `SUBSTACK_SESSION_TOKEN` | Native Substack adapter presence keys (dry-run only) |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_AUDIENCE_ID` | Native Resend email adapter presence keys (dry-run only) |
+| `PRODUCTHUNT_DEVELOPER_TOKEN` | Native Product Hunt adapter presence key (dry-run only) |
+| `HN_USERNAME` | Native Hacker News adapter presence key (dry-run only) |
+| `X_USER_ACCESS_TOKEN` | Native X API adapter presence key (dry-run only) |
+| `OPEN_PUBLISHER_URL` | Base URL for CLI / stdio MCP bridge (`scripts/open-publisher-mcp.mjs`) |
+| `OPEN_PUBLISHER_TOKEN` | `op_...` application bearer token for CLI / stdio MCP bridge |
+| `OPEN_PUBLISHER_SITES_TOKEN` | Optional private Sites gate token for remote MCP connections |
+| `TEST_BASE_URL` | Local HTTP test server URL read by `scripts/local-test-url.mjs` |
+| `OPEN_PUBLISHER_TEST_URL` | Local HTTP test server URL read by `scripts/check-mcp.mjs` and `scripts/check-mcp-http.mjs` |
+| `PUBLISHER_TEST_BASE_URL` | Optional alias passed by `scripts/run-verification-suite.mjs` |
+| `VERIFICATION_PORT` | Isolated port used by `scripts/run-verification-suite.mjs` (default `3015`) |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` | Optional local Chromium path for `scripts/check-ui-smoke.mjs` |
+
+---
+
+## 5. Dry-Run Behavior & `resolveLiveGate` Safety Guarantees
+
+### Root Backend (`src/connectors/live-gate.ts`)
+
+1. **Webhook authentication:** Every `/webhooks/*` route requires `Authorization: Bearer <WEBHOOK_TOKEN>` (with `WEBHOOK_TOKEN` at least 32 characters). Unauthenticated or invalid requests return `401`.
+2. **Four-key `resolveLiveGate`:** Live publishing is blocked (`dryRun: true`) unless **all four** conditions hold simultaneously:
+   - `CONTENT_OS_PUBLISH_LIVE === "true"`
+   - `Cuenta Estado === "Activa"`
+   - `Publicacion Modo === "live"` (empty or any other value defaults to dry-run)
+   - `Canal Estado del conector === "live"`
+3. **Per-connector double lock (`resolveConnectorLiveGate`):** Alias webhooks additionally require their dedicated `*_PUBLISH_LIVE=true` flag.
+4. **Protected webhook routes (all dry-run by default):**
+   - `/webhooks/publish`
+   - `/webhooks/publish-gumroad`
+   - `/webhooks/unpublish-gumroad`
+   - `/webhooks/publish-postly`
+   - `/webhooks/publish-luma`
+   - `/webhooks/publish-github`
+   - `/webhooks/publish-composio`
+   - `/webhooks/publish-postiz`
+   - `/webhooks/publish-typefully`
+   - `/webhooks/draft-typefully`
+   - `/webhooks/publish-restream` (also forced dry-run inside the Restream connector itself)
+
+### `publisher-web` Safety Guarantees
+
+- **Hard dry-run enforcement:** `GET /api/v1/safety-audit` and MCP `get_safety_audit` verify `dryRunEnforced: true`, `globalLiveGate: "off"`, and `livePublishAllowed: false`.
+- **Zero secret leaks:** Health and audit payloads report only boolean `configured` status and environment variable **names** (`requiredEnvKeys`, `missingEnvKeys`), never values.
+- **Honest capability modes:** `skool` (`discover_only`), `restream` (`dry_run_only`), and `once` (`stub_only`) explicitly declare their limits and never fabricate external publish IDs.
+- **One-time A3 approvals:** Per `(draft x channel x account)` approvals are tracked in D1 (`0011_a3_approvals.sql`) and reset on draft content edits.
+
+---
+
+## 6. Notion Read-Only Compatibility Bridge Rules
+
+The compatibility bridge targets the existing Notion `Publisher` database (`collection://23bda243-5b46-81f8-9470-000b99ae1182`) via `GET /api/v1/notion/bridge`, `GET /api/v1/notion/writeback-preview`, `/sources`, and MCP `preview_notion_publisher_bridge`.
+
+- **Strictly read/preview-only:** Every bridge response guarantees `previewOnly: true`, `notionWritten: false`, `requiresConfirmation: true`, `liveAllowed: false`, and `schemaMutationsAllowed: false`.
+- **Zero schema changes & zero new databases:** Never add, delete, rename, or migrate properties in Notion; never create new Notion databases. When `NOTION_TOKEN` is unset, the bridge serves deterministic local fixtures (`fixture-launch-thread`, `fixture-release-digest`).
+- **6 field writeback preview policies (`publisherDiff`):**
+  - `Status` — `preserve` (target state depends on confirmed real delivery)
+  - `URL publicada` — `delivery_record` (extracted only from a confirmed provider receipt)
+  - `Post ID` — `read_merge_write` (fresh read required before merging by network key; **abort on read failure**; preserves historical IDs)
+  - `Postly Error` — `clear_on_success` (cleared only after confirmed success)
+  - `Por aprobar` — `read_only` (checkbox, never written)
+  - `Vence` — `read_only` (date, never written)
+- **3 untouched protected properties:** `X Post`, `Twitter Post`, and `Postly Plan` are never mutated by writeback plans (`invariants: { "X Post": true, "Twitter Post": true, "Postly Plan": true }`).
+
+---
+
+## 7. `X Post` vs `Twitter Post` Strict Separation
+
+`X Post` and `Twitter Post` are distinct Notion properties and **must never be merged**:
+
+- **`X Post`** is the dedicated source for X (`versions.X` in the bridge and composer).
+- **`Twitter Post`** stays strictly separate (mapped to Postly `Threads` in `versions.Threads` / legacy fallback) and is never concatenated into `X Post` or `versions.X`.
+- Both `X Post` and `Twitter Post` are enforced in `protectedInvariants.xPostSeparateFromTwitterPost: true`, `protectedInvariants.untouchedFields`, and verified by `scripts/check-notion-bridge.mjs` and `scripts/check-safety-and-slots.mjs`.
+
+---
+
+## 8. 32-Tool MCP Endpoint (`/api/v1/mcp`)
+
+Open Publisher exposes full agent parity via a Streamable HTTP MCP server at `POST /api/v1/mcp` (with a local stdio proxy for desktop/CLI clients).
+
+### HTTP Transport
+
+- **Endpoint:** `POST /api/v1/mcp` (`GET` and `DELETE` return `405 Method Not Allowed`)
+- **Authentication:** `Authorization: Bearer op_<64-hex>` workspace API token (create via `POST /api/v1/tokens` with `access: "read"` or `"write"`) or authenticated browser session cookie.
+- **Origin protection:** Requests with a cross-origin `Origin` header are rejected with `403 origin_rejected`.
+- **Scope enforcement:** `read` tokens can call read-only tools and are denied mutation routes (`403`).
+
+### Stdio Proxy (Desktop / CLI MCP Clients)
+
+```bash
+OPEN_PUBLISHER_URL=http://127.0.0.1:3015 \
+OPEN_PUBLISHER_TOKEN=<your-op-token> \
+node publisher-web/scripts/open-publisher-mcp.mjs
+```
+
+### Complete 32-Tool Catalog
+
+| # | Tool Name | Access | Summary |
+| --- | --- | --- | --- |
+| 1 | `list_approvals` | Read | List one-time human A3 approval records (never grants approval) |
+| 2 | `preflight_draft` | Read | Validate captions, media variants, alternatives, duplicates & approvals |
+| 3 | `list_connectors` | Read | List all 27 connectors, channel coverage, config presence & closed live gates |
+| 4 | `list_routing_rules` | Read | List workspace channel routing priority rules and default fallbacks |
+| 5 | `list_campaign_presets` | Read | List built-in and workspace-saved campaign channel presets |
+| 6 | `list_content_snippets` | Read | List reusable content snippets (CTAs, hashtags, first-comment templates, bios) |
+| 7 | `get_publisher_analytics` | Read | Read local dry-run analytics, A3 funnel, preflight telemetry & `America/Lima` series |
+| 8 | `get_safety_audit` | Read | Read Safety & Live-Gate audit (dry-run state, env names only, D1 migrations, Notion invariants) |
+| 9 | `list_queue` | Read | List paginated local dry-run dispatch queue entries |
+| 10 | `orchestrate_draft` | Write | Persist a local dry-run dispatch for a draft (never publishes or writes to Notion) |
+| 11 | `publisher_list_sets` | Read | List native workspace publication sets |
+| 12 | `publisher_get_set` | Read | Read a publication set and its revision |
+| 13 | `publisher_verify_set` | Read | Verify a publication set's account references against provider inventories |
+| 14 | `publisher_create_set` | Write | Create a native publication set (idempotent via client UUID) |
+| 15 | `publisher_update_set` | Write | Update a publication set using optimistic revision concurrency |
+| 16 | `publisher_session` | Read | Read current authenticated workspace and member role |
+| 17 | `publisher_list_connections` | Read | Read connected provider accounts and groups |
+| 18 | `publisher_list_channels` | Read | List all mapped destination channels, categories & provider routes |
+| 19 | `preview_notion_publisher_bridge` | Read | Read-only preview of Notion Publisher DB bridge, invariants & `publisherDiff` |
+| 20 | `publisher_list_notion` | Read | Read paginated Notion CMS inventory |
+| 21 | `publisher_import_notion` | Write | Import a Notion page as a linked native draft (no Notion write) |
+| 22 | `publisher_compare_notion` | Read | Compare baseline, local draft & current Notion text by field |
+| 23 | `publisher_pull_notion` | Write | Pull current Notion text into local draft with conflict resolution |
+| 24 | `publisher_push_notion` | Write | Push saved draft text to linked Notion record (requires compare + revision + `remoteEditedAt`) |
+| 25 | `publisher_reconcile_notion` | Write | Admin-only reconciliation of uncertain Notion write attempts (`confirm` / `keep_notion`) |
+| 26 | `publisher_list_drafts` | Read | List recent team drafts, optionally filtered by review status |
+| 27 | `publisher_get_draft` | Read | Read a draft and its current revision |
+| 28 | `publisher_create_draft` | Write | Create an unpublished local draft |
+| 29 | `publisher_update_draft` | Write | Update a draft with optimistic revision concurrency (resets approval) |
+| 30 | `publisher_review_draft` | Write | Submit, approve, or return a draft in the review workflow |
+| 31 | `publisher_typefully_status` | Read | Read private Typefully draft receipts & attempt history |
+| 32 | `publisher_create_typefully_draft` | Write | Create one private, unscheduled Typefully text draft via Composio |
