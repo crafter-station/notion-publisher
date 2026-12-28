@@ -204,6 +204,7 @@ export const dispatchItems = sqliteTable('dispatch_items', {
   status: text('status', { enum: ['dry_run_ready', 'blocked_by_gate', 'missing_config', 'stub_only', 'error'] }).notNull(),
   gateReasonsJson: text('gate_reasons_json').notNull(),
   payloadPreviewJson: text('payload_preview_json').notNull(),
+  diagnosticsJson: text('diagnostics_json'),
   externalRef: text('external_ref'),
   createdAt: text('created_at').notNull(),
 }, t => [

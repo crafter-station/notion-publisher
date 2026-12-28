@@ -107,6 +107,8 @@ export function connectors() {
         id === 'composio_linkedin' ? ['Mentions render as plain text.'] : [],
       capabilityMode,
       configured,
+      configKeys: keys,
+      primaryChannels: channels.filter(channel => candidatesFor(channel)[0] === id),
       liveAllowed: false,
       gateReasons,
     };

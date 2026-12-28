@@ -23,6 +23,10 @@ const stored = queue.items.find((i) => i.id === run.id);
 assert.equal(stored.draftTitle, draftInput.title);
 assert.equal(stored.scheduledAt, future);
 assert.equal(stored.items.length, 2);
+const saved = await api(endpoint);
+assert.equal(saved.items[0].payloadPreview.text, draftInput.versions.Reddit);
+assert.equal(saved.notionWritebackPlan.notionWritten,false);
+assert.equal(stored.items.find(i=>i.channelId==='Reddit').diagnostics.captionValidation.valid,true);
 assert(
   stored.items
     .find((i) => i.connectorId === 'skool')

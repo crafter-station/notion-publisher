@@ -281,9 +281,10 @@ async function verify(
   statements.push(
     ctx.db
       .prepare(`INSERT INTO dispatch_items
-    (id,run_id,channel_id,connector_id,account_label,status,gate_reasons_json,payload_preview_json,created_at)
+    (id,run_id,channel_id,connector_id,account_label,status,gate_reasons_json,payload_preview_json,diagnostics_json,created_at)
     SELECT j.value->>'id',r.id,j.value->>'channelId',j.value->>'connectorId',j.value->>'accountLabel',
-      j.value->>'status',j.value->'gateReasons',j.value->'payloadPreview',?
+      j.value->>'status',j.value->'gateReasons',j.value->'payloadPreview',
+      json_object('mediaPreflight',j.value->'mediaPreflight','captionValidation',j.value->'captionValidation','fallbackConnectors',j.value->'fallbackConnectors'),?
     FROM dispatch_runs r, json_each(?) j WHERE r.workspace_id=? AND r.id=? AND r.revision=? AND r.status!='canceled'`)
       .bind(now, serialized, ctx.workspaceId, id, revision),
   );
@@ -345,6 +346,12 @@ export async function listQueue(request: Request) {
     .prepare(`SELECT r.id,r.draft_id,r.draft_revision,d.title AS draft_title,r.publication_set_id,r.mode,r.status,r.scheduled_at,
     r.requested_by,r.notion_writeback_status,r.revision,r.created_at,r.updated_at,
     (SELECT json_group_array(json_object('channelId',channel_id,'connectorId',connector_id,'accountLabel',account_label,'status',status,'gateReasons',json(i.gate_reasons_json),
+      'diagnostics',json(i.diagnostics_json),
+      'a3Status',COALESCE((SELECT CASE WHEN a.status='approved_once' AND
+        (a.expires_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') OR d.revision!=r.draft_revision)
+        THEN 'revoked' ELSE a.status END FROM a3_approvals a
+        WHERE a.workspace_id=r.workspace_id AND a.draft_id=r.draft_id AND a.draft_revision=r.draft_revision
+        AND a.channel_id=i.channel_id AND a.account_label=COALESCE(i.account_label,'') ORDER BY a.rowid DESC LIMIT 1),'pending'),
       'duplicateWarning',CASE WHEN r.status!='canceled' AND EXISTS(
         SELECT 1 FROM dispatch_items other JOIN dispatch_runs active ON active.id=other.run_id
         WHERE active.workspace_id=r.workspace_id AND active.draft_id=r.draft_id AND active.status!='canceled'
@@ -371,6 +378,15 @@ export async function listQueue(request: Request) {
     items,
     nextCursor: rows.results.length > 25 ? items.at(-1)?.id : null,
   });
+}
+export async function inspectDispatch(request:Request,id:string) {
+  const ctx=await context(request);
+  const row=await loadRun(ctx,id);
+  const records=await ctx.db.prepare(`SELECT channel_id,connector_id,account_label,payload_preview_json
+    FROM dispatch_items WHERE run_id=? ORDER BY rowid`).bind(row.id)
+    .all<{channel_id:string;connector_id:string;account_label:string|null;payload_preview_json:string}>();
+  return respond({run:summary(row),notionWritebackPlan:JSON.parse(row.notion_writeback_plan_json),
+    items:records.results.map(item=>({channelId:item.channel_id,connectorId:item.connector_id,accountLabel:item.account_label,payloadPreview:JSON.parse(item.payload_preview_json)}))});
 }
 export async function updateDispatch(request: Request, id: string) {
   const ctx = await editor(request);

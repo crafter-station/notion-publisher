@@ -1,0 +1,1 @@
+ALTER TABLE `dispatch_items` ADD `diagnostics_json` text;
