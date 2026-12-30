@@ -1567,6 +1567,73 @@ export function ChannelPreviewCard({
     );
   }
 
+  if (channelId === 'dailydev') {
+    // Run 24: daily.dev grid post card, measured from the official web app source
+    // (dailydotdev/apps: cards/article/ArticleGrid.tsx, cards/common/Card.tsx,
+    // CardCover, PostMetadata, ActionButtons, styles/base.css, tailwind config).
+    const ddTitle = title.trim() || body.trim().split('\n')[0] || '';
+    const ddLink = settings.dailydev_url?.trim() || body.match(/https?:\/\/[^\s)]+/)?.[0] || '';
+    let ddDomain = '';
+    try {
+      ddDomain = ddLink ? new URL(ddLink).hostname.replace(/^www\./, '') : '';
+    } catch {
+      ddDomain = '';
+    }
+    const ddImage = settings.dailydev_image_url?.trim() ?? '';
+    const sourceName = accountLabel || 'Your profile';
+    return (
+      <article
+        className={`op-pv op-pv-dailydev ${compact ? 'compact' : ''}`}
+        data-preview-channel="dailydev"
+        aria-label="daily.dev preview"
+      >
+        <div className="op-pv-top op-pv-dailydev-route">
+          <span className="op-pv-badge">
+            <ChannelLogo id="dailydev" size={14} /> daily.dev
+          </span>
+          {routePill}
+        </div>
+        <div className="dd-card" data-dailydev-card="true">
+          <div className="dd-text">
+            <div className="dd-header">
+              <span className="dd-source">
+                <ChannelLogo id="dailydev" size={16} />
+              </span>
+              <span className="dd-source-name">{sourceName}</span>
+              <span className="dd-read">{ddLink ? 'Read post' : 'Read article'}</span>
+            </div>
+            <h3 className="dd-title">{ddTitle || 'Your daily.dev post title'}</h3>
+          </div>
+          <div className="dd-space" />
+          <div className="dd-meta">
+            <span>now</span>
+            {ddDomain && (
+              <>
+                <span className="dd-sep" aria-hidden="true">·</span>
+                <span>{ddDomain}</span>
+              </>
+            )}
+          </div>
+          {ddImage && /^https?:\/\//.test(ddImage) ? (
+            <img className="dd-cover" src={ddImage} alt="Post cover" />
+          ) : (
+            <div className="dd-cover dd-cover-empty" aria-hidden="true" />
+          )}
+          {body.trim() && !ddLink && <p className="dd-content">{body}</p>}
+          {body.trim() && ddLink && body.trim() !== ddLink && (
+            <p className="dd-content">{body}</p>
+          )}
+          <div className="dd-actions" aria-hidden="true">
+            <span>Upvote</span>
+            <span>Comment</span>
+            <span>Downvote</span>
+            <span className="dd-actions-right">Copy link</span>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   if (channelId === 'HackerNews') {
     const hn = analyzeHackerNewsTitle(title);
     const hnUrl = settings.hn_url?.trim() ?? '';

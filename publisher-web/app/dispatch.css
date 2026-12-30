@@ -11601,3 +11601,142 @@ html[data-theme='light'] .op-pv-visual.instagram {
   list-style: none;
   font-size: 12px;
 }
+
+/* Run 24: daily.dev grid post card.
+   Measured from dailydotdev/apps (main, read 2026-12-30):
+   card radius 16px (rounded-16), 1px border border-subtlest-tertiary = salt.90 #A8B3CE at 20%,
+   bg background-subtle pepper.70 #1E2229 (dark) / salt.10 #F5F6FA (light),
+   min height 24rem, max height 27rem, text inset mx-4 = 16px,
+   header h-8 = 32px, mt-4 = 16px, title typo-title3 20px/26px bold mt-2 = 8px,
+   metadata typo-footnote 13px/18px text-tertiary salt.90 #A8B3CE, cover h-40 = 160px rounded-12, mt-2 mb-1, px-1. */
+.op-pv-dailydev-route {
+  margin-bottom: 8px;
+}
+.dd-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 24rem;
+  max-height: 27rem;
+  border-radius: 16px;
+  border: 1px solid rgb(168 179 206 / 0.2);
+  background: #1e2229;
+  color: #ffffff;
+  font-family: 'Helvetica Neue', Helvetica, Inter, Arial, 'Segoe UI', sans-serif;
+  overflow: hidden;
+}
+.dd-text {
+  display: flex;
+  flex-direction: column;
+  margin: 0 16px;
+}
+.dd-header {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin-top: 16px;
+  gap: 8px;
+}
+.dd-source {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: #272a32;
+}
+.dd-source-name {
+  font-size: 13px;
+  line-height: 18px;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd-read {
+  margin-left: auto;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f1218;
+}
+.dd-title {
+  margin: 8px 0 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dd-space {
+  flex: 1;
+}
+.dd-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 16px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #a8b3ce;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.dd-cover {
+  display: block;
+  height: 160px;
+  width: calc(100% - 8px);
+  margin: 8px 4px 4px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.dd-cover-empty {
+  background: #272a32;
+}
+.dd-content {
+  margin: 4px 16px 0;
+  font-size: 15px;
+  line-height: 20px;
+  color: #bac4da;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dd-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #a8b3ce;
+}
+.dd-actions-right {
+  margin-left: auto;
+}
+html[data-theme='light'] .dd-card,
+.light .dd-card {
+  background: #f5f6fa;
+  color: #0f1218;
+  border-color: rgb(84 88 97 / 0.2);
+}
+html[data-theme='light'] .dd-title,
+.light .dd-title,
+html[data-theme='light'] .dd-source-name,
+.light .dd-source-name {
+  color: #0f1218;
+}
+html[data-theme='light'] .dd-meta,
+.light .dd-meta,
+html[data-theme='light'] .dd-actions,
+.light .dd-actions {
+  color: #545861;
+}
