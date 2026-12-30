@@ -2,6 +2,8 @@
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ProviderLogo } from '../../components/brand-logo';
+import { ProviderInstancesPanel } from '../../components/provider-instances-panel';
+import { BrandsPanel } from '../../components/brands-panel';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
@@ -1917,6 +1919,8 @@ export default function Connectors() {
           </section>
         </>
       )}
+      <ProviderInstancesPanel />
+      <BrandsPanel />
     </div>
   );
 }

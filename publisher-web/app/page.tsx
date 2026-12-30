@@ -1,4 +1,7 @@
 'use client';
+import { useProviderInstances } from '../lib/use-provider-instances';
+import { DraftBrandBar } from '../components/draft-brand-bar';
+import { pickInstanceRoute, routeText } from '../lib/provider-instances';
 import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
@@ -136,6 +139,7 @@ function CharacterCount({ text, channel }: { text: string; channel: string }) {
 }
 
 export default function Home() {
+  const providerInstances = useProviderInstances();
   const t = useTranslations();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'write' | 'preview' | 'split'>('write');
@@ -2377,6 +2381,7 @@ export default function Home() {
                       });
                     }}
                   />
+                  <DraftBrandBar draftId={record?.id || null} channels={parseDestinations(channelSettings.destinations).map((d) => d.channel)} />
                   <DestinationPicker
                     value={parseDestinations(channelSettings.destinations)}
                     disabled={loading || saving || role === 'approver'}
@@ -2587,6 +2592,7 @@ export default function Home() {
                   </div>
                   <ChannelPreviewCard
                     channelId={channel}
+                    instanceRoute={(() => { const picked = pickInstanceRoute(channel, providerInstances); return picked ? routeText(picked.providerLabel, picked.accountLabel) : null; })()}
                     connectorId={
                       isPostizCopy
                         ? 'postiz'
@@ -2645,6 +2651,7 @@ export default function Home() {
                   </div>
   <ChannelPreviewCard
     channelId={channel}
+    instanceRoute={(() => { const picked = pickInstanceRoute(channel, providerInstances); return picked ? routeText(picked.providerLabel, picked.accountLabel) : null; })()}
     connectorId={
       isPostizCopy
         ? 'postiz'

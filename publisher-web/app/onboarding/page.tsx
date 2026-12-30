@@ -1,5 +1,6 @@
 'use client';
 import { FeedSourcePanel } from '../../components/feed-source-panel';
+import { ProviderInstancesPanel } from '../../components/provider-instances-panel';
 import { AgentSubscriptionPanel } from '../../components/agent-subscription-panel';
 import { AiProviderHealth } from '../../components/ai-provider-health';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -343,6 +344,7 @@ export default function Onboarding() {
           <Link href="/channels" data-game-proposals-link="true">See game publishing proposals</Link>
         </p>
       </section>
+      <ProviderInstancesPanel compact />
     </div>
   );
 }
