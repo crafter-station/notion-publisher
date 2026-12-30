@@ -1452,6 +1452,7 @@ fieldset.op-confirm {
   display: block;
   color: var(--op-success);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Authentic per-channel preview cards */
@@ -1995,11 +1996,18 @@ fieldset.op-confirm {
 .op-drawer-head h2 a:not(.op-button) {
   color: var(--op-ink);
 }
+.op-drawer-head small {
+  font-variant-numeric: tabular-nums;
+}
+.op-drawer-head-actions {
+  gap: 6px;
+}
 .op-drawer-head .op-button,
 .op-drawer-head button {
   min-height: 32px;
   padding: 5px 10px;
   font-size: 12px;
+  white-space: nowrap;
 }
 .op-drawer-items {
   display: flex;
@@ -2047,6 +2055,15 @@ fieldset.op-confirm {
   min-height: 32px;
   padding: 5px 9px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.op-drawer-notice {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--op-strong);
+  background: var(--op-success-soft);
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
 }
 .op-reschedule-form {
   display: grid;
@@ -4879,30 +4896,37 @@ html[data-theme='light'] .op-theme svg:first-child {
 }
 .quick-channels {
   display: flex;
+  align-items: center;
   min-width: 0;
-  gap: 4px;
+  gap: 6px;
   overflow-x: auto;
   scrollbar-width: thin;
   padding: 10px 18px 2px;
 }
-.quick-channels button {
+.publisher .quick-channels button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex: none;
   gap: 5px;
+  min-width: 48px;
+  height: 32px;
+  min-height: 32px;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--op-quiet);
-  padding: 6px 10px;
+  padding: 0 13px;
   border-radius: 999px;
   transition: background-color var(--op-motion), color var(--op-motion);
 }
-.quick-channels button:hover,
+.publisher .quick-channels button:hover,
 .publisher .thread-actions button:hover:enabled,
 .publisher .add-thread-post:hover {
   background: var(--op-hover);
 }
-.quick-channels button[aria-pressed='true'] {
+.publisher .quick-channels button[aria-pressed='true'] {
   color: var(--op-accent);
   background: var(--op-blue-soft);
 }

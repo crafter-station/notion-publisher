@@ -640,13 +640,23 @@ function LocalCalendar() {
         <aside>
           {chosenRun && selected ? (
             <CalendarDetailDrawer
-              key={`${chosenRun.id}:${chosenRun.revision}:${selected.itemId ?? 'all'}:${selected.scheduledAt}`}
+              key={`${chosenRun.id}:${selected.itemId ?? 'all'}`}
               run={chosenRun}
               initialItemId={selected.itemId}
               slotScheduledAt={selected.scheduledAt}
               catalog={catalog.data}
               onClose={() => setSelected(null)}
-              onMutated={queue.reload}
+              onMutated={(nextScheduledAt) => {
+                if (nextScheduledAt) {
+                  setSelected((current) =>
+                    current && current.runId === chosenRun.id
+                      ? { ...current, scheduledAt: nextScheduledAt }
+                      : current,
+                  );
+                  setFocusKey(getLimaParts(nextScheduledAt).dateKey);
+                }
+                queue.reload();
+              }}
             />
           ) : (
             <form

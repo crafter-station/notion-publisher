@@ -1147,8 +1147,14 @@ export default function Home() {
               </div>
               <fieldset className="quick-channels" aria-label="Main channels">
                 {quickChannels.map(id => (
-                  <button key={id} aria-pressed={channel === id} onClick={() => setChannel(id)}
-                    data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}>
+                  <button
+                    key={id}
+                    type="button"
+                    data-quick-channel={id}
+                    aria-pressed={channel === id}
+                    onClick={() => setChannel(id)}
+                    data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}
+                  >
                     {id === 'Devto' ? 'Dev.to' : id}
                   </button>
                 ))}

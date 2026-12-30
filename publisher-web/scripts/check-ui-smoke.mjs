@@ -101,6 +101,23 @@ try {
       animations: 'disabled',
     });
   }
+  async function setTheme(targetTheme) {
+    const current = await page.evaluate(
+      () => document.documentElement.dataset.theme || 'dark',
+    );
+    if (current !== targetTheme) {
+      await page.getByRole('button', { name: 'Toggle theme', exact: true }).click();
+      await page.waitForFunction(
+        (expected) => document.documentElement.dataset.theme === expected,
+        targetTheme,
+      );
+    }
+    assert.equal(
+      await page.evaluate(() => document.documentElement.dataset.theme),
+      targetTheme,
+      `Expected theme to switch to ${targetTheme}`,
+    );
+  }
   async function ensureDemoSeed() {
     const response = await page.request.post(base + '/api/v1/demo-seed', {
       data: {},
@@ -138,9 +155,54 @@ try {
   const quickstart = page.locator('[data-quickstart-banner="true"]');
   await quickstart.waitFor();
   assert.equal(await quickstart.locator('[data-quickstart-step]').count(), 4);
+  // Verify Focus mode toggle on / (button click activates, Control+Shift+F restores normal layout)
+  assert.equal(await page.locator('.rail').isVisible(), true);
+  assert.equal(await page.locator('.inspector').isVisible(), true);
+  await page.locator('[data-focus-toggle="true"]').click();
+  await page.locator('.publisher[data-focus-mode="true"]').waitFor();
+  await page.locator('[data-focus-mode-bar="true"]').waitFor();
+  assert.equal(
+    await page.locator('.rail').isVisible(),
+    false,
+    'Focus mode must hide the left rail',
+  );
+  assert.equal(
+    await page.locator('.inspector').isVisible(),
+    false,
+    'Focus mode must hide the right inspector',
+  );
+  await page.keyboard.press('Control+Shift+F');
+  await page.locator('[data-focus-mode-bar="true"]').waitFor({ state: 'detached' });
+  assert.equal(
+    await page.locator('.rail').isVisible(),
+    true,
+    'Toggling Focus mode off must restore the left rail',
+  );
+  assert.equal(
+    await page.locator('.inspector').isVisible(),
+    true,
+    'Toggling Focus mode off must restore the right inspector',
+  );
   const title = 'Fotografía urbana · ' + Date.now().toString(36).toUpperCase();
   await page.getByLabel('Internal title').fill(title);
   const firstPost = page.locator('#post-0');
+  // Verify thread Alt+ArrowDown reorder with 2 posts in Composer
+  await firstPost.fill('First thread post for reorder');
+  await page.locator('button.add-thread-post').click();
+  const secondPost = page.locator('#post-1');
+  await secondPost.waitFor();
+  await secondPost.fill('Second thread post for reorder');
+  await firstPost.click();
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.waitForFunction(
+    () =>
+      document.getElementById('post-0')?.value === 'Second thread post for reorder' &&
+      document.getElementById('post-1')?.value === 'First thread post for reorder',
+  );
+  assert.equal(await firstPost.inputValue(), 'Second thread post for reorder');
+  assert.equal(await secondPost.inputValue(), 'First thread post for reorder');
+  await page.getByRole('button', { name: 'Delete post 2', exact: true }).click();
+  await secondPost.waitFor({ state: 'detached' });
   await firstPost.fill('Line one\nLine two\nLine three\nLine four');
   const initialHeight = await firstPost.evaluate((field) => field.clientHeight);
   assert(initialHeight >= 124);
@@ -252,6 +314,10 @@ try {
   assert.equal(run.mode, 'dry_run');
   await page.locator('.op-result a').waitFor();
   await shoot('01-editor-desktop');
+  await setTheme('light');
+  await assertResponsiveLayout('/ (light desktop)');
+  await shoot('22-editor-light-desktop');
+  await setTheme('dark');
   await page.locator('.op-result a').click();
   await page.waitForURL('**/queue#run-' + run.id);
   const card = page.locator('#run-' + run.id);
@@ -345,19 +411,98 @@ try {
   await windowsPanel.locator('summary').click();
   const event = page.getByTitle(title, { exact: true });
   if (!(await event.count())) await button('Next').click();
-  await event.click();
+  await event.first().click();
   await card.waitFor();
   await card.locator('[data-best-time-slots]').waitFor();
   await card.locator('[data-preview-channel]').first().waitFor();
+  const drawerEditLink = card.locator('[data-drawer-edit-composer="true"]');
+  await drawerEditLink.waitFor();
+  assert.equal(
+    await drawerEditLink.getAttribute('href'),
+    '/?draft=' + run.draftId,
+    'Calendar detail drawer must link directly to /?draft=<run.draftId>',
+  );
+  const quickRescheduleResp = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/v1/queue/' + run.id) &&
+      r.request().method() === 'PATCH',
+  );
+  await card.locator('[data-quick-reschedule="plus_1h"]').click();
+  assert.equal((await quickRescheduleResp).status(), 200);
+  const rescheduleNotice = card.locator('[data-drawer-reschedule-notice="true"]');
+  await rescheduleNotice.waitFor();
+  const noticeText = (await rescheduleNotice.textContent()) || '';
+  assert(
+    noticeText.includes('Rescheduled') && noticeText.includes('Lima'),
+    `Quick reschedule notice must confirm new Lima timestamp (got: ${noticeText})`,
+  );
+  assert.equal(
+    await rescheduleNotice.evaluate((el) => getComputedStyle(el).fontVariantNumeric),
+    'tabular-nums',
+    'Reschedule confirmation notice must use tabular-nums',
+  );
+  assert.equal(
+    new URL(page.url()).pathname,
+    '/calendar',
+    'Quick Lima reschedule must stay on /calendar',
+  );
   await shoot('03-calendar-desktop');
+  await setTheme('light');
+  await assertResponsiveLayout('/calendar (light desktop)');
+  await shoot('24-calendar-light-desktop');
+  await setTheme('dark');
   await button('Week').click();
-  await event.waitFor();
+  await event.first().waitFor();
   await button('Agenda').click();
   await page.locator('[data-calendar-view="agenda"]').waitFor();
   await button('Today').click();
   await button('Month').click();
   await visit('/connectors');
   assert.equal(await page.locator('.op-providers article').count(), 27);
+  // Verify 3-step guided dry-run setup wizard on /connectors
+  const wizard = page.locator('[data-setup-wizard="true"]');
+  await wizard.waitFor();
+  await wizard.locator('[data-wizard-pane="1"]').waitFor();
+  const postlyOption = wizard.locator('[data-wizard-provider="postly"]');
+  await postlyOption.click();
+  assert.equal(await postlyOption.getAttribute('aria-pressed'), 'true');
+  await wizard.locator('[data-x-threads-note="true"]').waitFor();
+  await wizard
+    .getByRole('button', { name: /Continue to env checklist/ })
+    .click();
+  await wizard.locator('[data-wizard-pane="2"]').waitFor();
+  assert(
+    (await wizard.locator('[data-wizard-env-list="true"] li').count()) > 0,
+    'Wizard Step 2 must render the env checklist',
+  );
+  const envTemplateText =
+    (await wizard.locator('[data-wizard-env-template="true"]').textContent()) ||
+    '';
+  assert(
+    envTemplateText.includes('POSTLY_API_KEY=<POSTLY_API_KEY>'),
+    'Wizard Step 2 must show copyable .env.local template for selected provider',
+  );
+  await wizard.locator('[data-wizard-copy-env="true"]').waitFor();
+  await wizard
+    .getByRole('button', { name: /Continue to dry-run probe/ })
+    .click();
+  await wizard.locator('[data-wizard-pane="3"]').waitFor();
+  const wizardProbeResp = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/v1/connectors/probe') &&
+      r.request().method() === 'POST',
+  );
+  await wizard.locator('[data-wizard-run-probe="true"]').click();
+  const wizardProbeJson = await (await wizardProbeResp).json();
+  assert.equal(wizardProbeJson.liveGate, 'dry-run');
+  assert(
+    wizardProbeJson.items.some((item) => item.connectorId === 'postly'),
+    'Wizard Step 3 probe must check selected provider in dry-run mode',
+  );
+  await wizard.locator('[data-wizard-probe-summary="true"]').waitFor();
+  const wizardComposerLink = wizard.locator('[data-wizard-open-composer="true"]');
+  await wizardComposerLink.waitFor();
+  assert.equal(await wizardComposerLink.getAttribute('href'), '/');
   await page.locator('[data-health-readiness="true"]').waitFor();
   const probeResponse = page.waitForResponse(
     (r) =>
@@ -535,7 +680,30 @@ try {
     .waitFor();
   await page.keyboard.press('Escape');
   await quickJumpDialog.waitFor({ state: 'detached' });
-  // Trigger Quick-Jump via ? shortcut and run safe local demo seed + cleanup
+  // Trigger Quick-Jump via ? outside a text input -> Shortcuts tab -> Escape close
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  });
+  await page.keyboard.press('?');
+  await quickJumpDialog.waitFor();
+  assert.equal(
+    await quickJumpDialog.getAttribute('data-quick-jump-view'),
+    'shortcuts',
+    'Pressing ? outside a text input must open Quick Jump on the Shortcuts tab',
+  );
+  assert.equal(
+    await quickJumpDialog
+      .locator('[data-quick-jump-tab="shortcuts"]')
+      .getAttribute('aria-selected'),
+    'true',
+    'Shortcuts tab must be aria-selected when opened via ?',
+  );
+  await quickJumpDialog.locator('[data-shortcuts-sheet="true"]').waitFor();
+  await page.keyboard.press('Escape');
+  await quickJumpDialog.waitFor({ state: 'detached' });
+  // Reopen via ? and run safe local demo seed + cleanup
   await page.keyboard.press('?');
   await quickJumpDialog.waitFor();
   const demoSeedResp = page.waitForResponse(
@@ -584,9 +752,57 @@ try {
     '/settings',
   ]) {
     await visit(path);
+    if (path === '/') {
+      const pillMetrics = await page.evaluate(() => {
+        const pills = Array.from(
+          document.querySelectorAll('.quick-channels button'),
+        );
+        const xPill = document.querySelector(
+          '.quick-channels button[data-quick-channel="X"]',
+        );
+        const rect = xPill ? xPill.getBoundingClientRect() : null;
+        return {
+          x: rect ? { width: rect.width, height: rect.height } : null,
+          maxHeight: Math.max(
+            0,
+            ...pills.map((pill) => pill.getBoundingClientRect().height),
+          ),
+          allSingleLine: pills.every(
+            (pill) => pill.getBoundingClientRect().height <= 40,
+          ),
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      assert(pillMetrics.x, 'Mobile Composer must render the X channel pill');
+      assert(
+        pillMetrics.x.width > pillMetrics.x.height,
+        `Mobile 390px X channel pill must be wider than tall (got ${pillMetrics.x.width.toFixed(1)}x${pillMetrics.x.height.toFixed(1)})`,
+      );
+      assert(
+        pillMetrics.x.height <= 40 && pillMetrics.allSingleLine,
+        `Mobile channel pills must remain single-line <= 40px tall (got X=${pillMetrics.x.height.toFixed(1)}px, max=${pillMetrics.maxHeight.toFixed(1)}px)`,
+      );
+      assert.equal(
+        pillMetrics.overflow,
+        0,
+        'Mobile Composer must have 0 horizontal overflow',
+      );
+    }
     const shotName = mobileCaptures.get(path);
     if (shotName) await shoot(shotName);
-    if (path === '/calendar') await checkWindowSuggestion();
+    if (path === '/') {
+      await setTheme('light');
+      await assertResponsiveLayout('/ (light mobile)');
+      await shoot('23-editor-light-mobile');
+      await setTheme('dark');
+    }
+    if (path === '/calendar') {
+      await setTheme('light');
+      await assertResponsiveLayout('/calendar (light mobile)');
+      await shoot('25-calendar-light-mobile');
+      await setTheme('dark');
+      await checkWindowSuggestion();
+    }
   }
   await visit('/?draft=' + run.draftId);
   await page.getByLabel('Variant group for new file').fill('cover');
@@ -622,7 +838,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('9 routes, 2 viewports, 21 screenshots, 0 errors.', folder);
+  console.log('9 routes, 2 viewports, 25 screenshots (dark + light), 0 errors.', folder);
 } finally {
   await browser.close();
 }

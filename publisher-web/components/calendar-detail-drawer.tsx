@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Clock3,
   ExternalLink,
+  PenLine,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -48,7 +49,7 @@ type Props = {
   slotScheduledAt: string;
   catalog: Connector[];
   onClose: () => void;
-  onMutated: () => void;
+  onMutated: (nextScheduledAt?: string) => void;
 };
 
 export function CalendarDetailDrawer({
@@ -152,14 +153,18 @@ export function CalendarDetailDrawer({
           item.connectorId === activeItem.connectorId),
     ) ?? detail?.items[safeIndex];
 
-  async function patchRun(body: Record<string, unknown>, message: string) {
+  async function patchRun(
+    body: Record<string, unknown>,
+    message: string,
+    nextScheduledAt?: string,
+  ) {
     setBusy(true);
     setError('');
     setNotice('');
     try {
       await request('queue/' + run.id, 'PATCH', body);
       setNotice(message);
-      onMutated();
+      onMutated(nextScheduledAt);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -177,8 +182,9 @@ export function CalendarDetailDrawer({
     void patchRun(
       payload,
       useItemScope
-        ? `Rescheduled ${channel(activeItem!.channelId)} for ${formatLimaStamp(isoUtc)} Lima.`
-        : `Rescheduled for ${formatLimaStamp(isoUtc)} Lima.`,
+        ? `Rescheduled ${channel(activeItem!.channelId)} for ${formatLimaStamp(isoUtc)} (${LIMA_TIMEZONE_LABEL}).`
+        : `Rescheduled for ${formatLimaStamp(isoUtc)} (${LIMA_TIMEZONE_LABEL}).`,
+      isoUtc,
     );
   }
 
@@ -228,13 +234,24 @@ export function CalendarDetailDrawer({
               : 'Unscheduled'}
           </small>
         </div>
-        <div className="op-row">
+        <div className="op-row op-drawer-head-actions">
+          {run.draftId && (
+            <Link
+              className="op-button"
+              data-drawer-edit-composer="true"
+              href={'/?draft=' + encodeURIComponent(run.draftId)}
+              title="Edit this draft in Composer"
+            >
+              <PenLine size={13} aria-hidden="true" />
+              {t('Edit in Composer')}
+            </Link>
+          )}
           <Link
             className="op-button"
             href={'/queue#run-' + run.id}
             title="View the full simulation in the queue"
           >
-            <ExternalLink size={13} />
+            <ExternalLink size={13} aria-hidden="true" />
             {t('Queue')}
           </Link>
           <button
@@ -242,7 +259,7 @@ export function CalendarDetailDrawer({
             aria-label="Close"
             onClick={onClose}
           >
-            <X size={15} />
+            <X size={15} aria-hidden="true" />
             Close
           </button>
         </div>
@@ -331,6 +348,7 @@ export function CalendarDetailDrawer({
               <div className="op-row op-quick-times">
                 <button
                   type="button"
+                  data-quick-reschedule="plus_1h"
                   disabled={busy}
                   onClick={() =>
                     rescheduleTo(
@@ -342,6 +360,7 @@ export function CalendarDetailDrawer({
                 </button>
                 <button
                   type="button"
+                  data-quick-reschedule="tomorrow_0900"
                   disabled={busy}
                   onClick={() =>
                     rescheduleTo(
@@ -353,6 +372,7 @@ export function CalendarDetailDrawer({
                 </button>
                 <button
                   type="button"
+                  data-quick-reschedule="tomorrow_1830"
                   disabled={busy}
                   onClick={() =>
                     rescheduleTo(
@@ -449,7 +469,14 @@ export function CalendarDetailDrawer({
                   {t('Cancel')}
                 </button>
               </div>
-              {notice && <span className="op-notice">{notice}</span>}
+              {notice && (
+                <output
+                  className="op-notice op-drawer-notice"
+                  data-drawer-reschedule-notice="true"
+                >
+                  {notice}
+                </output>
+              )}
               {error && <p role="alert">{error}</p>}
             </section>
           )}
