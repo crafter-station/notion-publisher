@@ -3,6 +3,7 @@ import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
 import { MoreChannels } from '../components/more-channels';
+import { CoverageMeter } from '../components/coverage-meter';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
@@ -1879,6 +1880,7 @@ export default function Home() {
                     </small>
                   </details>
                 </MoreChannels>
+                <CoverageMeter compact />
               </div>
               <div className="composer-panes">
                 <div

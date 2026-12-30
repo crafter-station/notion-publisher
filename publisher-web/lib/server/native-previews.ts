@@ -527,10 +527,15 @@ export function nativePreview(
       });
     }
     case 'native_producthunt': {
+      // Product launch route: official Product Hunt MCP (Bring your own MCP preset).
+      // Dry-run only mirrors start_launch, update_launch and schedule_launch fields.
+      // Write tools are never called. The MCP does not post comments, reply or vote.
       const tagline = settings.producthunt_tagline?.trim() ?? '';
       const description = text.trim();
       const topics = parseCommaList(settings.producthunt_topics);
       const makerComment = settings.producthunt_maker_comment?.trim() ?? '';
+      const makers = parseCommaList(settings.producthunt_makers);
+      const launchDay = settings.producthunt_launch_day?.trim() ?? '';
       if (!title.trim()) issues.push('title_required');
       if (!tagline) issues.push('tagline_required');
       else if (Array.from(tagline).length > 60) issues.push('tagline_too_long');
@@ -545,15 +550,49 @@ export function nativePreview(
         issues.push('too_many_topics');
       if (Array.from(makerComment).length > 2000)
         issues.push('maker_comment_too_long');
-      return result('/v2/api/graphql', {
-        operation: 'createPostDraft',
-        draft: true,
+      if (makers.hasEmptySegment || makers.hasDuplicates)
+        issues.push('invalid_makers');
+      if (launchDay && !/^\d{4}-\d{2}-\d{2}$/.test(launchDay))
+        issues.push('invalid_launch_day');
+      const images = media.filter((m) => m.mime.startsWith('image/'));
+      const thumbnail = images[0]?.id ?? null;
+      const gallery = images.slice(thumbnail ? 1 : 0).map((m) => m.id);
+      const launchFields = {
         name: title.trim(),
         tagline,
         description,
         topics: topics.items,
+        thumbnail,
+        gallery,
+        makers: makers.items,
+      };
+      return result('mcp:producthunt', {
+        operation: 'mcp_launch_dry_run',
+        route: 'bring_your_own_mcp',
+        preset: 'product_hunt_official_mcp',
+        draft: true,
+        dryRun: true,
+        liveAllowed: false,
+        writeToolsCalled: false,
+        ...launchFields,
+        launch_day: launchDay || null,
         maker_comment: makerComment || null,
+        maker_comment_route: 'manual_handoff',
         media_ids: media.map((m) => m.id),
+        mcp_calls: [
+          { tool: 'start_launch', arguments: launchFields, called: false },
+          {
+            tool: 'update_launch',
+            arguments: launchFields,
+            called: false,
+          },
+          {
+            tool: 'schedule_launch',
+            arguments: { launch_day: launchDay || null },
+            called: false,
+          },
+        ],
+        unsupported_by_mcp: ['comment', 'reply', 'vote'],
       });
     }
     case 'native_hackernews': {

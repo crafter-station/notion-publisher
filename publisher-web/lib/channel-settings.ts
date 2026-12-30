@@ -78,6 +78,8 @@ const previewFields: Record<string, number> = {
   producthunt_tagline: 120,
   producthunt_topics: 200,
   producthunt_maker_comment: 2000,
+  producthunt_makers: 500,
+  producthunt_launch_day: 10,
   hn_url: 2000,
   lemmy_community: 120,
   discord_channel: 120,

@@ -6,6 +6,7 @@ import {
   siDeezer,
   siDevdotto,
   siDiscord,
+  siDailydotdev,
   siDribbble,
   siFacebook,
   siFarcaster,
@@ -25,6 +26,7 @@ import {
   siPandora,
   siPinterest,
   siProducthunt,
+  siQuora,
   siReddit,
   siResend,
   siSpotify,
@@ -191,6 +193,8 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   Listmonk: CUSTOM_BRANDS.Listmonk,
   Moltbook: CUSTOM_BRANDS.Moltbook,
   ProductHunt: fromSi(siProducthunt),
+  dailydev: fromSi(siDailydotdev),
+  Quora: fromSi(siQuora),
   HackerNews: fromSi(siYcombinator),
 };
 

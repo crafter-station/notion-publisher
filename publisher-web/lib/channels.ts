@@ -287,7 +287,21 @@ const destinations = [
     name: 'Product Hunt',
     category: 'Products',
     logo: '',
+    routes: ['Bring your own MCP'],
+  },
+  {
+    name: 'daily.dev',
+    category: 'Social',
+    logo: '',
     routes: ['Native'],
+    availability: 'native, coming next',
+  },
+  {
+    name: 'Quora',
+    category: 'Social',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
   },
   {
     name: 'Hacker News',

@@ -24,6 +24,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
+import { CoverageMeter } from '../../components/coverage-meter';
 import { postizIntegrations } from '../../lib/postiz-integrations';
 import {
   inspectPostizDryRun,
@@ -847,6 +848,10 @@ export default function Connectors() {
   return (
     <div className="op op-page">
       {needsSignIn && <LocalSignIn />}
+      <div className="coverage-meter-row">
+        <CoverageMeter />
+        <Link href="/onboarding" className="coverage-setup-link">Set up sources and publishers</Link>
+      </div>
       <div className="op-heading op-between">
         <div>
           <span className="op-kicker">Distribution</span>
