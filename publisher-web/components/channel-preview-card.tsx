@@ -1,10 +1,12 @@
 'use client';
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowBigDown,
   ArrowBigUp,
   AtSign,
   BadgeCheck,
+  BarChart2,
   Bookmark,
   BookOpen,
   CheckCircle2,
@@ -48,6 +50,7 @@ import {
   channel as channelDisplayName,
   provider as providerName,
 } from '../lib/channel-labels';
+import { ChannelLogo } from './brand-logo';
 import type { Diagnostics, Item } from './dispatch-ui';
 
 export type ChannelPreviewMedia = MediaItem & {
@@ -158,6 +161,44 @@ function CompactCharRing({
   );
 }
 
+function extractFirstUrl(text: string): string | null {
+  const match = text.match(/https?:\/\/[^\s<>()]+/i);
+  if (!match) return null;
+  return match[0].replace(/[.,!?;:]+$/, '');
+}
+
+function PreviewLinkCard({
+  url,
+  variant = 'x',
+}: {
+  url: string;
+  variant?: 'x' | 'linkedin' | 'threads' | 'bluesky';
+}) {
+  let host = url;
+  let pathLabel = '';
+  try {
+    const parsed = new URL(url);
+    host = parsed.hostname.replace(/^www\./, '');
+    const cleanPath = parsed.pathname.replace(/\/$/, '');
+    pathLabel = cleanPath && cleanPath !== '/' ? cleanPath.slice(0, 56) : host;
+  } catch {
+    host = url.slice(0, 40);
+    pathLabel = host;
+  }
+  return (
+    <div className={`op-pv-link-card op-pv-link-card-${variant}`} data-link-card-preview="true">
+      <div className="op-pv-link-card-thumb" aria-hidden="true">
+        <Link2 size={16} />
+        <span>{host}</span>
+      </div>
+      <div className="op-pv-link-card-meta">
+        <small>{host}</small>
+        <strong>{pathLabel}</strong>
+      </div>
+    </div>
+  );
+}
+
 function PreviewMediaGrid({
   items,
   bleed = false,
@@ -166,12 +207,13 @@ function PreviewMediaGrid({
   bleed?: boolean;
 }) {
   if (!items.length) return null;
-  const countClass = items.length === 1 ? 'single' : 'multi';
+  const shown = items.slice(0, 4);
+  const countClass = shown.length === 1 ? 'single grid-1' : shown.length === 2 ? 'multi grid-2' : shown.length === 3 ? 'multi grid-3' : 'multi grid-4';
   return (
     <div
       className={`op-pv-media-strip op-pv-media-grid ${countClass}${bleed ? ' bleed' : ''}`}
     >
-      {items.map((m) => {
+      {shown.map((m) => {
         const isVideo = m.mime.startsWith('video/');
         const label = m.fileName || m.id.slice(0, 8);
         return (
@@ -287,6 +329,8 @@ export function ChannelPreviewCard({
   diagnostics,
   compact = false,
 }: ChannelPreviewProps) {
+  const [liExpanded, setLiExpanded] = useState(false);
+  const [igExpanded, setIgExpanded] = useState(false);
   const effectiveConnector = connectorId || 'postly';
   const rawTagsSetting =
     channelId === 'Hashnode'
@@ -363,7 +407,8 @@ export function ChannelPreviewCard({
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            X / Twitter · {posts.length > 1 ? `Thread (${posts.length})` : 'Post'}
+            <ChannelLogo id="X" size={14} />
+            X · {posts.length > 1 ? `Thread (${posts.length})` : 'Post'}
           </span>
           {routePill}
         </div>
@@ -402,9 +447,12 @@ export function ChannelPreviewCard({
                   <p className="op-pv-text">
                     {post || 'Start writing your post for X.'}
                   </p>
-                  {index === 0 && selectedMedia.length > 0 && (
+                  {index === 0 && selectedMedia.length > 0 ? (
                     <PreviewMediaGrid items={selectedMedia} />
-                  )}
+                  ) : (() => {
+                    const cardUrl = extractFirstUrl(post);
+                    return cardUrl ? <PreviewLinkCard url={cardUrl} variant="x" /> : null;
+                  })()}
                   <div className="op-pv-native-actions op-pv-x-actions" aria-hidden="true">
                     <span>
                       <MessageCircle size={15} />
@@ -416,10 +464,11 @@ export function ChannelPreviewCard({
                       <Heart size={15} />
                     </span>
                     <span>
-                      <Bookmark size={15} />
+                      <BarChart2 size={15} />
                     </span>
-                    <span>
-                      <Share size={15} />
+                    <span className="op-pv-x-actions-end">
+                      <Bookmark size={15} />
+                      <Share size={14} />
                     </span>
                   </div>
                 </div>
@@ -452,7 +501,7 @@ export function ChannelPreviewCard({
         aria-label="LinkedIn preview"
       >
         <div className="op-pv-top">
-          <span className="op-pv-badge">LinkedIn · Feed</span>
+          <span className="op-pv-badge"><ChannelLogo id="LinkedIn" size={14} /> LinkedIn · Feed</span>
           <div className="op-row">
             {isComposio && (
               <span className="op-tag pending">
@@ -483,20 +532,49 @@ export function ChannelPreviewCard({
         <div className="op-pv-li-body">
           <p className="op-pv-text">
             {above || 'Write your LinkedIn post to preview it.'}
-            {below && <span className="op-pv-li-more"> …more</span>}
+            {below && !liExpanded && (
+              <button
+                type="button"
+                className="op-pv-li-more"
+                onClick={() => setLiExpanded(true)}
+              >
+                ...see more
+              </button>
+            )}
           </p>
           {below && (
             <>
               <div className="op-pv-fold">
-                <span>Below the fold preview</span>
+                <span>{liExpanded ? 'Expanded past ~210-char fold' : 'Fold at ~210 chars'}</span>
+                {liExpanded && (
+                  <button
+                    type="button"
+                    className="op-pv-li-more"
+                    onClick={() => setLiExpanded(false)}
+                  >
+                    collapse
+                  </button>
+                )}
               </div>
-              <p className="op-pv-text op-pv-below">{below}</p>
+              <p className={`op-pv-text op-pv-below${liExpanded ? ' expanded' : ''}`}>{below}</p>
             </>
           )}
         </div>
-        {selectedMedia.length > 0 && (
+        {selectedMedia.length > 0 ? (
           <PreviewMediaGrid items={selectedMedia} bleed />
-        )}
+        ) : (() => {
+          const cardUrl = extractFirstUrl(body);
+          return cardUrl ? <PreviewLinkCard url={cardUrl} variant="linkedin" /> : null;
+        })()}
+        <div className="op-pv-li-reactions" aria-hidden="true">
+          <span className="op-pv-li-reaction-dots">
+            <span className="li-dot like" />
+            <span className="li-dot celebrate" />
+            <span className="li-dot love" />
+            <span>12</span>
+          </span>
+          <span>2 comments · 1 repost</span>
+        </div>
         <div className="op-pv-li-actions" aria-hidden="true">
           <span>
             <ThumbsUp size={15} /> Like
@@ -535,6 +613,7 @@ export function ChannelPreviewCard({
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
+            <ChannelLogo id="Threads" size={14} />
             Threads · {posts.length > 1 ? `Thread (${posts.length})` : 'Feed'}
           </span>
           <div className="op-row">
@@ -591,9 +670,12 @@ export function ChannelPreviewCard({
                   <p className="op-pv-text">
                     {post || 'Start writing for Threads.'}
                   </p>
-                  {index === 0 && selectedMedia.length > 0 && (
+                  {index === 0 && selectedMedia.length > 0 ? (
                     <PreviewMediaGrid items={selectedMedia} />
-                  )}
+                  ) : (() => {
+                    const cardUrl = extractFirstUrl(post);
+                    return cardUrl ? <PreviewLinkCard url={cardUrl} variant="threads" /> : null;
+                  })()}
                   <div
                     className="op-pv-native-actions op-pv-threads-actions"
                     aria-hidden="true"
@@ -635,6 +717,7 @@ export function ChannelPreviewCard({
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
+            <ChannelLogo id="Bluesky" size={14} />
             Bluesky · {posts.length > 1 ? `Thread (${posts.length})` : 'Feed'}
           </span>
           <div className="op-row">
@@ -688,9 +771,12 @@ export function ChannelPreviewCard({
                   <p className="op-pv-text">
                     {post || 'Start writing for Bluesky.'}
                   </p>
-                  {index === 0 && selectedMedia.length > 0 && (
+                  {index === 0 && selectedMedia.length > 0 ? (
                     <PreviewMediaGrid items={selectedMedia} />
-                  )}
+                  ) : (() => {
+                    const cardUrl = extractFirstUrl(post);
+                    return cardUrl ? <PreviewLinkCard url={cardUrl} variant="bluesky" /> : null;
+                  })()}
                   <div
                     className="op-pv-native-actions op-pv-bsky-actions"
                     aria-hidden="true"
@@ -923,11 +1009,23 @@ export function ChannelPreviewCard({
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            {channelId} · {isTikTok ? '9:16 portrait' : 'Visual feed'}
+            <ChannelLogo id={channelId} size={14} />
+            {channelId} · {isTikTok ? '9:16 portrait' : '1:1 Square Feed'}
           </span>
           {routePill}
         </div>
-        <div className="op-pv-visual-frame">
+        {!isTikTok && (
+          <header className="op-pv-ig-header">
+            <div className="op-pv-ig-author">
+              <span className="op-pv-avatar op-pv-avatar-ig" aria-hidden="true">
+                {initialsFrom(accountLabel, 'CS')}
+              </span>
+              <strong>{handleFrom(accountLabel, 'crafterstation')}</strong>
+            </div>
+            <MoreHorizontal size={16} className="op-pv-muted-icon" aria-hidden="true" />
+          </header>
+        )}
+        <div className={`op-pv-visual-frame${!isTikTok ? ' op-pv-ig-square' : ''}`}>
           <div className="op-pv-visual-meta">
             {selectedVideos.length > 0 ? (
               <Film size={22} />
@@ -981,9 +1079,56 @@ export function ChannelPreviewCard({
             </span>
           )}
         </div>
-        <p className="op-pv-text">
-          {body || `Add a caption for ${channelId}.`}
-        </p>
+        {!isTikTok && (
+          <>
+            {selectedMedia.length > 1 && (
+              <div className="op-pv-ig-dots" aria-hidden="true">
+                {selectedMedia.slice(0, 6).map((m, idx) => (
+                  <span key={m.id} className={idx === 0 ? 'active' : ''} />
+                ))}
+              </div>
+            )}
+            <div className="op-pv-ig-actions" aria-hidden="true">
+              <div className="op-pv-ig-actions-left">
+                <Heart size={18} />
+                <MessageCircle size={18} />
+                <Send size={17} />
+              </div>
+              <Bookmark size={18} />
+            </div>
+          </>
+        )}
+        {(() => {
+          const igFold = !isTikTok ? splitFold(body, 125) : { above: body, below: '' };
+          const igHandle = handleFrom(accountLabel, 'crafterstation');
+          return (
+            <p className="op-pv-text op-pv-ig-caption">
+              {!isTikTok && <strong className="op-pv-ig-caption-handle">{igHandle} </strong>}
+              {igFold.above || `Add a caption for ${channelId}.`}
+              {igFold.below && !igExpanded && (
+                <button
+                  type="button"
+                  className="op-pv-li-more"
+                  onClick={() => setIgExpanded(true)}
+                >
+                  ... more
+                </button>
+              )}
+              {igFold.below && igExpanded && (
+                <>
+                  {igFold.below}
+                  <button
+                    type="button"
+                    className="op-pv-li-more"
+                    onClick={() => setIgExpanded(false)}
+                  >
+                    {' '}less
+                  </button>
+                </>
+              )}
+            </p>
+          );
+        })()}
         <CharMeter count={count} max={maxCap} />
         <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
       </article>
