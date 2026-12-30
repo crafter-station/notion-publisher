@@ -1126,6 +1126,15 @@ fieldset.op-confirm {
   .op-tools button {
     flex: 0;
   }
+  .op-tools fieldset.op-triage {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+  }
+  .op-tools fieldset.op-triage button {
+    flex: 1;
+    min-height: 36px;
+    white-space: nowrap;
+  }
   .op-run header,
   .op-run footer,
   .op-destination,
@@ -2982,6 +2991,11 @@ fieldset.op-confirm {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+@media (min-width: 721px) {
+  .op-bridge-table td:first-child {
+    white-space: nowrap;
+  }
 }
 .op-bridge-policy {
   display: inline-block;
