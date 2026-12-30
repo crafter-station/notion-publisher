@@ -3,12 +3,23 @@ import {
   isValidHttpUrl,
 } from '../caption-validator';
 import { resolveFirstComment } from '../channel-settings';
+import { threadPosts } from '../thread-content';
 import type { MediaItem } from '../media-preflight';
 
 // Only public request structures belong here. Account credentials, upload URLs
 // and recipient lists are intentionally absent from persisted previews.
 export const nativeRoutes = {
   native_x: ['social', ['X'], ['X_USER_ACCESS_TOKEN']],
+  native_linkedin: [
+    'social',
+    ['LinkedIn'],
+    ['LINKEDIN_ACCESS_TOKEN', 'LINKEDIN_AUTHOR_URN'],
+  ],
+  native_threads: [
+    'social',
+    ['Threads'],
+    ['THREADS_ACCESS_TOKEN', 'THREADS_USER_ID'],
+  ],
   native_telegram: [
     'social',
     ['Telegram'],
@@ -101,6 +112,252 @@ export function nativePreview(
         ...(media.length
           ? { media: { media_ids: media.map((m) => m.id) } }
           : {}),
+        ...(firstComment ? { firstComment } : {}),
+      });
+    }
+    case 'native_linkedin': {
+      const firstComment = resolveFirstComment(settings, 'LinkedIn');
+      const author =
+        settings.linkedin_author_urn?.trim() ||
+        label?.trim() ||
+        '{{LINKEDIN_AUTHOR_URN}}';
+      const isPlaceholderAuthor = author === '{{LINKEDIN_AUTHOR_URN}}';
+      if (
+        !isPlaceholderAuthor &&
+        !/^urn:li:(person|organization):[A-Za-z0-9_-]+$/.test(author)
+      ) {
+        issues.push('invalid_linkedin_author_urn');
+      }
+      const visibility = (
+        settings.linkedin_visibility?.trim() || 'PUBLIC'
+      ).toUpperCase();
+      if (!['PUBLIC', 'CONNECTIONS'].includes(visibility)) {
+        issues.push('invalid_visibility');
+      }
+      if (length > 3000) issues.push('linkedin_commentary_too_long');
+      if (videos > 1 || (videos > 0 && media.length > 1) || media.length > 20) {
+        issues.push('invalid_linkedin_media');
+      }
+      let content: Record<string, unknown> | undefined;
+      if (media.length === 1) {
+        content = {
+          media: {
+            id:
+              videos === 1
+                ? 'urn:li:video:{{UPLOADED_' + media[0].id + '}}'
+                : 'urn:li:image:{{UPLOADED_' + media[0].id + '}}',
+            ...(title.trim() ? { title: title.trim() } : {}),
+          },
+        };
+      } else if (media.length > 1 && videos === 0 && media.length <= 20) {
+        content = {
+          multiImage: {
+            images: media.map((m) => ({
+              id: 'urn:li:image:{{UPLOADED_' + m.id + '}}',
+              altText: '',
+            })),
+          },
+        };
+      }
+      return result('/rest/posts', {
+        method: 'POST',
+        headers: {
+          'LinkedIn-Version': '202501',
+          'X-Restli-Protocol-Version': '2.0.0',
+        },
+        author,
+        commentary: text,
+        visibility,
+        distribution: {
+          feedDistribution: 'MAIN_FEED',
+          targetEntities: [],
+          thirdPartyDistributionChannels: [],
+        },
+        lifecycleState: 'PUBLISHED',
+        isReshareDisabledByAuthor: false,
+        ...(content ? { content } : {}),
+        ...(firstComment
+          ? {
+              firstComment,
+              firstCommentRequest: {
+                method: 'POST',
+                endpoint: '/rest/socialActions/{{POST_URN}}/comments',
+                body: {
+                  actor: author,
+                  message: { text: firstComment },
+                },
+              },
+            }
+          : {}),
+      });
+    }
+    case 'native_threads': {
+      const firstComment = resolveFirstComment(settings, 'Threads');
+      const userId =
+        settings.threads_user_id?.trim() ||
+        label?.trim() ||
+        '{{THREADS_USER_ID}}';
+      const isPlaceholderUser = userId === '{{THREADS_USER_ID}}';
+      if (!isPlaceholderUser && !/^[A-Za-z0-9_.-]+$/.test(userId)) {
+        issues.push('invalid_threads_user_id');
+      }
+      const replyControl =
+        settings.threads_reply_control?.trim() || 'everyone';
+      if (
+        !['everyone', 'accounts_you_follow', 'mentioned_only'].includes(
+          replyControl,
+        )
+      ) {
+        issues.push('invalid_reply_control');
+      }
+      const posts = threadPosts(text);
+      if (posts.length > 1 && posts.some((p) => !p.trim())) {
+        issues.push('empty_thread_post');
+      }
+      if (posts.some((p) => Array.from(p).length > 500)) {
+        issues.push('threads_post_too_long');
+      }
+      if (media.length > 20) {
+        issues.push('invalid_threads_media');
+      }
+      const createEndpoint = '/v1.0/' + userId + '/threads';
+      const publishEndpoint = '/v1.0/' + userId + '/threads_publish';
+      const steps: {
+        step: number;
+        action: 'create_carousel_item' | 'create_container' | 'publish_container';
+        method: 'POST';
+        endpoint: string;
+        body: Record<string, unknown>;
+      }[] = [];
+      let stepNum = 1;
+
+      const rootText = posts[0] ?? '';
+      if (media.length >= 2 && media.length <= 20) {
+        const childRefs: string[] = [];
+        for (let idx = 0; idx < media.length; idx++) {
+          const item = media[idx];
+          const isVideo = item.mime.startsWith('video/');
+          const childRef = '{{CAROUSEL_ITEM_' + (idx + 1) + '}}';
+          childRefs.push(childRef);
+          steps.push({
+            step: stepNum++,
+            action: 'create_carousel_item',
+            method: 'POST',
+            endpoint: createEndpoint,
+            body: {
+              media_type: isVideo ? 'VIDEO' : 'IMAGE',
+              [isVideo ? 'video_url' : 'image_url']:
+                '{{UPLOADED_MEDIA_' + item.id + '}}',
+              is_carousel_item: true,
+            },
+          });
+        }
+        steps.push({
+          step: stepNum++,
+          action: 'create_container',
+          method: 'POST',
+          endpoint: createEndpoint,
+          body: {
+            media_type: 'CAROUSEL',
+            children: childRefs,
+            text: rootText,
+            reply_control: replyControl,
+          },
+        });
+      } else if (media.length === 1) {
+        const item = media[0];
+        const isVideo = item.mime.startsWith('video/');
+        steps.push({
+          step: stepNum++,
+          action: 'create_container',
+          method: 'POST',
+          endpoint: createEndpoint,
+          body: {
+            media_type: isVideo ? 'VIDEO' : 'IMAGE',
+            [isVideo ? 'video_url' : 'image_url']:
+              '{{UPLOADED_MEDIA_' + item.id + '}}',
+            text: rootText,
+            reply_control: replyControl,
+          },
+        });
+      } else {
+        steps.push({
+          step: stepNum++,
+          action: 'create_container',
+          method: 'POST',
+          endpoint: createEndpoint,
+          body: {
+            media_type: 'TEXT',
+            text: rootText,
+            reply_control: replyControl,
+          },
+        });
+      }
+      steps.push({
+        step: stepNum++,
+        action: 'publish_container',
+        method: 'POST',
+        endpoint: publishEndpoint,
+        body: {
+          creation_id: '{{THREAD_CONTAINER_1}}',
+        },
+      });
+
+      for (let i = 1; i < posts.length; i++) {
+        steps.push({
+          step: stepNum++,
+          action: 'create_container',
+          method: 'POST',
+          endpoint: createEndpoint,
+          body: {
+            media_type: 'TEXT',
+            text: posts[i],
+            reply_to_id: '{{THREAD_PUBLISHED_' + i + '}}',
+            reply_control: replyControl,
+          },
+        });
+        steps.push({
+          step: stepNum++,
+          action: 'publish_container',
+          method: 'POST',
+          endpoint: publishEndpoint,
+          body: {
+            creation_id: '{{THREAD_CONTAINER_' + (i + 1) + '}}',
+          },
+        });
+      }
+
+      if (firstComment) {
+        steps.push({
+          step: stepNum++,
+          action: 'create_container',
+          method: 'POST',
+          endpoint: createEndpoint,
+          body: {
+            media_type: 'TEXT',
+            text: firstComment,
+            reply_to_id: '{{THREAD_PUBLISHED_' + posts.length + '}}',
+            reply_control: replyControl,
+          },
+        });
+        steps.push({
+          step: stepNum++,
+          action: 'publish_container',
+          method: 'POST',
+          endpoint: publishEndpoint,
+          body: {
+            creation_id: '{{THREAD_FIRST_COMMENT_CONTAINER}}',
+          },
+        });
+      }
+
+      return result(createEndpoint, {
+        publishEndpoint,
+        userId,
+        replyControl,
+        isThread: posts.length > 1,
+        postCount: posts.length,
+        steps,
         ...(firstComment ? { firstComment } : {}),
       });
     }

@@ -40,6 +40,14 @@ const PRIMARY_PROVIDERS = {
     capabilityMode: 'live_gated',
     keys: ['BLUESKY_IDENTIFIER', 'BLUESKY_APP_PASSWORD'],
   },
+  native_linkedin: {
+    capabilityMode: 'live_gated',
+    keys: ['LINKEDIN_ACCESS_TOKEN', 'LINKEDIN_AUTHOR_URN'],
+  },
+  native_threads: {
+    capabilityMode: 'live_gated',
+    keys: ['THREADS_ACCESS_TOKEN', 'THREADS_USER_ID'],
+  },
 };
 
 function missing(keys, bindings) {
@@ -109,5 +117,5 @@ assert.equal(networkCalls, 0, 'No network calls allowed');
 globalThis.fetch = originalFetch;
 
 console.log(
-  '[check-go-live-readiness] PASS - Typefully, Postly, Composio, native X, native Bluesky, and Notion report ready for dry-run with mocked keys and the live gate off (0 network calls).',
+  '[check-go-live-readiness] PASS - Typefully, Postly, Composio, native X, native Bluesky, native LinkedIn, native Threads, and Notion report ready for dry-run with mocked keys and the live gate off (0 network calls).',
 );

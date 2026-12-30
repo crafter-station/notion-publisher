@@ -82,9 +82,23 @@ Account needed: a Bluesky account and an app password created in Bluesky setting
 | `BLUESKY_IDENTIFIER` | Bluesky handle or email |
 | `BLUESKY_APP_PASSWORD` | Bluesky app password |
 
-### Native LinkedIn and native Threads
+### Native LinkedIn (`native_linkedin`)
 
-Not implemented as native connectors in this codebase. LinkedIn routes through Postly, Typefully via Composio, Composio LinkedIn, or Postiz. Threads routes through Typefully via Composio, Postly, or Postiz. Use the provider rows above.
+Account needed: a LinkedIn developer app with OAuth Posts API (`/rest/posts`) access for a member (`urn:li:person:...`) or organization (`urn:li:organization:...`) URN. Default LinkedIn routing stays `composio_linkedin` first; `native_linkedin` is available as an optional route.
+
+| Env var | What to add |
+| --- | --- |
+| `LINKEDIN_ACCESS_TOKEN` | LinkedIn OAuth access token with Posts API write scope |
+| `LINKEDIN_AUTHOR_URN` | Member (`urn:li:person:...`) or organization (`urn:li:organization:...`) URN |
+
+### Native Threads (`native_threads`)
+
+Account needed: a Meta Threads Graph API app with a Threads user access token and user id. Uses the two-step container creation (`/v1.0/{user_id}/threads`) then publish (`/v1.0/{user_id}/threads_publish`) flow, chaining thread replies via `reply_to_id`. Default Threads routing stays **Typefully first** (`typefully`), with `native_threads` available as an optional route.
+
+| Env var | What to add |
+| --- | --- |
+| `THREADS_ACCESS_TOKEN` | Threads Graph API user access token |
+| `THREADS_USER_ID` | Threads numeric user id |
 
 ### Other native adapters (optional)
 

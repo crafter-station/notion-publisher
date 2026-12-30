@@ -330,6 +330,8 @@ function preview(
   let payload: object = {};
   switch (id) {
     case 'native_x':
+    case 'native_linkedin':
+    case 'native_threads':
     case 'native_telegram':
     case 'native_bluesky':
     case 'native_mastodon':

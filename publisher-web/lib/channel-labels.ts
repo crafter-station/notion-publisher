@@ -2,6 +2,8 @@ import { channelCatalog } from './channels';
 
 const names: Record<string, string> = {
   native_x: 'X API',
+  native_linkedin: 'LinkedIn Posts API',
+  native_threads: 'Threads Graph API',
   native_telegram: 'Telegram Bot',
   native_bluesky: 'Bluesky ATProto',
   native_mastodon: 'Mastodon API',

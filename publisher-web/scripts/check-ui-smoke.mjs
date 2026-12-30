@@ -551,7 +551,7 @@ try {
   await button('Today').click();
   await button('Month').click();
   await visit('/connectors');
-  assert.equal(await page.locator('.op-providers article').count(), 27);
+  assert.equal(await page.locator('.op-providers article').count(), 29);
   // Verify 3-step guided dry-run setup wizard on /connectors
   const wizard = page.locator('[data-setup-wizard="true"]');
   await wizard.waitFor();
@@ -610,7 +610,7 @@ try {
   await page.locator('[data-run-probe="true"]').click();
   const probeJson = await (await probeResponse).json();
   assert.equal(probeJson.liveGate, 'dry-run');
-  assert.equal(probeJson.items.length, 27);
+  assert.equal(probeJson.items.length, 29);
   await page.locator('[data-probe-notice="true"]').waitFor();
   await page.locator('[data-probe-status]').first().waitFor();
   await page.locator('[data-missing-env="true"]').first().waitFor();
@@ -767,7 +767,7 @@ try {
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   assert.equal(
     await safetyPanel.locator('[data-connector-audit]').count(),
-    27,
+    29,
   );
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   await shoot('10-settings-safety-audit-desktop');

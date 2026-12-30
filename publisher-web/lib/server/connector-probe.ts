@@ -163,6 +163,22 @@ const RATE_LIMIT_GUIDANCE: Record<Connector, RateLimitGuidance> = {
     maxRetries: 2,
     backoffStrategy: 'exponential-jitter',
   },
+  native_linkedin: {
+    limitSummary:
+      'LinkedIn Posts API (/rest/posts): ~100 req/day per member/org token; 3,000-char commentary limit.',
+    retryPolicy:
+      'Honor Retry-After on 429 with exponential jitter; refresh expired OAuth tokens on 401.',
+    maxRetries: 2,
+    backoffStrategy: 'exponential-jitter',
+  },
+  native_threads: {
+    limitSummary:
+      'Threads Graph API: 250 published posts/24h per user; 500-char limit per post; two-step container then publish.',
+    retryPolicy:
+      'Poll container status before threads_publish; backoff on 429/5xx with exponential jitter.',
+    maxRetries: 3,
+    backoffStrategy: 'exponential-jitter',
+  },
   native_x: {
     limitSummary:
       'X API v2 write limits vary by tier (17-50 posts/24h on Free/Basic); 280-char cap.',

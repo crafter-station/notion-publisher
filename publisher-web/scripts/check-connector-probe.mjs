@@ -255,7 +255,7 @@ const probeAllRes = await fetch(base + '/api/v1/connectors/probe', {
 });
 assert.equal(probeAllRes.status, 200);
 const probeAll = await probeAllRes.json();
-assertProbeReport(probeAll, 27);
+assertProbeReport(probeAll, 29);
 assert.equal(probeAll.scope, 'all');
 
 const restreamItem = probeAll.items.find((i) => i.connectorId === 'restream');
@@ -397,7 +397,7 @@ try {
       arguments: {},
     });
     assert(!mcpAll.isError, 'probe_connector_health (all) must succeed');
-    assertProbeReport(mcpAll.structuredContent, 27, [issuedToken.token]);
+    assertProbeReport(mcpAll.structuredContent, 29, [issuedToken.token]);
 
     const mcpPostiz = await client.callTool({
       name: 'probe_connector_health',

@@ -138,12 +138,12 @@ function assertAuditShape(payload, knownSecretValues = []) {
   assert.equal(payload.livePublishAllowed, false);
   assert.equal(payload.liveAllowed, false);
 
-  assert.equal(payload.connectors.total, 27);
+  assert.equal(payload.connectors.total, 29);
   assert.equal(
     payload.connectors.configured + payload.connectors.unconfigured,
-    27,
+    29,
   );
-  assert.equal(payload.connectors.items.length, 27);
+  assert.equal(payload.connectors.items.length, 29);
   for (const item of payload.connectors.items) {
     assert.equal(typeof item.id, 'string');
     assert.equal(typeof item.layer, 'string');

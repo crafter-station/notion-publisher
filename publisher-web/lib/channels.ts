@@ -22,7 +22,7 @@ const destinations = [
     name: 'LinkedIn',
     category: 'Social',
     logo: 'linkedin.png',
-    routes: ['Postly', 'Typefully via Composio', 'Postiz'],
+    routes: ['Postly', 'Typefully via Composio', 'Postiz', 'Native'],
   },
   {
     name: 'X / Twitter',
@@ -34,7 +34,7 @@ const destinations = [
     name: 'Threads',
     category: 'Social',
     logo: 'threads.png',
-    routes: ['Typefully via Composio', 'Postly', 'Postiz'],
+    routes: ['Typefully via Composio', 'Postly', 'Postiz', 'Native'],
   },
   {
     name: 'TikTok',

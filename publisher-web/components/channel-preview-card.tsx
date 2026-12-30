@@ -1508,6 +1508,7 @@ export function extractPreviewFromQueueItem(
   const settings: Record<string, string> = {};
 
   if (typeof payload.text === 'string') body = payload.text;
+  else if (typeof payload.commentary === 'string') body = payload.commentary;
   else if (typeof payload.caption === 'string') body = payload.caption;
   else if (typeof payload.status === 'string') body = payload.status;
   else if (typeof payload.description === 'string') body = payload.description;
@@ -1610,6 +1611,27 @@ export function extractPreviewFromQueueItem(
     settings.hn_url = payload.url;
   }
 
+  // Native Threads Graph API two-step flow (create_container -> publish_container)
+  if (Array.isArray(payload.steps) && payload.steps.length > 0) {
+    const containerTexts = (
+      payload.steps as {
+        action?: string;
+        body?: { text?: string };
+      }[]
+    )
+      .filter(
+        (s) => s.action === 'create_container' && typeof s.body?.text === 'string',
+      )
+      .map((s) => s.body!.text!);
+    const postCount =
+      typeof payload.postCount === 'number' && payload.postCount > 0
+        ? payload.postCount
+        : containerTexts.length;
+    if (containerTexts.length > 0) {
+      body = containerTexts.slice(0, postCount).join('\n\n\n\n');
+    }
+  }
+
   // Native Bluesky record.text
   if (payload.record && typeof payload.record === 'object') {
     const rec = payload.record as { text?: string };
@@ -1647,7 +1669,10 @@ export function extractPreviewFromQueueItem(
     settings.reddit_title = payload.title;
 
   // Mastodon visibility
-  if (typeof payload.visibility === 'string')
+  if (
+    detailItem.channelId === 'Mastodon' &&
+    typeof payload.visibility === 'string'
+  )
     settings.mastodon_visibility = payload.visibility;
 
   // First comment / auto-plug

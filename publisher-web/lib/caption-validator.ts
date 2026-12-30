@@ -119,7 +119,8 @@ export function validateChannelCaption(
   const maxChars = Object.hasOwn(limits, channelId) ? limits[channelId] : null;
   const charCount = Array.from(caption).length;
   const parts =
-    options.connectorId === 'typefully'
+    options.connectorId === 'typefully' ||
+    options.connectorId === 'native_threads'
       ? caption.replace(/\r\n/g, '\n').split('\n\n\n\n')
       : [caption];
   if (maxChars && parts.some((part) => Array.from(part).length > maxChars))

@@ -79,17 +79,17 @@ Given a `(channelId, piece, mediaVariants, preferredConnector?)`:
 
 ---
 
-## 4. Channel coverage matrix (50 destinations / 27 connectors)
+## 4. Channel coverage matrix (50 destinations / 29 connectors)
 
-[The channel catalog](../../publisher-web/lib/channels.ts) contains 37 social, 2 event, 4 product, and 7 music and podcast destinations. The [orchestrator](../../publisher-web/lib/server/orchestrator.ts) registers 27 connectors, including 12 [native previews](../../publisher-web/lib/server/native-previews.ts). Its routing map also has a `Restream` key outside the destination catalog. Restream is dry-run only.
+[The channel catalog](../../publisher-web/lib/channels.ts) contains 37 social, 2 event, 4 product, and 7 music and podcast destinations. The [orchestrator](../../publisher-web/lib/server/orchestrator.ts) registers 29 connectors, including 14 [native previews](../../publisher-web/lib/server/native-previews.ts). Its routing map also has a `Restream` key outside the destination catalog. Restream is dry-run only.
 
 The table follows `candidatesFor` before workspace rules or explicit overrides. All routes have `liveAllowed: false`. Skool supports discovery only. ONCE is a stub.
 
 | Category | Destinations | Default connector | Alternatives in order |
 | --- | --- | --- | --- |
 | Social | X | Typefully | Postly, native X, Postiz |
-| Social | Threads | Postly | Typefully, Postiz |
-| Social | LinkedIn | Composio LinkedIn | Postly, Typefully, Postiz |
+| Social | Threads | Typefully | Postly, native Threads, Postiz |
+| Social | LinkedIn | Composio LinkedIn | Postly, Typefully, native LinkedIn, Postiz |
 | Social | Bluesky | Typefully | Postly, native Bluesky, Postiz |
 | Social | Mastodon | Typefully | Native Mastodon, Postiz |
 | Social | Instagram, Facebook, TikTok, Pinterest, Google Business Profile, WordPress | Postly | Postiz |

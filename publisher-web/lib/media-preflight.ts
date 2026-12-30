@@ -14,6 +14,8 @@ const audio = ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/ogg'];
 // non-Pro constraints below are based on the project's provider observations.
 const profiles: Record<string, [number, string[]]> = {
   native_x: [5, visual],
+  native_linkedin: [100, visual],
+  native_threads: [100, visual],
   native_telegram: [50, visual],
   native_bluesky: [1, images],
   native_mastodon: [8, visual],

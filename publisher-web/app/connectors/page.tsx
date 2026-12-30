@@ -57,6 +57,10 @@ const layers = [
 ];
 const notes: Record<string, string> = {
   native_x: 'Up to 280 characters. Uses your X identity.',
+  native_linkedin:
+    'Posts API (/rest/posts) up to 3,000 characters with member or organization URN.',
+  native_threads:
+    'Threads Graph API two-step container and publish up to 500 characters per post with thread replies.',
   native_telegram: 'One video up to 50 MB or one photo up to 10 MB.',
   native_bluesky: 'Up to 300 characters per post.',
   native_mastodon: 'Up to 500 characters. Private by default.',
@@ -145,8 +149,8 @@ const wizardProviderMeta: Record<
   native: {
     name: 'Native APIs',
     defaultConnectorId: 'native_x',
-    summary: 'Direct channel adapters for X, Bluesky, Mastodon, Telegram, Dev.to, Hashnode, Medium, Ghost, Substack, Product Hunt, and Resend.',
-    fallbackChannels: ['X', 'Bluesky', 'Mastodon', 'Telegram', 'Devto', 'Hashnode', 'Medium', 'Ghost', 'Substack', 'ProductHunt', 'HackerNews', 'Email'],
+    summary: 'Direct channel adapters for X, LinkedIn, Threads, Bluesky, Mastodon, Telegram, Dev.to, Hashnode, Medium, Ghost, Substack, Product Hunt, and Resend.',
+    fallbackChannels: ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon', 'Telegram', 'Devto', 'Hashnode', 'Medium', 'Ghost', 'Substack', 'ProductHunt', 'HackerNews', 'Email'],
     fallbackEnvVars: ['X_USER_ACCESS_TOKEN'],
   },
 };
