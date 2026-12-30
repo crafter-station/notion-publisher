@@ -78,3 +78,48 @@ Commit: 98c0809 feat(onboarding): add provider onboarding, coverage meter for 52
 - day/run20/connectors-meter-dark.png
 - day/run20/bluesky-side-by-side-light.png
 - day/run20/bluesky-side-by-side-dark.png
+
+## Run 21 (12:11 to 12:55 Lima)
+
+Commits: 9f00786 fix(logos): use real brand logos on Sources and for providers, add logo coverage test; 72f08ed feat(composer): add content-type families, AI fan-out proposals, honest gap labels, and compact coverage meter. Both pushed to origin/feat/open-publisher-web.
+
+### Changes
+
+- Logos: real brand logos for all 52 channels and 11 providers. Sources page now uses ChannelLogo instead of monograms. Providers without a simple-icons slug (Typefully, Postly, Composio, Luma, Skool, Restream, ONCE, Moltbook) use their own brand image in public/brands/. ONCE sits on a light tile so the dark mark stays visible.
+- Test scripts/check-brand-logos.mjs (in test:dry-run) fails if any catalog channel or provider has no real logo, if a brand image file is missing, or if Sources renders a monogram. Fallback logos carry data-brand-fallback="true" so a browser audit can count them.
+- Content-type families: compact segmented picker above the title (Social, Launch, Game, Stream, Music, Event, Article). The chosen type sets the preview to the family's main channel (Launch to Product Hunt, Event to Luma Event Page, Article to Substack, Stream to Twitch, Music to Spotify, Social and Game to X), dims quick channels outside the family, and marks other channels "Other type" in "+ more channels".
+- Family fields, collapsed behind one summary line: Launch (tagline, topics, makers, launch day, price in cents, release tag), Event (start, end, location), Article (subtitle, tags). They write the existing channel settings, so they are saved with the draft. The type is saved as content_type and restored on reload, and the preview returns to the family's main channel.
+- Event preview (Luma Event Page, Eventbrite) now shows start, end and location.
+- AI fan-out: "Suggest channels" under the title. AiProvider interface with a local deterministic adapter. It proposes the channels of the chosen type with a per-channel variant and a reason. Accept writes the variant as custom copy for that channel; reject leaves it alone.
+- Honest gap labels in the Composer (Channel routes and availability), in /connectors channel rows and in fan-out proposals: "Route ready, credentials pending", "Native, coming next", "Copy-ready handoff".
+- Coverage meter compacted into the channel strip line: shows "37/52" with a short bar, full text in aria-label and title.
+
+### Gates on 72f08ed
+
+- typecheck, lint, build, test:ui-smoke, test:e2e-journey: exit 0
+- test:dry-run: exit 0, 27/27 passed (includes the logo test)
+
+### Manual checks in the browser on localhost:3000 (local-test checkout at 72f08ed, 12:51 Lima)
+
+- Logos: 0 fallback dots and 0 monograms on /, /onboarding, /connectors, /queue, /sources, /calendar, /analytics, and in the Twitch, Slack, WhatsApp and Amazon Music previews. Pass. The /queue on 3000 was empty, so queue row logos were seen on the dev server queue instead.
+- Content types: each type switched the preview (Product Hunt, Luma Event Page, Substack, Twitch, Spotify, X, X). Launch fields reached the Product Hunt preview (tagline and topics). Event start and location reached the Luma preview. Pass.
+- Content type persistence: after Save draft and reload, type Launch was restored and the preview was Product Hunt. Pass.
+- AI fan-out: Launch proposed ProductHunt, GumroadStorefront, GitHubReleases, HackerNews, X, LinkedIn, daily.dev, Reddit. Accepted LinkedIn, rejected Product Hunt. After save and reload, LinkedIn showed "Copy for LinkedIn" with the accepted variant; Product Hunt had no custom copy. Pass.
+- Gap labels: Composer Slack shows "Route ready, credentials pending". /connectors shows 15 labels: 13 credentials pending, 1 native coming next, 1 copy-ready handoff. Pass.
+- Coverage meter: on the same line as the channel strip. Pass.
+- Onboarding (from run 20): 5 steps shown. Pressed all 10 provider Test buttons and Test all: each showed "Tested 12:51 · dry-run, no publish". Notion, Typefully, Postly, Composio, MySkool, Luma, Gumroad, GitHub and Restream: Keys missing. ONCE: Stub only. Pass.
+
+### Known gaps
+
+- Product Hunt preview pill says "Route · Product Hunt API" while the catalog route is Bring your own MCP.
+- Game, Stream and Music have no family fields yet.
+- The "+ more channels" panel opens over the content type row (overlay with its own background).
+
+### Local
+
+- notion-publisher-local-test fast-forwarded to 72f08ed. localhost:3000 restarted (new PID 17718). /, /onboarding, /connectors, /queue, /sources return 200.
+
+### Screenshots
+
+- day/run21/*-3000.png: composer-strip-meter, composer-launch-fields, composer-event-fields, composer-fan-out-proposals, composer-fan-out-decisions, composer-fan-out-after-reload, composer-gap-label-slack, connectors-gap-labels, onboarding-top, onboarding-tests, preview-Twitch, preview-Slack, preview-WhatsApp, preview-AmazonMusic, queue-logos, sources-logos, composer-more-channels-open.
+- day/run21/ earlier dev captures and png/png2 logo crops (before and after).
