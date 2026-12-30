@@ -1350,6 +1350,15 @@ export function OrchestrationPanel({
               id,
               connector,
             );
+            const liAuthorValue = (settings.linkedin_author_urn ?? '').trim();
+            const liAuthorInvalid =
+              liAuthorValue !== '' &&
+              !/^urn:li:(person|organization):[A-Za-z0-9_-]+$/.test(
+                liAuthorValue,
+              );
+            const thUserValue = (settings.threads_user_id ?? '').trim();
+            const thUserInvalid =
+              thUserValue !== '' && !/^[A-Za-z0-9_.-]+$/.test(thUserValue);
             return (
               <div className="op-check" key={id}>
                 <label>
@@ -1468,6 +1477,122 @@ export function OrchestrationPanel({
                       <option value="direct">Direct</option>
                     </select>
                   </label>
+                )}
+                {connector === 'native_linkedin' && (
+                  <fieldset
+                    className="op-native-options"
+                    data-native-options="linkedin"
+                  >
+                    <legend>LinkedIn native options</legend>
+                    <label>
+                      Author URN (optional)
+                      <input
+                        data-native-option="linkedin_author_urn"
+                        value={settings.linkedin_author_urn ?? ''}
+                        placeholder="urn:li:person:... or urn:li:organization:..."
+                        maxLength={120}
+                        spellCheck={false}
+                        autoComplete="off"
+                        aria-invalid={
+                          liAuthorInvalid ? true : undefined
+                        }
+                        disabled={busy}
+                        onChange={(e) =>
+                          onSetting('linkedin_author_urn', e.target.value)
+                        }
+                      />
+                    </label>
+                    {liAuthorInvalid && (
+                      <small
+                        className="op-native-options-error"
+                        data-native-option-error="linkedin_author_urn"
+                      >
+                        Use urn:li:person:ID or urn:li:organization:ID.
+                      </small>
+                    )}
+                    <label>
+                      Visibility
+                      <select
+                        data-native-option="linkedin_visibility"
+                        value={(
+                          settings.linkedin_visibility || 'PUBLIC'
+                        ).toUpperCase()}
+                        disabled={busy}
+                        onChange={(e) =>
+                          onSetting(
+                            'linkedin_visibility',
+                            e.target.value === 'PUBLIC' ? '' : e.target.value,
+                          )
+                        }
+                      >
+                        <option value="PUBLIC">Public (anyone)</option>
+                        <option value="CONNECTIONS">Connections only</option>
+                      </select>
+                    </label>
+                    <small>
+                      Optional. An empty author uses the LINKEDIN_AUTHOR_URN
+                      placeholder in the dry-run payload.
+                    </small>
+                  </fieldset>
+                )}
+                {connector === 'native_threads' && (
+                  <fieldset
+                    className="op-native-options"
+                    data-native-options="threads"
+                  >
+                    <legend>Threads native options</legend>
+                    <label>
+                      Threads user ID (optional)
+                      <input
+                        data-native-option="threads_user_id"
+                        value={settings.threads_user_id ?? ''}
+                        placeholder="Numeric Threads user ID"
+                        maxLength={80}
+                        spellCheck={false}
+                        autoComplete="off"
+                        aria-invalid={thUserInvalid ? true : undefined}
+                        disabled={busy}
+                        onChange={(e) =>
+                          onSetting('threads_user_id', e.target.value)
+                        }
+                      />
+                    </label>
+                    {thUserInvalid && (
+                      <small
+                        className="op-native-options-error"
+                        data-native-option-error="threads_user_id"
+                      >
+                        Use letters, numbers, dots, dashes, or underscores
+                        only.
+                      </small>
+                    )}
+                    <label>
+                      Who can reply
+                      <select
+                        data-native-option="threads_reply_control"
+                        value={settings.threads_reply_control || 'everyone'}
+                        disabled={busy}
+                        onChange={(e) =>
+                          onSetting(
+                            'threads_reply_control',
+                            e.target.value === 'everyone' ? '' : e.target.value,
+                          )
+                        }
+                      >
+                        <option value="everyone">Everyone</option>
+                        <option value="accounts_you_follow">
+                          Profiles you follow
+                        </option>
+                        <option value="mentioned_only">
+                          Profiles you mention
+                        </option>
+                      </select>
+                    </label>
+                    <small>
+                      Optional. An empty user ID uses the THREADS_USER_ID
+                      placeholder in the dry-run payload.
+                    </small>
+                  </fieldset>
                 )}
                 {id === 'Devto' && (
                   <label>

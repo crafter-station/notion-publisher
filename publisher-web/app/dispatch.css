@@ -9724,3 +9724,37 @@ html[data-theme='light'] .op-sources-provider-meta .op-env-pill.ok {
   border-color: #A7DFBE;
   color: #116631;
 }
+
+/* Slice N2-25: optional native LinkedIn / Threads composer controls */
+.op .op-native-options {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 2px 0 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: var(--op-hover);
+}
+.op .op-native-options legend {
+  padding: 0 4px;
+  margin-left: -4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--op-ink);
+}
+.op .op-native-options input,
+.op .op-native-options select {
+  background: var(--op-surface);
+}
+.op .op-native-options input[aria-invalid='true'] {
+  border-color: var(--op-danger);
+}
+.op .op-native-options small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.op .op-native-options .op-native-options-error {
+  color: var(--op-danger);
+}
