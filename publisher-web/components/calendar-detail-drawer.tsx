@@ -307,7 +307,7 @@ export function CalendarDetailDrawer({
                 <Badge value={mode(activeItem.connectorId)} />
               )}
               <Badge prefix="A3 · " value={activeItem.a3Status} />
-              <Badge value={run.status} />
+              <Badge value={run.paused ? 'paused' : run.status} />
             </div>
             {activeItem.diagnostics && (
               <div className="op-row">

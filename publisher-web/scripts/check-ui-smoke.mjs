@@ -409,8 +409,14 @@ try {
   await windowsPanel.locator('summary').click();
   await page.locator('.op-evergreen-grid').waitFor();
   await windowsPanel.locator('summary').click();
+  const scheduleDay = schedule.slice(0, 10);
   const event = page.getByTitle(title, { exact: true });
-  if (!(await event.count())) await button('Next').click();
+  if (!(await event.count())) {
+    const dayCell = page.locator(`[data-calendar-day="${scheduleDay}"]`);
+    if (!(await dayCell.count())) await button('Next').click();
+    const moreBtn = page.locator(`[data-calendar-more="${scheduleDay}"]`);
+    if (await moreBtn.count()) await moreBtn.click();
+  }
   await event.first().click();
   await card.waitFor();
   await card.locator('[data-best-time-slots]').waitFor();

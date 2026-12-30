@@ -93,11 +93,18 @@ type ImportResponse = {
   }[];
 };
 
+type PublicationSetSummary = {
+  id: string;
+  name: string;
+  revision: number;
+};
+
 export default function Queue() {
   const t = useTranslations();
   const [view, setView] = useState<'runs' | 'campaigns'>('runs');
   const [status, setStatus] = useState('');
   const [connector, setConnector] = useState('');
+  const [publicationSetId, setPublicationSetId] = useState('');
   const [search, setSearch] = useState('');
   const [duplicates, showDuplicates] = useState(false);
   const [pending, showPending] = useState(false);
@@ -114,9 +121,12 @@ export default function Queue() {
   const filters = new URLSearchParams();
   if (status) filters.set('status', status);
   if (connector) filters.set('connector', connector);
+  if (publicationSetId) filters.set('publicationSetId', publicationSetId);
   const queue = useList<Run>('queue?' + filters);
   const { reload: reloadQueue } = queue;
   const catalog = useList<Connector>('connectors');
+  const sets = useList<PublicationSetSummary>('sets');
+  const setNames = new Map(sets.data.map((set) => [set.id, set.name]));
 
   const matches = queue.data.filter((r) =>
     [
@@ -238,21 +248,6 @@ export default function Queue() {
     }
   }
 
-  function exportJson() {
-    const stamp = new Date().toISOString().slice(0, 10);
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      liveAllowed: false,
-      count: runs.length,
-      runs,
-    };
-    triggerDownload(
-      `open-publisher-queue-${stamp}.json`,
-      JSON.stringify(payload, null, 2),
-      'application/json;charset=utf-8',
-    );
-  }
-
   function exportCsv() {
     const stamp = new Date().toISOString().slice(0, 10);
     const header = [
@@ -307,6 +302,7 @@ export default function Queue() {
       if (draftId) params.set('draftId', draftId);
       if (status) params.set('status', status);
       if (connector) params.set('connector', connector);
+      if (publicationSetId) params.set('publicationSetId', publicationSetId);
       const res = await fetch('/api/v1/queue/export?' + params.toString(), {
         cache: 'no-store',
       });
@@ -362,9 +358,10 @@ export default function Queue() {
           <fieldset className="op-exports" aria-label="Export">
             <button
               type="button"
-              aria-label="Export queue (JSON)"
-              disabled={!runs.length}
-              onClick={exportJson}
+              aria-label="Export handoff (JSON)"
+              data-export-json-handoff="true"
+              disabled={!runs.length || handoffBusy}
+              onClick={() => void exportHandoff('json')}
             >
               <Download size={15} />
               JSON
@@ -534,6 +531,7 @@ export default function Queue() {
           <option value="">Status</option>
           {[
             'queued',
+            'paused',
             'blocked_by_gate',
             'dry_run_verified',
             'partial_stub',
@@ -553,6 +551,18 @@ export default function Queue() {
           {catalog.data.map((c) => (
             <option value={c.id} key={c.id}>
               {provider(c.id)}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Publication set"
+          value={publicationSetId}
+          onChange={(e) => setPublicationSetId(e.target.value)}
+        >
+          <option value="">All sets</option>
+          {sets.data.map((set) => (
+            <option value={set.id} key={set.id}>
+              {set.name}
             </option>
           ))}
         </select>
@@ -611,13 +621,14 @@ export default function Queue() {
           }
           onSeeded={() => queue.reload()}
           secondaryAction={
-            status || connector || search || duplicates || pending ? (
+            status || connector || publicationSetId || search || duplicates || pending ? (
               <button
                 type="button"
                 className="op-button"
                 onClick={() => {
                   setStatus('');
                   setConnector('');
+                  setPublicationSetId('');
                   setSearch('');
                   showDuplicates(false);
                   showPending(false);
@@ -738,6 +749,11 @@ export default function Queue() {
             run={run}
             catalog={catalog.data}
             reload={queue.reload}
+            publicationSetName={
+              run.publicationSetId
+                ? setNames.get(run.publicationSetId)
+                : undefined
+            }
           />
         ))
       )}

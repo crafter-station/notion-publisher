@@ -4,6 +4,7 @@ import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ChevronDown,
   Copy,
@@ -11,12 +12,19 @@ import {
   FileImage,
   FileVideo,
   Images,
+  Paperclip,
   RefreshCw,
   Search,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import type { MediaVariantPlanItem } from '../../lib/media-variant-planner';
-import { channel, request, useList } from '../../components/dispatch-ui';
+import {
+  channel,
+  request,
+  useList,
+  type Draft,
+} from '../../components/dispatch-ui';
 import {
   DEMO_CLEARED_EVENT,
   DEMO_SEEDED_EVENT,
@@ -40,11 +48,14 @@ function formatDuration(seconds: number) {
 
 function AssetCard({
   asset,
+  targetDraftId,
   reload,
 }: {
   asset: MediaAsset;
+  targetDraftId: string;
   reload: () => void;
 }) {
+  const router = useRouter();
   const [removing, setRemoving] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [plan, setPlan] = useState<MediaVariantPlanItem[] | null>(null);
@@ -101,7 +112,7 @@ function AssetCard({
   }
 
   return (
-    <article className="op-card op-asset">
+    <article className="op-card op-asset" data-media-asset={asset.id}>
       <header className="op-row">
         <Icon size={42} aria-hidden="true" />
         <div>
@@ -172,18 +183,37 @@ function AssetCard({
         </p>
       </details>
       <footer>
-        <div className="op-between">
-          <button
-            type="button"
-            disabled={planning}
-            onClick={() => void planVariants()}
-          >
-            {planning ? 'Calculating…' : 'Variant plan (Dry-Run)'}
-          </button>
+        <div className="op-between op-asset-actions">
+          <div className="op-row">
+            <button
+              type="button"
+              data-media-attach={asset.id}
+              onClick={() => {
+                const draftTarget = targetDraftId || asset.draftId;
+                router.push(
+                  '/?draft=' +
+                    encodeURIComponent(draftTarget) +
+                    '&attachMedia=' +
+                    encodeURIComponent(asset.id),
+                );
+              }}
+            >
+              <Paperclip size={14} aria-hidden="true" />
+              Attach in Composer
+            </button>
+            <button
+              type="button"
+              disabled={planning}
+              onClick={() => void planVariants()}
+            >
+              {planning ? 'Calculating…' : 'Variant plan (Dry-Run)'}
+            </button>
+          </div>
           {asset.canDelete && (
             <button
               type="button"
               className="op-danger"
+              data-media-delete={asset.id}
               disabled={removing}
               onClick={() => void remove()}
             >
@@ -253,22 +283,118 @@ function AssetCard({
   );
 }
 
+type UploadedMediaSession = {
+  id: string;
+  state: string;
+  partBytes: number;
+  parts: { partNumber: number; uploaded: number }[];
+};
+
 export default function MediaLibrary() {
   const t = useTranslations();
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
+  const [selectedDraftId, setSelectedDraftId] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadNotice, setUploadNotice] = useState('');
+  const [uploadError, setUploadError] = useState('');
   const params = new URLSearchParams();
   if (kind) params.set('kind', kind);
   if (query.trim()) params.set('q', query.trim());
   const { data, busy, error, reload } = useList<MediaAsset>('media?' + params);
+  const drafts = useList<Draft>('drafts');
+  const { reload: reloadDrafts } = drafts;
+  const activeDraftId = selectedDraftId || drafts.data[0]?.id || '';
   useEffect(() => {
-    window.addEventListener(DEMO_SEEDED_EVENT, reload);
-    window.addEventListener(DEMO_CLEARED_EVENT, reload);
-    return () => {
-      window.removeEventListener(DEMO_SEEDED_EVENT, reload);
-      window.removeEventListener(DEMO_CLEARED_EVENT, reload);
+    const onDemoChanged = () => {
+      reload();
+      reloadDrafts();
     };
-  }, [reload]);
+    window.addEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+    window.addEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    return () => {
+      window.removeEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
+      window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
+    };
+  }, [reload, reloadDrafts]);
+
+  async function uploadFileToLibrary(file: File) {
+    if (uploading) return;
+    if (
+      !file.size ||
+      file.size > 5 * 1024 * 1024 * 1024 ||
+      !file.type.match(/^(image|video|audio)\//)
+    ) {
+      setUploadError('Choose a supported image, video or audio file up to 5 GiB.');
+      return;
+    }
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadError('');
+    setUploadNotice('');
+    try {
+      let targetDraftId = activeDraftId;
+      if (!targetDraftId) {
+        const createdDraft = await request<{ id: string }>('drafts', 'POST', {
+          title: 'Media Library',
+          body: '',
+          versions: {},
+        });
+        targetDraftId = createdDraft.id;
+        setSelectedDraftId(targetDraftId);
+        reloadDrafts();
+      }
+      const session = await request<UploadedMediaSession>('media', 'POST', {
+        draftId: targetDraftId,
+        idempotencyKey: 'library:' + crypto.randomUUID(),
+        fileName: file.name,
+        size: file.size,
+        declaredType: file.type,
+      });
+      if (!['uploading', 'completing', 'ready'].includes(session.state)) {
+        throw new Error('This upload cannot continue.');
+      }
+      const partCount = Math.ceil(file.size / session.partBytes);
+      if (session.state === 'uploading') {
+        for (let part = 1; part <= partCount; part++) {
+          if (!session.parts.some((p) => p.partNumber === part && p.uploaded)) {
+            const partRes = await fetch(
+              '/api/v1/media/' + encodeURIComponent(session.id) + '?part=' + part,
+              {
+                method: 'PUT',
+                body: file.slice(
+                  (part - 1) * session.partBytes,
+                  Math.min(part * session.partBytes, file.size),
+                ),
+              },
+            );
+            if (!partRes.ok) {
+              const errBody = (await partRes.json().catch(() => null)) as {
+                error?: { message?: string };
+              } | null;
+              throw new Error(errBody?.error?.message || 'Upload failed.');
+            }
+          }
+          setUploadProgress(Math.round((part / partCount) * 100));
+        }
+      }
+      if (session.state !== 'ready') {
+        await request('media/' + encodeURIComponent(session.id), 'POST', {});
+      }
+      setUploadProgress(100);
+      setUploadNotice(
+        `Uploaded "${file.name}" privately in dry-run mode. Attach it to any draft in Composer.`,
+      );
+      reload();
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Could not upload the file.',
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const stats = [
     ['Files', data.length],
@@ -299,10 +425,36 @@ export default function MediaLibrary() {
             Check file usage and channel compatibility before running a simulation.
           </p>
         </div>
-        <button type="button" onClick={reload} disabled={busy}>
-          <RefreshCw size={15} /> {t('Refresh')}
-        </button>
+        <div className="op-row">
+          <label
+            className="op-button op-primary op-media-upload-btn"
+            data-media-library-upload="true"
+          >
+            <Upload size={15} aria-hidden="true" />
+            {uploading ? `Uploading ${uploadProgress}%` : 'Upload media'}
+            <input
+              aria-label="Upload media to library"
+              type="file"
+              accept="image/*,video/*,audio/*"
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void uploadFileToLibrary(file);
+              }}
+            />
+          </label>
+          <button type="button" onClick={reload} disabled={busy || uploading}>
+            <RefreshCw size={15} /> {t('Refresh')}
+          </button>
+        </div>
       </header>
+      {uploadNotice && (
+        <output className="op-notice" data-media-upload-notice="true">
+          {uploadNotice}
+        </output>
+      )}
+      {uploadError && <p role="alert">{uploadError}</p>}
       <dl className="op-kpi" aria-label="Results summary">
         {stats.map(([label, count]) => (
           <div className="op-card" key={label}>
@@ -331,6 +483,19 @@ export default function MediaLibrary() {
           <option value="image">Images</option>
           <option value="video">Videos</option>
         </select>
+        {drafts.data.length > 0 && (
+          <select
+            aria-label="Target draft for attach"
+            value={activeDraftId}
+            onChange={(event) => setSelectedDraftId(event.target.value)}
+          >
+            {drafts.data.map((draft) => (
+              <option key={draft.id} value={draft.id}>
+                Target draft: {draft.title || 'Untitled'}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       {error ? (
         <p role="alert">{error}</p>
@@ -339,7 +504,12 @@ export default function MediaLibrary() {
       ) : data.length ? (
         <section className="op-assets" aria-label="Files">
           {data.map((asset) => (
-            <AssetCard key={asset.id} asset={asset} reload={reload} />
+            <AssetCard
+              key={asset.id}
+              asset={asset}
+              targetDraftId={activeDraftId}
+              reload={reload}
+            />
           ))}
         </section>
       ) : kind || query.trim() ? (

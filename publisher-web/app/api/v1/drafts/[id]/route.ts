@@ -58,15 +58,15 @@ export async function PATCH(request: Request, { params }: Params) {
       if (ids.length) {
         const valid = await ctx.db
           .prepare(
-            `SELECT COUNT(*) AS count FROM media_uploads WHERE workspace_id=? AND draft_id=? AND state='ready' AND id IN (${ids.map(() => '?').join(',')})`,
+            `SELECT COUNT(*) AS count FROM media_uploads WHERE workspace_id=? AND state='ready' AND id IN (${ids.map(() => '?').join(',')})`,
           )
-          .bind(ctx.workspaceId, id, ...ids)
+          .bind(ctx.workspaceId, ...ids)
           .first<{ count: number }>();
         if (valid?.count !== ids.length)
           throw new ApiError(
             409,
             'media_not_ready',
-            'Todos los archivos deben estar completos y pertenecer a este borrador.',
+            'All files must be ready and belong to this workspace.',
           );
       }
     }
@@ -120,7 +120,7 @@ export async function PATCH(request: Request, { params }: Params) {
         WHERE id=? AND workspace_id=? AND revision=?
           AND NOT EXISTS (
             SELECT 1 FROM json_each(?) m WHERE NOT EXISTS (
-              SELECT 1 FROM media_uploads u WHERE u.id=m.value AND u.draft_id=drafts.id
+              SELECT 1 FROM media_uploads u WHERE u.id=m.value
                 AND u.workspace_id=drafts.workspace_id AND u.state='ready'
             )
           )`,
@@ -148,9 +148,9 @@ export async function PATCH(request: Request, { params }: Params) {
               .prepare(
                 `UPDATE media_uploads SET variant_group=NULLIF(g.value,'')
        FROM json_each(?) AS g WHERE media_uploads.id=g.key AND changes()=1
-       AND workspace_id=? AND draft_id=? AND state='ready'`,
+       AND workspace_id=? AND state='ready'`,
               )
-              .bind(JSON.stringify(groups), ctx.workspaceId, id),
+              .bind(JSON.stringify(groups), ctx.workspaceId),
           ])
         )[0]
       : await update.run();

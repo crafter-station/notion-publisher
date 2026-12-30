@@ -324,7 +324,14 @@ try {
 
   const calendarEvent = page.getByTitle(draftTitle, { exact: true });
   if (!(await calendarEvent.count())) {
-    await button('Next').click();
+    const slotCell = page.locator(`[data-calendar-day="${slot.dateKey}"]`);
+    if (!(await slotCell.count())) {
+      await button('Next').click();
+    }
+    const slotMore = page.locator(`[data-calendar-more="${slot.dateKey}"]`);
+    if (await slotMore.count()) {
+      await slotMore.click();
+    }
   }
   await calendarEvent.first().waitFor();
   await calendarEvent.first().click();
@@ -544,13 +551,461 @@ try {
   // Capture Screenshot 3: Imported Notion fixture draft persisted in Composer.
   await shoot('e2e-03-notion-imported-draft.png');
 
+  // =========================================================================
+  // JOURNEY C: Secondary Flows (Publication Sets, Presets, Queue, Media, Settings, Calendar "+N more")
+  // =========================================================================
+  console.log('[Journey C] 1. Publication Set create/select + Campaign Preset create/apply (with reload persistence)');
+  await page.locator('.rail').getByRole('button', { name: '+ New draft', exact: true }).click();
+  const secondaryDraftTitle = `E2E Secondary Set ${stamp}`;
+  await page.getByLabel('Internal title').fill(secondaryDraftTitle);
+  await page.locator('#post-0').fill(`Testing Publication Sets and Campaign Presets in dry-run (${stamp}).`);
+  await page.locator('button.save-button').first().click();
+  await waitForSaved();
+  const secondaryDraftId = new URL(page.url()).searchParams.get('draft');
+  assert(secondaryDraftId, 'Secondary draft must save with /?draft=<id>');
+
+  const setName = `E2E Brand Set ${stamp}`;
+  await page.locator('[data-set-create-toggle="true"]').click();
+  const setPanel = page.locator('[data-set-create-panel="true"]');
+  await setPanel.waitFor();
+  await setPanel.getByLabel('Set name').fill(setName);
+  await setPanel.getByLabel('Dry-run channel').selectOption('x');
+  await setPanel.locator('[data-set-add-account="true"]').click();
+  await setPanel.getByLabel('Dry-run channel').selectOption('linkedin');
+  await setPanel.locator('[data-set-add-account="true"]').click();
+
+  const createSetRespPromise = page.waitForResponse(
+    (res) => res.url().endsWith('/api/v1/sets') && res.request().method() === 'POST',
+  );
+  await setPanel.locator('[data-set-create-submit="true"]').click();
+  const createSetResp = await createSetRespPromise;
+  assert.equal(createSetResp.status(), 201, 'POST /api/v1/sets must return 201');
+  const createdSet = await createSetResp.json();
+  assert.equal(createdSet.name, setName);
+  assert.equal(createdSet.accounts.length, 2);
+  assert.equal(createdSet.publicationAuthorized, false);
+
+  await page.locator('button.save-button').first().click();
+  await waitForSaved();
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('[data-set-select="true"]').waitFor();
+  await page.waitForFunction(
+    (expectedId) =>
+      document.querySelector('[data-set-select="true"]')?.value === expectedId,
+    createdSet.id,
+  );
+
+  // Create and apply a custom Campaign Preset, verify persistence across reload
+  await button('Multi-channel batch').click();
+  const secondaryBatchChoices = page.locator('.op-panel .op-choices').first();
+  const secX = secondaryBatchChoices.getByLabel('X / Twitter', { exact: true });
+  const secLi = secondaryBatchChoices.getByLabel('LinkedIn', { exact: true });
+  if (!(await secX.isChecked())) await secX.check();
+  if (!(await secLi.isChecked())) await secLi.check();
+
+  const customPresetName = `E2E Preset ${stamp}`;
+  await button('Save current preset').click();
+  await page.getByLabel('Preset name').fill(customPresetName);
+  await page.getByLabel('Preset description').fill('Dry-run X and LinkedIn preset');
+  const createPresetPromise = page.waitForResponse(
+    (res) => res.url().endsWith('/api/v1/presets') && res.request().method() === 'POST',
+  );
+  await button('Confirm preset').click();
+  const createPresetResp = await createPresetPromise;
+  assert.equal(createPresetResp.status(), 201, 'POST /api/v1/presets must return 201');
+  const createdPreset = await createPresetResp.json();
+  assert.equal(createdPreset.name, customPresetName);
+  assert.equal(createdPreset.liveAllowed, false);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await button('Multi-channel batch').click();
+  const presetSelect = page.getByLabel('Campaign presets');
+  await presetSelect.waitFor();
+  await presetSelect.selectOption(createdPreset.id);
+  assert(
+    (await page.locator('[data-presets-panel="true"]').textContent())?.includes(
+      `Preset "${customPresetName}" applied`,
+    ),
+    'Applying persisted campaign preset must confirm selection',
+  );
+  assert.equal(
+    await page.locator('.op-panel .op-choices').first().getByLabel('X / Twitter', { exact: true }).isChecked(),
+    true,
+    'Applied preset must select X / Twitter',
+  );
+  assert.equal(
+    await page.locator('.op-panel .op-choices').first().getByLabel('LinkedIn', { exact: true }).isChecked(),
+    true,
+    'Applied preset must select LinkedIn',
+  );
+
+  // Schedule a dry-run batch pinned to the new Publication Set
+  const setSlot = futureLimaSlot(3, 15, 0);
+  await page.locator('.op-panel input[type=datetime-local]').fill(setSlot.inputValue);
+  const setOrchPromise = page.waitForResponse(
+    (res) =>
+      res.url().endsWith(`/api/v1/drafts/${secondaryDraftId}/orchestrate`) &&
+      res.request().method() === 'POST',
+  );
+  await button('Simulate batch (Dry-Run)').click();
+  const setOrchResp = await setOrchPromise;
+  assert.equal(setOrchResp.status(), 201);
+  const setSim = await setOrchResp.json();
+  assert.equal(setSim.run.publicationSetId, createdSet.id);
+  assert.equal(setSim.run.status, 'queued');
+  const setRunId = setSim.run.id;
+
+  console.log('[Journey C] 2. /queue filter by Publication Set, Pause / Resume / Cancel & Handoff Export');
+  await page.goto(base + '/queue', { waitUntil: 'networkidle' });
+  const setFilter = page.getByLabel('Publication set');
+  await setFilter.waitFor();
+  await setFilter.selectOption(createdSet.id);
+  const setRunCard = page.locator(`#run-${setRunId}`);
+  await setRunCard.waitFor();
+  assert.equal(
+    await page.locator(`#run-${runId}`).count(),
+    0,
+    'Filtering /queue by Publication Set must hide runs without that set',
+  );
+  await setFilter.selectOption('');
+  await page.locator(`#run-${runId}`).waitFor();
+
+  // Pause run and verify reload persistence + Paused status filter
+  const pausePromise = page.waitForResponse(
+    (res) =>
+      res.url().endsWith(`/api/v1/queue/${setRunId}`) &&
+      res.request().method() === 'PATCH',
+  );
+  await setRunCard.locator(`[data-queue-pause="${setRunId}"]`).click();
+  const pauseResp = await pausePromise;
+  assert.equal(pauseResp.status(), 200);
+  const pauseJson = await pauseResp.json();
+  assert.equal(pauseJson.run.status, 'paused');
+  assert.equal(pauseJson.run.paused, true);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator(`#run-${setRunId}[data-run-status="paused"]`).waitFor();
+  await page.getByLabel('Status').selectOption('paused');
+  await page.locator(`#run-${setRunId}[data-run-status="paused"]`).waitFor();
+  assert.equal(
+    await page.locator(`#run-${runId}`).count(),
+    0,
+    'Status=paused filter must only show paused runs',
+  );
+
+  // Capture Screenshot 4: /queue showing paused run, status & publication set filters.
+  await shoot('e2e-04-queue-secondary-flows.png');
+
+  // Resume run and verify reload persistence
+  const resumePromise = page.waitForResponse(
+    (res) =>
+      res.url().endsWith(`/api/v1/queue/${setRunId}`) &&
+      res.request().method() === 'PATCH',
+  );
+  await page.locator(`[data-queue-resume="${setRunId}"]`).click();
+  const resumeResp = await resumePromise;
+  assert.equal(resumeResp.status(), 200);
+  const resumeJson = await resumeResp.json();
+  assert.equal(resumeJson.run.status, 'queued');
+  assert.equal(resumeJson.run.paused, false);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator(`#run-${setRunId}[data-run-status="queued"]`).waitFor();
+
+  // Verify Export Handoff (Markdown & JSON via /api/v1/queue/export)
+  const mdExportPromise = page.waitForResponse(
+    (res) =>
+      res.url().includes('/api/v1/queue/export') &&
+      res.url().includes('format=markdown') &&
+      res.request().method() === 'GET',
+  );
+  await page.locator('[data-export-markdown-handoff="true"]').click();
+  const mdExportResp = await mdExportPromise;
+  assert.equal(mdExportResp.status(), 200);
+  const mdExportText = await mdExportResp.text();
+  assert(mdExportText.includes('DRY-RUN ONLY') && mdExportText.includes('America/Lima'));
+
+  const jsonExportPromise = page.waitForResponse(
+    (res) =>
+      res.url().includes('/api/v1/queue/export') &&
+      res.url().includes('format=json') &&
+      res.request().method() === 'GET',
+  );
+  await page.locator('[data-export-json-handoff="true"]').click();
+  const jsonExportResp = await jsonExportPromise;
+  assert.equal(jsonExportResp.status(), 200);
+  const jsonExportBody = await jsonExportResp.json();
+  assert.equal(jsonExportBody.dryRunOnly, true);
+  assert.equal(jsonExportBody.liveAllowed, false);
+  assert.equal(jsonExportBody.timezone, 'America/Lima');
+  assert(
+    jsonExportBody.runs.some((r) => r.id === setRunId),
+    'JSON handoff export must include the active queue run',
+  );
+
+  // Cancel run and verify reload persistence under Canceled filter
+  page.once('dialog', (dialog) => void dialog.accept());
+  const cancelPromise = page.waitForResponse(
+    (res) =>
+      res.url().endsWith(`/api/v1/queue/${setRunId}`) &&
+      res.request().method() === 'PATCH',
+  );
+  await page.locator(`[data-queue-cancel="${setRunId}"]`).click();
+  const cancelResp = await cancelPromise;
+  assert.equal(cancelResp.status(), 200);
+  assert.equal((await cancelResp.json()).run.status, 'canceled');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByLabel('Status').selectOption('canceled');
+  await page.locator(`#run-${setRunId}[data-run-status="canceled"]`).waitFor();
+
+  console.log('[Journey C] 3. /media library upload, cross-draft attach in Composer, and delete (with reload persistence)');
+  await page.goto(base + '/media', { waitUntil: 'networkidle' });
+  const uploadMediaFromLibrary = async (fileName) => {
+    const createResp = page.waitForResponse(
+      (res) =>
+        res.url().endsWith('/api/v1/media') && res.request().method() === 'POST',
+    );
+    const completeResp = page.waitForResponse(
+      (res) =>
+        /\/api\/v1\/media\/[^/?]+$/.test(new URL(res.url()).pathname) &&
+        res.request().method() === 'POST',
+    );
+    await page.locator('input[aria-label="Upload media to library"]').setInputFiles({
+      name: fileName,
+      mimeType: 'image/png',
+      buffer: SAMPLE_PNG_BUFFER,
+    });
+    assert.equal((await createResp).status(), 201);
+    const done = await completeResp;
+    assert.equal(done.status(), 200);
+    const json = await done.json();
+    await page.locator(`[data-media-asset="${json.id}"]`).waitFor();
+    return json;
+  };
+
+  const libReuseName = `e2e-lib-reuse-${stamp.toLowerCase()}.png`;
+  const libDeleteName = `e2e-lib-delete-${stamp.toLowerCase()}.png`;
+  const libReuseAsset = await uploadMediaFromLibrary(libReuseName);
+  const libDeleteAsset = await uploadMediaFromLibrary(libDeleteName);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator(`[data-media-asset="${libReuseAsset.id}"]`).waitFor();
+  await page.locator(`[data-media-asset="${libDeleteAsset.id}"]`).waitFor();
+
+  // Capture Screenshot 5: /media library with newly uploaded assets and Attach/Remove controls.
+  await shoot('e2e-05-media-library-upload.png');
+
+  // Delete unused asset and verify persistence across reload
+  page.once('dialog', (dialog) => void dialog.accept());
+  const deleteMediaPromise = page.waitForResponse(
+    (res) =>
+      res.url().endsWith(`/api/v1/media/${libDeleteAsset.id}`) &&
+      res.request().method() === 'DELETE',
+  );
+  await page.locator(`[data-media-delete="${libDeleteAsset.id}"]`).click();
+  const deleteMediaResp = await deleteMediaPromise;
+  assert.equal(deleteMediaResp.status(), 200);
+  const deleteMediaJson = await deleteMediaResp.json();
+  assert.equal(deleteMediaJson.deleted, true);
+  assert.equal(deleteMediaJson.storageDeleted, false);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.equal(
+    await page.locator(`[data-media-asset="${libDeleteAsset.id}"]`).count(),
+    0,
+    'Deleted media asset must stay removed across reload',
+  );
+
+  // Reuse/attach libReuseAsset into Journey A's draft in Composer (cross-draft reuse)
+  await page.getByLabel('Target draft for attach').selectOption(savedDraftId);
+  await Promise.all([
+    page.waitForURL((url) => url.pathname === '/' && url.searchParams.get('draft') === savedDraftId),
+    page.locator(`[data-media-attach="${libReuseAsset.id}"]`).click(),
+  ]);
+  await page.locator(`[data-media-chip="${libReuseAsset.id}"]`).waitFor();
+  await page.locator('button.save-button').first().click();
+  await waitForSaved();
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator(`[data-media-chip="${libReuseAsset.id}"]`).waitFor();
+  assert(
+    (await page.locator(`[data-media-chip="${libReuseAsset.id}"]`).textContent())?.includes(
+      libReuseName,
+    ),
+    'Reused library asset attached to draft must persist across reload',
+  );
+
+  console.log('[Journey C] 4. /settings Safety Audit & Agent Connection / token lifecycle');
+  await page.goto(base + '/settings', { waitUntil: 'networkidle' });
+  const safetyPanel = page.locator('[data-safety-audit="true"]');
+  await safetyPanel.waitFor();
+  await safetyPanel.locator('[data-live-gate-pill="off"]').waitFor();
+  await safetyPanel.locator('[data-safety-notion-invariants="true"]').waitFor();
+  await safetyPanel.locator('[data-mcp-snippet="true"] pre').waitFor();
+  await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
+  assert.equal(await safetyPanel.locator('[data-connector-audit]').count(), 27);
+  await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
+
+  const connSelect = page.getByLabel('Connection type');
+  await connSelect.selectOption('http');
+  assert(
+    (await page.getByLabel('Connection instructions').textContent())?.includes('/api/v1/mcp'),
+    'Agent Connection HTTP instructions must show /api/v1/mcp',
+  );
+  await connSelect.selectOption('cli');
+  assert(
+    (await page.getByLabel('Connection instructions').textContent())?.includes('open-publisher.mjs'),
+    'Agent Connection CLI instructions must show open-publisher.mjs',
+  );
+
+  const tokenName = `E2E Agent Token ${stamp}`;
+  await page.locator('#agents input[required]').fill(tokenName);
+  const createTokenPromise = page.waitForResponse(
+    (res) => res.url().endsWith('/api/v1/tokens') && res.request().method() === 'POST',
+  );
+  await page.locator('[data-token-create="true"]').click();
+  const createTokenResp = await createTokenPromise;
+  assert.equal(createTokenResp.status(), 201);
+  const issuedToken = await createTokenResp.json();
+  assert(issuedToken.token.startsWith('op_'), 'Issued token must use op_ prefix');
+  await page.locator('[data-token-secret="true"]').waitFor();
+
+  // Capture Screenshot 6: /settings Safety Audit, Agent Access token, and Agent Connection.
+  await shoot('e2e-06-settings-safety-audit.png');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  const tokenRow = page.locator(`[data-token-row="${issuedToken.id}"]`);
+  await tokenRow.waitFor();
+  assert((await tokenRow.textContent())?.includes(tokenName));
+
+  const revokeTokenPromise = page.waitForResponse(
+    (res) =>
+      res.url().endsWith(`/api/v1/tokens/${issuedToken.id}`) &&
+      res.request().method() === 'DELETE',
+  );
+  await page.locator(`[data-token-revoke="${issuedToken.id}"]`).click();
+  assert.equal((await revokeTokenPromise).status(), 200);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator(`[data-token-row="${issuedToken.id}"]`).waitFor();
+  assert(
+    (await page.locator(`[data-token-row="${issuedToken.id}"]`).textContent())?.includes('Revoked'),
+    'Revoked token state must persist across reload',
+  );
+  assert.equal(
+    await page.locator(`[data-token-revoke="${issuedToken.id}"]`).count(),
+    0,
+    'Revoked token must no longer show Revoke button',
+  );
+
+  console.log('[Journey C] 5. /calendar Month view "+N more" collapse/expand with >=4 items on one day');
+  const busyHours = [9, 11, 13, 15];
+  const busyDayKey = futureLimaSlot(4, 9, 0).dateKey;
+  const busyRunIds = [];
+  for (let idx = 0; idx < busyHours.length; idx += 1) {
+    const busySlot = futureLimaSlot(4, busyHours[idx], 0);
+    const busyDraftResp = await page.request.post(base + '/api/v1/drafts', {
+      headers: { origin: base },
+      data: {
+        title: `E2E Busy Day #${idx + 1} ${stamp}`,
+        body: `Scheduled dry-run slot #${idx + 1} for Month +N more check.`,
+        versions: { X: `Busy slot #${idx + 1} (${stamp})` },
+      },
+    });
+    assert.equal(busyDraftResp.status(), 201);
+    const busyDraft = await busyDraftResp.json();
+    const busyOrchResp = await page.request.post(
+      base + `/api/v1/drafts/${busyDraft.id}/orchestrate`,
+      {
+        headers: { origin: base },
+        data: { channels: ['X'], scheduledAt: busySlot.utcIso },
+      },
+    );
+    assert.equal(busyOrchResp.status(), 201);
+    const busySim = await busyOrchResp.json();
+    busyRunIds.push(busySim.run.id);
+  }
+
+  await page.goto(base + '/calendar', { waitUntil: 'networkidle' });
+  await page.locator('.op-month').waitFor();
+  const busyDayCell = page.locator(`[data-calendar-day="${busyDayKey}"]`);
+  if (
+    !(await busyDayCell.count()) ||
+    (await busyDayCell.evaluate((el) => el.classList.contains('out')))
+  ) {
+    await button('Next').click();
+  }
+  await busyDayCell.waitFor();
+  const moreButton = busyDayCell.locator(`[data-calendar-more="${busyDayKey}"]`);
+  await moreButton.waitFor();
+  assert.match(
+    (await moreButton.textContent())?.trim() || '',
+    /^\+\d+ more$/,
+    'Month day cell with >=4 items must show a clean "+N more" button',
+  );
+  assert.equal(
+    await moreButton.evaluate((el) => getComputedStyle(el).fontVariantNumeric),
+    'tabular-nums',
+    '"+N more" button must use tabular-nums',
+  );
+  assert.equal(
+    await busyDayCell.locator(':scope > button.op-event-compact').count(),
+    3,
+    'Collapsed Month day cell must display exactly 3 compact chips',
+  );
+
+  // Capture Screenshot 7: /calendar Month view with compact 3 chips + "+N more" pill.
+  await shoot('e2e-07-calendar-month-more-collapsed.png');
+
+  const gridBoxBefore = await page.locator('.op-month .op-grid').boundingBox();
+  assert(gridBoxBefore, 'Month grid bounding box must be measurable');
+
+  await moreButton.click();
+  const dayPopover = page.locator(`[data-calendar-day-popover="${busyDayKey}"]`);
+  await dayPopover.waitFor();
+  const popoverChipCount = await dayPopover.locator('button.op-event-compact').count();
+  assert(
+    popoverChipCount >= 4,
+    `Expanded day popover must list all items for that day (got ${popoverChipCount})`,
+  );
+
+  const gridBoxAfter = await page.locator('.op-month .op-grid').boundingBox();
+  assert(gridBoxAfter, 'Expanded Month grid bounding box must be measurable');
+  assert(
+    Math.abs(gridBoxAfter.height - gridBoxBefore.height) <= 2,
+    `Expanding "+N more" must not blow up the month grid height (before=${gridBoxBefore.height}px, after=${gridBoxAfter.height}px)`,
+  );
+
+  // Click the 4th chip inside the expanded popover and assert CalendarDetailDrawer opens cleanly
+  await dayPopover.locator('button.op-event-compact').nth(3).click();
+  await page.locator('article.op-drawer').waitFor();
+
+  // Capture Screenshot 8: /calendar Month view with "+N more" expanded + CalendarDetailDrawer open.
+  await shoot('e2e-08-calendar-month-more-expanded.png');
+
+  await dayPopover.locator(`[data-calendar-less="${busyDayKey}"]`).click();
+  await dayPopover.waitFor({ state: 'detached' });
+
+  // Clean up custom preset and synthetic busy-day runs created during Journey C
+  await page.request.delete(base + `/api/v1/presets/${encodeURIComponent(createdPreset.id)}`, {
+    headers: { origin: base },
+  });
+  for (const busyId of busyRunIds) {
+    await page.request.patch(base + `/api/v1/queue/${encodeURIComponent(busyId)}`, {
+      headers: { origin: base },
+      data: { status: 'canceled' },
+    });
+  }
+
   assert.deepEqual(
     errors,
     [],
     `Unexpected console, page, or HTTP errors during E2E journey:\n${errors.join('\n')}`,
   );
   console.log(
-    '[e2e-journey] All Journey A + Journey B assertions passed (0 console/page/HTTP errors, 3 screenshots saved).',
+    '[e2e-journey] All Journey A + Journey B + Journey C assertions passed (0 console/page/HTTP errors, 8 screenshots saved).',
   );
 } finally {
   await browser.close();

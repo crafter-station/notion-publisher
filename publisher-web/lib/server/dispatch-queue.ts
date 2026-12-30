@@ -25,6 +25,7 @@ import { loadWorkspaceRoutingRules } from './routing-rules';
 type Ctx = Awaited<ReturnType<typeof context>>;
 const statuses = [
   'queued',
+  'paused',
   'dry_run_verified',
   'partial_stub',
   'blocked_by_gate',
@@ -32,10 +33,42 @@ const statuses = [
 ] as const;
 const patchSchema = z.union([
   z.strictObject({ action: z.literal('reverify') }),
+  z.strictObject({ action: z.literal('pause') }),
+  z.strictObject({ action: z.literal('resume') }),
   z.strictObject({ status: z.literal('canceled') }),
   z.strictObject({ scheduledAt: schedule }),
   z.strictObject({ itemId: z.uuid(), scheduledAt: schedule }),
 ]);
+
+function parseTargetsPayload(raw: string): {
+  targets: Target[];
+  options: Record<string, unknown>;
+} {
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return { targets: parsed as Target[], options: {} };
+    }
+    if (parsed && typeof parsed === 'object') {
+      const obj = parsed as { targets?: unknown; options?: unknown };
+      return {
+        targets: Array.isArray(obj.targets) ? (obj.targets as Target[]) : [],
+        options:
+          obj.options && typeof obj.options === 'object' && !Array.isArray(obj.options)
+            ? { ...(obj.options as Record<string, unknown>) }
+            : {},
+      };
+    }
+  } catch {
+    // Fall through to empty payload.
+  }
+  return { targets: [], options: {} };
+}
+
+function isRunPaused(raw?: string | null): boolean {
+  if (!raw) return false;
+  return parseTargetsPayload(raw).options.paused === true;
+}
 function date(value?: string | null) {
   if (!value) return null;
   if (!Number.isFinite(Date.parse(value)) || Date.parse(value) <= Date.now())
@@ -92,7 +125,8 @@ type Row = {
   draft_revision: number;
   draft_title: string;
   publication_set_id: string | null;
-  targets_json: string;
+  targets_json?: string;
+  is_paused?: number;
   mode: string;
   status: string;
   scheduled_at: string | null;
@@ -106,6 +140,11 @@ type Row = {
 const joinDraft =
   'FROM dispatch_runs r JOIN drafts d ON d.id=r.draft_id AND d.workspace_id=r.workspace_id';
 function summary(row: Row) {
+  const paused =
+    row.status !== 'canceled' &&
+    (row.is_paused !== undefined
+      ? Boolean(row.is_paused)
+      : isRunPaused(row.targets_json));
   return {
     id: row.id,
     draftId: row.draft_id,
@@ -113,7 +152,8 @@ function summary(row: Row) {
     draftTitle: row.draft_title,
     publicationSetId: row.publication_set_id,
     mode: row.mode,
-    status: row.status,
+    status: paused ? 'paused' : row.status,
+    paused,
     scheduledAt: row.scheduled_at,
     requestedBy: row.requested_by,
     notionWritebackStatus: row.notion_writeback_status,
@@ -153,9 +193,9 @@ async function checks(
   const [uploads, ledger, active] = await Promise.all([
     db
       .prepare(
-        `SELECT id,size AS bytes,declared_type AS mime,variant_group AS variantGroup FROM media_uploads WHERE workspace_id=? AND draft_id=? AND state='ready' AND id IN (SELECT value FROM json_each(?))`,
+        `SELECT id,size AS bytes,declared_type AS mime,variant_group AS variantGroup FROM media_uploads WHERE workspace_id=? AND state='ready' AND id IN (SELECT value FROM json_each(?))`,
       )
-      .bind(workspaceId, draftId, JSON.stringify(mediaIds))
+      .bind(workspaceId, JSON.stringify(mediaIds))
       .all<MediaItem>(),
     db
       .prepare(
@@ -224,7 +264,9 @@ export async function executeDryRun(
   const set = previous
     ? undefined
     : await resolveSet(ctx, input.publicationSetId, draft.publicationSet);
-  const saved = previous ? JSON.parse(previous.targets_json) : undefined;
+  const saved = previous?.targets_json
+    ? JSON.parse(previous.targets_json)
+    : undefined;
   // Older runs stored only the target array.
   const targets: Target[] = Array.isArray(saved)
     ? saved
@@ -462,15 +504,17 @@ export async function listQueue(request: Request) {
     .strictObject({
       status: z.enum(statuses).optional(),
       connector: z.enum(connectorIds).optional(),
+      publicationSetId: z.uuid().optional(),
       after: z.uuid().optional(),
     })
     .safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!filters.success)
     throw new ApiError(400, 'invalid_filter', 'Invalid queue filter.');
-  const { status, connector, after } = filters.data;
+  const { status, connector, publicationSetId, after } = filters.data;
   const cursor = after ? await loadRun(ctx, after) : null;
   const rows = await ctx.db
     .prepare(`SELECT r.id,r.draft_id,r.draft_revision,d.title AS draft_title,r.publication_set_id,r.mode,r.status,r.scheduled_at,
+    COALESCE(json_extract(r.targets_json, '$.options.paused'), 0) AS is_paused,
     r.requested_by,r.notion_writeback_status,r.revision,r.created_at,r.updated_at,
     (SELECT json_group_array(json_object('_ord',i.rowid,'id',i.id,'channelId',channel_id,'connectorId',connector_id,'accountLabel',account_label,'status',status,
       'scheduledAt',COALESCE(i.scheduled_at,r.scheduled_at),
@@ -486,15 +530,27 @@ export async function listQueue(request: Request) {
         WHERE active.workspace_id=r.workspace_id AND active.draft_id=r.draft_id AND active.status!='canceled'
         AND COALESCE(other.diagnostics_json->>'duplicateBlocked',0)=0 AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
         THEN 'active_dispatch_exists' END)) FROM dispatch_items i WHERE i.run_id=r.id) AS summaries
-    ${joinDraft} WHERE r.workspace_id=? AND (? IS NULL OR r.status=?)
+    ${joinDraft} WHERE r.workspace_id=?
+    AND (
+      ? IS NULL
+      OR (? = 'paused' AND r.status != 'canceled' AND COALESCE(json_extract(r.targets_json, '$.options.paused'), 0) = 1)
+      OR (? = 'canceled' AND r.status = 'canceled')
+      OR (? NOT IN ('paused', 'canceled') AND r.status = ? AND COALESCE(json_extract(r.targets_json, '$.options.paused'), 0) != 1)
+    )
     AND (? IS NULL OR EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=r.id AND connector_id=?))
+    AND (? IS NULL OR r.publication_set_id=?)
     AND (? IS NULL OR (r.created_at,r.id)<(?,?)) ORDER BY r.created_at DESC,r.id DESC LIMIT 26`)
     .bind(
       ctx.workspaceId,
       status ?? null,
       status ?? null,
+      status ?? null,
+      status ?? null,
+      status ?? null,
       connector ?? null,
       connector ?? null,
+      publicationSetId ?? null,
+      publicationSetId ?? null,
       after ?? null,
       cursor?.created_at ?? null,
       after ?? null,
@@ -523,6 +579,7 @@ export async function exportQueueHandoff(request: Request) {
       format: z.enum(HANDOFF_FORMATS).default('json'),
       status: z.enum(statuses).optional(),
       connector: z.enum(connectorIds).optional(),
+      publicationSetId: z.uuid().optional(),
       runId: z.uuid().optional(),
       draftId: z.uuid().optional(),
     })
@@ -531,13 +588,15 @@ export async function exportQueueHandoff(request: Request) {
     throw new ApiError(
       400,
       'invalid_export_filter',
-      'Invalid handoff export query. Use format=json|markdown and optional status, connector, runId, or draftId.',
+      'Invalid handoff export query. Use format=json|markdown and optional status, connector, publicationSetId, runId, or draftId.',
     );
   }
-  const { format, status, connector, runId, draftId } = filters.data;
+  const { format, status, connector, publicationSetId, runId, draftId } =
+    filters.data;
 
   const runRows = await ctx.db
     .prepare(`SELECT r.id,r.draft_id,r.draft_revision,d.title AS draft_title,r.publication_set_id,r.mode,r.status,r.scheduled_at,
+      COALESCE(json_extract(r.targets_json, '$.options.paused'), 0) AS is_paused,
       r.requested_by,r.notion_writeback_status,r.revision,r.created_at,r.updated_at,
       (SELECT json_group_array(json_object(
         '_ord',i.rowid,
@@ -563,9 +622,15 @@ export async function exportQueueHandoff(request: Request) {
       )) FROM dispatch_items i WHERE i.run_id=r.id) AS detailed_items
       ${joinDraft}
       WHERE r.workspace_id=?
-      AND (? IS NULL OR r.status=?)
+      AND (
+        ? IS NULL
+        OR (? = 'paused' AND r.status != 'canceled' AND COALESCE(json_extract(r.targets_json, '$.options.paused'), 0) = 1)
+        OR (? = 'canceled' AND r.status = 'canceled')
+        OR (? NOT IN ('paused', 'canceled') AND r.status = ? AND COALESCE(json_extract(r.targets_json, '$.options.paused'), 0) != 1)
+      )
       AND (? IS NULL OR r.id=?)
       AND (? IS NULL OR r.draft_id=?)
+      AND (? IS NULL OR r.publication_set_id=?)
       AND (? IS NULL OR EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=r.id AND connector_id=?))
       ORDER BY r.created_at DESC,r.id DESC
       LIMIT 100`)
@@ -573,10 +638,15 @@ export async function exportQueueHandoff(request: Request) {
       ctx.workspaceId,
       status ?? null,
       status ?? null,
+      status ?? null,
+      status ?? null,
+      status ?? null,
       runId ?? null,
       runId ?? null,
       draftId ?? null,
       draftId ?? null,
+      publicationSetId ?? null,
+      publicationSetId ?? null,
       connector ?? null,
       connector ?? null,
     )
@@ -651,7 +721,7 @@ export async function exportQueueHandoff(request: Request) {
       draftRevision: row.draft_revision,
       draftTitle: row.draft_title,
       mode: row.mode,
-      status: row.status,
+      status: row.status !== 'canceled' && row.is_paused ? 'paused' : row.status,
       scheduledAt: row.scheduled_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -740,8 +810,52 @@ export async function updateDispatch(request: Request, id: string) {
   const row = await loadRun(ctx, id);
   if (row.status === 'canceled') conflict();
   const action = input.data;
-  if ('action' in action) return verify(ctx, row.draft_id, {}, row);
+  if ('action' in action && action.action === 'reverify')
+    return verify(ctx, row.draft_id, {}, row);
   const now = new Date().toISOString();
+  if ('action' in action && (action.action === 'pause' || action.action === 'resume')) {
+    const payload = parseTargetsPayload(row.targets_json ?? '[]');
+    const pausing = action.action === 'pause';
+    const nextOptions: Record<string, unknown> = {
+      ...payload.options,
+      paused: pausing,
+    };
+    if (pausing) {
+      nextOptions.pausedAt = now;
+    } else {
+      delete nextOptions.pausedAt;
+    }
+    const nextTargetsJson = JSON.stringify({
+      targets: payload.targets,
+      options: nextOptions,
+    });
+    const res = await ctx.db
+      .prepare(
+        `UPDATE dispatch_runs SET targets_json=?,
+          status=CASE
+            WHEN ?=1 THEN status
+            WHEN (scheduled_at IS NOT NULL AND scheduled_at>?) OR EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=? AND scheduled_at IS NOT NULL AND scheduled_at>?) THEN 'queued'
+            ELSE (SELECT CASE WHEN SUM(status='stub_only')>0 THEN 'partial_stub' WHEN SUM(status!='dry_run_ready')>0 THEN 'blocked_by_gate' ELSE 'dry_run_verified' END FROM dispatch_items WHERE run_id=?)
+          END,
+          updated_at=?,revision=revision+1
+        WHERE workspace_id=? AND id=? AND revision=? AND status!='canceled'`,
+      )
+      .bind(
+        nextTargetsJson,
+        pausing ? 1 : 0,
+        now,
+        id,
+        now,
+        id,
+        now,
+        ctx.workspaceId,
+        id,
+        row.revision,
+      )
+      .run();
+    if (!res.meta.changes) conflict();
+    return respond({ run: summary(await loadRun(ctx, id)) });
+  }
   if ('itemId' in action) {
     const itemSchedule = date(action.scheduledAt);
     const existing = await ctx.db

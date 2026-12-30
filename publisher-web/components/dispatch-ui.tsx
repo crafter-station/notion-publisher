@@ -6,6 +6,8 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   Clock3,
+  Pause,
+  Play,
   RefreshCw,
   ChevronDown,
   FileJson,
@@ -65,7 +67,9 @@ export type Run = {
   draftId: string;
   draftTitle: string;
   draftRevision: number;
+  publicationSetId?: string | null;
   status: string;
+  paused?: boolean;
   scheduledAt: string | null;
   createdAt: string;
   items: Item[];
@@ -110,6 +114,7 @@ export function routes(catalog: Connector[], id: string) {
 }
 export const states: Record<string, string> = {
   queued: 'Queued',
+  paused: 'Paused',
   blocked_by_gate: 'Blocked',
   partial_stub: 'Limited routes',
   dry_run_verified: 'Dry-Run verified',
@@ -571,10 +576,12 @@ export function RunCard({
   run,
   catalog,
   reload,
+  publicationSetName,
 }: {
   run: Run;
   catalog: Connector[];
   reload: () => void;
+  publicationSetName?: string;
 }) {
   const t = useTranslations();
   const [editing, edit] = useState(false),
@@ -583,6 +590,7 @@ export function RunCard({
     ),
     [busy, lock] = useState(false),
     [error, fail] = useState('');
+  const isPaused = Boolean(run.paused) || run.status === 'paused';
   async function change(body: object) {
     lock(true);
     fail('');
@@ -597,7 +605,11 @@ export function RunCard({
     }
   }
   return (
-    <article className="op-card op-run" id={'run-' + run.id}>
+    <article
+      className={'op-card op-run' + (isPaused ? ' is-paused' : '')}
+      id={'run-' + run.id}
+      data-run-status={isPaused ? 'paused' : run.status}
+    >
       <header className="op-between">
         <div>
           <h2>
@@ -611,6 +623,7 @@ export function RunCard({
               ? formatLimaStamp(run.scheduledAt) + ' Lima'
               : 'Unscheduled · ' + formatLimaStamp(run.createdAt) + ' Lima'}{' '}
             · v{run.draftRevision}
+            {publicationSetName ? ` · Set: ${publicationSetName}` : ''}
           </small>
         </div>
         <div className="op-row op-run-header-actions">
@@ -624,7 +637,7 @@ export function RunCard({
               {t('Edit in Composer')}
             </Link>
           )}
-          <Badge value={run.status} />
+          <Badge value={isPaused ? 'paused' : run.status} />
         </div>
       </header>
       {run.items.map((i, n) => (
@@ -633,11 +646,33 @@ export function RunCard({
       <Preview id={run.id} runItems={run.items} draftTitle={run.draftTitle} />
       {run.status !== 'canceled' && (
         <footer className="op-row">
-          <button onClick={() => edit(!editing)} disabled={busy}>
+          {isPaused ? (
+            <button
+              type="button"
+              data-queue-resume={run.id}
+              disabled={busy}
+              onClick={() => void change({ action: 'resume' })}
+            >
+              <Play size={14} />
+              Resume
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-queue-pause={run.id}
+              disabled={busy}
+              onClick={() => void change({ action: 'pause' })}
+            >
+              <Pause size={14} />
+              Pause
+            </button>
+          )}
+          <button type="button" onClick={() => edit(!editing)} disabled={busy}>
             <CalendarClock size={14} />
             Reschedule
           </button>
           <button
+            type="button"
             disabled={busy}
             onClick={() => change({ action: 'reverify' })}
           >
@@ -645,7 +680,9 @@ export function RunCard({
             Verify again
           </button>
           <button
+            type="button"
             className="op-danger"
+            data-queue-cancel={run.id}
             disabled={busy}
             onClick={() => {
               if (confirm('Cancel this simulation?'))

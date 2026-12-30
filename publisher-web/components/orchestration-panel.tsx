@@ -1531,21 +1531,21 @@ export function OrchestrationPanel({
               {batch && (
                 <div className="op-row op-counts">
                   {Object.entries({
-                    listos: result.items.filter(
+                    ready: result.items.filter(
                       (i) => i.status === 'dry_run_ready',
                     ).length,
-                    avisos: result.items.filter(
+                    warnings: result.items.filter(
                       (i) =>
                         i.mediaPreflight.warnings.length ||
                         i.captionValidation.warnings.length ||
                         i.a3Status !== 'approved_once',
                     ).length,
-                    bloqueados: result.items.filter(
+                    blocked: result.items.filter(
                       (i) => !['dry_run_ready', 'stub_only'].includes(i.status),
                     ).length,
                     stubs: result.items.filter((i) => i.status === 'stub_only')
                       .length,
-                    duplicados: result.items.filter((i) => i.duplicateWarning)
+                    duplicates: result.items.filter((i) => i.duplicateWarning)
                       .length,
                   }).map(([label, n]) => (
                     <span key={label} className="op-tag">

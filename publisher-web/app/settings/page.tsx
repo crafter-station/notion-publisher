@@ -164,12 +164,12 @@ export default function Settings() {
               <option value="write">Read and write</option>
             </select>
           </label>
-          <button className="save-button" disabled={busy || !role}>
+          <button className="save-button" data-token-create="true" disabled={busy || !role}>
             {t('Create token')}
           </button>
         </form>
         {secret && (
-          <div className="secret-box">
+          <div className="secret-box" data-token-secret="true">
             <strong>Copy this token now. You will only see it once.</strong>
             <textarea
               readOnly
@@ -177,12 +177,12 @@ export default function Settings() {
               value={secret}
               onFocus={(e) => e.target.select()}
             />
-            <button onClick={() => setSecret('')}>Hide token</button>
+            <button type="button" onClick={() => setSecret('')}>Hide token</button>
           </div>
         )}
         <div className="token-list">
           {tokens.map((t) => (
-            <div className="token-row" key={t.id}>
+            <div className="token-row" key={t.id} data-token-row={t.id}>
               <div>
                 <strong>{t.name}</strong>
                 <small>
@@ -195,7 +195,12 @@ export default function Settings() {
                 </small>
               </div>
               {!t.revoked_at && (
-                <button disabled={busy} onClick={() => void revoke(t.id)}>
+                <button
+                  type="button"
+                  data-token-revoke={t.id}
+                  disabled={busy}
+                  onClick={() => void revoke(t.id)}
+                >
                   Revoke
                 </button>
               )}
@@ -249,6 +254,7 @@ export default function Settings() {
                 <small>{m.role}</small>
                 {m.role !== 'administrator' && (
                   <button
+                    type="button"
                     disabled={busy}
                     onClick={() => void removeMember(m.email)}
                   >
@@ -266,6 +272,7 @@ export default function Settings() {
                   <strong>{i.email}</strong>
                   <small>{i.role} · Awaiting sign-in</small>
                   <button
+                    type="button"
                     disabled={busy}
                     onClick={() => void removeMember(i.email)}
                   >

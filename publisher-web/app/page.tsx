@@ -521,7 +521,13 @@ export default function Home() {
     }
   }
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('draft');
+    const searchParams = new URLSearchParams(window.location.search);
+    const id = searchParams.get('draft');
+    const rawAttachMedia = searchParams.get('attachMedia');
+    const attachMediaId =
+      rawAttachMedia && /^[a-zA-Z0-9_-]{1,100}$/.test(rawAttachMedia)
+        ? rawAttachMedia
+        : null;
     if (!id || !/^[a-zA-Z0-9-]{1,100}$/.test(id)) return;
     let active = true;
     void Promise.resolve()
@@ -533,11 +539,16 @@ export default function Home() {
         if (!response.ok)
           throw new Error(data.error?.message || 'Could not open this draft.');
         if (!active) return;
+        const baseMediaIds = data.mediaIds || [];
+        const nextMediaIds =
+          attachMediaId && !baseMediaIds.includes(attachMediaId)
+            ? [...baseMediaIds, attachMediaId]
+            : baseMediaIds;
         setTitle(data.title);
         setBase(data.body);
         setVersions(data.versions);
         setChannelSettings(data.channelSettings || {});
-        setMediaIds(data.mediaIds || []);
+        setMediaIds(nextMediaIds);
         setVariantGroups({});
         setPublicationSet(data.publicationSet || null);
         setSyncPlan(null);
@@ -551,10 +562,22 @@ export default function Home() {
             body: data.body,
             versions: data.versions,
             channelSettings: data.channelSettings || {},
-            mediaIds: data.mediaIds || [],
+            mediaIds: baseMediaIds,
             publicationSet: data.publicationSet || null,
           }),
         );
+        if (attachMediaId) {
+          if (!baseMediaIds.includes(attachMediaId)) {
+            setMessage(
+              'Attached media from library. Save the draft to keep it.',
+            );
+          }
+          window.history.replaceState(
+            null,
+            '',
+            '/?draft=' + encodeURIComponent(id),
+          );
+        }
       })
       .catch((error) => {
         if (active) setMessage(error.message);

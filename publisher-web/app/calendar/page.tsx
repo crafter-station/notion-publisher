@@ -57,6 +57,7 @@ type CalendarEntry = {
 
 const emptySubscribe = () => () => {};
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const MONTH_VISIBLE_LIMIT = 3;
 
 function firstOfLimaMonth(dateKey: string): string {
   return dateKey.slice(0, 8) + '01';
@@ -134,6 +135,18 @@ function LocalCalendar() {
     itemId: string | null;
     scheduledAt: string;
   } | null>(null);
+  const [expandedDay, setExpandedDay] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!expandedDay) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setExpandedDay(null);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expandedDay]);
 
   const [windows, setWindows] = useState<SchedulingWindow[] | null>(null);
   const [draftId, setDraftId] = useState('');
@@ -231,6 +244,49 @@ function LocalCalendar() {
       setFocusKey(addLimaDays(focusKey, delta * 7));
     }
     setSelected(null);
+    setExpandedDay(null);
+  }
+
+  function switchView(nextView: CalendarView) {
+    setView(nextView);
+    setExpandedDay(null);
+  }
+
+  function renderMonthChip(entry: CalendarEntry) {
+    const isSelected =
+      selected?.runId === entry.run.id &&
+      selected?.scheduledAt === entry.scheduledAt;
+    const primaryA3 = entry.items.every((item) => item.a3Status === 'approved_once')
+      ? 'approved_once'
+      : 'pending';
+    const chipStatus = entry.run.paused ? 'paused' : entry.run.status;
+    return (
+      <button
+        key={entry.key}
+        type="button"
+        className={
+          'op-event op-event-compact ' +
+          chipStatus +
+          (isSelected ? ' selected' : '')
+        }
+        title={entry.run.draftTitle}
+        data-calendar-chip={entry.key}
+        onClick={() => openEntry(entry)}
+      >
+        <span className="op-event-head">
+          <i title={'A3 ' + primaryA3} className={primaryA3} />
+          <time className="op-event-time">{entry.limaTime}</time>
+          <strong className="op-event-title">
+            {entry.run.draftTitle || 'Untitled'}
+          </strong>
+        </span>
+        <span className="op-event-sub">
+          {entry.items.length === 1
+            ? `${channel(entry.items[0].channelId)} · ${provider(entry.items[0].connectorId)}`
+            : `${entry.items.length} channels`}
+        </span>
+      </button>
+    );
   }
 
   function openEntry(entry: CalendarEntry) {
@@ -316,21 +372,21 @@ function LocalCalendar() {
           <button
             type="button"
             aria-pressed={view === 'week'}
-            onClick={() => setView('week')}
+            onClick={() => switchView('week')}
           >
             Week
           </button>
           <button
             type="button"
             aria-pressed={view === 'month'}
-            onClick={() => setView('month')}
+            onClick={() => switchView('month')}
           >
             Month
           </button>
           <button
             type="button"
             aria-pressed={view === 'agenda'}
-            onClick={() => setView('agenda')}
+            onClick={() => switchView('agenda')}
           >
             <ListTodo size={14} />
             Agenda
@@ -433,6 +489,7 @@ function LocalCalendar() {
                 onClick={() => {
                   setFocusKey(todayKey);
                   setSelected(null);
+                  setExpandedDay(null);
                 }}
               >
                 Today
@@ -563,7 +620,7 @@ function LocalCalendar() {
               {WEEKDAYS.map((dayName) => (
                 <b key={dayName}>{dayName}</b>
               ))}
-              {days.map((dateKey) => {
+              {days.map((dateKey, dayIndex) => {
                 const dayEntries = entries.filter(
                   (entry) => entry.limaDate === dateKey,
                 );
@@ -571,13 +628,27 @@ function LocalCalendar() {
                   view === 'month' &&
                   dateKey.slice(0, 7) !== focusKey.slice(0, 7);
                 const dayNum = Number(dateKey.slice(8, 10));
+                const hiddenCount =
+                  view === 'month'
+                    ? Math.max(0, dayEntries.length - MONTH_VISIBLE_LIMIT)
+                    : 0;
+                const visibleEntries =
+                  view === 'month' && hiddenCount > 0
+                    ? dayEntries.slice(0, MONTH_VISIBLE_LIMIT)
+                    : dayEntries;
+                const isExpanded =
+                  view === 'month' &&
+                  hiddenCount > 0 &&
+                  expandedDay === dateKey;
                 return (
                   <div
                     key={dateKey}
+                    data-calendar-day={dateKey}
                     className={
                       'op-day ' +
                       (outOfMonth ? 'out ' : '') +
-                      (dateKey === focusKey ? 'chosen' : '')
+                      (dateKey === focusKey ? 'chosen ' : '') +
+                      (isExpanded ? 'expanded' : '')
                     }
                   >
                     <button
@@ -587,6 +658,7 @@ function LocalCalendar() {
                       onClick={() => {
                         setFocusKey(dateKey);
                         setSelected(null);
+                        setExpandedDay(null);
                         setError('');
                       }}
                     >
@@ -594,38 +666,83 @@ function LocalCalendar() {
                         ? formatLimaShortDay(dateKey)
                         : dayNum}
                     </button>
-                    {dayEntries.map((entry) => {
-                      const isSelected =
-                        selected?.runId === entry.run.id &&
-                        selected?.scheduledAt === entry.scheduledAt;
-                      return (
-                        <button
-                          key={entry.key}
-                          type="button"
-                          className={
-                            'op-event ' +
-                            entry.run.status +
-                            (isSelected ? ' selected' : '')
-                          }
-                          title={entry.run.draftTitle}
-                          onClick={() => openEntry(entry)}
-                        >
+                    {view === 'month'
+                      ? visibleEntries.map((entry) => renderMonthChip(entry))
+                      : dayEntries.map((entry) => {
+                          const isSelected =
+                            selected?.runId === entry.run.id &&
+                            selected?.scheduledAt === entry.scheduledAt;
+                          return (
+                            <button
+                              key={entry.key}
+                              type="button"
+                              className={
+                                'op-event ' +
+                                (entry.run.paused ? 'paused' : entry.run.status) +
+                                (isSelected ? ' selected' : '')
+                              }
+                              title={entry.run.draftTitle}
+                              onClick={() => openEntry(entry)}
+                            >
+                              <strong>
+                                {entry.limaTime} · {entry.run.draftTitle}
+                              </strong>
+                              {entry.items.map((item, idx) => (
+                                <span key={item.id ?? `${item.channelId}-${idx}`}>
+                                  <i
+                                    title={'A3 ' + item.a3Status}
+                                    className={item.a3Status}
+                                  />
+                                  {channel(item.channelId)} ·{' '}
+                                  {provider(item.connectorId)}
+                                </span>
+                              ))}
+                            </button>
+                          );
+                        })}
+                    {hiddenCount > 0 && (
+                      <button
+                        type="button"
+                        className="op-day-more"
+                        data-calendar-more={dateKey}
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedDay((current) =>
+                            current === dateKey ? null : dateKey,
+                          )
+                        }
+                      >
+                        +{hiddenCount} more
+                      </button>
+                    )}
+                    {isExpanded && (
+                      <section
+                        className={
+                          'op-day-popover' +
+                          (dayIndex >= 28 ? ' align-bottom' : '') +
+                          (dayIndex % 7 >= 4 ? ' align-right' : '')
+                        }
+                        aria-label={`All ${dayEntries.length} scheduled items on ${formatLimaShortDay(dateKey)}`}
+                        data-calendar-day-popover={dateKey}
+                      >
+                        <div className="op-day-popover-head">
                           <strong>
-                            {entry.limaTime} · {entry.run.draftTitle}
+                            {formatLimaShortDay(dateKey)} · {dayEntries.length}
                           </strong>
-                          {entry.items.map((item, idx) => (
-                            <span key={item.id ?? `${item.channelId}-${idx}`}>
-                              <i
-                                title={'A3 ' + item.a3Status}
-                                className={item.a3Status}
-                              />
-                              {channel(item.channelId)} ·{' '}
-                              {provider(item.connectorId)}
-                            </span>
-                          ))}
-                        </button>
-                      );
-                    })}
+                          <button
+                            type="button"
+                            className="op-day-less"
+                            data-calendar-less={dateKey}
+                            onClick={() => setExpandedDay(null)}
+                          >
+                            Show less
+                          </button>
+                        </div>
+                        <div className="op-day-popover-list">
+                          {dayEntries.map((entry) => renderMonthChip(entry))}
+                        </div>
+                      </section>
+                    )}
                   </div>
                 );
               })}
