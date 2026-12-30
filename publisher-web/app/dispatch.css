@@ -10852,3 +10852,33 @@ html[data-theme='light'] .op-pv-visual.instagram {
   font-size: 12px;
   color: var(--op-quiet);
 }
+
+/* Link cards with Open Graph metadata (dry-run preview). */
+.op-pv-link-card-thumb.has-image {
+  height: auto;
+  aspect-ratio: 1.91 / 1;
+  background: color-mix(in srgb, var(--op-line) 28%, transparent);
+}
+.op-pv-link-card-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.op-pv-link-card-meta strong {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.op-pv-link-card-desc {
+  color: var(--op-muted);
+  font-size: 12px;
+  line-height: 16px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
