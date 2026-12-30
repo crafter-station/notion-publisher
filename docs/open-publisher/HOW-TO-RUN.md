@@ -81,9 +81,9 @@ npm run lint
 npm run build
 ```
 
-### Unified dry-run verification suite (Slices 8–26)
+### Unified dry-run verification suite (Slices 8–27)
 
-The runner starts an isolated `vinext dev` server on `http://127.0.0.1:3015`. To use a different port, set `VERIFICATION_PORT`. The runner strips all `*_PUBLISH_LIVE` flags from the child environment and waits for `/signin-with-chatgpt` and `/api/v1/session`. It runs 20 dry-run checks, prints the results, and stops the server. Expect `20/20`. Any failure returns a nonzero exit code.
+The runner starts an isolated `vinext dev` server on `http://127.0.0.1:3015`. To use a different port, set `VERIFICATION_PORT`. The runner strips all `*_PUBLISH_LIVE` flags from the child environment and waits for `/signin-with-chatgpt` and `/api/v1/session`. It runs 21 dry-run checks, prints the results, and stops the server. Expect `21/21`. Any failure returns a nonzero exit code.
 
 ```bash
 npm run test:dry-run
@@ -110,7 +110,7 @@ Included checks (`scripts/run-verification-suite.mjs`):
 17. `scripts/check-media-library-and-campaigns.mjs` checks the workspace media list, compatibility flags, the read-only `list_media_assets` tool, and campaign grouping.
 18. `scripts/check-dedup-and-fallback.mjs` checks duplicate warnings and blocking, concurrent requests, automatic media fallback, and safe removal through MCP.
 19. `scripts/check-media-dimensions.mjs` checks PNG, GIF, JPEG, and WebP measurement, declared width, height, and duration, library and MCP fields, and separate X and Threads hints.
-20. `scripts/check-team-mcp.mjs` checks administrator read and write tokens, the invite, role update, list, and remove lifecycle (`emailSent: false`), administrator removal protection, and non-admin rejection. A3 decisions stay human-only.
+20. `scripts/check-team-mcp.mjs` checks administrator read and write scopes, email validation, local invites (`emailSent: false`), role updates, listing, invitation cancellation, and removal. It verifies that old tokens stay revoked after a member rejoins, administrators cannot be removed, and non-administrators cannot manage the team. A3 decisions stay human-only.
 21. `scripts/check-media-variant-plan.mjs` checks the dry-run variant planner: an image over 5,242,880 bytes, a 9:16 video that is ready for TikTok and unsupported on Dev.to, separate X and Threads results, sanitized local ffmpeg and ImageMagick filenames, a 404 for a missing asset, and read-only MCP `plan_media_variants`.
 
 ### Slice 24 orchestration options
@@ -128,13 +128,13 @@ In Composer, enable either checkbox before simulating. The same options work wit
 
 `POST /api/v1/media` accepts optional `width`, `height`, and `durationSec`. The first image part is measured from PNG, GIF, JPEG, or WebP headers when width and height are empty. Declared dimensions are kept. Video duration is declared and is not sniffed. `GET /api/v1/media` and MCP `list_media_assets` return `width`, `height`, `durationSec`, `aspectRatio`, `orientation`, and `dimensionHints`. Hint channels name `X` and `Threads` separately. `X Post` and `Twitter Post` stay separate Notion fields and are not media channels.
 
+### Slice 26 team administration
+
+Slice 26 reached 41 tools and 20 dry-run checks (`20/20`). MCP tools #39–#41 call `/api/v1/team`. `list_team_members` is read-only and lists members and invitations for an administrator. `invite_team_member` accepts `email` (up to 254 characters) and `role` (`editor` or `approver`) and returns `emailSent: false`. `remove_team_member` accepts the same email format. It cancels a pending invitation or removes a non-administrator and revokes their tokens. Both writes require an administrator write token. Removing an administrator returns `administrator_protected`. A non-administrator receives `administrator_required`. Recording an A3 decision still requires a signed-in human.
+
 ### Slice 27 media variant planning
 
 `GET /api/v1/media/{id}/variant-plan` and MCP `plan_media_variants` plan variants for `x`, `threads`, `instagram`, `tiktok`, `linkedin`, `devto`, `youtube`, and `bluesky`. Optional `channels` limits the list. Each row is `ready`, `needs_variant`, or `unsupported`, with target width, height, aspect, byte cap, MIME, reasons, and a local command. The server sets `serverTranscode: false` and does not run ffmpeg or ImageMagick. On **Medios**, **Plan de variantes (dry-run)** loads the plan and can copy the command. The Postly cap is 5,242,880 bytes. Dev.to rejects video. TikTok video targets 9:16. Instagram accepts 4:5 and 9:16. X video includes the Typefully non-Pro caveat. X and Threads are separate channels. `X Post` and `Twitter Post` are not media channels. Server-side binary compression remains unimplemented.
-
-### Slice 26 team administration
-
-MCP tools #39-#41 call `/api/v1/team`. `list_team_members` is read-only and lists members and invitations for an administrator. `invite_team_member` accepts `email` and `role` (`editor` or `approver`) and returns `emailSent: false`. `remove_team_member` removes a non-administrator and revokes their tokens. Both writes require an administrator write token. Removing an administrator returns `administrator_protected`. A non-administrator receives `administrator_required`. Recording an A3 decision still requires a signed-in human.
 
 ### Inspect the demo media and campaigns
 

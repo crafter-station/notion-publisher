@@ -237,7 +237,11 @@ try {
       }),
     );
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 42);
+    assert.equal(tools.tools.length, bearerAudit.mcp.toolCount);
+    assert.deepEqual(
+      tools.tools.slice(38, 41).map((tool) => tool.name),
+      ['list_team_members', 'invite_team_member', 'remove_team_member'],
+    );
     const auditTool = tools.tools.find((t) => t.name === 'get_safety_audit');
     assert(auditTool, 'get_safety_audit MCP tool must be registered');
     assert.equal(auditTool.annotations.readOnlyHint, true);

@@ -124,6 +124,7 @@ export async function POST(request: Request) {
       ),
     };
     const identity = { id: z.string().min(1).max(100) };
+    const teamEmail = z.email().max(254);
     const revision = z.number().int().positive();
     const params = (id: string) => ({ params: Promise.resolve({ id }) });
     server.registerTool('list_approvals', {
@@ -718,7 +719,7 @@ export async function POST(request: Request) {
         description:
           'Locally authorize or update an editor or approver. Requires an administrator with write scope. Returns emailSent: false and does not send email. Cannot grant administrator. Does not publish.',
         inputSchema: {
-          email: z.email().max(254),
+          email: teamEmail,
           role: z.enum(['editor', 'approver']),
         },
         annotations: write,
@@ -730,7 +731,7 @@ export async function POST(request: Request) {
       {
         description:
           'Remove a non-administrator member and invitation and revoke their API tokens. Requires an administrator with write scope. Refuses administrator removal. Does not publish.',
-        inputSchema: { email: z.email().max(254) },
+        inputSchema: { email: teamEmail },
         annotations: { ...write, destructiveHint: true },
       },
       ({ email }) =>

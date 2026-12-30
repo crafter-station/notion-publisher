@@ -197,6 +197,19 @@ try {
       });
       assert.equal(blockedRole.isError, true);
 
+      for (const email of ['invalid', 'a'.repeat(243) + '@example.com']) {
+        const invitation = await client.callTool({
+          name: 'invite_team_member',
+          arguments: { email, role: 'editor' },
+        });
+        assert.equal(invitation.isError, true);
+        const removal = await client.callTool({
+          name: 'remove_team_member',
+          arguments: { email },
+        });
+        assert.equal(removal.isError, true);
+      }
+
       const invited = await client.callTool({
         name: 'invite_team_member',
         arguments: { email: member.email, role: 'editor' },
@@ -211,8 +224,7 @@ try {
         await client.callTool({ name: 'list_team_members', arguments: {} }),
       );
       assert.equal(
-        afterInvite.invitations.find((row) => row.email === member.email)
-          ?.role,
+        afterInvite.invitations.find((row) => row.email === member.email)?.role,
         'editor',
       );
 
@@ -228,8 +240,7 @@ try {
         await client.callTool({ name: 'list_team_members', arguments: {} }),
       );
       assert.equal(
-        afterUpdate.invitations.find((row) => row.email === member.email)
-          ?.role,
+        afterUpdate.invitations.find((row) => row.email === member.email)?.role,
         'approver',
       );
       assert.equal(
@@ -269,6 +280,47 @@ try {
         headers: { Authorization: 'Bearer ' + member.token },
       });
       assert.equal(revoked.status, 401);
+
+      const pending = await client.callTool({
+        name: 'invite_team_member',
+        arguments: { email: member.email, role: 'editor' },
+      });
+      assert.equal(payload(pending).emailSent, false);
+      const pendingTeam = payload(
+        await client.callTool({ name: 'list_team_members', arguments: {} }),
+      );
+      assert.equal(
+        pendingTeam.members.some((row) => row.email === member.email),
+        false,
+      );
+      assert.equal(
+        pendingTeam.invitations.some((row) => row.email === member.email),
+        true,
+      );
+      const canceled = await client.callTool({
+        name: 'remove_team_member',
+        arguments: { email: member.email },
+      });
+      assert.equal(payload(canceled).removed, true);
+      const afterCancel = payload(
+        await client.callTool({ name: 'list_team_members', arguments: {} }),
+      );
+      assert.equal(
+        afterCancel.invitations.some((row) => row.email === member.email),
+        false,
+      );
+
+      run(
+        `INSERT INTO members VALUES ('${workspace}','${member.id}','${member.email}','editor');`,
+      );
+      const restored = await fetch(base + '/api/v1/session', {
+        headers: { Authorization: 'Bearer ' + member.token },
+      });
+      assert.equal(
+        restored.status,
+        401,
+        'Restoring membership must not reactivate old tokens',
+      );
 
       const protectedAdmin = await client.callTool({
         name: 'remove_team_member',

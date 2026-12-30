@@ -14,6 +14,7 @@ try {
  const listTeamTool = list.tools[38];
  assert.equal(listTeamTool.name, 'list_team_members');
  assert.equal(listTeamTool.annotations.readOnlyHint, true);
+ assert.equal(listTeamTool.annotations.destructiveHint, false);
  const inviteTeamTool = list.tools[39];
  assert.equal(inviteTeamTool.name, 'invite_team_member');
  assert.equal(inviteTeamTool.annotations.readOnlyHint, false);
@@ -24,7 +25,9 @@ try {
  assert.equal(removeTeamTool.annotations.destructiveHint, true);
  const teamList = await client.callTool({ name: listTeamTool.name, arguments: {} });
  assert(!teamList.isError);
- assert(Array.isArray(JSON.parse(teamList.content[0].text).members));
+ const team = JSON.parse(teamList.content[0].text);
+ assert(Array.isArray(team.members));
+ assert(Array.isArray(team.invitations));
  const removeTool = list.tools[37];
  assert.equal(removeTool.name, 'delete_unused_media_asset');
  assert.equal(removeTool.annotations.readOnlyHint, false);

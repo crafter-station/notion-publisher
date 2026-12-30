@@ -15,6 +15,13 @@ try {
   try {
    await client.connect(new StreamableHTTPClientTransport(new URL(base+'/api/v1/mcp'),{requestInit:{headers:{Authorization:'Bearer '+token.token}}}));
    const tools=await client.listTools();assert.equal(tools.tools.length,42);
+   const [listTeam, inviteTeam, removeTeam] = tools.tools.slice(38, 41);
+   assert.deepEqual(listTeam.inputSchema.properties, {});
+   assert.deepEqual(inviteTeam.inputSchema.properties.role.enum, ['editor', 'approver']);
+   for (const tool of [inviteTeam, removeTeam]) {
+    assert.equal(tool.inputSchema.properties.email.format, 'email');
+    assert.equal(tool.inputSchema.properties.email.maxLength, 254);
+   }
    for(const name of ['list_connectors','list_routing_rules','list_campaign_presets','list_content_snippets','list_queue','list_approvals','list_media_assets']) {
     const response=await client.callTool({name,arguments:{}});assert(!response.isError);assert(Array.isArray(response.structuredContent.items));
    }
