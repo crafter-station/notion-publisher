@@ -192,8 +192,14 @@ function PreviewLinkCard({
         <span>{host}</span>
       </div>
       <div className="op-pv-link-card-meta">
-        <small>{host}</small>
-        <strong>{pathLabel}</strong>
+        {variant === 'x' ? (
+          <small>From {host}</small>
+        ) : (
+          <>
+            <small>{host}</small>
+            <strong>{pathLabel}</strong>
+          </>
+        )}
       </div>
     </div>
   );
@@ -544,19 +550,18 @@ export function ChannelPreviewCard({
           </p>
           {below && (
             <>
-              <div className="op-pv-fold">
-                <span>{liExpanded ? 'Expanded past ~210-char fold' : 'Fold at ~210 chars'}</span>
-                {liExpanded && (
+              {liExpanded && (
+                <>
+                  <p className="op-pv-text op-pv-below expanded">{below}</p>
                   <button
                     type="button"
-                    className="op-pv-li-more"
+                    className="op-pv-li-more op-pv-li-less"
                     onClick={() => setLiExpanded(false)}
                   >
-                    collapse
+                    show less
                   </button>
-                )}
-              </div>
-              <p className={`op-pv-text op-pv-below${liExpanded ? ' expanded' : ''}`}>{below}</p>
+                </>
+              )}
             </>
           )}
         </div>
@@ -569,24 +574,20 @@ export function ChannelPreviewCard({
         <div className="op-pv-li-reactions" aria-hidden="true">
           <span className="op-pv-li-reaction-dots">
             <span className="li-dot like" />
-            <span className="li-dot celebrate" />
-            <span className="li-dot love" />
-            <span>12</span>
           </span>
-          <span>2 comments · 1 repost</span>
         </div>
         <div className="op-pv-li-actions" aria-hidden="true">
           <span>
-            <ThumbsUp size={15} /> Like
+            <ThumbsUp size={20} /> Like
           </span>
           <span>
-            <MessageCircle size={15} /> Comment
+            <MessageCircle size={20} /> Comment
           </span>
           <span>
-            <Repeat2 size={16} /> Repost
+            <Repeat2 size={20} /> Repost
           </span>
           <span>
-            <Send size={15} /> Send
+            <Send size={20} /> Share
           </span>
         </div>
         {isComposio && hasMention && (
@@ -654,9 +655,11 @@ export function ChannelPreviewCard({
                   <header className="op-pv-native-head">
                     <div className="op-pv-native-identity">
                       <strong>{handle}</strong>
-                      <span className="op-pv-time">
-                        {posts.length > 1 ? `${index + 1}/${posts.length}` : 'now'}
-                      </span>
+                      {posts.length > 1 && (
+                        <span className="op-pv-time">
+                          {index + 1}/{posts.length}
+                        </span>
+                      )}
                     </div>
                     <div className="op-pv-head-right">
                       <CompactCharRing count={count} max={500} />
@@ -676,6 +679,7 @@ export function ChannelPreviewCard({
                     const cardUrl = extractFirstUrl(post);
                     return cardUrl ? <PreviewLinkCard url={cardUrl} variant="threads" /> : null;
                   })()}
+                  <div className="op-pv-threads-timestamp">Just now</div>
                   <div
                     className="op-pv-native-actions op-pv-threads-actions"
                     aria-hidden="true"
