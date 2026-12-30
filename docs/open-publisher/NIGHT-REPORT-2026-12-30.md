@@ -57,3 +57,32 @@
 ### Remaining / Next Slice (Run 3)
 - **Slice N2-6 (Interactive Micro-Polish & Keyboard-First Flows)**: Deepen Typefully-level interactive polish inside the Composer (drag-and-drop / reorder thread posts feedback, inline media dropzone feel, smooth empty-to-first-post onboarding, keyboard shortcut cheat sheet inside Quick-Jump, and connector setup step-by-step dry-run wizard on `/connectors`).
 
+
+
+## Run 3 (2026-12-29 23:43 - 2026-12-30 00:25 America/Lima)
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Model used**: Codex 6.3 (`gpt-6.3-astra`) via Orca CLI (`orca agent launch --agent codex --model gpt-6.3-astra`) for Slice N2-6A; coordinator fixed two lint issues in `components/app-nav.tsx` and an unconsumed fetch response stream in `components/local-sign-in.tsx` that blocked Playwright `networkidle`.
+- **Model quota note**: Codex 6.3 hit its usage limit right after Slice N2-6A (resets at 03:53 America/Lima). `antigravity` (`claude-opus-5-5`, `gemini-4-neon`) is available in Orca for Run 4 until Codex 6.3 resets.
+- **Commits pushed**:
+  - `8389bcb` - `feat(slice-n2-6a): default UI to English with EN/ES switch and seamless localhost dev entry`
+
+### Verification
+- `npm run typecheck`: PASS
+- `npm run lint`: PASS
+- `npm run build`: PASS
+- `npm run test:dry-run`: **21/21 PASS** (unauthenticated `/api/v1/*` 401 security checks intact)
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop 1440x900 + mobile 390x844, 21 screenshots, 0 console/page/HTTP errors)
+- **Fresh-browser localhost audit**: Verified `GET /` returns `HTTP/1.1 200 OK` (no 302 redirect to `/signin-with-chatgpt`) and a zero-cookie browser context visiting `http://localhost:3000/` auto-bootstraps the local dev cookie and lands directly in the English Composer (`H1: Composer`, no sign-in wall, zero external requests).
+- **Screenshots saved on box**: `/workspace/open-publisher-night2/run3/` (all 21 desktop + mobile PNGs from `8389bcb`).
+
+### What now works
+- **English-first default UI across all 9 routes** (`Composer`, `Queue`, `Calendar`, `Media`, `Connectors`, `Analytics`, `Sources`, `Reviews`, `Settings`), with `<html lang="en">` and a compact `EN / ES` locale toggle in the 48px top bar (`lib/i18n.ts`, persisted to `localStorage`, zero nav overflow).
+- **Seamless localhost dev entry**: `LocalSession` (`components/local-sign-in.tsx`) silently bootstraps `__sites_local_auth` on `localhost` / `127.0.0.1` when `/api/v1/session` returns 401 (consuming response bodies so `networkidle` settles in <1s), while preserving API 401 enforcement and keeping the manual `Enter local studio` fallback card.
+
+### Remaining / Next Slice (Run 4)
+- **Slice N2-6B (Interactive Micro-Polish, Shortcuts Sheet & Guided Dry-Run Connector Wizard)**:
+  - Composer thread reordering via drag-and-drop handle + `Alt+ArrowUp` / `Alt+ArrowDown` keyboard reordering and `Cmd+Shift+Enter` split focus.
+  - Inline media drag-and-drop dropzone inside the Composer wired to dry-run `/api/v1/media`.
+  - Keyboard shortcuts sheet inside `Cmd+K` Quick Jump palette (plus `?` trigger).
+  - 3-step guided dry-run setup wizard on `/connectors` for Typefully, Postly, Composio, and Native APIs (env checklist + copyable `.env.local` template + dry-run probe + Open in Composer handoff).
+  - Note for Run 4: use `antigravity` (`claude-opus-5-5` or `gemini-4-neon`) until Codex 6.3 resets at 03:53 America/Lima.
