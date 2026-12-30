@@ -44,6 +44,7 @@ const CHECKS = [
   'check-media-dimensions.mjs',
   'check-team-mcp.mjs',
   'check-media-variant-plan.mjs',
+  'check-all-50-channels-dry-run.mjs',
 ];
 
 function sleep(ms) {

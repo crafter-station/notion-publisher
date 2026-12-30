@@ -352,10 +352,52 @@ function preview(
         target.accountLabel,
       );
 
-    case 'once':
-    case 'skool':
-    case 'restream':
-      return { payload: { operation: 'none' }, issues };
+    case 'once': {
+      need(title.trim(), 'title_required');
+      need(text.trim(), 'release_notes_required');
+      need(Array.from(title).length <= 200, 'title_too_long');
+      payload = {
+        endpoint: '/v1/releases',
+        method: 'POST',
+        target_dsp: channelId,
+        title,
+        description: text,
+        release_type: s.once_release_type || 'single',
+        primary_artist: target.accountLabel || s.once_artist || null,
+        audio_media_id: mediaIds[0] ?? null,
+        artwork_media_id: mediaIds[1] ?? null,
+      };
+      break;
+    }
+    case 'skool': {
+      need(text.trim() || mediaIds.length, 'content_required');
+      need(Array.from(text).length <= 10000, 'caption_too_long');
+      payload = {
+        endpoint: '/v1/groups/{groupId}/posts',
+        method: 'POST',
+        group_id: account?.accountId ?? s.skool_group_id ?? null,
+        category_id: s.skool_category_id ?? null,
+        title: title || text.slice(0, 80),
+        content: text,
+        attachments: mediaIds,
+      };
+      break;
+    }
+    case 'restream': {
+      need(title.trim(), 'title_required');
+      need(Array.from(title).length <= 100, 'title_too_long');
+      need(Array.from(text).length <= 5000, 'caption_too_long');
+      payload = {
+        endpoint: '/v2/user/events',
+        method: 'POST',
+        title,
+        description: text,
+        scheduled_for: s.event_start ?? null,
+        cover_media_id: mediaIds[0] ?? null,
+        is_record_only: true,
+      };
+      break;
+    }
     case 'typefully': {
       const group = account?.accountId.split(':')[0];
       try {
