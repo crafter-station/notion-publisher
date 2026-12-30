@@ -48,6 +48,7 @@ const CHECKS = [
   'check-brand-logos.mjs',
   'check-byo-mcp-and-cli.mjs',
   'check-feed-source.mjs',
+  'check-ai-draft.mjs',
 ];
 
 function sleep(ms) {
@@ -69,6 +70,10 @@ function buildDryRunEnv(extra = {}) {
     TEST_BASE_URL: BASE_URL,
     OPEN_PUBLISHER_TEST_URL: BASE_URL,
     PUBLISHER_TEST_BASE_URL: BASE_URL,
+    OPEN_PUBLISHER_AI_MOCK: '1',
+    AI_GATEWAY_API_KEY: '',
+    OPENAI_API_KEY: '',
+    ANTHROPIC_API_KEY: '',
     ...extra,
   };
 }
