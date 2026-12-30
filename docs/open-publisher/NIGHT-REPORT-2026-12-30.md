@@ -340,3 +340,29 @@ Models: Codex 6.3 (`gpt-6.3-astra`) via Orca for the first part of Slice N2-21, 
 
 ### Remaining / Next Slice (Run 12)
 - Slice N2-23: show `dryRunReadiness` and Notion readiness in the `/connectors` wizard and on `/sources`, then do a final morning pass over all 9 routes in dark and light, desktop and 390px, and write the morning summary.
+
+## Run 12 (2026-12-30, about 04:49 to 05:06 America/Lima)
+
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Model / Execution**: Codex 6.3 (`gpt-6.3-astra`) remained at its 5h usage limit (resets 08:53 Lima) and Antigravity (`gemini-4-neon`) resets ~05:34 Lima; per standing rules, Orca `claude` / `claude-opus-5-5` was skipped. Executed Slice N2-23, the final 9-route visual/responsive pass, and the morning summary directly in isolated worktree `/Users/nuevousuario/build/op-night2-run12`. The Orca worktree and its uncommitted `AGENTS.md` were left untouched.
+
+### Commits
+- `d18144f` - `feat(slice-n2-23): surface per-provider and Notion dry-run readiness in connectors wizard and sources`
+- Follow-up polish & docs commits (see git log): `/sources` env-var pill CSS polish + `MORNING-SUMMARY-2026-12-30.md` + Run 12 report.
+
+### Slice N2-23 & Final Pass
+- **`/connectors` Guided Dry-Run Setup Wizard**: Surfaced per-provider `dryRunReadiness` (`Ready for dry-run` vs `N missing vars`) and `Live gate off` directly on Step 1 provider cards, Step 2 env checklist header, and Step 3 probe summary, plus a Notion Publisher DB readiness strip in the Accounts & credentials spotlight.
+- **`/sources` Notion Bridge & Providers**: Connected `/sources` to `POST /api/v1/connectors/probe` (read-only) to render a Notion readiness bar (`Missing 2 vars` / `Ready for dry-run`, `NOTION_TOKEN`, `NOTION_DATABASE_ID`, `Live gate off · writeback blocked`), a provider readiness summary bar, and per-provider readiness + missing var pills inside `#providers`.
+- **Visual defect caught & fixed during final pass**: `code.op-env-pill.missing` inside `/sources` lacked pill chrome because `/sources` uses `.op-studio` rather than `.op`. Added scoped Dark + Light styles in `app/dispatch.css` and verified visually.
+- **Final 9-route audit**: All 9 routes checked in Dark and Light at `1440x900` and `390x844` with 0px horizontal overflow, 0 console/page/HTTP errors, 0 em dashes, 0 generic purple gradients, and 0 generic pulse animations.
+- **Final screenshots saved on box**: `/workspace/open-publisher-night2/final/` (22 PNGs: all 9 routes Dark + Light desktop, plus Composer Dark/Light mobile and Connectors/Sources Dark mobile).
+- **Morning summary written**: `docs/open-publisher/MORNING-SUMMARY-2026-12-30.md`.
+
+### Verification
+- `npm run typecheck`: PASS
+- `npm run lint`: PASS
+- `npm run build`: PASS
+- `npm run test:dry-run`: **22/22 PASS**
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop + mobile, dark + light, 0 errors)
+- `npm run test:e2e-journey`: **PASS** (Journeys A + B + C, 0 errors)
+

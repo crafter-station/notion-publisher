@@ -1,0 +1,60 @@
+# Open Publisher Night Two Morning Summary (2026-12-30)
+
+Branch: `feat/open-publisher-web` (PR #26 on `crafter-station/notion-publisher`)
+Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Cloudflare deploy, no merge to `main`)
+
+## What changed overnight (Runs 1 to 12)
+
+1. **Typefully-grade neutral studio UI & Light/Dark theme**
+   - Replaced the legacy navy dashboard layout with a crisp neutral Dark (`#111113`) and Light (`#FFFFFF`) studio palette with WCAG AA contrast across all 9 routes.
+   - Set English as the default UI language with an instant `EN / ES` switcher in the top bar.
+   - Fixed unauthenticated local route banners with a clean 1-click local sign-in card and localhost auto-bootstrap.
+2. **Distraction-free Composer & Thread workflow (`/`)**
+   - Brought the writing surface above the fold with Typefully's `Drafts | Queue` left rail (live counts), collapsible Dry-Run guide, and Focus mode (`Cmd+Shift+F`).
+   - Added connected multi-post thread cards with circular character-count rings, live Thread Preflight pill (`N posts · All within limit`), `Cmd+Shift+Enter` thread splitting, auto-split for long posts, debounced autosave, drag-to-reorder handles, and keyboard reordering (`Alt+ArrowUp` / `Alt+ArrowDown` from either the textarea or focused handle).
+   - Added side-by-side live native channel previews (`Write` / `Preview` / `Split preview`), inline media dropzone + Typefully-style media tray, reusable snippets, UTM builder, and `Cmd+K` Quick Jump palette (9 routes, draft search, theme toggle, Focus mode, Shortcuts tab).
+   - Verified full mobile ergonomics at `390x844` with a slim mobile studio bar and sticky bottom action bar.
+3. **Calendar & Queue ergonomics (`/calendar`, `/queue`)**
+   - Upgraded `/calendar` with Month, Week, and Agenda views in `America/Lima (UTC-5)`, "+N more" day collapse/expand, desktop drag-and-drop chip rescheduling, keyboard `Shift+ArrowLeft/Right` rescheduling, mobile 7-day jump strip, and 1-click `+1d` / `Next free` buttons with >= 44px touch targets.
+   - Upgraded `/queue` with multi-run checkbox selection, `Select all visible`, dry-run bulk `Pause`, `Resume`, `Re-verify`, and `Cancel`, quick-status triage pills, high-contrast Dark/Light Dry-Run Payload Inspector with `Copy JSON`, and 1-click `Copy handoff Markdown` on campaign cards.
+4. **Connectors Wizard, Readiness Probe & Notion Bridge (`/connectors`, `/sources`)**
+   - Prioritized Ignacio's primary provider stack (**Typefully**, **Postly**, **Composio**, **Native APIs**) and moved optional Postiz compatibility into a secondary collapsible section.
+   - Built a 3-step Guided Dry-Run Setup Wizard with copyable `.env.local`, `Shell export`, and `Var names only` snippets (zero secret values), 1-click `Copy name` buttons, and live dry-run probe execution.
+   - Added `docs/open-publisher/GO-LIVE-CHECKLIST.md` and `lib/connector-readiness.ts` (`dryRunReadiness` + `notion` readiness), surfaced directly in the `/connectors` wizard cards/steps, the readiness spotlight, and the `/sources` Notion bridge and provider cards (showing missing var names, `Ready for dry-run`, and `Live gate off`).
+   - Hardened `/sources` Notion Publisher DB bridge on mobile `390x844` (44px touch targets, full-title select overlay, zero overflow) while preserving read-only safeguards (`X Post` and `Twitter Post` kept separate, zero writeback).
+5. **Secondary screens & full verification (`/media`, `/reviews`, `/analytics`, `/settings`)**
+   - Unified typography kickers, card footers, and Dark/Light contrast across Media, Reviews (A3 approvals), Analytics, and Settings (Safety Audit + 42-tool MCP config).
+   - Verification gates green across the final build:
+     - `npm run typecheck`: PASS (0 errors)
+     - `npm run lint`: PASS (0 warnings, 0 errors)
+     - `npm run build`: PASS (`vinext build`)
+     - `npm run test:dry-run`: 22/22 PASS (including mocked go-live readiness probe with 0 network calls)
+     - `npm run test:ui-smoke`: PASS (9 routes, desktop 1440x900 + mobile 390x844, Dark + Light, 0 errors)
+     - `npm run test:e2e-journey`: PASS (Journeys A + B + C, 0 errors)
+     - Final 9-route visual pass: 0px horizontal overflow on every route in Dark/Light desktop and 390x844 mobile; 0 console/page/HTTP errors; 0 em dashes, 0 purple gradients, 0 generic pulse animations.
+   - Final screenshots saved on box at `/workspace/open-publisher-night2/final/` (22 PNGs covering all 9 routes in Dark + Light desktop plus mobile Composer, Connectors, and Sources).
+
+## How to try it right now
+
+1. Open [http://localhost:3000](http://localhost:3000) on your Mac. It auto-signs in to the local test session.
+2. Press `Cmd+K` (or click **Quick Jump**) and run **Load Dry-Run Demo** (or click **Load demo campaign** in the Composer bar) to seed a multi-channel campaign in strict dry-run mode.
+3. Try the Composer:
+   - Write a multi-post thread (`Cmd+Shift+Enter` to split), drag posts by their grip handle or press `Alt+ArrowUp` / `Alt+ArrowDown`, and switch between `Write`, `Preview`, and `Split preview`.
+   - Toggle Dark/Light mode and `EN / ES` in the top bar, or enter Focus mode with `Cmd+Shift+F`.
+4. Check `/calendar` (drag a scheduled chip to another day in the same week row, or switch to Week / Agenda) and `/queue` (try quick-status pills, bulk dry-run actions, Dry-Run Payload Inspector, and `Copy handoff Markdown` in Campaigns view).
+5. Check `/connectors` (3-step Guided Dry-Run Setup Wizard + per-provider readiness + Notion readiness strip) and `/sources` (Notion Publisher DB read-only bridge + per-provider readiness).
+
+## What is still not done
+
+- **No real provider or Notion keys are configured locally**: all primary providers currently report `Missing variables` and Notion runs on local dry-run fixtures (`fixture-fallback`).
+- **Native LinkedIn and native Threads adapters**: not implemented as standalone native connectors; LinkedIn routes through Postly, Typefully via Composio, Composio LinkedIn, or Postiz, and Threads routes through Typefully via Composio, Postly, or Postiz.
+- **Live publishing and Notion writeback**: intentionally blocked by the global dry-run gate (`liveAllowed: false`, `writeback: blocked`).
+- **Production deployment & merge**: not deployed to Cloudflare and PR #26 is still open and unmerged.
+
+## What needs Ignacio's approval (A3)
+
+1. **Credentials setup**: Add your chosen local env vars following `docs/open-publisher/GO-LIVE-CHECKLIST.md` (Typefully via Composio, Postly, Composio connectors, native X/Bluesky, and `NOTION_TOKEN` + `NOTION_DATABASE_ID` for live read-only Notion). Never paste secrets in chat.
+2. **Cloudflare deploy decision**: Confirm whether you want `publisher-web` deployed to Cloudflare (and whether to keep it in dry-run mode first).
+3. **PR #26 merge decision**: Confirm when you want `feat/open-publisher-web` merged into `main`.
+4. **Live publishing gate**: Explicit approval is required before enabling any live publish flag or Notion writeback.
+
