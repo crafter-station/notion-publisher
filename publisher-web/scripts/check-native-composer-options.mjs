@@ -78,6 +78,7 @@ try {
   await page.locator('#post-0').fill('Native LinkedIn and Threads composer options dry-run check.');
 
   console.log('[native-composer-options] 2. LinkedIn default route hides native options');
+  await page.locator('.more-channels > summary').click();
   await page.locator('#destination-channel').selectOption('LinkedIn');
   await connectorSelect.waitFor();
   const liDefault = await connectorSelect.inputValue();
@@ -109,6 +110,7 @@ try {
   assert.equal(await liVisibility.inputValue(), 'CONNECTIONS');
 
   console.log('[native-composer-options] 4. native_threads shows user ID and reply control');
+  await page.locator('.more-channels > summary').click();
   await page.locator('#destination-channel').selectOption('Threads');
   await connectorSelect.waitFor();
   const thDefault = await connectorSelect.inputValue();

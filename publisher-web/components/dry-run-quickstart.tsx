@@ -56,7 +56,9 @@ function readPrefsSnapshot(): string {
   if (typeof window === 'undefined') return DEFAULT_SNAPSHOT;
   try {
     const dismissed = window.localStorage.getItem(DISMISSED_KEY) === '1';
-    const collapsedRaw = window.localStorage.getItem(COLLAPSED_KEY); const collapsed = collapsedRaw === null ? DEFAULT_PREFS.collapsed : collapsedRaw === '1';
+    const collapsedRaw = window.localStorage.getItem(COLLAPSED_KEY);
+    const collapsed =
+      collapsedRaw === null ? DEFAULT_PREFS.collapsed : collapsedRaw === '1';
     let checked: Partial<Record<QuickstartStepId, boolean>> = {};
     const raw = window.localStorage.getItem(CHECKED_KEY);
     if (raw) {
@@ -96,6 +98,15 @@ export function DryRunQuickstart({
   );
   const prefs = JSON.parse(prefsSnapshot) as QuickstartPrefs;
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 768px)');
+    const sync = () => setIsMobile(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  const guideCollapsed = isMobile ? !mobileExpanded : prefs.collapsed;
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -245,7 +256,7 @@ export function DryRunQuickstart({
         <ShieldCheck size={14} aria-hidden="true" />
         {t('Dry-Run guide')} · {completedCount}/4
       </span>
-      <ol className="op-quickstart-steps" hidden={prefs.collapsed}>
+      <ol className="op-quickstart-steps" hidden={guideCollapsed}>
         {steps.map((step) => (
           <li
             key={step.id}
@@ -294,9 +305,9 @@ export function DryRunQuickstart({
           type="button"
           className="op-quickstart-icon-btn"
           data-quickstart-toggle="true"
-          aria-expanded={!prefs.collapsed}
+          aria-expanded={!guideCollapsed}
           aria-label={
-            prefs.collapsed
+            guideCollapsed
               ? 'Expand Dry-Run guide'
               : 'Collapse Dry-Run guide'
           }
@@ -305,17 +316,13 @@ export function DryRunQuickstart({
               typeof window !== 'undefined' &&
               window.matchMedia('(max-width: 768px)').matches
             ) {
-              const nextMobile = !mobileExpanded;
-              setMobileExpanded(nextMobile);
-              if (nextMobile && prefs.collapsed) {
-                updateCollapsed(false);
-              }
+              setMobileExpanded(!mobileExpanded);
               return;
             }
             updateCollapsed(!prefs.collapsed);
           }}
         >
-          {prefs.collapsed ? (
+          {guideCollapsed ? (
             <ChevronDown size={15} aria-hidden="true" />
           ) : (
             <ChevronUp size={15} aria-hidden="true" />

@@ -274,6 +274,8 @@ export function MediaManager({
         )}
       </div>
       {(draftId || onEnsureDraft) && (
+        <details className="op-media-options" data-media-options="true">
+          <summary>Options{group ? ' · ' + group : ''}</summary>
         <div className="op-media-group-row">
           <label className="media-group">
             Variant group for new file
@@ -289,6 +291,7 @@ export function MediaManager({
             Group different sizes of the same file. Leave blank for separate attachments.
           </small>
         </div>
+        </details>
       )}
       {busy && (
         <div className="op-media-progress" aria-live="polite">

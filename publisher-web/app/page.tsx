@@ -2,6 +2,7 @@
 import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
+import { MoreChannels } from '../components/more-channels';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
@@ -1823,14 +1824,32 @@ export default function Home() {
                       <span>{id === 'Devto' ? 'Dev.to' : id}</span>
                     </button>
                   ))}
+                  {!quickChannels.includes(channel) && (
+                    <button
+                      type="button"
+                      data-quick-channel={channel}
+                      aria-pressed="true"
+                      onClick={() => setChannel(channel)}
+                    >
+                      <ChannelLogo id={channel} size={14} />
+                      <span>{destination.name}</span>
+                    </button>
+                  )}
                 </fieldset>
-                <div className="editor-channel-picker">
+                <MoreChannels>
                   <label htmlFor="destination-channel" className="sr-only">Destination channel</label>
                   <select
                     id="destination-channel"
                     aria-label="Destination channel"
                     value={channel}
-                    onChange={(e) => setChannel(e.target.value)}
+                    onChange={(e) => {
+                      setChannel(e.target.value);
+                      const menu = e.currentTarget.closest('details');
+                      if (menu) {
+                        menu.open = false;
+                        menu.querySelector('summary')?.focus();
+                      }
+                    }}
                   >
                     {categories.map((category) => (
                       <optgroup key={category} label={category}>
@@ -1848,7 +1867,8 @@ export default function Home() {
                     ))}
                   </select>
 
-                  <details className="channel-context">
+
+                  <details className="channel-context more-channels-context">
                     <summary>Channel routes and availability</summary>
                     <small>
                       {destination.category} · Routes:{' '}
@@ -1858,7 +1878,7 @@ export default function Home() {
                       Write your copy here. Publishing fields and native previews for this channel are still in development.
                     </small>
                   </details>
-                </div>
+                </MoreChannels>
               </div>
               <div className="composer-panes">
                 <div
@@ -2133,11 +2153,6 @@ export default function Home() {
                           </small>
                         </div>
                       ))}
-                      {posts.length === 1 && !posts[0].trim() && (
-                        <p className="thread-empty-hint" data-thread-empty-hint="true">
-                          Cmd+Shift+Enter adds a thread post · Alt+Up/Down reorders · Cmd+K opens shortcuts
-                        </p>
-                      )}
                       <button
                         type="button"
                         className="add-thread-post"

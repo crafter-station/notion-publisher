@@ -194,7 +194,12 @@ try {
   const title = 'Fotografía urbana · ' + Date.now().toString(36).toUpperCase();
   await page.getByLabel('Internal title').fill(title);
   const firstPost = page.locator('#post-0');
-  await page.locator('[data-thread-empty-hint]').waitFor();
+  await firstPost.waitFor();
+  assert.equal(
+    await page.locator('[data-thread-empty-hint]').count(),
+    0,
+    'Composer must not show the inline shortcuts hint',
+  );
   await firstPost.fill('First second');
   await firstPost.evaluate((field) => field.setSelectionRange(5, 5));
   await firstPost.press('Control+Shift+Enter');
@@ -999,7 +1004,14 @@ try {
     }
   }
   await visit('/?draft=' + run.draftId);
+  assert.equal(
+    await page.getByLabel('Variant group for new file').isVisible(),
+    false,
+    'Variant group must be hidden behind Media Options by default',
+  );
+  await page.locator('[data-media-options="true"] > summary').click();
   await page.getByLabel('Variant group for new file').fill('cover');
+  await page.locator('[data-media-options="true"] > summary').click();
   await page
     .getByLabel('Add image, video or audio')
     .setInputFiles({
