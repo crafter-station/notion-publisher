@@ -176,6 +176,7 @@ export default function Home() {
   const [dropPostIndex, setDropPostIndex] = useState<number | null>(null);
   const [composerFileDrag, setComposerFileDrag] = useState(false);
   const composerFileDragDepth = useRef(0);
+  const [slotUploadQueue, setSlotUploadQueue] = useState<File[]>([]);
   const [droppedMediaFile, setDroppedMediaFile] = useState<{ file: File; seq: number } | null>(null);
   const [connectorCatalog, setConnectorCatalog] = useState<Connector[]>([]);
   const [postizCopy, setPostizCopy] = useState(false);
@@ -1986,7 +1987,28 @@ export default function Home() {
                   />
                   <ContentTypeFields
                     contentType={contentType}
-                    mediaCount={mediaIds.length}
+                    mediaItems={mediaIds.map((id) => previewMedia.find((m) => m.id === id) ?? { id, mime: '' })}
+                    mediaDisabled={loading || saving || role === 'approver'}
+                    onMediaFiles={(files) => {
+                      if (!files.length) return;
+                      if (!droppedMediaFile && !slotUploadQueue.length) {
+                        setDroppedMediaFile({ file: files[0], seq: Date.now() });
+                        setSlotUploadQueue(files.slice(1));
+                      } else {
+                        setSlotUploadQueue((queue) => [...queue, ...files]);
+                      }
+                    }}
+                    onMediaRemove={(id) => setMediaIds((ids) => ids.filter((value) => value !== id))}
+                    onMediaMove={(id, direction) =>
+                      setMediaIds((ids) => {
+                        const from = ids.indexOf(id);
+                        const to = from + direction;
+                        if (from < 0 || to < 0 || to >= ids.length) return ids;
+                        const next = [...ids];
+                        [next[from], next[to]] = [next[to], next[from]];
+                        return next;
+                      })
+                    }
                     settings={channelSettings}
                     onChange={(key, value) =>
                       setChannelSettings((prev) => ({ ...prev, [key]: value }))
@@ -2299,7 +2321,13 @@ export default function Home() {
                     disabled={loading || saving || role === 'approver'}
                     externalDragActive={composerFileDrag}
                     droppedFile={droppedMediaFile}
-                    onClearDroppedFile={() => setDroppedMediaFile(null)}
+                    onClearDroppedFile={() => {
+                      setDroppedMediaFile(null);
+                      if (slotUploadQueue.length) {
+                        setDroppedMediaFile({ file: slotUploadQueue[0], seq: Date.now() + 1 });
+                        setSlotUploadQueue((queue) => queue.slice(1));
+                      }
+                    }}
                     onAttach={(id) =>
                       setMediaIds((ids) =>
                         ids.includes(id) ? ids : [...ids, id],

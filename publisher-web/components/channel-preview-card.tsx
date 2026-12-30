@@ -1,4 +1,5 @@
 'use client';
+import { ModePreviewCover, useMediaThumbnails } from './mode-media-slot';
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -458,6 +459,13 @@ export function ChannelPreviewCard({
   const selectedMedia = media.filter((m) =>
     mediaCheck.selectedIds.includes(m.id),
   );
+  const modeCoverItems =
+    (channelId === 'Spotify' && settings.content_type === 'music') ||
+    (channelId === 'Twitch' && settings.content_type === 'stream') ||
+    (channelId === 'ProductHunt' && settings.content_type === 'launch')
+      ? media.filter((m) => m.mime.startsWith('image/')).slice(0, 1)
+      : [];
+  const modeCoverUrls = useMediaThumbnails(modeCoverItems);
   const hasVideo = media.some((m) => m.mime.startsWith('video/'));
   const hasImage = media.some((m) => m.mime.startsWith('image/'));
   const selectedVideos = selectedMedia.filter((m) =>
@@ -1824,6 +1832,14 @@ export function ChannelPreviewCard({
         <span className="op-pv-badge">{channelDisplayName(channelId)}</span>
         {routePill}
       </div>
+      {modeCoverItems.length > 0 && (
+        <ModePreviewCover
+          item={modeCoverItems[0]}
+          url={modeCoverUrls[modeCoverItems[0].id]}
+          label={channelId === 'Spotify' ? 'Cover' : channelId === 'Twitch' ? 'Thumbnail' : 'Gallery image'}
+          shape={channelId === 'Spotify' ? 'square' : 'wide'}
+        />
+      )}
       {title && <h3 className="op-pv-article-title">{title}</h3>}
       {(channelId === 'LumaEventPage' || channelId === 'Eventbrite') &&
         (settings.event_start?.trim() || settings.event_end?.trim() || settings.event_location?.trim()) && (

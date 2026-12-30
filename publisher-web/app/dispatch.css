@@ -12295,3 +12295,122 @@ select.channel-menu-native {
   font-size: 12px;
   font-weight: 600;
 }
+
+/* Run 26 mode media slots: thumbnails 64px, radius 8px, controls 20px. */
+.publisher .mode-media-slot {
+  display: grid;
+  gap: 8px;
+}
+.publisher .mode-media-slot.is-drag {
+  border-color: var(--op-ink);
+}
+.publisher .mode-media-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.publisher .mode-media-head .mode-media-count {
+  flex: 1;
+}
+.publisher .mode-media-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--op-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--op-ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+.publisher .mode-media-thumbs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.publisher .mode-media-thumb {
+  position: relative;
+  width: 96px;
+  display: grid;
+  gap: 4px;
+}
+.publisher .mode-media-image {
+  display: block;
+  width: 96px;
+  height: 64px;
+  border-radius: 8px;
+  border: 1px solid var(--op-line);
+  background-color: var(--op-chrome);
+  background-size: cover;
+  background-position: center;
+  object-fit: cover;
+}
+.publisher .mode-media-thumb.is-primary .mode-media-image {
+  border-color: var(--op-ink);
+}
+.publisher .mode-media-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.7);
+  color: #ffffff;
+  font-size: 10px;
+  line-height: 14px;
+}
+.publisher .mode-media-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--op-quiet);
+}
+.publisher .mode-media-controls {
+  display: flex;
+  gap: 2px;
+}
+.publisher .mode-media-controls button {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--op-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--op-ink);
+  cursor: pointer;
+}
+.publisher .mode-media-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mode-preview-cover {
+  margin: 8px 0;
+  display: grid;
+  gap: 4px;
+}
+.mode-preview-cover-image {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  background-color: var(--op-chrome);
+  background-size: cover;
+  background-position: center;
+}
+.mode-preview-cover.is-square .mode-preview-cover-image {
+  width: 160px;
+  height: 160px;
+}
+.mode-preview-cover.is-wide .mode-preview-cover-image {
+  aspect-ratio: 16 / 9;
+}
+.mode-preview-cover figcaption {
+  font-size: 11px;
+  color: var(--op-quiet);
+}

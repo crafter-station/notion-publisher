@@ -1,4 +1,5 @@
 'use client';
+import { ModeMediaSlot, type ModeMediaItem } from './mode-media-slot';
 import { useState } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
 import { ChannelLogo } from './brand-logo';
@@ -143,12 +144,20 @@ export function ContentTypeFields({
   contentType,
   settings,
   onChange,
-  mediaCount = 0,
+  mediaItems = [],
+  mediaDisabled,
+  onMediaFiles,
+  onMediaRemove,
+  onMediaMove,
 }: {
   contentType: ContentTypeId;
   settings: Record<string, string>;
   onChange: (key: string, value: string) => void;
-  mediaCount?: number;
+  mediaItems?: ModeMediaItem[];
+  mediaDisabled?: boolean;
+  onMediaFiles?: (files: File[]) => void;
+  onMediaRemove?: (id: string) => void;
+  onMediaMove?: (id: string, direction: -1 | 1) => void;
 }) {
   const family = contentTypeById(contentType);
   if (!family.fields.length) return null;
@@ -187,15 +196,16 @@ export function ContentTypeFields({
           </label>
         ))}
       </div>
-      {modeLayout && (
-        <div className="mode-media-slot" data-mode-media={family.id}>
-          <span className="mode-media-label">{mediaLabel[family.id]}</span>
-          <span className="mode-media-count">
-            {mediaCount === 0
-              ? 'No media attached. Use Attach media below.'
-              : mediaCount + (mediaCount === 1 ? ' file attached' : ' files attached')}
-          </span>
-        </div>
+      {modeLayout && onMediaFiles && onMediaRemove && onMediaMove && (
+        <ModeMediaSlot
+          mode={family.id}
+          label={mediaLabel[family.id]}
+          items={mediaItems}
+          disabled={mediaDisabled}
+          onFiles={onMediaFiles}
+          onRemove={onMediaRemove}
+          onMove={onMediaMove}
+        />
       )}
     </details>
   );

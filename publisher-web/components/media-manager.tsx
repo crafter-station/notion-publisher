@@ -200,7 +200,7 @@ export function MediaManager({
       setMessage('Save the draft first to attach files in dry-run.');
       return;
     }
-    void upload(
+    await upload(
       {
         file,
         variantGroup: group.trim() || undefined,
@@ -210,8 +210,7 @@ export function MediaManager({
     );
   }
   const consumeDroppedFile = useEffectEvent((entry: { file: File; seq: number }) => {
-    void queueFileForUpload(entry.file);
-    onClearDroppedFile?.();
+    void queueFileForUpload(entry.file).finally(() => onClearDroppedFile?.());
   });
   useEffect(() => {
     if (!droppedFile || lastDroppedSeqRef.current === droppedFile.seq) return;
