@@ -10686,3 +10686,151 @@ html[data-theme='light'] .op-pv-visual.instagram {
     display: block;
   }
 }
+
+/* Run 19: Bluesky official embed fidelity (embed.bsky.app computed styles, 2026-12-30)
+   Card: 2px border rgb(0,106,255), outer radius 32px, inner radius 30px, white bg, 20px padding, 16px gap.
+   Name 17/600/20 rgb(0,0,0); handle 15/400/22.5 rgb(102,123,153); body 18/400/24.75 rgb(0,0,0);
+   actions 22px icons rgb(63,82,104); time 15/400/22.5 rgb(102,123,153); avatar 40px. */
+.op-pv-bluesky {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid rgb(0, 106, 255);
+  border-radius: 32px;
+  background: rgb(255, 255, 255);
+  color: rgb(0, 0, 0);
+  font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+.op-pv-bluesky > .op-pv-top {
+  order: 20;
+  border-top: 1px solid rgb(229, 231, 235);
+  border-bottom: 0;
+  padding: 8px 20px;
+  opacity: 0.8;
+  color: rgb(63, 82, 104);
+}
+.op-pv-bluesky > .op-pv-first-comment {
+  order: 10;
+  margin: 8px 20px;
+}
+.op-pv-bluesky .op-pv-ring {
+  display: none;
+}
+.op-pv-bsky-embed {
+  display: flex;
+  flex-direction: column;
+}
+.op-pv-bsky-post {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+.op-pv-bsky-post + .op-pv-bsky-post {
+  border-top: 1px solid rgb(229, 231, 235);
+}
+.op-pv-bsky-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.op-pv-bluesky .op-pv-avatar-bsky {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 0;
+  border-radius: 9999px;
+  background: rgb(212, 212, 212);
+  color: rgb(63, 82, 104);
+  font-size: 14px;
+  font-weight: 600;
+}
+.op-pv-bsky-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.op-pv-bsky-name {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20px;
+  color: rgb(0, 0, 0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.op-pv-bsky-handle-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22.5px;
+  color: rgb(102, 123, 153);
+}
+.op-pv-bluesky .op-pv-bsky-text {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 24.75px;
+  letter-spacing: normal;
+  color: rgb(0, 0, 0);
+  white-space: pre-wrap;
+}
+.op-pv-bsky-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.op-pv-bsky-foot-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.op-pv-bluesky .op-pv-bsky-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  color: rgb(63, 82, 104);
+}
+.op-pv-bluesky .op-pv-bsky-actions span {
+  display: inline-flex;
+  align-items: center;
+  color: rgb(63, 82, 104);
+}
+.op-pv-bsky-time {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22.5px;
+  color: rgb(102, 123, 153);
+}
+.op-pv-bsky-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  color: rgb(0, 106, 255);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  flex: none;
+}
+.op-pv-bluesky .op-pv-link-card,
+.op-pv-bluesky .op-pv-media-grid {
+  border-radius: 12px;
+}
+@media (max-width: 480px) {
+  .op-pv-bluesky .op-pv-bsky-text {
+    font-size: 16px;
+    line-height: 22px;
+  }
+}

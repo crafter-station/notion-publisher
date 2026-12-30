@@ -715,14 +715,14 @@ export function ChannelPreviewCard({
     const avatarText = initialsFrom(accountLabel, 'CS');
     return (
       <article
-        className={`op-pv op-pv-bluesky ${compact ? 'compact' : ''}`}
+        className={'op-pv op-pv-bluesky ' + (compact ? 'compact' : '')}
         data-preview-channel="Bluesky"
         aria-label="Preview for Bluesky"
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
             <ChannelLogo id="Bluesky" size={14} />
-            Bluesky · {posts.length > 1 ? `Thread (${posts.length})` : 'Feed'}
+            Bluesky · {posts.length > 1 ? 'Thread (' + posts.length + ')' : 'Post'}
           </span>
           <div className="op-row">
             {autoVariant ? (
@@ -732,72 +732,74 @@ export function ChannelPreviewCard({
             ) : (
               <span className="op-tag">
                 {selectedMedia.length
-                  ? `${selectedMedia.length} variant${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
-                  : `Limit ${formatBytes(profile.maxBytes)}`}
+                  ? selectedMedia.length + ' variant' + (selectedMedia.length === 1 ? '' : 's') + ' (' + formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0)) + ')'
+                  : 'Limit ' + formatBytes(profile.maxBytes)}
               </span>
             )}
             {routePill}
           </div>
         </div>
-        <div className="op-pv-thread op-pv-bsky-list">
+        <div className="op-pv-bsky-embed" data-bsky-embed="true">
           {posts.map((post, index) => {
             const count = Array.from(post).length;
             return (
-              <div className="op-pv-x-post" key={index}>
-                <div className="op-pv-rail">
-                  <span
-                    className="op-pv-avatar op-pv-avatar-bsky"
-                    aria-hidden="true"
-                  >
+              <div className="op-pv-bsky-post" key={index} data-bsky-post={index}>
+                <header className="op-pv-bsky-head">
+                  <span className="op-pv-avatar op-pv-avatar-bsky" aria-hidden="true">
                     {avatarText}
                   </span>
-                  {index < posts.length - 1 && (
-                    <span
-                      className="op-pv-line op-pv-line-bsky"
+                  <div className="op-pv-bsky-identity">
+                    <div className="op-pv-bsky-name-row">
+                      <strong className="op-pv-bsky-name">{displayName}</strong>
+                    </div>
+                    <div className="op-pv-bsky-handle-row">
+                      <span className="op-pv-bsky-handle">@{handle}.bsky.social</span>
+                      {posts.length > 1 && (
+                        <span className="op-pv-bsky-index">
+                          · {index + 1}/{posts.length}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <CompactCharRing count={count} max={300} />
+                </header>
+                <p className="op-pv-text op-pv-bsky-text">
+                  {post || 'Start writing for Bluesky.'}
+                </p>
+                {index === 0 && selectedMedia.length > 0 ? (
+                  <PreviewMediaGrid items={selectedMedia} />
+                ) : (() => {
+                  const cardUrl = extractFirstUrl(post);
+                  return cardUrl ? <PreviewLinkCard url={cardUrl} variant="bluesky" /> : null;
+                })()}
+                <div className="op-pv-bsky-foot">
+                  <div className="op-pv-bsky-foot-left">
+                    <div
+                      className="op-pv-native-actions op-pv-bsky-actions"
                       aria-hidden="true"
-                    />
-                  )}
-                </div>
-                <div className="op-pv-x-content">
-                  <header className="op-pv-native-head">
-                    <div className="op-pv-native-identity">
-                      <strong>{displayName}</strong>
-                      <span className="op-pv-handle">@{handle}.bsky.social</span>
-                      <span className="op-pv-dot" aria-hidden="true">
-                        ·
+                    >
+                      <span>
+                        <MessageCircle size={22} />
                       </span>
-                      <span className="op-pv-time">
-                        {posts.length > 1 ? `${index + 1}/${posts.length}` : 'now'}
+                      <span>
+                        <Repeat2 size={22} />
+                      </span>
+                      <span>
+                        <Heart size={22} />
                       </span>
                     </div>
-                    <CompactCharRing count={count} max={300} />
-                  </header>
-                  <p className="op-pv-text">
-                    {post || 'Start writing for Bluesky.'}
-                  </p>
-                  {index === 0 && selectedMedia.length > 0 ? (
-                    <PreviewMediaGrid items={selectedMedia} />
-                  ) : (() => {
-                    const cardUrl = extractFirstUrl(post);
-                    return cardUrl ? <PreviewLinkCard url={cardUrl} variant="bluesky" /> : null;
-                  })()}
-                  <div
-                    className="op-pv-native-actions op-pv-bsky-actions"
-                    aria-hidden="true"
-                  >
-                    <span>
-                      <MessageCircle size={15} />
-                    </span>
-                    <span>
-                      <Repeat2 size={16} />
-                    </span>
-                    <span>
-                      <Heart size={15} />
-                    </span>
-                    <span>
-                      <MoreHorizontal size={15} />
+                    <span className="op-pv-bsky-time">
+                      {posts.length > 1 && index < posts.length - 1
+                        ? 'Thread continues below'
+                        : 'now'}
                     </span>
                   </div>
+                  {index === posts.length - 1 && (
+                    <span className="op-pv-bsky-logo" aria-hidden="true">
+                      <ChannelLogo id="Bluesky" size={26} />
+                      <span>Bluesky</span>
+                    </span>
+                  )}
                 </div>
               </div>
             );
