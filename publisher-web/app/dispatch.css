@@ -9686,3 +9686,41 @@ html[data-theme='light'] .op-inline-link {
     min-height: 44px;
   }
 }
+
+.op-sources-env-pills .op-env-pill,
+.op-sources-provider-meta .op-env-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  border: 1px solid var(--op-strong);
+  background: var(--op-surface);
+  color: var(--op-ink);
+}
+.op-sources-env-pills .op-env-pill.missing,
+.op-sources-provider-meta .op-env-pill.missing {
+  background: var(--op-amber-soft);
+  border-color: var(--op-strong);
+  color: var(--op-amber);
+}
+.op-sources-env-pills .op-env-pill.ok,
+.op-sources-provider-meta .op-env-pill.ok {
+  background: var(--op-success-soft);
+  border-color: var(--op-strong);
+  color: var(--op-success);
+}
+html[data-theme='light'] .op-sources-env-pills .op-env-pill.missing,
+html[data-theme='light'] .op-sources-provider-meta .op-env-pill.missing {
+  background: #FEF3E6;
+  border-color: #F3CA9B;
+  color: #8F4507;
+}
+html[data-theme='light'] .op-sources-env-pills .op-env-pill.ok,
+html[data-theme='light'] .op-sources-provider-meta .op-env-pill.ok {
+  background: #E9F7EF;
+  border-color: #A7DFBE;
+  color: #116631;
+}
