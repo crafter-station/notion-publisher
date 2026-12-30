@@ -3,6 +3,7 @@ import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
 import { MoreChannels } from '../components/more-channels';
+import { ChannelMenu } from '../components/channel-menu';
 import { CoverageMeter } from '../components/coverage-meter';
 import { ContentTypeFields, ContentTypePicker, FanOutPanel } from '../components/composer-content-tools';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
@@ -1861,8 +1862,28 @@ export default function Home() {
                   )}
                 </fieldset>
                 <MoreChannels>
+                  <ChannelMenu
+                    items={channelCatalog.map((c) => ({
+                      id: c.id,
+                      name: c.name,
+                      custom: versions[c.id] !== undefined,
+                      otherType: !contentTypeById(contentType).channels.includes(c.id),
+                    }))}
+                    value={channel}
+                    onSelect={(id) => {
+                      setChannel(id);
+                      const menu = document.querySelector<HTMLDetailsElement>('.more-channels');
+                      if (menu) {
+                        menu.open = false;
+                        menu.querySelector('summary')?.focus();
+                      }
+                    }}
+                  />
                   <label htmlFor="destination-channel" className="sr-only">Destination channel</label>
                   <select
+                    className="sr-only channel-menu-native"
+                    tabIndex={-1}
+                    aria-hidden="true"
                     id="destination-channel"
                     aria-label="Destination channel"
                     value={channel}
