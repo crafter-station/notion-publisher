@@ -28,6 +28,7 @@ const CHECKS = [
   'check-snippets-utm-plug.mjs',
   'check-safety-and-slots.mjs',
   'check-connector-probe.mjs',
+  'check-go-live-readiness.mjs',
   'check-demo-seed.mjs',
   'check-handoff-export.mjs',
   'check-mcp.mjs',

@@ -189,7 +189,7 @@ type ProbeStatus = 'ready-dry-run' | 'env-missing' | 'configured-gated';
 const probeLabels: Record<ProbeStatus, string> = {
   'ready-dry-run': 'Ready for dry-run',
   'env-missing': 'Missing variables',
-  'configured-gated': 'Publishing blocked',
+  'configured-gated': 'Ready for dry-run',
 };
 type ProbeItem = {
   connectorId: string;
@@ -1129,7 +1129,7 @@ export default function Connectors() {
                 className="op-probe-pill configured-gated"
                 data-probe-summary="configured-gated"
               >
-                {probeReport.summary['configured-gated']} · publishing blocked
+                {probeReport.summary['configured-gated']} · ready for dry-run, live gate off
               </span>
               <span
                 className="op-probe-pill env-missing"

@@ -1,5 +1,11 @@
 import { env } from 'cloudflare:workers';
 import {
+  resolveDryRunReadiness,
+  resolveNotionReadiness,
+  type DryRunReadiness,
+  type NotionReadiness,
+} from '../connector-readiness';
+import {
   candidatesFor,
   connectorIds,
   connectors,
@@ -54,6 +60,7 @@ export type ConnectorProbeItem = {
   primaryChannels: string[];
   capabilityMode: string;
   status: ConnectorProbeStatus;
+  dryRunReadiness: DryRunReadiness;
   configured: boolean;
   requiredEnvVars: string[];
   missingEnvVars: string[];
@@ -78,6 +85,8 @@ export type ConnectorProbeReport = {
     'configured-gated': number;
     'env-missing': number;
   };
+  dryRunSummary: Record<DryRunReadiness, number>;
+  notion: NotionReadiness;
   items: ConnectorProbeItem[];
 };
 
@@ -456,6 +465,10 @@ export async function probeConnectors({
         primaryChannels: c.primaryChannels,
         capabilityMode: c.capabilityMode,
         status,
+        dryRunReadiness: resolveDryRunReadiness({
+          capabilityMode: c.capabilityMode,
+          missingEnvVars,
+        }),
         configured,
         requiredEnvVars,
         missingEnvVars,
@@ -477,6 +490,14 @@ export async function probeConnectors({
   for (const item of items) {
     summary[item.status]++;
   }
+  const dryRunSummary: Record<DryRunReadiness, number> = {
+    ready: 0,
+    'missing-config': 0,
+    'not-applicable': 0,
+  };
+  for (const item of items) {
+    dryRunSummary[item.dryRunReadiness]++;
+  }
 
   return {
     probedAt: new Date().toISOString(),
@@ -487,6 +508,8 @@ export async function probeConnectors({
     dryRunEnforced: true,
     externalMutationsPerformed: false,
     summary,
+    dryRunSummary,
+    notion: resolveNotionReadiness(bindings),
     items,
   };
 }
