@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   BarChart3,
+  Send,
   CalendarDays,
   CheckCircle2,
   ClipboardCheck,
@@ -50,7 +51,26 @@ type ActionId =
   | 'toggle-theme'
   | 'load-demo'
   | 'safety-audit'
-  | 'clear-demo';
+  | 'clear-demo'
+  | 'add-destination'
+  | 'next-format'
+  | 'thread-add'
+  | 'schedule'
+  | 'toggle-preview'
+  | 'ai-generate'
+  | 'ai-iterate'
+  | 'ai-expand';
+
+const COMPOSER_COMMANDS: readonly ActionId[] = [
+  'add-destination',
+  'next-format',
+  'thread-add',
+  'schedule',
+  'toggle-preview',
+  'ai-generate',
+  'ai-iterate',
+  'ai-expand',
+];
 
 type PaletteItem = {
   id: string;
@@ -143,6 +163,13 @@ const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
     description: 'Show shortcuts from the search field',
     scope: 'Quick Jump',
   },
+  { id: 'shortcut-add-destination', keys: ['⌘⇧D', 'Ctrl+Shift+D'], description: 'Add destination (Composer)', scope: 'Composer' },
+  { id: 'shortcut-next-format', keys: ['⌘⇧M', 'Ctrl+Shift+M'], description: 'Switch format of the first destination (Composer)', scope: 'Composer' },
+  { id: 'shortcut-schedule', keys: ['⌘⇧S', 'Ctrl+Shift+S'], description: 'Jump to schedule slot picker (Composer)', scope: 'Composer' },
+  { id: 'shortcut-preview', keys: ['⌘⇧P', 'Ctrl+Shift+P'], description: 'Toggle preview (Composer)', scope: 'Composer' },
+  { id: 'shortcut-ai-generate', keys: ['⌘J', 'Ctrl+J'], description: 'AI generate first draft (Composer)', scope: 'Composer' },
+  { id: 'shortcut-ai-iterate', keys: ['⌘⇧J', 'Ctrl+Shift+J'], description: 'AI iterate on draft (Composer)', scope: 'Composer' },
+  { id: 'shortcut-ai-expand', keys: ['⌘⇧E', 'Ctrl+Shift+E'], description: 'AI expand to channels (Composer)', scope: 'Composer' },
   {
     id: 'shortcut-close',
     keys: ['Esc'],
@@ -250,6 +277,78 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     keywords: 'focus distraction free zen mode composer enfoque',
     actionId: 'toggle-focus',
     icon: Maximize2,
+  },
+  {
+    id: 'action-add-destination',
+    group: 'actions',
+    label: 'Add destination',
+    hint: '⌘⇧D',
+    keywords: 'destination channel pick add destino',
+    actionId: 'add-destination',
+    icon: Send,
+  },
+  {
+    id: 'action-next-format',
+    group: 'actions',
+    label: 'Switch format of first destination',
+    hint: '⌘⇧M',
+    keywords: 'format switch next long short reel live',
+    actionId: 'next-format',
+    icon: FileText,
+  },
+  {
+    id: 'action-thread-add',
+    group: 'actions',
+    label: 'Add post to thread',
+    hint: '⌘⇧↵',
+    keywords: 'thread split post add hilo',
+    actionId: 'thread-add',
+    icon: Layers3,
+  },
+  {
+    id: 'action-schedule',
+    group: 'actions',
+    label: 'Schedule (dry-run)',
+    hint: '⌘⇧S',
+    keywords: 'schedule slot calendar programar',
+    actionId: 'schedule',
+    icon: CalendarDays,
+  },
+  {
+    id: 'action-toggle-preview',
+    group: 'actions',
+    label: 'Toggle preview',
+    hint: '⌘⇧P',
+    keywords: 'preview toggle view vista previa',
+    actionId: 'toggle-preview',
+    icon: Maximize2,
+  },
+  {
+    id: 'action-ai-generate',
+    group: 'actions',
+    label: 'AI generate first draft',
+    hint: '⌘J',
+    keywords: 'ai generate draft write',
+    actionId: 'ai-generate',
+    icon: Sparkles,
+  },
+  {
+    id: 'action-ai-iterate',
+    group: 'actions',
+    label: 'AI iterate on draft',
+    hint: '⌘⇧J',
+    keywords: 'ai iterate refine rewrite',
+    actionId: 'ai-iterate',
+    icon: Sparkles,
+  },
+  {
+    id: 'action-ai-expand',
+    group: 'actions',
+    label: 'AI expand to channels',
+    hint: '⌘⇧E',
+    keywords: 'ai expand fan out channels',
+    actionId: 'ai-expand',
+    icon: Sparkles,
   },
   {
     id: 'action-toggle-theme',
@@ -528,6 +627,16 @@ function QuickJumpModal({
       return;
     }
 
+    if (item.actionId && COMPOSER_COMMANDS.includes(item.actionId)) {
+      onClose();
+      const command = item.actionId;
+      if (pathname === '/') {
+        window.dispatchEvent(new CustomEvent('open-publisher:command', { detail: { command } }));
+      } else {
+        router.push('/');
+      }
+      return;
+    }
     if (item.actionId === 'toggle-theme') {
       const next = toggleAppTheme();
       setTheme(next);

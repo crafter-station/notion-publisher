@@ -599,6 +599,51 @@ export default function Home() {
       }
     };
   }, []);
+  const runComposerCommand = useEffectEvent((command: string) => {
+    if (mode !== 'write') setMode('write');
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
+    if (command === 'add-destination') {
+      const picker = document.querySelector<HTMLElement>('[data-destination-picker]');
+      picker?.scrollIntoView({ block: 'center' });
+      document.querySelector<HTMLElement>('[data-destination-more]')?.focus();
+    } else if (command === 'next-format') {
+      const select = document.querySelector('[data-destination-format-select]') as HTMLSelectElement | null;
+      if (select && select.options.length > 1) {
+        const next = select.options[(select.selectedIndex + 1) % select.options.length];
+        select.value = next.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    } else if (command === 'schedule') {
+      click('[data-topbar-schedule]');
+    } else if (command === 'toggle-preview') {
+      setView((current) => (current === 'preview' ? 'write' : 'preview'));
+    } else if (command === 'thread-add') {
+      const button = document.querySelector<HTMLButtonElement>('button.add-thread-post');
+      if (button && !button.disabled) button.click();
+    } else if (command.startsWith('ai-')) {
+      const trigger = document.querySelector<HTMLElement>('[data-ai-draft-trigger="0"]');
+      const root = trigger?.closest('[data-ai-draft]');
+      const action = command === 'ai-generate' ? '[data-ai-draft-generate]' : command === 'ai-iterate' ? '[data-ai-draft-iterate]' : '[data-ai-draft-expand]';
+      const existing = root?.querySelector<HTMLButtonElement>(action);
+      if (existing) {
+        if (!existing.disabled) existing.click();
+      } else if (trigger) {
+        trigger.click();
+        window.setTimeout(() => {
+          const button = trigger.closest('[data-ai-draft]')?.querySelector<HTMLButtonElement>(action);
+          if (button && !button.disabled) button.click();
+        }, 80);
+      }
+    }
+  });
+  useEffect(() => {
+    function onCommand(event: Event) {
+      const detail = (event as CustomEvent<{ command?: string }>).detail;
+      if (detail?.command) runComposerCommand(detail.command);
+    }
+    window.addEventListener('open-publisher:command', onCommand);
+    return () => window.removeEventListener('open-publisher:command', onCommand);
+  }, []);
   useEffect(() => {
     if (mode !== 'write') return;
     function handleComposerShortcuts(event: KeyboardEvent) {
@@ -623,6 +668,31 @@ export default function Home() {
         !document.querySelector('[role="dialog"]')
       ) {
         exitFocusNow();
+      }
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.repeat) {
+        const key = event.key.toLowerCase();
+        if (event.shiftKey && key === 'd') {
+          event.preventDefault();
+          runComposerCommand('add-destination');
+        } else if (event.shiftKey && key === 'm') {
+          event.preventDefault();
+          runComposerCommand('next-format');
+        } else if (event.shiftKey && key === 's') {
+          event.preventDefault();
+          runComposerCommand('schedule');
+        } else if (event.shiftKey && key === 'p') {
+          event.preventDefault();
+          runComposerCommand('toggle-preview');
+        } else if (!event.shiftKey && key === 'j') {
+          event.preventDefault();
+          runComposerCommand('ai-generate');
+        } else if (event.shiftKey && key === 'j') {
+          event.preventDefault();
+          runComposerCommand('ai-iterate');
+        } else if (event.shiftKey && key === 'e') {
+          event.preventDefault();
+          runComposerCommand('ai-expand');
+        }
       }
     }
     window.addEventListener('keydown', handleComposerShortcuts);
