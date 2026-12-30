@@ -125,7 +125,9 @@ const wizardProviderMeta: Record<
     name: 'Postly',
     defaultConnectorId: 'postly',
     summary: 'Broad multi-channel social routing with 5 MB media preflight.',
-    fallbackChannels: ['X', 'Threads', 'LinkedIn', 'Instagram', 'Bluesky', 'TikTok', 'YouTube', 'Reddit', 'Telegram', 'Devto'],
+    fallbackChannels: channelCatalog
+      .filter((entry) => entry.routes.some((route) => route === 'Postly'))
+      .map((entry) => entry.id),
     fallbackEnvVars: ['POSTLY_API_KEY', 'POSTLY_WORKSPACE_ID'],
   },
   composio: {
@@ -571,12 +573,10 @@ export default function Connectors() {
       ? entry.id.startsWith('native_') || entry.id === 'resend_email'
       : entry.id === wizardProvider || entry.id.startsWith(wizardProvider + '_'),
   );
-  const activeWizardConnectorId =
-    wizardSubConnector[wizardProvider] &&
-    wizardGroupConnectors.some((c) => c.id === wizardSubConnector[wizardProvider])
-      ? wizardSubConnector[wizardProvider]
-      : wizardGroupConnectors[0]?.id ?? wizardMeta.defaultConnectorId;
-  const activeWizardConnector = catalog.data.find((c) => c.id === activeWizardConnectorId);
+  const selectedAdapter = wizardSubConnector[wizardProvider] ?? wizardMeta.defaultConnectorId;
+  const activeWizardConnector =
+    wizardGroupConnectors.find((entry) => entry.id === selectedAdapter) ?? wizardGroupConnectors[0];
+  const activeWizardConnectorId = activeWizardConnector?.id ?? wizardMeta.defaultConnectorId;
   const activeWizardProbe = probeMap[activeWizardConnectorId];
   const wizardSupportedChannels = wizardGroupConnectors.length
     ? [...new Set(wizardGroupConnectors.flatMap((c) => c.channels))]
@@ -930,7 +930,11 @@ export default function Connectors() {
                   onClick={() => void copyWizardEnvTemplate()}
                 >
                   {wizardEnvCopied ? <Check size={13} /> : <Copy size={13} />}
-                  {wizardEnvCopied ? 'Copied snippet' : 'Copy snippet'}
+                  {wizardEnvCopied
+                    ? 'Copied snippet'
+                    : wizardSnippetFormat === 'env'
+                      ? 'Copy .env.local template'
+                      : 'Copy snippet'}
                 </button>
               </div>
             </div>

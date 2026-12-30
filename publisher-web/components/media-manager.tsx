@@ -62,8 +62,6 @@ export function MediaManager({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('');
-  const [localDragActive, setLocalDragActive] = useState(false);
-  const dragDepthRef = useRef(0);
   const lastDroppedSeqRef = useRef<number | null>(null);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
@@ -220,7 +218,6 @@ export function MediaManager({
     lastDroppedSeqRef.current = droppedFile.seq;
     consumeDroppedFile(droppedFile);
   }, [droppedFile]);
-  const isDragActive = externalDragActive || localDragActive;
   const files = mediaIds.flatMap((id) =>
     items[id]
       ? [
@@ -238,36 +235,8 @@ export function MediaManager({
       className="media-manager"
       aria-label="Draft files"
       data-media-dropzone="true"
-      data-drag-active={isDragActive ? 'true' : undefined}
+      data-drag-active={externalDragActive ? 'true' : undefined}
     >
-      <div
-        className="op-media-drop-surface"
-        onDragEnter={(event) => {
-          if (!event.dataTransfer.types.includes('Files')) return;
-          event.preventDefault();
-          dragDepthRef.current += 1;
-          setLocalDragActive(true);
-        }}
-        onDragOver={(event) => {
-          if (!event.dataTransfer.types.includes('Files')) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'copy';
-        }}
-        onDragLeave={(event) => {
-          if (!event.dataTransfer.types.includes('Files')) return;
-          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-          if (dragDepthRef.current === 0) setLocalDragActive(false);
-        }}
-        onDrop={(event) => {
-          if (!event.dataTransfer.files.length) return;
-          event.preventDefault();
-          event.stopPropagation();
-          dragDepthRef.current = 0;
-          setLocalDragActive(false);
-          const file = event.dataTransfer.files[0];
-          if (file) void queueFileForUpload(file);
-        }}
-      >
       <div className="media-heading op-media-tray-head">
         <h3>Media</h3>
         <span>Dry-run storage</span>
@@ -275,16 +244,14 @@ export function MediaManager({
       <div
         className="op-media-dropzone-bar"
         data-media-tray="true"
-        data-drag-active={isDragActive ? 'true' : undefined}
+        data-drag-active={externalDragActive ? 'true' : undefined}
       >
         <div className="op-media-dropzone-copy">
           <Upload size={15} aria-hidden="true" />
           <span>
-            {isDragActive
+            {externalDragActive || draftId || onEnsureDraft
               ? 'Drop images or video to attach in dry-run'
-              : !draftId && !onEnsureDraft
-                ? 'Save the draft to attach files in dry-run.'
-                : 'Drop images or video to attach in dry-run'}
+              : 'Save the draft to attach files in dry-run.'}
           </span>
         </div>
         {(draftId || onEnsureDraft) && (
@@ -422,7 +389,6 @@ export function MediaManager({
         </table>
       )}
       {message && <output>{message}</output>}
-      </div>
     </section>
   );
 }

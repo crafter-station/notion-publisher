@@ -1104,10 +1104,15 @@ fieldset.op-confirm {
   .op-nav nav {
     margin-top: 0;
     flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: space-evenly;
   }
   .op-nav a {
     font-size: 13px;
-    padding: 8px;
+    padding: 8px 6px;
+  }
+  .op-nav a svg {
+    display: none;
   }
   .op-nav-actions {
     flex: 1 1 auto;

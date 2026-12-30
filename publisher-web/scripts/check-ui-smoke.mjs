@@ -56,8 +56,7 @@ try {
         navHeight: navRect ? Math.round(navRect.height) : null,
       };
     });
-    if (metrics.innerWidth === desktop.width)
-      assert.equal(metrics.navOverflow, 0, 'Desktop navigation clips a route on ' + path);
+    assert.equal(metrics.navOverflow, 0, `Navigation clips a route on ${path} at ${metrics.innerWidth}px`);
     assert(
       metrics.scrollWidth <= metrics.innerWidth,
       `Horizontal overflow on ${path} (${metrics.scrollWidth}px > ${metrics.innerWidth}px)`,
@@ -186,6 +185,14 @@ try {
   const title = 'Fotografía urbana · ' + Date.now().toString(36).toUpperCase();
   await page.getByLabel('Internal title').fill(title);
   const firstPost = page.locator('#post-0');
+  await page.locator('[data-thread-empty-hint]').waitFor();
+  await firstPost.fill('First second');
+  await firstPost.evaluate((field) => field.setSelectionRange(5, 5));
+  await firstPost.press('Control+Shift+Enter');
+  await page.locator('#post-1:focus').waitFor();
+  assert.equal(await firstPost.inputValue(), 'First');
+  assert.equal(await page.locator('#post-1').inputValue(), 'second');
+  await button('Delete post 2').click();
   // Verify thread Alt+ArrowDown reorder with 2 posts in Composer
   await firstPost.fill('First thread post for reorder');
   await page.locator('button.add-thread-post').click();
@@ -200,6 +207,14 @@ try {
       document.getElementById('post-1')?.value === 'First thread post for reorder',
   );
   assert.equal(await firstPost.inputValue(), 'Second thread post for reorder');
+  assert.equal(await secondPost.inputValue(), 'First thread post for reorder');
+  await page.locator('#post-1:focus').waitFor();
+  await page.keyboard.press('Alt+ArrowUp');
+  await page.locator('#post-0:focus').waitFor();
+  assert.equal(await firstPost.inputValue(), 'First thread post for reorder');
+  await page.locator('[data-thread-post="0"] .thread-drag-handle').dragTo(
+    page.locator('[data-thread-post="1"] .thread-post-heading'),
+  );
   assert.equal(await secondPost.inputValue(), 'First thread post for reorder');
   await page.getByRole('button', { name: 'Delete post 2', exact: true }).click();
   await secondPost.waitFor({ state: 'detached' });
@@ -242,6 +257,28 @@ try {
       (b) => b.textContent.includes('Simulate orchestration') && !b.disabled,
     ),
   );
+  const cover = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const dataTransfer = await page.evaluateHandle((bytes) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(bytes)], 'drop.png', { type: 'image/png' }));
+    return transfer;
+  }, [...cover]);
+  const tray = page.locator('[data-media-tray]');
+  await tray.dispatchEvent('dragenter', { dataTransfer });
+  const banner = page.locator('[data-composer-drop-banner]');
+  await banner.waitFor();
+  await tray.dispatchEvent('dragover', { dataTransfer });
+  await tray.dispatchEvent('drop', { dataTransfer });
+  await dataTransfer.dispose();
+  const chip = page.locator('[data-media-chip]').filter({ hasText: 'drop.png' });
+  await chip.waitFor();
+  assert.equal(await banner.count(), 0, 'Drop must clear the Composer highlight');
+  assert.equal(await chip.locator('small').textContent(), `image/png · ${cover.length} B`);
+  await button('Remove drop.png').click();
+  await chip.waitFor({ state: 'detached' });
   // Check authentic native multi-channel preview cards in Composer "Preview" mode (Dark & Light)
   await button('Preview').click();
   await page.locator('[data-preview-channel="X"]').waitFor();
@@ -510,6 +547,8 @@ try {
   const wizard = page.locator('[data-setup-wizard="true"]');
   await wizard.waitFor();
   await wizard.locator('[data-wizard-pane="1"]').waitFor();
+  await wizard.locator('[data-wizard-provider="composio"]').click();
+  assert.equal(await wizard.getByLabel('Adapter for Composio').inputValue(), 'composio_linkedin');
   const postlyOption = wizard.locator('[data-wizard-provider="postly"]');
   await postlyOption.click();
   assert.equal(await postlyOption.getAttribute('aria-pressed'), 'true');
@@ -530,6 +569,9 @@ try {
     'Wizard Step 2 must show copyable .env.local template for selected provider',
   );
   await wizard.locator('[data-wizard-copy-env="true"]').waitFor();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  await button('Copy .env.local template').click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), envTemplateText);
   await wizard
     .getByRole('button', { name: /Continue to dry-run probe/ })
     .click();
@@ -943,10 +985,7 @@ try {
     .setInputFiles({
       name: 'cover.png',
       mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-        'base64',
-      ),
+      buffer: cover,
     });
   const group = page.getByLabel('Group for cover.png', { exact: true });
   await group.waitFor();
