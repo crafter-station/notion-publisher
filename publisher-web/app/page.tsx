@@ -2505,6 +2505,15 @@ export default function Home() {
         : []
     }
   />
+  {channel === 'Quora' && (
+    <QuoraHandoff
+      title={title}
+      body={copy}
+      getDraftId={async () =>
+        record && !dirty ? record.id : await save()
+      }
+    />
+  )}
   {channel === 'Reddit' && !isPostizCopy && (
     <RedditPreview
       title={title}

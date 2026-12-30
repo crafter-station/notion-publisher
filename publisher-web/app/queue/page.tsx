@@ -129,6 +129,7 @@ export default function Queue() {
   const [view, setView] = useState<'runs' | 'campaigns'>('runs');
   const [status, setStatus] = useState('');
   const [connector, setConnector] = useState('');
+  const [channelFilter, setChannelFilter] = useState('');
   const [publicationSetId, setPublicationSetId] = useState('');
   const [search, setSearch] = useState('');
   const [duplicates, showDuplicates] = useState(false);
@@ -163,7 +164,13 @@ export default function Queue() {
   const sets = useList<PublicationSetSummary>('sets');
   const setNames = new Map(sets.data.map((set) => [set.id, set.name]));
 
-  const matches = queue.data.filter((r) =>
+  // Run 23: filter runs by channel, client side.
+  const queueChannels = [
+    ...new Set(queue.data.flatMap((r) => r.items.map((i) => i.channelId))),
+  ].sort((a, b) => channel(a).localeCompare(channel(b), 'en'));
+  const matches = queue.data.filter(
+    (r) => !channelFilter || r.items.some((i) => i.channelId === channelFilter),
+  ).filter((r) =>
     [
       r.draftTitle,
       ...r.items.flatMap((i) => [
@@ -179,7 +186,8 @@ export default function Queue() {
   const active = matches.filter((r) => r.status !== 'canceled');
   const items = active
     .flatMap((r) => r.items)
-    .filter((i) => !connector || i.connectorId === connector);
+    .filter((i) => !connector || i.connectorId === connector)
+    .filter((i) => !channelFilter || i.channelId === channelFilter);
   const runs = matches.filter(
     (r) =>
       (!duplicates && !pending) ||
@@ -600,6 +608,19 @@ export default function Queue() {
           ))}
         </select>
         <select
+          aria-label="Channel"
+          data-queue-channel-filter="true"
+          value={channelFilter}
+          onChange={(e) => setChannelFilter(e.target.value)}
+        >
+          <option value="">All channels</option>
+          {queueChannels.map((id) => (
+            <option value={id} key={id}>
+              {channel(id)}
+            </option>
+          ))}
+        </select>
+        <select
           aria-label="Publication set"
           value={publicationSetId}
           onChange={(e) => setPublicationSetId(e.target.value)}
@@ -783,13 +804,14 @@ export default function Queue() {
           }
           onSeeded={() => queue.reload()}
           secondaryAction={
-            status || connector || publicationSetId || search || duplicates || pending ? (
+            status || connector || channelFilter || publicationSetId || search || duplicates || pending ? (
               <button
                 type="button"
                 className="op-button"
                 onClick={() => {
                   setStatus('');
                   setConnector('');
+                  setChannelFilter('');
                   setPublicationSetId('');
                   setSearch('');
                   showDuplicates(false);
