@@ -1489,7 +1489,7 @@ export function OrchestrationPanel({
                       <input
                         data-native-option="linkedin_author_urn"
                         value={settings.linkedin_author_urn ?? ''}
-                        placeholder="urn:li:person:... or urn:li:organization:..."
+                        placeholder="urn:li:person or organization URN"
                         maxLength={120}
                         spellCheck={false}
                         autoComplete="off"

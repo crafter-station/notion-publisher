@@ -9758,3 +9758,17 @@ html[data-theme='light'] .op-sources-provider-meta .op-env-pill.ok {
 .op .op-native-options .op-native-options-error {
   color: var(--op-danger);
 }
+.op .op-native-payload-sample {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  min-width: 0;
+}
+.op .op-native-payload-sample .op-payload-pre {
+  max-height: 260px;
+}
+
+/* Run 14 fresh-eyes pass: keep the Lima date field readable in the narrow Composer rail */
+.op-panel .op-schedule-row {
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -55,6 +55,51 @@ const layers = [
   ['Events', 'events'],
   ['Music & podcasts', 'music_podcast'],
 ];
+// Slice N2-25: representative dry-run request shapes for the native LinkedIn
+// and Threads adapters, mirroring lib/server/native-previews.ts. Placeholders
+// only; no credentials are included.
+const NATIVE_PAYLOAD_SAMPLES: Record<string, object> = {
+  native_linkedin: {
+    method: 'POST',
+    endpoint: '/rest/posts',
+    headers: {
+      'LinkedIn-Version': '202501',
+      'X-Restli-Protocol-Version': '2.0.0',
+    },
+    author: 'urn:li:organization:555',
+    commentary: 'Launch copy from the Composer.',
+    visibility: 'CONNECTIONS',
+    distribution: {
+      feedDistribution: 'MAIN_FEED',
+      targetEntities: [],
+      thirdPartyDistributionChannels: [],
+    },
+    lifecycleState: 'PUBLISHED',
+    isReshareDisabledByAuthor: false,
+  },
+  native_threads: {
+    endpoint: '/v1.0/17841400000000009/threads',
+    steps: [
+      {
+        step: 1,
+        method: 'POST',
+        endpoint: '/v1.0/17841400000000009/threads',
+        body: {
+          media_type: 'TEXT',
+          text: 'Launch copy from the Composer.',
+          reply_control: 'mentioned_only',
+        },
+      },
+      {
+        step: 2,
+        method: 'POST',
+        endpoint: '/v1.0/17841400000000009/threads_publish',
+        body: { creation_id: '{{THREAD_CONTAINER_1}}' },
+      },
+    ],
+  },
+};
+
 const notes: Record<string, string> = {
   native_x: 'Up to 280 characters. Uses your X identity.',
   native_linkedin:
@@ -953,6 +998,32 @@ export default function Connectors() {
               <p className="op-wizard-note" data-x-threads-note="true">
                 X and Threads stay separate: each channel keeps its own copy, character limits, and routing rules.
               </p>
+              {NATIVE_PAYLOAD_SAMPLES[activeWizardConnectorId] && (
+                <div
+                  className="op-native-payload-sample"
+                  data-native-payload-sample={activeWizardConnectorId}
+                >
+                  <div className="op-between op-payload-head">
+                    <div className="op-row">
+                      <b>Dry-run payload shape</b>
+                      <span className="op-tag approved_once">
+                        Dry-Run only · no live request
+                      </span>
+                    </div>
+                    <small>
+                      Example built from the Composer options for{' '}
+                      {provider(activeWizardConnectorId)}
+                    </small>
+                  </div>
+                  <pre className="op-payload-pre">
+                    {JSON.stringify(
+                      NATIVE_PAYLOAD_SAMPLES[activeWizardConnectorId],
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </div>
+              )}
             </div>
 
             <div className="op-wizard-footer">
