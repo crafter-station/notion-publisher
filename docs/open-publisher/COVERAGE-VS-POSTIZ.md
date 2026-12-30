@@ -12,7 +12,36 @@ Checked on 2026-12-30 (America/Lima).
 
 ## Open Publisher count
 
-- 52 destinations in `publisher-web/lib/channels.ts`. `scripts/check-channel-catalog.mjs` asserts 52.
+- 58 destinations in `publisher-web/lib/channels.ts`. `scripts/check-channel-catalog.mjs` asserts 58 (updated in run 27, 2026-12-30).
+
+## Run 27 checklist (destinations Ignacio listed, checked 2026-12-30)
+
+Layers: sources are only Notion and RSS/JSON feeds. Providers are publishing routes. Channels are destinations. See LAYERS.md.
+
+| Listed | In catalog as channel | Note |
+| --- | --- | --- |
+| Whop | yes | Official Whop app icon from https://whop.com/apple-icon.png (checked 2026-12-30) |
+| Skool | yes | Skool is the channel. MySkool is a provider that routes to Skool, not a channel and not a source |
+| Gumroad | yes (Gumroad Storefront) | |
+| Lemon Squeezy | yes, added in run 27 | simple-icons logo, copy-ready handoff |
+| Product Hunt | yes | |
+| itch.io | yes, added in run 27 | simple-icons logo, copy-ready handoff |
+| Steam | yes, added in run 27 | simple-icons logo, copy-ready handoff |
+| Kick, Twitch | yes | |
+| YouTube (long, Shorts, community, Live) | yes | Formats of the YouTube destination |
+| TikTok (+Live), Instagram (+Reels, Stories, Live), Facebook (+Live), X (+long, Article, Live), LinkedIn (+Live, newsletter) | yes | Formats of each destination, not separate channels |
+| Threads, Bluesky, Mastodon, Reddit, daily.dev, Quora, dev.to, Hashnode, Medium, Substack, Ghost | yes | |
+| Luma, Eventbrite, Hacker News, Discord, Telegram, WhatsApp | yes | |
+| Restream | no, by design | Restream is a provider (multistream route to live channels), so it is not a channel. It was briefly added as a Live channel in run 27 and removed after the 16:22 layer correction |
+| Spotify and music platforms | yes | Spotify, Apple Music, YouTube Music, Amazon Music, Tidal, Deezer, Pandora |
+| Pinterest, Lemmy, Farcaster, Nostr | yes | |
+| Kit (ConvertKit) | yes, added in run 27 | Official favicon from https://app.kit.com/favicon.ico (checked 2026-12-30). simple-icons `siKit` is kit.co, a different brand |
+| beehiiv | yes, added in run 27 | Official favicon from beehiiv.com (checked 2026-12-30) |
+| Indie Hackers | yes, added in run 27 | simple-icons logo, copy-ready handoff |
+
+- Missing before run 27: Lemon Squeezy, itch.io, Steam, Indie Hackers, Kit, beehiiv.
+- Added in run 27: those 6. Total went from 52 to 58.
+- Miro is not a source or a channel and is not added.
 
 ## Channel by channel
 
@@ -74,6 +103,6 @@ Checked on 2026-12-30 (America/Lima).
 ## Gaps
 
 - Channels Postiz has and we do not: none. All 32 Postiz platforms are in our catalog.
-- Channels only we have: 20.
-- No channels were added in this run because there was no gap.
+- Channels only we have: 26 (20 before run 27 plus 6 added in run 27).
+- Run 27 added 6 channels that Postiz does not list (see the checklist above).
 - Caveat: catalog presence is not the same as live publishing. Several of our channels are manual or copy-ready handoffs, and publishing stays dry-run.
