@@ -903,10 +903,60 @@ function LocalCalendar() {
               )}
             </div>
           ) : (
-            <div
-              className={'op-grid ' + (view === 'week' ? 'week' : '')}
-              data-calendar-view={view}
-            >
+            <>
+              {view === 'week' && (
+                <nav
+                  className="op-week-jump-strip"
+                  data-calendar-week-strip="true"
+                  aria-label="Jump to day in week"
+                >
+                  {days.map((dateKey, idx) => {
+                    const count = entries.filter(
+                      (entry) => entry.limaDate === dateKey,
+                    ).length;
+                    const isTodayPill = dateKey === todayKey;
+                    const isActivePill = dateKey === focusKey;
+                    return (
+                      <button
+                        key={dateKey}
+                        type="button"
+                        aria-pressed={isActivePill}
+                        data-week-jump-day={dateKey}
+                        className={
+                          'op-week-jump-pill' +
+                          (isTodayPill ? ' today' : '') +
+                          (isActivePill ? ' active' : '')
+                        }
+                        onClick={() => {
+                          setFocusKey(dateKey);
+                          const el = document.querySelector(
+                            `[data-calendar-day="${dateKey}"]`,
+                          );
+                          el?.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'nearest',
+                          });
+                        }}
+                      >
+                        <span className="op-week-jump-dow">
+                          {WEEKDAYS[idx % 7]}
+                        </span>
+                        <strong>{Number(dateKey.slice(8, 10))}</strong>
+                        <span
+                          className={
+                            'op-week-jump-dot' + (count > 0 ? ' has-slots' : '')
+                          }
+                          aria-hidden="true"
+                        />
+                      </button>
+                    );
+                  })}
+                </nav>
+              )}
+              <div
+                className={'op-grid ' + (view === 'week' ? 'week' : '')}
+                data-calendar-view={view}
+              >
               {WEEKDAYS.map((dayName) => (
                 <b key={dayName}>{dayName}</b>
               ))}
@@ -1191,7 +1241,8 @@ function LocalCalendar() {
                   </div>
                 );
               })}
-            </div>
+              </div>
+            </>
           )}
 
           <p className="op-legend">

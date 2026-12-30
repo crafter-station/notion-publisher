@@ -13,6 +13,8 @@ import {
   FileJson,
   CalendarClock,
   PenLine,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { useTranslations } from '../lib/i18n';
 import { channelCatalog } from '../lib/channels';
@@ -438,6 +440,8 @@ export function Preview({
     [error, fail] = useState(false);
   const value = detail ?? data;
   const [bridge, update] = useState<Bridge | null>(null);
+  const [payloadChannel, setPayloadChannel] = useState<string>('all');
+  const [payloadCopied, setPayloadCopied] = useState(false);
   const runId = id ?? (detail as Simulation | undefined)?.run?.id;
   const effectiveTitle =
     draftTitle ?? (detail as Simulation | undefined)?.run?.draftTitle ?? '';
@@ -480,27 +484,92 @@ export function Preview({
             })}
           </div>
           <div className="op-diff">
-            <div>
-              <b>Dry-Run payload</b>
-              <pre>
-                {JSON.stringify(
-                  value.items.map(
-                    ({
-                      channelId,
-                      connectorId,
-                      accountLabel,
-                      payloadPreview,
-                    }) => ({
-                      channelId,
-                      connectorId,
-                      accountLabel,
-                      payloadPreview,
-                    }),
-                  ),
+            <div
+              className="op-payload-inspector"
+              data-dry-run-payload-inspector="true"
+            >
+              {(() => {
+                const payloadItems = value.items.map(
+                  ({
+                    channelId,
+                    connectorId,
+                    accountLabel,
+                    payloadPreview,
+                  }) => ({
+                    channelId,
+                    connectorId,
+                    accountLabel,
+                    payloadPreview,
+                  }),
+                );
+                const filteredPayload =
+                  payloadChannel === 'all'
+                    ? payloadItems
+                    : payloadItems.filter((p) => p.channelId === payloadChannel);
+                const payloadJson = JSON.stringify(
+                  filteredPayload.length ? filteredPayload : payloadItems,
                   null,
                   2,
-                )}
-              </pre>
+                );
+                return (
+                  <>
+                    <div className="op-between op-payload-head">
+                      <div className="op-row">
+                        <b>Dry-Run payload</b>
+                        <span className="op-tag approved_once">
+                          Dry-Run only · no live request
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="op-payload-copy-btn"
+                        data-copy-dry-run-payload="true"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(payloadJson);
+                            setPayloadCopied(true);
+                            setTimeout(() => setPayloadCopied(false), 1600);
+                          } catch {
+                            // Headless clipboard fallback.
+                          }
+                        }}
+                      >
+                        {payloadCopied ? <Check size={12} /> : <Copy size={12} />}
+                        {payloadCopied ? 'Copied JSON' : 'Copy JSON'}
+                      </button>
+                    </div>
+                    {payloadItems.length > 1 && (
+                      <fieldset
+                        className="op-payload-tabs"
+                        aria-label="Filter payload by channel"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={payloadChannel === 'all'}
+                          data-payload-channel="all"
+                          onClick={() => setPayloadChannel('all')}
+                        >
+                          All ({payloadItems.length})
+                        </button>
+                        {payloadItems.map((p, idx) => (
+                          <button
+                            key={p.channelId + '-' + idx}
+                            type="button"
+                            aria-pressed={payloadChannel === p.channelId}
+                            data-payload-channel={p.channelId}
+                            onClick={() => setPayloadChannel(p.channelId)}
+                          >
+                            {channel(p.channelId)}
+                          </button>
+                        ))}
+                      </fieldset>
+                    )}
+                    <pre className="op-payload-pre" data-dry-run-payload-json="true">
+                      {payloadJson}
+                    </pre>
+                  </>
+                );
+              })()}
             </div>
             <div>
               <b>
@@ -579,11 +648,15 @@ export function RunCard({
   catalog,
   reload,
   publicationSetName,
+  selected,
+  onToggleSelect,
 }: {
   run: Run;
   catalog: Connector[];
   reload: () => void;
   publicationSetName?: string;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 }) {
   const t = useTranslations();
   const [editing, edit] = useState(false),
@@ -608,12 +681,28 @@ export function RunCard({
   }
   return (
     <article
-      className={'op-card op-run' + (isPaused ? ' is-paused' : '')}
+      className={
+        'op-card op-run' +
+        (isPaused ? ' is-paused' : '') +
+        (selected ? ' is-selected' : '')
+      }
       id={'run-' + run.id}
       data-run-status={isPaused ? 'paused' : run.status}
     >
       <header className="op-between">
-        <div>
+        <div className="op-run-title-wrap">
+          {onToggleSelect && (
+            <label className="op-run-select" title="Select simulation for bulk action">
+              <input
+                type="checkbox"
+                checked={Boolean(selected)}
+                data-queue-select-run={run.id}
+                aria-label={`Select ${run.draftTitle || 'Untitled'}`}
+                onChange={onToggleSelect}
+              />
+            </label>
+          )}
+          <div>
           <h2>
             <Link href={'/?draft=' + run.draftId}>
               {run.draftTitle || 'Untitled'}
@@ -627,6 +716,7 @@ export function RunCard({
             · v{run.draftRevision}
             {publicationSetName ? ` · Set: ${publicationSetName}` : ''}
           </small>
+          </div>
         </div>
         <div className="op-row op-run-header-actions">
           {run.draftId && (

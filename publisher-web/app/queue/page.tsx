@@ -117,6 +117,10 @@ export default function Queue() {
   const [importNotice, setImportNotice] = useState('');
   const [handoffBusy, setHandoffBusy] = useState(false);
   const [handoffError, setHandoffError] = useState('');
+  const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState('');
+  const [bulkError, setBulkError] = useState('');
 
   const filters = new URLSearchParams();
   if (status) filters.set('status', status);
@@ -601,8 +605,114 @@ export default function Queue() {
             : `${runs.length} ${runs.length === 1 ? 'result' : 'results'}`}
         </small>
       </div>
-      {(queue.error || catalog.error || handoffError) && (
-        <p role="alert">{queue.error || catalog.error || handoffError}</p>
+      {view === 'runs' && runs.length > 0 && (
+        <div
+          className={
+            'op-queue-bulk-bar' +
+            (selectedRunIds.length > 0 ? ' has-selection' : '')
+          }
+          data-queue-bulk-bar="true"
+        >
+          <label className="op-queue-select-all">
+            <input
+              type="checkbox"
+              data-queue-select-all="true"
+              checked={
+                runs.length > 0 &&
+                runs.every((r) => selectedRunIds.includes(r.id))
+              }
+              onChange={(event) => {
+                setBulkError('');
+                setBulkNotice('');
+                if (event.target.checked) {
+                  setSelectedRunIds(runs.map((r) => r.id));
+                } else {
+                  setSelectedRunIds([]);
+                }
+              }}
+            />
+            <span>
+              {selectedRunIds.length > 0
+                ? `${selectedRunIds.length} selected (dry-run)`
+                : `Select all visible (${runs.length})`}
+            </span>
+          </label>
+          {selectedRunIds.length > 0 && (
+            <div className="op-row op-queue-bulk-actions">
+              {(
+                [
+                  ['pause', 'Pause', { action: 'pause' }, 'Paused'],
+                  ['resume', 'Resume', { action: 'resume' }, 'Resumed'],
+                  ['reverify', 'Re-verify', { action: 'reverify' }, 'Re-verified'],
+                  ['cancel', 'Cancel', { status: 'canceled' }, 'Canceled'],
+                ] as const
+              ).map(([actionKey, label, payload, pastTense]) => (
+                <button
+                  key={actionKey}
+                  type="button"
+                  className={actionKey === 'cancel' ? 'op-danger' : undefined}
+                  data-queue-bulk-action={actionKey}
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    const visibleSelected = runs.filter((r) =>
+                      selectedRunIds.includes(r.id),
+                    );
+                    if (!visibleSelected.length) return;
+                    setBulkBusy(true);
+                    setBulkError('');
+                    setBulkNotice('');
+                    let okCount = 0;
+                    let failCount = 0;
+                    for (const targetRun of visibleSelected) {
+                      try {
+                        await request(
+                          'queue/' + targetRun.id,
+                          'PATCH',
+                          payload,
+                        );
+                        okCount += 1;
+                      } catch {
+                        failCount += 1;
+                      }
+                    }
+                    setBulkBusy(false);
+                    if (okCount > 0) {
+                      setBulkNotice(
+                        `${pastTense} ${okCount} ${okCount === 1 ? 'simulation' : 'simulations'} in dry-run (0 live requests).`,
+                      );
+                    }
+                    if (failCount > 0) {
+                      setBulkError(
+                        `${failCount} ${failCount === 1 ? 'simulation could' : 'simulations could'} not be updated in its current state.`,
+                      );
+                    }
+                    setSelectedRunIds([]);
+                    queue.reload();
+                  }}
+                >
+                  {bulkBusy ? 'Working…' : label}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => setSelectedRunIds([])}
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {bulkNotice && (
+        <output className="op-notice" data-queue-bulk-notice="true">
+          {bulkNotice}
+        </output>
+      )}
+      {(queue.error || catalog.error || handoffError || bulkError) && (
+        <p role="alert">
+          {queue.error || catalog.error || handoffError || bulkError}
+        </p>
       )}
       {queue.busy ? (
         <p>Refreshing queue…</p>
@@ -749,6 +859,16 @@ export default function Queue() {
             run={run}
             catalog={catalog.data}
             reload={queue.reload}
+            selected={selectedRunIds.includes(run.id)}
+            onToggleSelect={() => {
+              setBulkNotice('');
+              setBulkError('');
+              setSelectedRunIds((current) =>
+                current.includes(run.id)
+                  ? current.filter((id) => id !== run.id)
+                  : [...current, run.id],
+              );
+            }}
             publicationSetName={
               run.publicationSetId
                 ? setNames.get(run.publicationSetId)

@@ -562,6 +562,8 @@ export default function Connectors() {
   const [wizardProvider, setWizardProvider] = useState<WizardProviderId>('typefully');
   const [wizardSubConnector, setWizardSubConnector] = useState<Record<string, string>>({});
   const [wizardEnvCopied, setWizardEnvCopied] = useState(false);
+  const [wizardSnippetFormat, setWizardSnippetFormat] = useState<'env' | 'export' | 'names'>('env');
+  const [copiedEnvKey, setCopiedEnvKey] = useState<string | null>(null);
 
   const wizardMeta = wizardProviderMeta[wizardProvider];
   const wizardGroupConnectors = catalog.data.filter((entry) =>
@@ -584,11 +586,19 @@ export default function Connectors() {
     activeWizardConnector?.configKeys ??
     [...wizardMeta.fallbackEnvVars];
   const wizardMissingEnvVars = activeWizardProbe?.missingEnvVars ?? wizardRequiredEnvVars;
-  const wizardEnvTemplate = [
-    `# Open Publisher (${wizardMeta.name}: ${activeWizardConnectorId})`,
-    '# Dry-run only: keep live publishing flags unset and never commit real secrets.',
-    ...wizardRequiredEnvVars.map((envKey) => `${envKey}=<${envKey}>`),
-  ].join('\n');
+  const wizardEnvTemplate =
+    wizardSnippetFormat === 'names'
+      ? wizardRequiredEnvVars.join('\n')
+      : wizardSnippetFormat === 'export'
+        ? [
+            `# Shell snippet (${wizardMeta.name}: ${activeWizardConnectorId}) - variable names only, no secret values`,
+            ...wizardRequiredEnvVars.map((envKey) => `export ${envKey}="<${envKey}>"`),
+          ].join('\n')
+        : [
+            `# Open Publisher (${wizardMeta.name}: ${activeWizardConnectorId})`,
+            '# Dry-run only: variable name placeholders only, zero secret values.',
+            ...wizardRequiredEnvVars.map((envKey) => `${envKey}=<${envKey}>`),
+          ].join('\n');
 
   async function copyWizardEnvTemplate() {
     try {
@@ -598,6 +608,156 @@ export default function Connectors() {
     } catch {
       // Clipboard API may be unavailable in headless contexts.
     }
+  }
+
+  async function copySingleEnvVarName(envKey: string) {
+    try {
+      await navigator.clipboard.writeText(envKey);
+      setCopiedEnvKey(envKey);
+      setTimeout(() => {
+        setCopiedEnvKey((current) => (current === envKey ? null : current));
+      }, 1500);
+    } catch {
+      // Clipboard API may be unavailable in headless contexts.
+    }
+  }
+
+  const isPostizConnector = (id: string) =>
+    id === 'postiz' || id.startsWith('postiz_');
+  const isPrimaryProviderConnector = (id: string) =>
+    id === 'typefully' ||
+    id === 'postly' ||
+    id === 'composio' ||
+    id.startsWith('composio_') ||
+    id.startsWith('native_') ||
+    id === 'resend_email';
+
+  function renderConnectorCard(c: Connector, tier: 'primary' | 'catalog' | 'compat') {
+    const probe = probeMap[c.id];
+    const fallbackList = probe?.fallbackRoute.alternatives ?? [];
+    return (
+      <article
+        className={
+          'op-card op-connector-card' +
+          (tier === 'primary'
+            ? ' op-connector-primary'
+            : tier === 'compat'
+              ? ' op-connector-compat'
+              : '')
+        }
+        key={c.id}
+        data-connector-card={c.id}
+        data-connector-tier={tier}
+      >
+        <div className="op-between">
+          <div className="op-row">
+            <Plug size={17} />
+            <h3>{provider(c.id)}</h3>
+          </div>
+          <button
+            type="button"
+            className="op-probe-mini-btn"
+            aria-label={`Check ${provider(c.id)}`}
+            disabled={probingId === c.id || probeBusy}
+            onClick={() => void runDryRunProbe(c.id)}
+          >
+            <RefreshCw
+              size={12}
+              className={probingId === c.id ? 'op-spin' : ''}
+            />
+            Check
+          </button>
+        </div>
+        <div className="op-row">
+          {probe && (
+            <span
+              className={'op-probe-pill ' + probe.status}
+              data-probe-status={probe.status}
+            >
+              {probeLabels[probe.status]}
+            </span>
+          )}
+          <span className="op-probe-gate" data-live-gate="dry-run">
+            Dry-Run only
+          </span>
+          <Badge value={c.capabilityMode} />
+          <small>
+            {c.channels.length}{' '}
+            {c.channels.length === 1 ? 'channel' : 'channels'}
+          </small>
+        </div>
+        <p>
+          {notes[c.id] ??
+            'Up to ' +
+              Object.values(c.mediaLimits)[0].maxBytes / 1048576 +
+              ' MB per file in dry-run mode.'}
+        </p>
+
+        {probe && (
+          <div className="op-connector-readiness">
+            <div className="op-env-pill-row" data-missing-env="true">
+              {probe.missingEnvVars.length > 0 ? (
+                probe.missingEnvVars.map((envKey) => (
+                  <code key={envKey} className="op-env-pill missing">
+                    {envKey}
+                  </code>
+                ))
+              ) : (
+                <span className="op-env-pill ok">All variables set</span>
+              )}
+            </div>
+            <small data-fallback-route="true">
+              <strong>Fallback:</strong>{' '}
+              {fallbackList.length > 0
+                ? fallbackList
+                    .slice(0, 3)
+                    .map((alt) => provider(alt))
+                    .join(' · ')
+                : 'Manual dry-run only'}
+            </small>
+            {probe.postizDiscovery && (
+              <small className="op-postiz-probe-note">
+                <strong>Postiz GET request:</strong>{' '}
+                {probe.postizDiscovery.performed
+                  ? probe.postizDiscovery.reachable
+                    ? `OK (${probe.postizDiscovery.accountCount} integrations)`
+                    : `HTTP ${probe.postizDiscovery.statusCode ?? 502}`
+                  : 'Requires POSTIZ_API_KEY and POSTIZ_BASE_URL'}
+              </small>
+            )}
+          </div>
+        )}
+
+        <details>
+          <summary>
+            <ShieldCheck size={15} />
+            {healthLabels[
+              health?.items.find((i) => i.id === c.id)?.status ?? ''
+            ] ?? (c.configured ? 'Configured' : 'Setup required')}
+          </summary>
+          <small>
+            {c.gateReasons.map((r) => reasons[r] ?? r).join(' · ')}. Configured
+            variables do not confirm a connection.
+          </small>
+          {probe && (
+            <div className="op-rate-guidance">
+              <small>
+                <strong>Rate limit:</strong>{' '}
+                {probe.rateLimitGuidance.limitSummary}
+              </small>
+              <small>
+                <strong>
+                  Retries ({probe.rateLimitGuidance.backoffStrategy}, maximum{' '}
+                  {probe.rateLimitGuidance.maxRetries}):
+                </strong>{' '}
+                {probe.rateLimitGuidance.retryPolicy}
+              </small>
+            </div>
+          )}
+          <code>{c.configKeys.join('\n')}</code>
+        </details>
+      </article>
+    );
   }
 
   const needsSignIn = [catalog.error, probeError, routingError].includes(SIGN_IN_REQUIRED);
@@ -759,30 +919,71 @@ export default function Connectors() {
                     : `${wizardRequiredEnvVars.length - wizardMissingEnvVars.length} of ${wizardRequiredEnvVars.length} set · dry-run only`}
                 </small>
               </div>
-              <button
-                type="button"
-                className="op-safety-copy-btn"
-                data-wizard-copy-env="true"
-                onClick={() => void copyWizardEnvTemplate()}
-              >
-                {wizardEnvCopied ? <Check size={13} /> : <Copy size={13} />}
-                {wizardEnvCopied ? 'Copied .env.local template' : 'Copy .env.local template'}
-              </button>
+              <div className="op-row op-wizard-snippet-actions">
+                <span className="op-tag approved_once" data-wizard-no-secrets="true">
+                  No secret values
+                </span>
+                <button
+                  type="button"
+                  className="op-safety-copy-btn"
+                  data-wizard-copy-env="true"
+                  onClick={() => void copyWizardEnvTemplate()}
+                >
+                  {wizardEnvCopied ? <Check size={13} /> : <Copy size={13} />}
+                  {wizardEnvCopied ? 'Copied snippet' : 'Copy snippet'}
+                </button>
+              </div>
             </div>
 
             <ul className="op-wizard-env-list" data-wizard-env-list="true">
               {wizardRequiredEnvVars.map((envKey) => {
                 const isMissing = wizardMissingEnvVars.includes(envKey);
+                const isCopied = copiedEnvKey === envKey;
                 return (
                   <li key={envKey} className="op-wizard-env-item">
                     <code>{envKey}</code>
-                    <span className={isMissing ? 'op-env-pill missing' : 'op-env-pill ok'}>
-                      {isMissing ? 'Missing in runtime' : 'Set in runtime'}
-                    </span>
+                    <div className="op-row op-wizard-env-item-meta">
+                      <span className={isMissing ? 'op-env-pill missing' : 'op-env-pill ok'}>
+                        {isMissing ? 'Missing in runtime' : 'Set in runtime'}
+                      </span>
+                      <button
+                        type="button"
+                        className="op-wizard-copy-var-btn"
+                        data-wizard-copy-var={envKey}
+                        aria-label={`Copy variable name ${envKey}`}
+                        onClick={() => void copySingleEnvVarName(envKey)}
+                      >
+                        {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                        {isCopied ? 'Copied' : 'Copy name'}
+                      </button>
+                    </div>
                   </li>
                 );
               })}
             </ul>
+
+            <fieldset className="op-wizard-format-bar" aria-label="Snippet format">
+              {(
+                [
+                  ['env', '.env.local'],
+                  ['export', 'Shell export'],
+                  ['names', 'Var names only'],
+                ] as const
+              ).map(([fmt, label]) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  aria-pressed={wizardSnippetFormat === fmt}
+                  data-wizard-snippet-format={fmt}
+                  onClick={() => {
+                    setWizardSnippetFormat(fmt);
+                    setWizardEnvCopied(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </fieldset>
 
             <pre className="op-wizard-template" data-wizard-env-template="true">
               {wizardEnvTemplate}
@@ -1374,142 +1575,65 @@ export default function Connectors() {
 
       {!needsSignIn && catalog.error && <p role="alert">{catalog.error}</p>}
       {view === 'Connectors' ? (
-        layers.map(([title, ...keys]) => (
-          <section key={title} className="op-group">
-            <h2>{title}</h2>
+        <>
+          <section
+            className="op-group op-primary-providers-band"
+            data-primary-providers-band="true"
+            aria-label="Primary providers"
+          >
+            <div className="op-between op-band-head">
+              <div>
+                <span className="op-kicker">Recommended stack</span>
+                <h2>Primary providers (Typefully, Postly, Composio & Native APIs)</h2>
+              </div>
+              <span className="op-tag route">Primary · Default routes</span>
+            </div>
             <div className="op-providers">
               {catalog.data
-                .filter((c) => keys.includes(c.layer))
-                .map((c) => {
-                  const probe = probeMap[c.id];
-                  const fallbackList = probe?.fallbackRoute.alternatives ?? [];
-                  return (
-                    <article
-                      className="op-card op-connector-card"
-                      key={c.id}
-                      data-connector-card={c.id}
-                    >
-                      <div className="op-between">
-                        <div className="op-row">
-                          <Plug size={17} />
-                          <h3>{provider(c.id)}</h3>
-                        </div>
-                        <button
-                          type="button"
-                          className="op-probe-mini-btn"
-                          aria-label={`Check ${provider(c.id)}`}
-                          disabled={probingId === c.id || probeBusy}
-                          onClick={() => void runDryRunProbe(c.id)}
-                        >
-                          <RefreshCw
-                            size={12}
-                            className={probingId === c.id ? 'op-spin' : ''}
-                          />
-                          Check
-                        </button>
-                      </div>
-                      <div className="op-row">
-                        {probe && (
-                          <span
-                            className={'op-probe-pill ' + probe.status}
-                            data-probe-status={probe.status}
-                          >
-                            {probeLabels[probe.status]}
-                          </span>
-                        )}
-                        <span className="op-probe-gate" data-live-gate="dry-run">
-                          Dry-Run only
-                        </span>
-                        <Badge value={c.capabilityMode} />
-                        <small>
-                          {c.channels.length}{' '}
-                          {c.channels.length === 1 ? 'channel' : 'channels'}
-                        </small>
-                      </div>
-                      <p>
-                        {notes[c.id] ??
-                          'Up to ' +
-                            Object.values(c.mediaLimits)[0].maxBytes / 1048576 +
-                            ' MB per file in dry-run mode.'}
-                      </p>
-
-                      {probe && (
-                        <div className="op-connector-readiness">
-                          <div className="op-env-pill-row" data-missing-env="true">
-                            {probe.missingEnvVars.length > 0 ? (
-                              probe.missingEnvVars.map((envKey) => (
-                                <code
-                                  key={envKey}
-                                  className="op-env-pill missing"
-                                >
-                                  {envKey}
-                                </code>
-                              ))
-                            ) : (
-                              <span className="op-env-pill ok">
-                                All variables set
-                              </span>
-                            )}
-                          </div>
-                          <small data-fallback-route="true">
-                            <strong>Fallback:</strong>{' '}
-                            {fallbackList.length > 0
-                              ? fallbackList
-                                  .slice(0, 3)
-                                  .map((alt) => provider(alt))
-                                  .join(' · ')
-                              : 'Manual dry-run only'}
-                          </small>
-                          {probe.postizDiscovery && (
-                            <small className="op-postiz-probe-note">
-                              <strong>Postiz GET request:</strong>{' '}
-                              {probe.postizDiscovery.performed
-                                ? probe.postizDiscovery.reachable
-                                  ? `OK (${probe.postizDiscovery.accountCount} integrations)`
-                                  : `HTTP ${probe.postizDiscovery.statusCode ?? 502}`
-                                : 'Requires POSTIZ_API_KEY and POSTIZ_BASE_URL'}
-                            </small>
-                          )}
-                        </div>
-                      )}
-
-                      <details>
-                        <summary>
-                          <ShieldCheck size={15} />
-                          {healthLabels[
-                            health?.items.find((i) => i.id === c.id)?.status ??
-                              ''
-                          ] ??
-                            (c.configured
-                              ? 'Configured'
-                              : 'Setup required')}
-                        </summary>
-                        <small>
-                          {c.gateReasons
-                            .map((r) => reasons[r] ?? r)
-                            .join(' · ')}
-                          . Configured variables do not confirm a connection.
-                        </small>
-                        {probe && (
-                          <div className="op-rate-guidance">
-                            <small>
-                              <strong>Rate limit:</strong>{' '}
-                              {probe.rateLimitGuidance.limitSummary}
-                            </small>
-                            <small>
-                              <strong>Retries ({probe.rateLimitGuidance.backoffStrategy}, maximum {probe.rateLimitGuidance.maxRetries}):</strong>{' '}
-                              {probe.rateLimitGuidance.retryPolicy}
-                            </small>
-                          </div>
-                        )}
-                        <code>{c.configKeys.join('\n')}</code>
-                      </details>
-                    </article>
-                  );
-                })}
+                .filter((c) => isPrimaryProviderConnector(c.id))
+                .map((c) => renderConnectorCard(c, 'primary'))}
             </div>
           </section>
-        ))
+
+          {layers.map(([title, ...keys]) => {
+            const extraConnectors = catalog.data.filter(
+              (c) =>
+                keys.includes(c.layer) &&
+                !isPrimaryProviderConnector(c.id) &&
+                !isPostizConnector(c.id),
+            );
+            if (!extraConnectors.length) return null;
+            return (
+              <section key={title} className="op-group">
+                <h2>{title} · Additional adapters</h2>
+                <div className="op-providers">
+                  {extraConnectors.map((c) => renderConnectorCard(c, 'catalog'))}
+                </div>
+              </section>
+            );
+          })}
+
+          {catalog.data.some((c) => isPostizConnector(c.id)) && (
+            <section
+              className="op-group op-postiz-compat-band"
+              data-postiz-compat-band="true"
+              aria-label="Postiz compatibility layer"
+            >
+              <div className="op-between op-band-head">
+                <div>
+                  <span className="op-kicker">Optional compatibility</span>
+                  <h2>Postiz compatibility layer (drafts only · AGPL isolation)</h2>
+                </div>
+                <span className="op-tag read_only">Secondary · Not required</span>
+              </div>
+              <div className="op-providers">
+                {catalog.data
+                  .filter((c) => isPostizConnector(c.id))
+                  .map((c) => renderConnectorCard(c, 'compat'))}
+              </div>
+            </section>
+          )}
+        </>
       ) : (
         <>
           <div className="op-tools op-row">

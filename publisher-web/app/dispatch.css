@@ -9164,3 +9164,290 @@ html[data-theme='light'] .publisher .draft-card-status[data-status='approved'] {
     scroll-padding-top: 10px;
   }
 }
+
+
+/* === Slice N2-18: Connectors wizard polish, Primary vs Postiz bands, Queue bulk bar, Payload inspector & Calendar Week 390px touch ergonomics === */
+.op-wizard-head .op-row {
+  align-items: flex-start;
+}
+.op-wizard-head .op-row > svg {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.op-wizard-snippet-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.op-wizard-env-item-meta {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.op .op-wizard-copy-var-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 560;
+}
+.op-wizard-format-bar {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  background: var(--op-chrome);
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.op .op-wizard-format-bar button {
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--op-quiet);
+  font-size: 12px;
+  font-weight: 560;
+}
+.op .op-wizard-format-bar button[aria-pressed='true'] {
+  background: var(--op-surface);
+  color: var(--op-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.op-band-head {
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.op-band-head h2 {
+  margin: 2px 0 0;
+}
+.op-primary-providers-band {
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--op-blue) 28%, var(--op-line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--op-blue) 3%, var(--op-surface));
+}
+.op-postiz-compat-band {
+  padding: 14px;
+  border: 1px dashed var(--op-line);
+  border-radius: 12px;
+  background: var(--op-chrome);
+  opacity: 0.94;
+}
+.op-connector-compat {
+  background: var(--op-surface);
+}
+
+/* Queue Bulk Actions Bar */
+.op-queue-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: var(--op-surface);
+}
+.op-queue-bulk-bar.has-selection {
+  border-color: color-mix(in srgb, var(--op-blue) 50%, var(--op-line));
+  background: color-mix(in srgb, var(--op-blue) 6%, var(--op-surface));
+}
+.op-queue-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--op-ink);
+  cursor: pointer;
+}
+.op-queue-select-all input[type='checkbox'],
+.op-run-select input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--op-blue);
+  cursor: pointer;
+}
+.op-run-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.op-run-select {
+  display: inline-flex;
+  align-items: center;
+  padding-top: 3px;
+  cursor: pointer;
+}
+.op-run.is-selected {
+  border-color: color-mix(in srgb, var(--op-blue) 55%, var(--op-line));
+}
+.op-queue-bulk-actions {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.op .op-queue-bulk-actions button {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* Dry-Run Payload Inspector (Dark & Light contrast) */
+.op-payload-inspector {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.op-payload-head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.op .op-payload-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 560;
+}
+.op-payload-tabs {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.op .op-payload-tabs button {
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 560;
+  color: var(--op-quiet);
+  background: var(--op-chrome);
+}
+.op .op-payload-tabs button[aria-pressed='true'] {
+  background: var(--op-blue-soft);
+  border-color: color-mix(in srgb, var(--op-blue) 45%, var(--op-line));
+  color: var(--op-ink);
+}
+.op-payload-pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--op-line);
+  border-radius: 9px;
+  background: #141418;
+  color: #E4E4E7;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+html[data-theme='light'] .op-payload-pre {
+  background: #F7F7F8;
+  color: #18181B;
+  border-color: #E6E6E9;
+}
+
+/* Calendar Week Jump Strip & Mobile 390x844 Touch Ergonomics */
+.op-week-jump-strip {
+  display: none;
+}
+@media (max-width: 720px) {
+  .op-week-jump-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--op-line);
+    background: var(--op-chrome);
+  }
+  .op .op-week-jump-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 46px;
+    padding: 4px 2px;
+    border-radius: 8px;
+    border: 1px solid var(--op-line);
+    background: var(--op-surface);
+    color: var(--op-ink);
+    touch-action: manipulation;
+  }
+  .op .op-week-jump-pill.active {
+    border-color: var(--op-blue);
+    background: var(--op-blue-soft);
+  }
+  .op .op-week-jump-pill.today strong {
+    color: var(--op-blue);
+  }
+  .op-week-jump-dow {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--op-quiet);
+  }
+  .op-week-jump-pill strong {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .op-week-jump-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: transparent;
+  }
+  .op-week-jump-dot.has-slots {
+    background: var(--op-blue);
+  }
+  .op-grid.week .op-day > button.op-week-day-head {
+    min-height: 44px;
+    padding: 8px 10px;
+    touch-action: manipulation;
+  }
+  .op-week-entry button.op-event {
+    min-height: 44px;
+    padding: 10px 12px;
+    gap: 4px;
+    touch-action: manipulation;
+  }
+  .op-cal-entry-actions.op-week-entry-actions {
+    gap: 8px;
+  }
+  .op .op-week-entry-actions button {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 13px;
+    touch-action: manipulation;
+  }
+  .op-queue-bulk-bar {
+    padding: 10px;
+  }
+  .op .op-queue-bulk-actions button {
+    min-height: 36px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

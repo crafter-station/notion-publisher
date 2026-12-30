@@ -1423,6 +1423,117 @@ try {
     `Native file input must stay visually hidden behind the Typefully media tray (got ${JSON.stringify(fileInputBox)})`,
   );
 
+  console.log('[Journey C] 10. Connectors wizard & bands, Queue bulk actions + payload inspector (Dark & Light), Calendar Week 390px touch');
+  // 10a. /connectors setup wizard formats + Primary vs Postiz visual separation
+  await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
+  await page.locator('[data-primary-providers-band="true"]').waitFor();
+  await page.locator('[data-postiz-compat-band="true"]').waitFor();
+  const primaryHasTypefully = await page
+    .locator('[data-primary-providers-band="true"] [data-connector-card="typefully"]')
+    .count();
+  const compatHasPostiz = await page
+    .locator('[data-postiz-compat-band="true"] [data-connector-card="postiz"]')
+    .count();
+  assert(primaryHasTypefully >= 1, 'Primary providers band must include Typefully');
+  assert(compatHasPostiz >= 1, 'Postiz compatibility band must separate Postiz');
+  await page.locator('[data-wizard-step="2"]').click();
+  await page.locator('[data-wizard-no-secrets="true"]').waitFor();
+  await page.locator('[data-wizard-snippet-format="export"]').click();
+  const exportText = await page.locator('[data-wizard-env-template="true"]').innerText();
+  assert(exportText.includes('export '), 'Shell export snippet format must render export lines');
+  await page.locator('[data-wizard-snippet-format="names"]').click();
+  const namesText = await page.locator('[data-wizard-env-template="true"]').innerText();
+  assert(!namesText.includes('='), 'Var names only format must not contain = values');
+  const firstCopyVarBtn = page.locator('[data-wizard-copy-var]').first();
+  await firstCopyVarBtn.waitFor();
+  await firstCopyVarBtn.click();
+
+  // 10b. /queue bulk actions & Dry-Run Payload Inspector in Dark and Light
+  await page.goto(base + '/queue', { waitUntil: 'networkidle' });
+  await page.locator('[data-queue-bulk-bar="true"]').waitFor();
+  const firstRunCheckbox = page.locator('[data-queue-select-run]').first();
+  await firstRunCheckbox.waitFor();
+  await firstRunCheckbox.check();
+  const bulkPausePatch = page.waitForResponse(
+    (res) =>
+      /\/api\/v1\/queue\/[^/?]+$/.test(new URL(res.url()).pathname) &&
+      res.request().method() === 'PATCH',
+  );
+  await page.locator('[data-queue-bulk-action="pause"]').click();
+  assert.equal((await bulkPausePatch).status(), 200);
+  await page.locator('[data-queue-bulk-notice="true"]').waitFor();
+
+  // Resume back via bulk action so queue state stays clean
+  await page.locator('[data-queue-select-run]').first().check();
+  const bulkResumePatch = page.waitForResponse(
+    (res) =>
+      /\/api\/v1\/queue\/[^/?]+$/.test(new URL(res.url()).pathname) &&
+      res.request().method() === 'PATCH',
+  );
+  await page.locator('[data-queue-bulk-action="resume"]').click();
+  assert.equal((await bulkResumePatch).status(), 200);
+  await page.locator('[data-queue-bulk-notice="true"]').waitFor();
+
+  // Open Dry-Run Payload Inspector and verify Dark + Light readability & Copy JSON
+  const firstPreviewDetails = page.locator('details.op-preview').first();
+  await firstPreviewDetails.locator('> summary').click();
+  await firstPreviewDetails.locator('[data-dry-run-payload-inspector="true"]').waitFor();
+  await firstPreviewDetails.locator('[data-copy-dry-run-payload="true"]').click();
+  await page.screenshot({
+    path: join(SCREEN_DIR, 'e2e-10-queue-bulk-payload-dark.png'),
+  });
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-theme', 'light');
+  });
+  await page.screenshot({
+    path: join(SCREEN_DIR, 'e2e-11-queue-bulk-payload-light.png'),
+  });
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  });
+
+  // 10c. /calendar Week view touch ergonomics at 390x844
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + '/calendar', { waitUntil: 'networkidle' });
+  await button('Week').click();
+  await page.locator('[data-calendar-week-strip="true"]').waitFor();
+  const weekMobileCheck = await page.evaluate(() => {
+    const overflow =
+      document.documentElement.scrollWidth - window.innerWidth;
+    const stripPills = Array.from(
+      document.querySelectorAll('[data-week-jump-day]'),
+    );
+    const minPillHeight = stripPills.reduce(
+      (min, el) => Math.min(min, el.getBoundingClientRect().height),
+      999,
+    );
+    const dayHead = document.querySelector('.op-week-day-head');
+    const dayHeadHeight = dayHead ? dayHead.getBoundingClientRect().height : 0;
+    return {
+      overflow,
+      pillCount: stripPills.length,
+      minPillHeight,
+      dayHeadHeight,
+    };
+  });
+  assert(
+    weekMobileCheck.overflow <= 1,
+    `Calendar Week at 390x844 must not overflow horizontally (got ${weekMobileCheck.overflow}px)`,
+  );
+  assert.equal(weekMobileCheck.pillCount, 7, 'Week jump strip must have 7 day pills');
+  assert(
+    weekMobileCheck.minPillHeight >= 44,
+    `Week jump pills must be >= 44px tall on mobile (got ${weekMobileCheck.minPillHeight})`,
+  );
+  assert(
+    weekMobileCheck.dayHeadHeight >= 44,
+    `Week day header must be >= 44px tall on mobile (got ${weekMobileCheck.dayHeadHeight})`,
+  );
+  await page.screenshot({
+    path: join(SCREEN_DIR, 'e2e-12-calendar-week-mobile-390.png'),
+  });
+  await page.setViewportSize(DESKTOP);
+
   // Clean up custom preset and synthetic busy-day runs created during Journey C
   await page.request.delete(base + `/api/v1/presets/${encodeURIComponent(createdPreset.id)}`, {
     headers: { origin: base },
@@ -1440,7 +1551,7 @@ try {
     `Unexpected console, page, or HTTP errors during E2E journey:\n${errors.join('\n')}`,
   );
   console.log(
-    '[e2e-journey] All Journey A + Journey B + Journey C assertions passed (0 console/page/HTTP errors, 9 screenshots saved).',
+    '[e2e-journey] All Journey A + Journey B + Journey C assertions passed (0 console/page/HTTP errors, 12 screenshots saved).',
   );
 } finally {
   await browser.close();
