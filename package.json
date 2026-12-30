@@ -1,7 +1,7 @@
 {
   "name": "open-publisher",
   "version": "1.0.0",
-  "description": "Notion CMS orchestrator \u2014 products, social, events, music/podcast publish channels",
+  "description": "Open Publisher: publishes to the most channels through providers. Sources (Notion, RSS) to providers to channels, dry-run by default",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
