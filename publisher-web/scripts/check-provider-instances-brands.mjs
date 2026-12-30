@@ -5,7 +5,7 @@ const base = process.env.TEST_BASE_URL || process.env.OPEN_PUBLISHER_TEST_URL ||
 const login = await fetch(base + '/signin-with-chatgpt?return_to=/', { redirect: 'manual' });
 const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin: base, 'content-type': 'application/json' };
 const call = async (method, path, body) => {
-  const res = await fetch(base + '/api/v1/' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(base + '/api/v1/' + path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: res.status, data: await res.json() };
 };
 const tag = Date.now().toString(36);

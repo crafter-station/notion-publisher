@@ -50,6 +50,9 @@ const PROVIDERS: ProviderRow[] = [
   { key: 'github', name: 'GitHub', logo: 'github', connectors: ['github'], note: 'Releases' },
   { key: 'restream', name: 'Restream', logo: 'restream', connectors: ['restream'], note: 'Live streams' },
   { key: 'once', name: 'ONCE', logo: 'once', connectors: ['once'], note: 'Music and podcast distribution' },
+  { key: 'upload_post', name: 'Upload-Post', logo: 'upload_post', connectors: [], note: 'Social route: text posts to X, LinkedIn, Facebook, Threads, Bluesky and more. Dry-run adapter. Env UPLOAD_POST_API_KEY' },
+  { key: 'zernio', name: 'Zernio', logo: 'zernio', connectors: [], note: 'Social route (ex Late): several platforms in one request. Dry-run adapter. Env ZERNIO_API_KEY' },
+  { key: 'buffer', name: 'Buffer', logo: 'buffer', connectors: [], note: 'Social route: Buffer GraphQL API. Dry-run adapter. Env BUFFER_API_KEY' },
 ];
 
 const MCP_PRESETS = [
@@ -229,8 +232,8 @@ export default function Onboarding() {
                   <strong>{p.name}</strong>
                   <small>{p.note}</small>
                 </div>
-                <span className={'onboarding-status is-' + (h.state === 'ready' ? 'ready' : 'missing')}>
-                  {report ? healthText[h.state] : 'Checking'}
+                <span className={'onboarding-status is-' + (p.connectors.length === 0 ? 'missing' : h.state === 'ready' ? 'ready' : 'missing')}>
+                  {p.connectors.length === 0 ? 'Dry-run adapter' : report ? healthText[h.state] : 'Checking'}
                   {p.connectors.length > 1 && report ? ' · ' + h.ready + '/' + p.connectors.length : ''}
                 </span>
                 <button
