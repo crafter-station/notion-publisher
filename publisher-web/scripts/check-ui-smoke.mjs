@@ -678,10 +678,10 @@ try {
   await assertResponsiveLayout('/connectors (light desktop)');
   await shoot('29-connectors-light-desktop');
   await setTheme('dark');
-  await button('Channels · 52').click();
-  assert.equal(await page.locator('.op-matrix>div').count(), 53);
+  await button('Channels · 58').click();
+  assert.equal(await page.locator('.op-matrix>div').count(), 59);
   await page.getByLabel('Search channels or connectors').fill('Bluesky');
-  assert((await page.locator('.op-matrix>div').count()) < 53);
+  assert((await page.locator('.op-matrix>div').count()) < 59);
   await visit('/analytics');
   assert.equal(await page.locator('.op-analytics-kpi dd').count(), 6);
   await page.locator('[data-analytics-chart="daily"] svg').first().waitFor();

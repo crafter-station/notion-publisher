@@ -308,6 +308,48 @@ const destinations = [
     logo: '',
     routes: ['Native'],
   },
+  {
+    name: 'Lemon Squeezy',
+    category: 'Products',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'itch.io',
+    category: 'Products',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'Steam',
+    category: 'Products',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'Indie Hackers',
+    category: 'Social',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'Kit',
+    category: 'Newsletters',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'beehiiv',
+    category: 'Newsletters',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
 ] as const;
 
 // These IDs are persisted in draft versions and consumed by API/MCP clients.

@@ -30,6 +30,7 @@ import {
   siReddit,
   siResend,
   siSpotify,
+  siSteam,
   siSubstack,
   siTelegram,
   siThreads,
@@ -42,12 +43,15 @@ import {
   siWordpress,
   siX,
   siYcombinator,
+  siLemonsqueezy,
+  siItchdotio,
+  siIndiehackers,
   siYoutube,
   siYoutubemusic,
 } from 'simple-icons';
 
 type BrandSpec = {
-  path: string;
+  path?: string;
   hex: string;
   viewBox?: string;
   darkMono?: boolean;
@@ -86,8 +90,10 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
     path: 'M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm-7 9.18V16c0 2.21 3.13 4 7 4s7-1.79 7-4v-3.82L12 16l-7-3.82z',
   },
   Whop: {
-    hex: 'FF6243',
-    path: 'M3.5 5.5h3.1l2.7 8.4 2.7-8.4h2.6l2.7 8.4 2.7-8.4h3.1l-4.2 13h-3.1l-2.5-7.8-2.5 7.8H7.7l-4.2-13z',
+    // Official Whop app icon from https://whop.com/apple-icon.png (checked 2026-12-30).
+    src: '/brands/whop.png',
+    tile: true,
+    hex: 'FA4616',
   },
   Nostr: {
     hex: '8E30EB',
@@ -120,6 +126,18 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
   Postiz: {
     hex: '7C3AED',
     path: 'M3 11.5L20.5 3l-5.2 18-3.6-6.2L3 11.5zm8.9 1.6l2.2 3.8 2.9-10-8.8 4.3 3.7 1.9z',
+  },
+  Beehiiv: {
+    // Official beehiiv favicon from https://beehiiv.com (checked 2026-12-30).
+    src: '/brands/beehiiv.png',
+    tile: true,
+    hex: '7C5CFF',
+  },
+  Kit: {
+    // Official Kit favicon from https://app.kit.com/favicon.ico (checked 2026-12-30).
+    src: '/brands/kit.png',
+    tile: true,
+    hex: '1E1E1E',
   },
   Restream: {
     src: '/brands/restream.png',
@@ -209,6 +227,13 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   dailydev: fromSi(siDailydotdev),
   Quora: fromSi(siQuora),
   HackerNews: fromSi(siYcombinator),
+  LemonSqueezy: fromSi(siLemonsqueezy),
+  itchio: fromSi(siItchdotio),
+  Steam: fromSi(siSteam, true),
+  IndieHackers: fromSi(siIndiehackers),
+  beehiiv: CUSTOM_BRANDS.Beehiiv,
+  Kit: CUSTOM_BRANDS.Kit,
+  Restream: CUSTOM_BRANDS.Restream,
 };
 
 const PROVIDER_BRANDS: Record<string, BrandSpec> = {
