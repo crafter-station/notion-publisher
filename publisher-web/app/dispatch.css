@@ -5170,12 +5170,14 @@ html[data-theme='light'] .op-theme svg:first-child {
   min-width: 0;
 }
 .media-manager .media-picker.op-media-attach-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 6px 11px;
-  min-height: 34px;
+  padding: 6px 12px;
+  min-height: 32px;
   border-radius: 8px;
   border: 1px solid var(--op-strong);
   background: var(--op-surface);
@@ -5183,9 +5185,74 @@ html[data-theme='light'] .op-theme svg:first-child {
   font-size: 12.5px;
   font-weight: 550;
   cursor: pointer;
+  transition: background-color var(--op-motion), border-color var(--op-motion);
 }
 .media-manager .media-picker.op-media-attach-btn:hover {
   background: var(--op-hover);
+  border-color: var(--op-ink);
+}
+.media-manager .media-picker input[type='file'],
+.op-media-upload-btn input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  opacity: 0;
+  white-space: nowrap;
+  border: 0;
+}
+.media-manager .media-picker.op-media-attach-btn:focus-within,
+.op-media-upload-btn:focus-within {
+  outline: 2px solid var(--op-blue);
+  outline-offset: 2px;
+}
+.op-media-upload-btn {
+  position: relative;
+  overflow: hidden;
+}
+.op-media-group-details {
+  margin-top: 6px;
+}
+.op-media-group-details > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--op-quiet);
+  user-select: none;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.op-media-group-details > summary::-webkit-details-marker {
+  display: none;
+}
+.op-media-group-details > summary:hover {
+  color: var(--op-ink);
+}
+/* Calendar drag-and-drop reschedule affordances */
+.op-event[draggable='true'],
+.op-week-entry[draggable='true'] {
+  cursor: grab;
+}
+.op-event[draggable='true']:active,
+.op-week-entry[draggable='true']:active {
+  cursor: grabbing;
+}
+.op-event.dragging,
+.op-week-entry.dragging {
+  opacity: 0.55;
+}
+.op-day[data-drop-active='true'],
+.op-day.drop-active {
+  outline: 2px dashed var(--op-blue);
+  outline-offset: -3px;
+  background: color-mix(in srgb, var(--op-blue) 9%, var(--op-surface));
 }
 .op-media-group-row {
   display: grid;

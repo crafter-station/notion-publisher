@@ -1358,6 +1358,71 @@ try {
   );
   await page.setViewportSize(DESKTOP);
 
+  console.log('[Journey C] 9. Calendar desktop drag-and-drop + keyboard reschedule & Typefully media tray');
+  await button('Month').click();
+  const monthGrid = page.locator('[data-calendar-view="month"]');
+  await monthGrid.waitFor();
+  const firstDraggable = monthGrid.locator('[data-draggable-run]').last();
+  await firstDraggable.waitFor();
+  assert.equal(
+    await firstDraggable.getAttribute('draggable'),
+    'true',
+    'Calendar Month run chips must be draggable on desktop',
+  );
+  // Keyboard alternative: Shift+ArrowRight moves the focused entry +1 day in America/Lima
+  await firstDraggable.focus();
+  const kbReschedulePromise = page.waitForResponse(
+    (res) =>
+      /\/api\/v1\/queue\/[^/?]+$/.test(new URL(res.url()).pathname) &&
+      res.request().method() === 'PATCH',
+  );
+  const kbReloadPromise = page.waitForResponse(
+    (res) =>
+      new URL(res.url()).pathname === '/api/v1/queue' &&
+      res.request().method() === 'GET',
+  );
+  await page.keyboard.press('Shift+ArrowRight');
+  assert.equal((await kbReschedulePromise).status(), 200);
+  assert.equal((await kbReloadPromise).status(), 200);
+  await page.locator('[data-calendar-reschedule-notice="true"]').waitFor();
+
+  // Drag-and-drop between days in Month view
+  const dndChip = monthGrid.locator('[data-draggable-run]').last();
+  await dndChip.waitFor();
+  const sourceDate = await dndChip.getAttribute('data-run-date');
+  assert(sourceDate, 'Draggable calendar chip must expose data-run-date');
+  const targetDropDay = await monthGrid.evaluate((grid, fromDate) => {
+    const days = Array.from(grid.querySelectorAll('[data-calendar-drop-day]'))
+      .map((el) => el.getAttribute('data-calendar-drop-day'))
+      .filter(Boolean);
+    const idx = days.indexOf(fromDate);
+    return idx >= 0 && idx + 1 < days.length ? days[idx + 1] : null;
+  }, sourceDate);
+  if (targetDropDay) {
+    const dndReschedulePromise = page.waitForResponse(
+      (res) =>
+        /\/api\/v1\/queue\/[^/?]+$/.test(new URL(res.url()).pathname) &&
+        res.request().method() === 'PATCH',
+    );
+    await dndChip.dragTo(
+      monthGrid.locator(`[data-calendar-drop-day="${targetDropDay}"]`),
+      { targetPosition: { x: 18, y: 18 } },
+    );
+    assert.equal((await dndReschedulePromise).status(), 200);
+    await page.locator('[data-calendar-reschedule-notice="true"]').waitFor();
+  }
+
+  // Verify Composer media tray hides native browser file input chrome
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  await page.locator('[data-media-tray="true"]').waitFor();
+  const fileInputBox = await page
+    .locator('.op-media-attach-btn input[type="file"]')
+    .boundingBox();
+  assert(
+    fileInputBox && fileInputBox.width <= 2 && fileInputBox.height <= 2,
+    `Native file input must stay visually hidden behind the Typefully media tray (got ${JSON.stringify(fileInputBox)})`,
+  );
+
   // Clean up custom preset and synthetic busy-day runs created during Journey C
   await page.request.delete(base + `/api/v1/presets/${encodeURIComponent(createdPreset.id)}`, {
     headers: { origin: base },

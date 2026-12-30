@@ -34,7 +34,7 @@ const destinations = [
     name: 'Threads',
     category: 'Social',
     logo: 'threads.png',
-    routes: ['Postly', 'Typefully via Composio', 'Postiz'],
+    routes: ['Typefully via Composio', 'Postly', 'Postiz'],
   },
   {
     name: 'TikTok',

@@ -268,12 +268,13 @@ export function MediaManager({
           if (file) void queueFileForUpload(file);
         }}
       >
-      <div className="media-heading">
-        <h3>Images, video and audio</h3>
-        <span>Dry-run private storage</span>
+      <div className="media-heading op-media-tray-head">
+        <h3>Media</h3>
+        <span>Dry-run storage</span>
       </div>
       <div
         className="op-media-dropzone-bar"
+        data-media-tray="true"
         data-drag-active={isDragActive ? 'true' : undefined}
       >
         <div className="op-media-dropzone-copy">

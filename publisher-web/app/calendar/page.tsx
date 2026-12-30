@@ -97,6 +97,10 @@ function formatLimaShortDay(dateKey: string): string {
   }).format(new Date(iso));
 }
 
+function isFutureIso(iso: string): boolean {
+  return Date.parse(iso) > Date.now();
+}
+
 function resolveQuickEntryScheduleIso(
   entry: CalendarEntry,
   mode: 'plus_1d' | 'next_free',
@@ -190,6 +194,8 @@ function LocalCalendar() {
   const [busy, setBusy] = useState(false);
   const [reschedulingKey, setReschedulingKey] = useState<string | null>(null);
   const [rescheduleNotice, setRescheduleNotice] = useState('');
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [dropTargetDay, setDropTargetDay] = useState<string | null>(null);
 
   const allScheduledRuns = queue.data.filter(
     (r) =>
@@ -325,6 +331,101 @@ function LocalCalendar() {
     }
   }
 
+  async function rescheduleEntryToLimaDate(
+    entry: CalendarEntry,
+    targetDateKey: string,
+  ) {
+    if (reschedulingKey || targetDateKey === entry.limaDate) return;
+    let nextIso: string;
+    try {
+      nextIso = limaDateTimeToUtcIso(targetDateKey, entry.limaTime);
+    } catch {
+      setError('Choose a valid target date in America/Lima.');
+      return;
+    }
+    if (!isFutureIso(nextIso)) {
+      setError('Choose a future date in America/Lima to reschedule.');
+      return;
+    }
+    setReschedulingKey(entry.key);
+    setError('');
+    setRescheduleNotice('');
+    try {
+      const useItemScope =
+        entry.run.items.length > 1 &&
+        entry.items.length === 1 &&
+        Boolean(entry.items[0]?.id);
+      const payload = useItemScope
+        ? { itemId: entry.items[0].id, scheduledAt: nextIso }
+        : { scheduledAt: nextIso };
+      await request('queue/' + entry.run.id, 'PATCH', payload);
+      setFocusKey(targetDateKey);
+      if (selected?.runId === entry.run.id) {
+        setSelected((current) =>
+          current ? { ...current, scheduledAt: nextIso } : current,
+        );
+      }
+      setRescheduleNotice(
+        `Moved "${entry.run.draftTitle || 'Untitled'}" to ${formatLimaStamp(nextIso)} (${LIMA_TIMEZONE_LABEL}).`,
+      );
+      queue.reload();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'Could not reschedule this entry.',
+      );
+    } finally {
+      setReschedulingKey(null);
+    }
+  }
+
+  function handleEntryKeyDown(
+    event: React.KeyboardEvent<HTMLElement>,
+    entry: CalendarEntry,
+  ) {
+    if (
+      !event.shiftKey ||
+      (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const delta = event.key === 'ArrowRight' ? 1 : -1;
+    const targetDateKey = addLimaDays(entry.limaDate, delta);
+    void rescheduleEntryToLimaDate(entry, targetDateKey);
+  }
+
+  function handleEntryDragStart(
+    event: React.DragEvent<HTMLElement>,
+    entry: CalendarEntry,
+  ) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-open-publisher-entry', entry.key);
+    event.dataTransfer.setData('text/plain', entry.key);
+    setDraggingKey(entry.key);
+  }
+
+  function handleEntryDragEnd() {
+    setDraggingKey(null);
+    setDropTargetDay(null);
+  }
+
+  function handleDayDrop(
+    event: React.DragEvent<HTMLDivElement>,
+    targetDateKey: string,
+  ) {
+    event.preventDefault();
+    const droppedKey =
+      event.dataTransfer.getData('application/x-open-publisher-entry') ||
+      event.dataTransfer.getData('text/plain') ||
+      draggingKey;
+    setDraggingKey(null);
+    setDropTargetDay(null);
+    if (!droppedKey) return;
+    const entry = entries.find((candidate) => candidate.key === droppedKey);
+    if (!entry) return;
+    void rescheduleEntryToLimaDate(entry, targetDateKey);
+  }
+
   function move(delta: number) {
     if (view === 'month') {
       setFocusKey(shiftLimaMonth(focusKey, delta));
@@ -348,17 +449,26 @@ function LocalCalendar() {
       ? 'approved_once'
       : 'pending';
     const chipStatus = entry.run.paused ? 'paused' : entry.run.status;
+    const isDragging = draggingKey === entry.key;
     return (
       <button
         key={entry.key}
         type="button"
+        draggable={reschedulingKey === null}
         className={
           'op-event op-event-compact ' +
           chipStatus +
-          (isSelected ? ' selected' : '')
+          (isSelected ? ' selected' : '') +
+          (isDragging ? ' dragging' : '')
         }
         title={entry.run.draftTitle}
+        aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
         data-calendar-chip={entry.key}
+        data-draggable-run={entry.run.id}
+        data-run-date={entry.limaDate}
+        onDragStart={(event) => handleEntryDragStart(event, entry)}
+        onDragEnd={handleEntryDragEnd}
+        onKeyDown={(event) => handleEntryKeyDown(event, entry)}
         onClick={() => openEntry(entry)}
       >
         <span className="op-event-head">
@@ -377,6 +487,30 @@ function LocalCalendar() {
     );
   }
 
+  useEffect(() => {
+    if (!selected || !expandedDay || expandedDay !== focusKey) return;
+    const frame = requestAnimationFrame(() => {
+      const list = popoverListRef.current;
+      if (!list || list.scrollTop <= 0) return;
+      const chips = Array.from(
+        list.querySelectorAll<HTMLElement>(':scope > button.op-event-compact'),
+      );
+      if (!chips.length) return;
+      const padTop = parseFloat(getComputedStyle(list).paddingTop) || 8;
+      const listTop = list.getBoundingClientRect().top + padTop;
+      const firstFull = chips.find(
+        (chip) => chip.getBoundingClientRect().top >= listTop - 2,
+      );
+      if (firstFull) {
+        const delta = firstFull.getBoundingClientRect().top - listTop;
+        if (delta > 1) {
+          list.scrollTop = Math.max(0, list.scrollTop + delta);
+        }
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selected, expandedDay, focusKey]);
+
   function openEntry(entry: CalendarEntry) {
     setSelected({
       runId: entry.run.id,
@@ -385,27 +519,6 @@ function LocalCalendar() {
     });
     setFocusKey(entry.limaDate);
     setError('');
-    if (expandedDay === entry.limaDate) {
-      requestAnimationFrame(() => {
-        const list = popoverListRef.current;
-        if (!list || list.scrollTop <= 0) return;
-        const chips = Array.from(
-          list.querySelectorAll<HTMLElement>(':scope > button.op-event-compact'),
-        );
-        if (!chips.length) return;
-        const padTop = parseFloat(getComputedStyle(list).paddingTop) || 8;
-        const listTop = list.getBoundingClientRect().top + padTop;
-        const firstFull = chips.find(
-          (chip) => chip.getBoundingClientRect().top >= listTop - 2,
-        );
-        if (firstFull) {
-          const delta = firstFull.getBoundingClientRect().top - listTop;
-          if (delta > 1) {
-            list.scrollTop = Math.max(0, list.scrollTop + delta);
-          }
-        }
-      });
-    }
   }
 
   async function scheduleQuick() {
@@ -823,14 +936,37 @@ function LocalCalendar() {
                   <div
                     key={dateKey}
                     data-calendar-day={dateKey}
+                    data-calendar-drop-day={dateKey}
+                    data-drop-active={
+                      dropTargetDay === dateKey ? 'true' : undefined
+                    }
                     data-calendar-today={isToday ? 'true' : undefined}
                     className={
                       'op-day ' +
                       (outOfMonth ? 'out ' : '') +
                       (isToday ? 'today ' : '') +
                       (dateKey === focusKey ? 'chosen ' : '') +
-                      (isExpanded ? 'expanded' : '')
+                      (isExpanded ? 'expanded ' : '') +
+                      (dropTargetDay === dateKey ? 'drop-active' : '')
                     }
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      if (dropTargetDay !== dateKey) {
+                        setDropTargetDay(dateKey);
+                      }
+                    }}
+                    onDragLeave={(event) => {
+                      if (
+                        !event.currentTarget.contains(
+                          event.relatedTarget as Node | null,
+                        ) &&
+                        dropTargetDay === dateKey
+                      ) {
+                        setDropTargetDay(null);
+                      }
+                    }}
+                    onDrop={(event) => handleDayDrop(event, dateKey)}
                   >
                     <button
                       type="button"
@@ -925,17 +1061,31 @@ function LocalCalendar() {
                             className={
                               'op-week-entry ' +
                               entryStatus +
-                              (isSelected ? ' selected' : '')
+                              (isSelected ? ' selected' : '') +
+                              (draggingKey === entry.key ? ' dragging' : '')
                             }
                           >
                             <button
                               type="button"
+                              draggable={reschedulingKey === null}
                               className={
                                 'op-event ' +
                                 entryStatus +
-                                (isSelected ? ' selected' : '')
+                                (isSelected ? ' selected' : '') +
+                                (draggingKey === entry.key ? ' dragging' : '')
                               }
                               title={entry.run.draftTitle}
+                              aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+                              data-calendar-chip={entry.key}
+                              data-draggable-run={entry.run.id}
+                              data-run-date={entry.limaDate}
+                              onDragStart={(event) =>
+                                handleEntryDragStart(event, entry)
+                              }
+                              onDragEnd={handleEntryDragEnd}
+                              onKeyDown={(event) =>
+                                handleEntryKeyDown(event, entry)
+                              }
                               onClick={() => openEntry(entry)}
                             >
                               <strong>

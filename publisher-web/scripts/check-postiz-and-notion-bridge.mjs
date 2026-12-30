@@ -200,10 +200,11 @@ for (const [id, pattern] of [
 assert.match(health.warnings.join(' '), /OAuth/);
 const draft = await api('drafts', 'POST', draftInput, 201);
 const channels = ['X', 'Threads', 'Farcaster', 'Skool', 'Instagram'];
+// Threads defaults to primary providers (Typefully -> Postly), with Postiz as compatibility fallback.
 const result = await api(
   'drafts/' + draft.id + '/orchestrate',
   'POST',
-  { channels, preferredConnectors: { Threads: 'postiz', Farcaster: 'postiz' } },
+  { channels, preferredConnectors: { Farcaster: 'postiz' } },
   201,
 );
 assert.equal(result.run.mode, 'dry_run');
@@ -212,11 +213,16 @@ assert.deepEqual(
   saved.items.map((i) => i.channelId),
   channels,
 );
-assert.equal(saved.items[1].payloadPreview.posts[0].settings.__type, 'threads');
+assert.equal(saved.items[0].connectorId, 'typefully');
+assert.equal(saved.items[1].connectorId, 'typefully');
+assert.notEqual(saved.items[1].connectorId, 'postiz');
+assert.equal(saved.items[1].payloadPreview.platforms.threads.enabled, true);
+assert.equal(saved.items[2].connectorId, 'postiz');
 assert.equal(
   saved.items[2].payloadPreview.posts[0].settings.__type,
   'warpcast',
 );
+assert.equal(saved.items[4].connectorId, 'postly');
 const bridge = await api('notion/writeback-preview?runId=' + result.run.id);
 assert(
   !bridge.notionWritten && bridge.previewOnly && bridge.requiresConfirmation,

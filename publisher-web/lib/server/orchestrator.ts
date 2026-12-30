@@ -200,6 +200,7 @@ export function candidatesFor(
 ): Connector[] {
   const first: Record<string, Connector> = {
     X: 'typefully',
+    Threads: 'typefully',
     Mastodon: 'typefully',
     Bluesky: 'typefully',
     LinkedIn: 'composio_linkedin',
