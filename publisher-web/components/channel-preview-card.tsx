@@ -668,7 +668,11 @@ export function ChannelPreviewCard({
           <PreviewMediaGrid items={selectedMedia} bleed />
         ) : (() => {
           const cardUrl = extractFirstUrl(body);
-          return cardUrl ? <PreviewLinkCard url={cardUrl} variant="linkedin" /> : null;
+          return cardUrl ? (
+            <div className="op-pv-li-double-card" data-linkedin-double-card="true">
+              <PreviewLinkCard url={cardUrl} variant="linkedin" />
+            </div>
+          ) : null;
         })()}
         <div className="op-pv-li-reactions" aria-hidden="true">
           <span className="op-pv-li-reaction-dots">

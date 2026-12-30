@@ -111,6 +111,7 @@ async function seedBrands(db: D1Database, workspaceId: string) {
   const tfVeller = await ensureInstance(db, workspaceId, 'typefully', 'default', 'TYPEFULLY_API_KEY', ['X', 'Threads', 'Bluesky', 'Mastodon', 'LinkedIn'], veller);
   const postlyVeller = await ensureInstance(db, workspaceId, 'postly', 'TheVeller', 'POSTLY_API_KEY', ['LinkedIn', 'TikTok', 'YouTube', 'Instagram', 'Facebook'], veller);
   for (const c of ['X', 'Threads', 'Bluesky', 'Mastodon']) await mapRoute(db, workspaceId, veller, c, tfVeller);
+  // TheVeller Facebook -> Postly confirmed by Ignacio on 2026-12-30.
   for (const c of ['LinkedIn', 'TikTok', 'YouTube', 'Instagram', 'Facebook']) await mapRoute(db, workspaceId, veller, c, postlyVeller);
 }
 
