@@ -52,6 +52,7 @@ const CHECKS = [
   'check-provider-instances-brands.mjs',
   'check-brands-two-typefully.mjs',
   'check-formats-matrix.mjs',
+  'check-channel-override.mjs',
 ];
 
 function sleep(ms) {
