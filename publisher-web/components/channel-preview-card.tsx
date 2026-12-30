@@ -28,6 +28,8 @@ import {
   Sparkles,
   Tag,
   ThumbsUp,
+  ThumbsDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   analyzeHackerNewsTitle,
@@ -1496,13 +1498,24 @@ export function ChannelPreviewCard({
           <span className="op-pv-badge">Product Hunt · Launch</span>
           {routePill}
         </div>
-        <header className="op-pv-author">
-          <span className="op-pv-avatar ph">P</span>
-          <div>
+        <div className="ph-row" data-ph-feed-row="true">
+          <span className="ph-thumb" aria-hidden="true">
+            {selectedMedia.find((m) => m.mime.startsWith('image/')) ? (
+              <PreviewMediaGrid items={selectedMedia.filter((m) => m.mime.startsWith('image/')).slice(0, 1)} />
+            ) : (
+              'P'
+            )}
+          </span>
+          <div className="ph-copy">
             <strong>{title || 'Product name'}</strong>
             <small>{tagline || 'Add a tagline of up to 60 characters'}</small>
+            {tagsList.length > 0 && <span className="ph-topics">{tagsList.slice(0, 3).join(' · ')}</span>}
           </div>
-        </header>
+          <span className="ph-vote" aria-hidden="true">
+            <ChevronUp size={14} />
+            <span>-</span>
+          </span>
+        </div>
         <div className="op-row">
           {tagsList.length > 0 ? (
             tagsList.map((topic) => (
@@ -1563,6 +1576,40 @@ export function ChannelPreviewCard({
             )}
           </div>
         )}
+      </article>
+    );
+  }
+
+  if (channelId === 'YouTube') {
+    const communityName = accountLabel?.trim() || 'Crafter Station';
+    return (
+      <article
+        className={'op-pv op-pv-yt' + (compact ? ' compact' : '')}
+        data-preview-channel="YouTube"
+        data-youtube-community="true"
+        aria-label="YouTube community post preview"
+      >
+        <div className="op-pv-top">
+          <span className="op-pv-badge"><ChannelLogo id="YouTube" size={14} /> YouTube · Community</span>
+          {routePill}
+        </div>
+        <div className="yt-post">
+          <div className="yt-avatar" aria-hidden="true">{communityName.slice(0, 1).toUpperCase()}</div>
+          <div className="yt-main">
+            <div className="yt-head">
+              <span className="yt-name">{communityName}</span>
+              <span className="yt-time">Just now</span>
+            </div>
+            {title.trim() && <p className="yt-title">{title}</p>}
+            <p className="yt-text">{body || 'Share a post with your community.'}</p>
+            {selectedMedia.length > 0 && <PreviewMediaGrid items={selectedMedia} />}
+            <div className="yt-actions" aria-hidden="true">
+              <span><ThumbsUp size={18} /></span>
+              <span><ThumbsDown size={18} /></span>
+              <span className="yt-comment"><MessageCircle size={18} /></span>
+            </div>
+          </div>
+        </div>
       </article>
     );
   }

@@ -12182,3 +12182,116 @@ select.channel-menu-native {
 .publisher .mode-media-count {
   color: var(--op-quiet);
 }
+
+/* YouTube community post clone. Approximate: avatar 40px, name 14px/20px 500, time 12px, body 14px/20px, actions 18px icons.
+   Colors follow YouTube dark: background #0F0F0F, primary text #F1F1F1, secondary #AAAAAA. */
+.op-pv-yt .yt-post {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0 4px;
+  color: #f1f1f1;
+}
+.op-pv-yt .yt-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #272727;
+  font-size: 16px;
+  font-weight: 500;
+}
+.op-pv-yt .yt-main {
+  flex: 1;
+  min-width: 0;
+}
+.op-pv-yt .yt-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.op-pv-yt .yt-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.op-pv-yt .yt-time {
+  font-size: 12px;
+  line-height: 18px;
+  color: #aaaaaa;
+}
+.op-pv-yt .yt-title {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.op-pv-yt .yt-text {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.op-pv-yt .yt-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.op-pv-yt .yt-comment {
+  margin-left: auto;
+}
+
+/* Product Hunt feed row clone. Approximate: thumbnail 48px radius 4px, name 16px 600, tagline 14px, vote button 40px wide. */
+.op-pv-ph .ph-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+.op-pv-ph .ph-thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #da552f;
+  color: #ffffff;
+  font-weight: 700;
+}
+.op-pv-ph .ph-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.op-pv-ph .ph-copy strong {
+  font-size: 16px;
+  line-height: 20px;
+}
+.op-pv-ph .ph-copy small,
+.op-pv-ph .ph-topics {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--op-quiet);
+}
+.op-pv-ph .ph-topics {
+  font-size: 12px;
+}
+.op-pv-ph .ph-vote {
+  flex: none;
+  width: 40px;
+  min-height: 48px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  border: 1px solid var(--op-line);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
