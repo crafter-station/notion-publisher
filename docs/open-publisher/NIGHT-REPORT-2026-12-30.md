@@ -308,3 +308,35 @@
   - Add drag-to-reorder handles + visual drop indicator for multi-post threads in Composer (alongside existing `Alt+Up/Down` keyboard reorder) and verify in E2E.
   - Polish `/queue` Campaigns view cards with 1-click `Copy handoff Markdown` and expand/collapse polish in Dark & Light.
   - Audit `/sources` Notion Bridge on 390x844 mobile in Dark mode and verify zero regressions across all 9 routes.
+
+## Run 11 (2026-12-30, about 04:07 to 04:50 America/Lima)
+
+Models: Codex 6.3 (`gpt-6.3-astra`) via Orca for the first part of Slice N2-21, in isolated worktree `/Users/nuevousuario/build/op-night2-run11`. Codex stopped at its 5h usage limit (resets 08:53 Lima) before committing. The coordinator finished N2-21 and N2-22 directly in the same isolated worktree. The Orca worktree and its uncommitted `AGENTS.md` were not touched.
+
+### Commits
+- `07af41c` - `feat(slice-n2-21): verify thread drag reorder with E2E, add campaign copy handoff markdown, audit sources dark mobile`
+- `297e920` - `feat(slice-n2-22): add go-live checklist and dry-run readiness probe for primary providers and Notion`
+
+### Slice N2-21
+- **Thread drag handles**: verified the drag reorder from run 4 (`65d5dfa`) in the browser. Drag from the first post to the third reorders the thread and the order survives autosave and reload. Bug fixed: the `GripVertical` handle was `aria-hidden` and not focusable, so `Alt+Arrow` only worked from the textarea. The handle is now a button with an accessible label, and `Alt+ArrowUp` / `Alt+ArrowDown` on the focused handle move the post and keep focus on the handle. New E2E step in Journey A asserts drag reorder, reload persistence, and both handle shortcuts. Screenshot `e2e-13-thread-drag-reorder.png`.
+- **Copy handoff Markdown**: each campaign card in the `/queue` Campaigns view has a 1-click `Copy handoff Markdown` button. It copies the same per-draft Markdown as the existing download (`/api/v1/queue/export?format=markdown&draftId=...`), shows `Copied` for 2 seconds, and falls back to `ClipboardItem` when `writeText` is unavailable. Download buttons stay. Full width on mobile, 40px tall, zero horizontal overflow at 390px. E2E checks the clipboard text equals the export response and contains the campaign title.
+- **Sources Notion bridge, 390x844 dark**: tap targets raised to 44px (bridge select, primary button, source links). The native select clipped the selected record and its status, so on mobile a visible overlay shows the full title and status while the native select stays on top and transparent for interaction. Audit result: dark theme, document width 390, bridge overflow 0, no clipped text, all targets at least 44px. The release digest fixture shows ids such as `th_984210` and `li_44109` in its post rows; these are fixture identifiers, not policy keys.
+- **Calendar E2E flake fixed**: Journey C step 9 failed repeatedly. The persisted local DB moves the dragged chip one day later on every run, and it had reached the end of a week row, so the drop target was on the next row. Headless Chromium then pressed on the wrong cell and no PATCH was sent. The test now picks a drop day in the same week row, and performs the native drag with stepped mouse moves. Passed on repeated runs.
+
+### Slice N2-22
+- Added `docs/open-publisher/GO-LIVE-CHECKLIST.md` with the env var NAMES and accounts for Typefully (via Composio), Postly, Composio connectors, native X, native Bluesky, other native adapters, and Notion. Native LinkedIn and native Threads do not exist as connectors; the checklist names the providers that route them.
+- Added `lib/connector-readiness.ts`. Probe items now include `dryRunReadiness` (`ready`, `missing-config`, `not-applicable`), and the report includes `dryRunSummary` and `notion` readiness (`writeback: blocked`). Existing `status` values are unchanged.
+- Connectors with keys present and the live gate off now show **Ready for dry-run** instead of **Publishing blocked**. `liveAllowed` stays `false`.
+- New `scripts/check-go-live-readiness.mjs`, added to the dry-run suite: mocked placeholder keys, zero network calls. Typefully, Postly, Composio LinkedIn, native X, native Bluesky, and Notion report ready when keys are present, and missing-config when keys are absent or partial.
+
+### Verification
+- `npm run typecheck`: PASS
+- `npm run lint`: PASS
+- `npm run build`: PASS
+- `npm run test:dry-run`: **22/22 PASS** (includes the new readiness check)
+- `npm run test:ui-smoke`: PASS (9 routes, desktop + mobile, dark + light, 0 errors)
+- `npm run test:e2e-journey`: PASS (Journeys A + B + C, including thread drag reorder and copy handoff Markdown)
+- Local probe without keys: primary connectors report `env-missing` / `missing-config`, Notion `fixture-fallback`, `liveAllowed: false`.
+
+### Remaining / Next Slice (Run 12)
+- Slice N2-23: show `dryRunReadiness` and Notion readiness in the `/connectors` wizard and on `/sources`, then do a final morning pass over all 9 routes in dark and light, desktop and 390px, and write the morning summary.
