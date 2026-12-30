@@ -99,14 +99,14 @@ export async function saveRoutingRule(request: Request) {
     throw new ApiError(
       403,
       'editor_required',
-      'Modificar el enrutamiento requiere acceso de edición.',
+      'Updating routing rules requires editing access.',
     );
   const parsed = putRoutingRuleSchema.safeParse(await readInput(request));
   if (!parsed.success)
     throw new ApiError(
       400,
       'invalid_routing_rule',
-      'Indica un canal válido y una lista ordenada de conectores compatibles.',
+      'Provide a valid channel and an ordered list of compatible connectors.',
     );
   const channelId = canonical(parsed.data.channelId);
   const supported = candidatesFor(channelId);
@@ -114,7 +114,7 @@ export async function saveRoutingRule(request: Request) {
     throw new ApiError(
       400,
       'unsupported_channel',
-      'Este canal no tiene conectores configurables.',
+      'This channel has no configurable connectors.',
     );
 
   const shouldReset =
@@ -141,20 +141,20 @@ export async function saveRoutingRule(request: Request) {
     throw new ApiError(
       400,
       'invalid_routing_rule',
-      'Selecciona al menos un conector compatible para este canal.',
+      'Select at least one compatible connector for this channel.',
     );
   if (new Set(order).size !== order.length)
     throw new ApiError(
       400,
       'duplicate_connector',
-      'No repitas conectores en el orden de prioridad.',
+      'Do not repeat connectors in the priority order.',
     );
   for (const connectorId of order) {
     if (!supported.includes(connectorId))
       throw new ApiError(
         400,
         'incompatible_connector',
-        `El conector ${connectorId} no soporta el canal ${channelId}.`,
+        `Connector ${connectorId} does not support channel ${channelId}.`,
       );
   }
 

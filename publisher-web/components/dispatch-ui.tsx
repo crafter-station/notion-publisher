@@ -175,11 +175,13 @@ export async function request<T>(
   path: string,
   method = 'GET',
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const init: RequestInit = {
     method,
     headers: { 'Content-Type': 'application/json' },
     cache: 'no-store',
+    ...(signal ? { signal } : {}),
   };
   if (method !== 'GET' && method !== 'HEAD' && body !== undefined) {
     init.body = JSON.stringify(body);

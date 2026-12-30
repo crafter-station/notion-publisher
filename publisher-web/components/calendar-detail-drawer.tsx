@@ -91,13 +91,18 @@ export function CalendarDetailDrawer({
         ? limaInputFromIso(effectiveScheduledAt)
         : '';
 
-  const fetchKey = `${run.id}:${run.revision}`;
+  const [retryCount, setRetryCount] = useState(0);
+  const fetchKey = `${run.id}:${run.revision}:${retryCount}`;
   const [detailState, setDetailState] = useState<{
+    runId: string;
     key: string;
     detail: Detail | null;
-    bridge: NotionBridge | null;
     failed: boolean;
-  }>({ key: '', detail: null, bridge: null, failed: false });
+  }>({ runId: '', key: '', detail: null, failed: false });
+  const [bridgeState, setBridgeState] = useState<{
+    key: string;
+    bridge: NotionBridge | null;
+  }>({ key: '', bridge: null });
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -110,39 +115,68 @@ export function CalendarDetailDrawer({
     return () => window.removeEventListener('keydown', handleEscape);
   }, [onClose]);
 
+  // Fetch queue item detail independently so Channel preview never waits on Notion writeback preview.
   useEffect(() => {
     let active = true;
-    Promise.all([
-      request<Detail>('queue/' + run.id),
-      request<NotionBridge>(
-        'notion/writeback-preview?runId=' + encodeURIComponent(run.id),
-      ).catch(() => null),
-    ])
-      .then(([detail, bridge]) => {
+    const controller = new AbortController();
+    request<Detail>(
+      'queue/' + encodeURIComponent(run.id),
+      'GET',
+      undefined,
+      controller.signal,
+    )
+      .then((detail) => {
         if (active) {
-          setDetailState({ key: fetchKey, detail, bridge, failed: false });
+          setDetailState({ runId: run.id, key: fetchKey, detail, failed: false });
         }
       })
       .catch(() => {
-        if (active) {
-          setDetailState({
+        if (active && !controller.signal.aborted) {
+          setDetailState((prev) => ({
+            runId: run.id,
             key: fetchKey,
-            detail: null,
-            bridge: null,
+            detail: prev.runId === run.id ? prev.detail : null,
             failed: true,
-          });
+          }));
         }
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [fetchKey, run.id]);
 
-  const detail = detailState.key === fetchKey ? detailState.detail : null;
-  const bridge = detailState.key === fetchKey ? detailState.bridge : null;
+  // Fetch Notion writeback diff separately so a slow or unconfigured Notion read never stalls the preview.
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    request<NotionBridge>(
+      'notion/writeback-preview?runId=' + encodeURIComponent(run.id),
+      'GET',
+      undefined,
+      controller.signal,
+    )
+      .then((bridge) => {
+        if (active) {
+          setBridgeState({ key: fetchKey, bridge });
+        }
+      })
+      .catch(() => {
+        if (active && !controller.signal.aborted) {
+          setBridgeState({ key: fetchKey, bridge: null });
+        }
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [fetchKey, run.id]);
+
+  const detail = detailState.runId === run.id ? detailState.detail : null;
+  const bridge = bridgeState.key === fetchKey ? bridgeState.bridge : null;
   const detailFailed =
-    detailState.key === fetchKey && detailState.failed;
-  const detailLoading = detailState.key !== fetchKey;
+    detailState.key === fetchKey && detailState.failed && !detail;
+  const detailLoading = !detail && detailState.key !== fetchKey;
 
   const matchedDetailItem =
     detail?.items.find(
@@ -151,7 +185,9 @@ export function CalendarDetailDrawer({
         (activeItem &&
           item.channelId === activeItem.channelId &&
           item.connectorId === activeItem.connectorId),
-    ) ?? detail?.items[safeIndex];
+    ) ??
+    detail?.items[safeIndex] ??
+    detail?.items[0];
 
   async function patchRun(
     body: Record<string, unknown>,
@@ -322,12 +358,29 @@ export function CalendarDetailDrawer({
             )}
           </div>
 
-          <section className="op-drawer-section">
+          <section
+            className="op-drawer-section"
+            data-channel-preview-status={
+              detailLoading
+                ? 'loading'
+                : detailFailed || !matchedDetailItem
+                  ? 'error'
+                  : 'ready'
+            }
+          >
             <h3>Channel preview</h3>
             {detailLoading ? (
               <p>Loading channel preview…</p>
             ) : detailFailed || !matchedDetailItem ? (
-              <p role="alert">Could not load the destination preview.</p>
+              <div className="op-row">
+                <p role="alert">Could not load the destination preview.</p>
+                <button
+                  type="button"
+                  onClick={() => setRetryCount((n) => n + 1)}
+                >
+                  Retry preview
+                </button>
+              </div>
             ) : (
               <ChannelPreviewCard
                 {...extractPreviewFromQueueItem(

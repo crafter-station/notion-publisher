@@ -25,9 +25,15 @@ import {
 } from '../lib/postiz-versions';
 import { validateChannelCaption } from '../lib/caption-validator';
 import { channelCatalog } from '../lib/channels';
-import { threadChannels, threadPosts, threadText } from '../lib/thread-content';
+import {
+  computeThreadStats,
+  splitPostIntoThread,
+  threadChannels,
+  threadPosts,
+  threadText,
+} from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { Check, Copy, CopyPlus, Feather, GripVertical, Maximize2, Minimize2, PanelLeftClose, Settings2, Smartphone, Upload } from 'lucide-react';
+import { Check, Copy, CopyPlus, Feather, GripVertical, Maximize2, Minimize2, PanelLeftClose, Scissors, Settings2, Smartphone, Trash2, Upload } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -141,7 +147,12 @@ export default function Home() {
     ),
     [saving, setSaving] = useState(false),
     [message, setMessage] = useState(''),
-    [drafts, setDrafts] = useState<DraftSummary[]>([]);
+    [drafts, setDrafts] = useState<DraftSummary[]>([]),
+    [confirmDeleteDraftId, setConfirmDeleteDraftId] = useState<string | null>(
+      null,
+    ),
+    [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
+  const immediateAutosaveRef = useRef(false);
   const snapshot = JSON.stringify({
       title,
       body: base,
@@ -367,7 +378,83 @@ export default function Home() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  function newDraft() {
+    if (
+      saving ||
+      (dirty &&
+        !window.confirm('You have unsaved changes. Start a new draft?'))
+    )
+      return;
+    setTitle('');
+    setBase('');
+    setVersions({});
+    setChannelSettings({});
+    setMediaIds([]);
+    setVariantGroups({});
+    setPublicationSet(null);
+    setRecord(null);
+    setNotion(null);
+    setSyncPlan(null);
+    setStatus('draft');
+    setDraftSessionKey((key) => key + 1);
+    setSaved(
+      JSON.stringify({
+        title: '',
+        body: '',
+        versions: {},
+        channelSettings: {},
+        mediaIds: [],
+        publicationSet: null,
+      }),
+    );
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.replaceState(null, '', '/');
+    }
+    setMessage('');
+    setView('write');
+  }
   const failedSave = useRef<{ id?: string; snapshot: string } | null>(null);
+  async function save(): Promise<string | null> {
+    failedSave.current = null;
+    setSaving(true);
+    setMessage('');
+    const sent = snapshot;
+    try {
+      const res = await fetch(
+        '/api/v1/drafts' + (record ? '/' + record.id : ''),
+        {
+          method: record ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...JSON.parse(sent),
+            revision: record?.revision,
+            variantGroups: Object.keys(variantGroups).length ? variantGroups : undefined,
+          }),
+        },
+      );
+      const data = (await res.json()) as DraftResponse;
+      if (!res.ok)
+        throw new Error(data.error?.message || 'Could not save this draft.');
+      setRecord({ id: data.id, revision: data.revision });
+      setStatus(data.status);
+      setSaved(sent);
+      setVariantGroups(current => current === variantGroups ? {} : current);
+      if (typeof window !== 'undefined') {
+        const nextUrl = '/?draft=' + encodeURIComponent(data.id);
+        if (window.location.pathname + window.location.search !== nextUrl) {
+          window.history.replaceState(null, '', nextUrl);
+        }
+      }
+      await refresh();
+      return data.id;
+    } catch (e) {
+      failedSave.current = { id: record?.id, snapshot: sent };
+      setMessage(e instanceof Error ? e.message : 'Could not save this draft.');
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  }
   const saveNow = useEffectEvent(() => {
     if (!saving && dirty && signedIn && mode === 'write') void save();
   });
@@ -417,55 +504,20 @@ export default function Home() {
     return () => window.removeEventListener('keydown', handleComposerShortcuts);
   }, [mode]);
   useEffect(() => {
-    if (!record || !signedIn || role === 'approver' || saving || mode !== 'write' || snapshot === saved) return;
-    if (failedSave.current?.id === record.id && failedSave.current.snapshot === snapshot) return;
+    if (!signedIn || role === 'approver' || saving || mode !== 'write' || snapshot === saved) return;
+    if (failedSave.current && failedSave.current.id === record?.id && failedSave.current.snapshot === snapshot) return;
     failedSave.current = null;
     if (!base.trim() && !Object.values(versions).some(value => value.trim()) && !mediaIds.length) return;
+    if (immediateAutosaveRef.current) {
+      immediateAutosaveRef.current = false;
+      saveNow();
+      return;
+    }
+    if (!record) return;
     const timer = window.setTimeout(() => saveNow(), 1400);
     return () => window.clearTimeout(timer);
   }, [record, signedIn, role, saving, mode, snapshot, saved, base, versions, mediaIds]);
 
-  async function save(): Promise<string | null> {
-    failedSave.current = null;
-    setSaving(true);
-    setMessage('');
-    const sent = snapshot;
-    try {
-      const res = await fetch(
-        '/api/v1/drafts' + (record ? '/' + record.id : ''),
-        {
-          method: record ? 'PATCH' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...JSON.parse(sent),
-            revision: record?.revision,
-            variantGroups: Object.keys(variantGroups).length ? variantGroups : undefined,
-          }),
-        },
-      );
-      const data = (await res.json()) as DraftResponse;
-      if (!res.ok)
-        throw new Error(data.error?.message || 'Could not save this draft.');
-      setRecord({ id: data.id, revision: data.revision });
-      setStatus(data.status);
-      setSaved(sent);
-      setVariantGroups(current => current === variantGroups ? {} : current);
-      if (typeof window !== 'undefined') {
-        const nextUrl = '/?draft=' + encodeURIComponent(data.id);
-        if (window.location.pathname + window.location.search !== nextUrl) {
-          window.history.replaceState(null, '', nextUrl);
-        }
-      }
-      await refresh();
-      return data.id;
-    } catch (e) {
-      failedSave.current = { id: record?.id, snapshot: sent };
-      setMessage(e instanceof Error ? e.message : 'Could not save this draft.');
-      return null;
-    } finally {
-      setSaving(false);
-    }
-  }
   async function ensureDraft(): Promise<string | null> {
     if (record?.id) return record.id;
     if (!signedIn || saving) return null;
@@ -589,40 +641,60 @@ export default function Home() {
       active = false;
     };
   }, []);
-  function newDraft() {
-    if (
-      saving ||
-      (dirty &&
-          !window.confirm('You have unsaved changes. Start a new draft?'))
-    )
-      return;
-    setTitle('');
-    setBase('');
-    setVersions({});
-    setChannelSettings({});
-    setMediaIds([]);
-    setVariantGroups({});
-    setPublicationSet(null);
-    setRecord(null);
-    setNotion(null);
-    setSyncPlan(null);
-    setStatus('draft');
-    setDraftSessionKey((key) => key + 1);
-    setSaved(
-      JSON.stringify({
-        title: '',
-        body: '',
-        versions: {},
-        channelSettings: {},
-        mediaIds: [],
-        publicationSet: null,
-      }),
-    );
-    if (typeof window !== 'undefined' && window.location.search) {
-      window.history.replaceState(null, '', '/');
-    }
+  async function deleteDraft(id: string) {
+    if (saving || deletingDraftId) return;
+    setDeletingDraftId(id);
     setMessage('');
-    setView('write');
+    try {
+      const res = await fetch('/api/v1/drafts/' + encodeURIComponent(id), {
+        method: 'DELETE',
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        deleted?: boolean;
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        throw new Error(data.error?.message || 'Could not delete this draft.');
+      }
+      setConfirmDeleteDraftId(null);
+      if (record?.id === id) {
+        setTitle('');
+        setBase('');
+        setVersions({});
+        setChannelSettings({});
+        setMediaIds([]);
+        setVariantGroups({});
+        setPublicationSet(null);
+        setRecord(null);
+        setNotion(null);
+        setSyncPlan(null);
+        setStatus('draft');
+        setDraftSessionKey((key) => key + 1);
+        setSaved(
+          JSON.stringify({
+            title: '',
+            body: '',
+            versions: {},
+            channelSettings: {},
+            mediaIds: [],
+            publicationSet: null,
+          }),
+        );
+        if (typeof window !== 'undefined' && window.location.search) {
+          window.history.replaceState(null, '', '/');
+        }
+        setView('write');
+      }
+      setDrafts((current) => current.filter((item) => item.id !== id));
+      setMessage('Draft deleted.');
+      void refresh().catch(() => {});
+    } catch (e) {
+      setMessage(
+        e instanceof Error ? e.message : 'Could not delete this draft.',
+      );
+    } finally {
+      setDeletingDraftId(null);
+    }
   }
   function duplicateDraft() {
     if (saving || loading || !record) return;
@@ -704,6 +776,7 @@ export default function Home() {
     copy = channelCopy(versions, base, channel, isPostizCopy);
   const supportsThread = threadChannels.includes(channel);
   const posts = supportsThread ? threadPosts(copy) : [copy];
+  const stats = computeThreadStats(posts);
   useEffect(() => {
     const onDemoChanged = () => {
       if (signedIn) {
@@ -740,6 +813,20 @@ export default function Home() {
   function appendPost() {
     updatePosts([...posts, '']);
     focusThreadPost(posts.length);
+  }
+  function splitLongPost(index: number) {
+    if (loading) return;
+    const current = posts[index] ?? '';
+    const { maxChars } = validateChannelCaption(channel, current);
+    if (!maxChars || Array.from(current).length <= maxChars) return;
+    const splitParts = splitPostIntoThread(current, maxChars);
+    if (splitParts.length < 2) return;
+    const next = [...posts];
+    next.splice(index, 1, ...splitParts);
+    if (signedIn && role !== 'approver') {
+      immediateAutosaveRef.current = true;
+    }
+    updatePosts(next);
   }
   function insertOrSplitPost(index: number, selectionStart?: number, selectionEnd?: number) {
     const current = posts[index] ?? '';
@@ -829,10 +916,12 @@ export default function Home() {
         )}
         <div hidden={mode !== 'write'}>
           <div className="eyebrow">CREATE</div>
-          <button className="nav-item" onClick={() => setView('write')}>
-            <Feather size={18} /> {t('Composer')}
-          </button>
-          <button className="nav-item" disabled={saving} onClick={newDraft}>
+          <button
+            type="button"
+            className="nav-item rail-new-draft"
+            disabled={saving}
+            onClick={newDraft}
+          >
             + {t('New draft')}
           </button>
           <div className="draft-search">
@@ -853,15 +942,73 @@ export default function Home() {
                 onSeeded={handleDemoLoaded}
               />
             )}
-            {matches.map((d) => (
-              <button
-                key={d.id}
-                aria-current={record?.id === d.id ? 'page' : undefined}
-                onClick={() => load(d.id)}
-              >
-                {d.title || 'Untitled'}
-              </button>
-            ))}
+            {matches.map((d) => {
+              const isConfirming = confirmDeleteDraftId === d.id;
+              const isDeleting = deletingDraftId === d.id;
+              const draftLabel = d.title || 'Untitled';
+              return (
+                <div
+                  key={d.id}
+                  className="draft-row"
+                  data-draft-row={d.id}
+                  data-active={record?.id === d.id ? 'true' : undefined}
+                  data-confirming={isConfirming ? 'true' : undefined}
+                >
+                  {isConfirming ? (
+                    <div className="draft-delete-confirm">
+                      <span>Delete draft?</span>
+                      <div className="draft-delete-confirm-actions">
+                        <button
+                          type="button"
+                          className="draft-delete-yes"
+                          data-draft-delete-confirm={d.id}
+                          disabled={isDeleting || saving}
+                          onClick={() => void deleteDraft(d.id)}
+                        >
+                          {isDeleting ? 'Deleting…' : 'Delete'}
+                        </button>
+                        <button
+                          type="button"
+                          className="draft-delete-no"
+                          data-draft-delete-cancel={d.id}
+                          disabled={isDeleting}
+                          onClick={() => setConfirmDeleteDraftId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="draft-row-open"
+                        aria-current={record?.id === d.id ? 'page' : undefined}
+                        onClick={() => {
+                          setConfirmDeleteDraftId(null);
+                          void load(d.id);
+                        }}
+                      >
+                        {draftLabel}
+                      </button>
+                      {signedIn && role !== 'approver' && (
+                        <button
+                          type="button"
+                          className="draft-row-delete"
+                          data-draft-delete={d.id}
+                          aria-label={`Delete draft ${draftLabel}`}
+                          title="Delete draft"
+                          disabled={saving || deletingDraftId !== null}
+                          onClick={() => setConfirmDeleteDraftId(d.id)}
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
         <p className="rail-note">
@@ -1499,11 +1646,30 @@ export default function Home() {
                               )
                             }
                           />
-                          <small>
-                            <CharacterCount text={post} channel={channel} />{' '}
-                            {post.trim()
-                              ? 'Ready'
-                              : 'Add text to this post'}
+                          <small className="thread-post-meta">
+                            <CharacterCount text={post} channel={channel} />
+                            {(() => {
+                              const { charCount, maxChars } =
+                                validateChannelCaption(channel, post);
+                              if (!maxChars || charCount <= maxChars) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  className="split-long-post-btn"
+                                  data-split-long-post={index}
+                                  disabled={loading}
+                                  onClick={() => splitLongPost(index)}
+                                >
+                                  <Scissors size={12} aria-hidden="true" />
+                                  Split into thread
+                                </button>
+                              );
+                            })()}
+                            <span>
+                              {post.trim()
+                                ? 'Ready'
+                                : 'Add text to this post'}
+                            </span>
                           </small>
                         </div>
                       ))}
@@ -1520,6 +1686,17 @@ export default function Home() {
                       >
                         + Add post to thread <kbd aria-hidden="true" data-shortcut="⌘⇧↵" />
                       </button>
+                      <div className="thread-stats-footer" data-thread-stats="true">
+                        <span>
+                          {stats.postCount}{' '}
+                          {stats.postCount === 1 ? 'post' : 'posts'} ·{' '}
+                          {stats.wordCount}{' '}
+                          {stats.wordCount === 1 ? 'word' : 'words'} ·{' '}
+                          {stats.charCount}{' '}
+                          {stats.charCount === 1 ? 'char' : 'chars'} ·{' '}
+                          {stats.readLabel}
+                        </span>
+                      </div>
                     </div>
                   ) : (
                     <textarea

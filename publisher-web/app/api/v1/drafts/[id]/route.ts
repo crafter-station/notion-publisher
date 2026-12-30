@@ -24,7 +24,7 @@ export async function GET(request: Request, { params }: Params) {
       throw new ApiError(
         404,
         'draft_not_found',
-        'No encontramos este borrador.',
+        'Draft not found.',
       );
     const notion = await ctx.db
       .prepare(
@@ -45,14 +45,14 @@ export async function PATCH(request: Request, { params }: Params) {
       throw new ApiError(
         400,
         'revision_required',
-        'Incluye la versión que estás editando.',
+        'Include the draft revision you are editing.',
       );
     if (input.mediaIds !== undefined) {
       if (ctx.role === 'approver')
         throw new ApiError(
           403,
           'editor_required',
-          'Cambiar archivos requiere un editor o administrador.',
+          'Changing files requires an editor or administrator.',
         );
       const ids: string[] = JSON.parse(input.mediaIds);
       if (ids.length) {
@@ -82,7 +82,7 @@ export async function PATCH(request: Request, { params }: Params) {
         throw new ApiError(
           404,
           'draft_not_found',
-          'No encontramos este borrador.',
+          'Draft not found.',
         );
       publicationSet = await resolveDraftPublicationSet(
         ctx,
@@ -108,7 +108,7 @@ export async function PATCH(request: Request, { params }: Params) {
         throw new ApiError(
           400,
           'invalid_variant_group',
-          'Usa hasta 100 letras, números, guiones o guiones bajos por grupo.',
+          'Use up to 100 letters, numbers, hyphens, or underscores per group.',
         );
     }
     // Recheck readiness atomically in case an unused asset was removed after validation.
@@ -158,13 +158,120 @@ export async function PATCH(request: Request, { params }: Params) {
       throw new ApiError(
         409,
         'revision_conflict',
-        'El borrador cambió. Abre la versión actual antes de guardar.',
+        'This draft changed. Reload the latest version before saving.',
       );
     return respond({
       id,
       revision: raw.revision + 1,
       status: 'draft',
       updated_at: now,
+    });
+  });
+}
+
+export async function DELETE(request: Request, { params }: Params) {
+  return handle(async () => {
+    const ctx = await context(request, true);
+    if (ctx.role === 'approver') {
+      throw new ApiError(
+        403,
+        'editor_required',
+        'Deleting drafts requires an editor or administrator.',
+      );
+    }
+    const { id } = await params;
+    const existing = await ctx.db
+      .prepare('SELECT id FROM drafts WHERE id=? AND workspace_id=?')
+      .bind(id, ctx.workspaceId)
+      .first<{ id: string }>();
+    if (!existing) {
+      throw new ApiError(404, 'draft_not_found', 'Draft not found.');
+    }
+
+    // Strictly local dry-run cleanup scoped to this workspace; no external API calls.
+    const hasEvergreen = await ctx.db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='evergreen_rules'",
+      )
+      .first<{ name: string }>()
+      .catch(() => null);
+
+    const statements: D1PreparedStatement[] = [
+      ctx.db
+        .prepare(
+          `DELETE FROM dispatch_items
+           WHERE run_id IN (
+             SELECT id FROM dispatch_runs WHERE workspace_id=? AND draft_id=?
+           )`,
+        )
+        .bind(ctx.workspaceId, id),
+      ctx.db
+        .prepare(
+          'DELETE FROM dispatch_runs WHERE workspace_id=? AND draft_id=?',
+        )
+        .bind(ctx.workspaceId, id),
+      ctx.db
+        .prepare(
+          'DELETE FROM a3_approvals WHERE workspace_id=? AND draft_id=?',
+        )
+        .bind(ctx.workspaceId, id),
+      ctx.db
+        .prepare(
+          'DELETE FROM notion_links WHERE workspace_id=? AND draft_id=?',
+        )
+        .bind(ctx.workspaceId, id),
+      ctx.db
+        .prepare(
+          `DELETE FROM media_upload_parts
+           WHERE upload_id IN (
+             SELECT id FROM media_uploads WHERE workspace_id=? AND draft_id=?
+           )`,
+        )
+        .bind(ctx.workspaceId, id),
+      ctx.db
+        .prepare(
+          'DELETE FROM media_uploads WHERE workspace_id=? AND draft_id=?',
+        )
+        .bind(ctx.workspaceId, id),
+      ctx.db
+        .prepare(
+          'DELETE FROM typefully_drafts WHERE workspace_id=? AND draft_id=?',
+        )
+        .bind(ctx.workspaceId, id),
+      ctx.db
+        .prepare(
+          'DELETE FROM notion_writes WHERE workspace_id=? AND draft_id=?',
+        )
+        .bind(ctx.workspaceId, id),
+    ];
+
+    if (hasEvergreen?.name) {
+      statements.push(
+        ctx.db
+          .prepare(
+            'UPDATE evergreen_rules SET draft_id=NULL WHERE team_id=? AND draft_id=?',
+          )
+          .bind(ctx.workspaceId, id),
+      );
+    }
+
+    statements.push(
+      ctx.db
+        .prepare('DELETE FROM drafts WHERE workspace_id=? AND id=?')
+        .bind(ctx.workspaceId, id),
+    );
+
+    const results = await ctx.db.batch(statements);
+    if (!results.at(-1)?.meta?.changes) {
+      throw new ApiError(404, 'draft_not_found', 'Draft not found.');
+    }
+
+    return respond({
+      deleted: true,
+      id,
+      dryRunOnly: true,
+      liveAllowed: false,
+      externalCallsMade: 0,
     });
   });
 }

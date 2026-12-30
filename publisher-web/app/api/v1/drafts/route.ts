@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const ctx = await context(request);
     const status = new URL(request.url).searchParams.get('status');
     if (status !== null && !['draft', 'in_review', 'approved'].includes(status))
-      throw new ApiError(400, 'invalid_status', 'El estado de revisión no es válido.');
+      throw new ApiError(400, 'invalid_status', 'Invalid review status.');
     const rows = await ctx.db
       .prepare(
         status === null
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       id = crypto.randomUUID(),
       now = new Date().toISOString();
     if (input.mediaIds && input.mediaIds !== '[]')
-      throw new ApiError(400, 'save_draft_first', 'Guarda el borrador antes de cargar y adjuntar archivos.');
+      throw new ApiError(400, 'save_draft_first', 'Save the draft before uploading and attaching files.');
     const publicationSet = await resolveDraftPublicationSet(ctx, input.publicationSet);
     await ctx.db
       .prepare(

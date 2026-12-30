@@ -460,6 +460,40 @@ try {
   assert(runsKpi >= 1, `Analytics total runs must be non-zero (got ${runsKpi})`);
   assert(itemsKpi >= 2, `Analytics total items must be >= 2 (got ${itemsKpi})`);
 
+  // Verify /analytics range toggle (7d -> 30d -> All) and light-mode readability
+  for (const [label, expectedRange] of [
+    ['7d', '7d'],
+    ['30d', '30d'],
+    ['All', 'all'],
+  ]) {
+    const rangeRespPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === '/api/v1/analytics' &&
+        new URL(res.url()).searchParams.get('range') === expectedRange &&
+        res.request().method() === 'GET',
+    );
+    await page.locator('.op-range').getByRole('button', { name: label, exact: true }).click();
+    const rangeResp = await rangeRespPromise;
+    assert.equal(rangeResp.status(), 200, `/api/v1/analytics?range=${expectedRange} must return 200`);
+    await page
+      .locator(`[data-analytics-range="${expectedRange}"][data-analytics-loaded-range="${expectedRange}"]`)
+      .waitFor();
+    assert.equal(
+      await page
+        .locator('.op-range')
+        .getByRole('button', { name: label, exact: true })
+        .getAttribute('aria-pressed'),
+      'true',
+      `Range button ${label} must be aria-pressed=true`,
+    );
+  }
+  await page.locator('[data-analytics-chart="daily"] svg').first().waitFor();
+  await page.getByRole('button', { name: 'Toggle theme', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+  await shoot('e2e-09-analytics-light.png');
+  await page.getByRole('button', { name: 'Toggle theme', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+
   // =========================================================================
   // JOURNEY B: Notion Source Import from Fixtures into a Draft
   // =========================================================================
@@ -979,14 +1013,129 @@ try {
   );
 
   // Click the 4th chip inside the expanded popover and assert CalendarDetailDrawer opens cleanly
+  // and finishes loading its Channel preview (never stalls on "Loading channel preview...")
   await dayPopover.locator('button.op-event-compact').nth(3).click();
-  await page.locator('article.op-drawer').waitFor();
+  const popoverDrawer = page.locator('article.op-drawer');
+  await popoverDrawer.waitFor();
+  await popoverDrawer.locator('[data-channel-preview-status="ready"]').waitFor();
+  await popoverDrawer.locator('[data-preview-channel]').first().waitFor();
+  const popoverDrawerText = (await popoverDrawer.textContent()) || '';
+  assert(
+    !popoverDrawerText.includes('Loading channel preview'),
+    'Calendar drawer channel preview must finish loading when opened from Month "+N more"',
+  );
 
   // Capture Screenshot 8: /calendar Month view with "+N more" expanded + CalendarDetailDrawer open.
   await shoot('e2e-08-calendar-month-more-expanded.png');
 
   await dayPopover.locator(`[data-calendar-less="${busyDayKey}"]`).click();
   await dayPopover.waitFor({ state: 'detached' });
+
+  console.log('[Journey C] 6. Composer auto-split long post into thread, stats footer, and safe inline draft delete');
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  await page.locator('.rail').waitFor();
+  assert.equal(
+    await page.locator('.rail').getByRole('button', { name: 'Composer', exact: true }).count(),
+    0,
+    'Redundant Composer button must be removed from left drafts sidebar',
+  );
+  await page.locator('.rail').getByRole('button', { name: '+ New draft', exact: true }).click();
+  const splitTitle = `E2E Auto-Split ${stamp}`;
+  await page.getByLabel('Internal title').fill(splitTitle);
+  const longXPost =
+    `Sentence one (${stamp}): Open Publisher keeps every channel in strict dry-run mode while validating limits before you schedule anything. ` +
+    'Sentence two: When a single X post grows past 280 characters, the studio surfaces a calm inline action right beside the character ring. ' +
+    'Sentence three: Clicking Split into thread breaks the text on clean sentence and word boundaries so every resulting post fits neatly within the X character limit and saves automatically.';
+  assert(Array.from(longXPost).length > 280, 'Test input must exceed 280 characters for X');
+  await page.locator('#post-0').fill(longXPost);
+
+  const splitBtn = page.locator('[data-split-long-post="0"]');
+  await splitBtn.waitFor();
+  assert.equal(
+    (await splitBtn.textContent())?.trim(),
+    'Split into thread',
+    'Inline auto-split button must read "Split into thread"',
+  );
+  await splitBtn.click();
+  await waitForSaved();
+
+  const splitCount = await page.locator('[data-thread-post]').count();
+  assert(
+    splitCount >= 2,
+    `Split into thread must produce at least 2 posts (got ${splitCount})`,
+  );
+  const splitValues = [];
+  for (let idx = 0; idx < splitCount; idx += 1) {
+    const val = await page.locator(`#post-${idx}`).inputValue();
+    assert(val.trim().length > 0, `Split post ${idx + 1} must be non-empty`);
+    assert(
+      Array.from(val).length <= 280,
+      `Split post ${idx + 1} must fit within 280 chars (got ${Array.from(val).length})`,
+    );
+    splitValues.push(val);
+  }
+  assert.equal(
+    await page.locator('[data-split-long-post]').count(),
+    0,
+    'No post should remain over limit after splitting into thread',
+  );
+
+  const threadStats = page.locator('[data-thread-stats="true"]');
+  await threadStats.waitFor();
+  const threadStatsText = (await threadStats.textContent())?.trim() || '';
+  assert.match(
+    threadStatsText,
+    /^\d+ posts · \d+ words · \d+ chars · ~\d+[sm].* read$/,
+    `Thread stats footer must match compact format (got: ${threadStatsText})`,
+  );
+  assert.equal(
+    await threadStats.evaluate((el) => getComputedStyle(el).fontVariantNumeric),
+    'tabular-nums',
+    'Thread stats footer must use tabular-nums',
+  );
+
+  const splitDraftId = new URL(page.url()).searchParams.get('draft');
+  assert(splitDraftId, 'Auto-split immediate autosave must persist draft ID in URL');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator(`#post-${splitCount - 1}`).waitFor();
+  assert.equal(
+    await page.locator('[data-thread-post]').count(),
+    splitCount,
+    'Auto-split thread post count must persist across reload',
+  );
+  for (let idx = 0; idx < splitCount; idx += 1) {
+    const persisted = await page.locator(`#post-${idx}`).inputValue();
+    assert.equal(persisted, splitValues[idx], `Split post ${idx + 1} must persist across reload`);
+    assert(Array.from(persisted).length <= 280, `Persisted post ${idx + 1} must stay <= 280 chars`);
+  }
+
+  // Delete the temporary auto-split draft via safe inline confirm (no browser dialog)
+  const deleteTrigger = page.locator(`[data-draft-delete="${splitDraftId}"]`);
+  await deleteTrigger.waitFor();
+  await deleteTrigger.click();
+  const deleteConfirm = page.locator(`[data-draft-delete-confirm="${splitDraftId}"]`);
+  await deleteConfirm.waitFor();
+  const deleteDraftRespPromise = page.waitForResponse(
+    (res) =>
+      res.url().endsWith(`/api/v1/drafts/${splitDraftId}`) &&
+      res.request().method() === 'DELETE',
+  );
+  await deleteConfirm.click();
+  const deleteDraftResp = await deleteDraftRespPromise;
+  assert.equal(deleteDraftResp.status(), 200, 'DELETE /api/v1/drafts/:id must return 200');
+  const deleteDraftJson = await deleteDraftResp.json();
+  assert.equal(deleteDraftJson.deleted, true);
+  assert.equal(deleteDraftJson.dryRunOnly, true);
+  assert.equal(deleteDraftJson.liveAllowed, false);
+  await page.locator(`[data-draft-row="${splitDraftId}"]`).waitFor({ state: 'detached' });
+
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.equal(
+    await page.locator(`[data-draft-row="${splitDraftId}"]`).count(),
+    0,
+    'Deleted draft must remain removed after reload',
+  );
 
   // Clean up custom preset and synthetic busy-day runs created during Journey C
   await page.request.delete(base + `/api/v1/presets/${encodeURIComponent(createdPreset.id)}`, {
@@ -1005,7 +1154,7 @@ try {
     `Unexpected console, page, or HTTP errors during E2E journey:\n${errors.join('\n')}`,
   );
   console.log(
-    '[e2e-journey] All Journey A + Journey B + Journey C assertions passed (0 console/page/HTTP errors, 8 screenshots saved).',
+    '[e2e-journey] All Journey A + Journey B + Journey C assertions passed (0 console/page/HTTP errors, 9 screenshots saved).',
   );
 } finally {
   await browser.close();

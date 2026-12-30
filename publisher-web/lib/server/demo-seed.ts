@@ -145,7 +145,7 @@ function requireEditorRole(ctx: Ctx) {
     throw new ApiError(
       403,
       'editor_required',
-      'Cargar o limpiar datos de demostracion requiere acceso de edicion.',
+      'Editing access is required to load or clear demo data.',
     );
   }
 }

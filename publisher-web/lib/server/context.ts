@@ -16,7 +16,7 @@ export function database(): D1Database {
     throw new ApiError(
       503,
       'storage_unavailable',
-      'El almacenamiento no está disponible.',
+      'Storage is currently unavailable.',
     );
   return db;
 }
@@ -25,7 +25,7 @@ export async function context(request: Request, write = false) {
   if (authorization) {
     const token = authorization.match(/^Bearer (op_[a-f0-9]{64})$/)?.[1];
     if (!token)
-      throw new ApiError(401, 'invalid_token', 'La credencial no es válida.');
+      throw new ApiError(401, 'invalid_token', 'Invalid credential.');
     const hash = await hashToken(token);
     const db = database();
     const member = await db
@@ -44,7 +44,7 @@ export async function context(request: Request, write = false) {
       throw new ApiError(
         401,
         'invalid_token',
-        'La credencial expiró o fue revocada.',
+        'Credential expired or was revoked.',
       );
     const path = new URL(request.url).pathname;
     if (
@@ -55,13 +55,13 @@ export async function context(request: Request, write = false) {
       throw new ApiError(
         403,
         'token_scope_denied',
-        'Esta operación requiere una sesión de usuario.',
+        'This operation requires a user session.',
       );
     if (write && member.access !== 'write')
       throw new ApiError(
         403,
         'token_read_only',
-        'La credencial solo permite lectura.',
+        'This token only allows read access.',
       );
     return { ...member, db };
   }
@@ -78,7 +78,7 @@ export async function context(request: Request, write = false) {
       throw new ApiError(
         403,
         'origin_rejected',
-        'La solicitud debe proceder de esta aplicación.',
+        'Requests must originate from this application.',
       );
   }
   const db = database();
@@ -112,7 +112,7 @@ export async function context(request: Request, write = false) {
     throw new ApiError(
       403,
       'membership_required',
-      'Tu cuenta aún no pertenece a este equipo.',
+      'Your account does not belong to this workspace yet.',
     );
   return {
     db,
@@ -142,7 +142,7 @@ export async function handle(operation: () => Promise<Response>) {
       {
         error: {
           code: 'internal_error',
-          message: 'No se pudo completar la operación. Vuelve a intentarlo.',
+          message: 'Could not complete the operation. Try again.',
         },
       },
       500,
@@ -164,6 +164,6 @@ export function requireAdministrator(role: Role) {
     throw new ApiError(
       403,
       'administrator_required',
-      'Esta operación requiere un administrador.',
+      'This operation requires an administrator.',
     );
 }

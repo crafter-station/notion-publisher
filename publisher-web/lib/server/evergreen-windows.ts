@@ -130,7 +130,7 @@ function editorGuard(role: string) {
     throw new ApiError(
       403,
       'editor_required',
-      'Esta accion requiere acceso de edicion.',
+      'Editing access required.',
     );
   }
 }
@@ -322,7 +322,7 @@ function publicWindow(window: SchedulingWindow) {
 
 function requireRuleId(id: string) {
   const trimmed = id.trim();
-  if (!RULE_ID.test(trimmed)) invalid('invalid_evergreen_rule', 'ID de regla no valido.');
+  if (!RULE_ID.test(trimmed)) invalid('invalid_evergreen_rule', 'Invalid rule ID.');
   return trimmed;
 }
 
@@ -333,7 +333,7 @@ async function assertDraft(db: D1Database, teamId: string, draftId: string | nul
     .bind(draftId, teamId)
     .first<{ id: string }>();
   if (!row) {
-    throw new ApiError(404, 'draft_not_found', 'No se encontro el borrador.');
+    throw new ApiError(404, 'draft_not_found', 'Draft not found.');
   }
 }
 
@@ -348,10 +348,10 @@ async function readRule(db: D1Database, teamId: string, id: string) {
     .bind(teamId, id)
     .first<RuleRow>();
   if (!row) {
-    throw new ApiError(404, 'evergreen_rule_not_found', 'No se encontro la regla evergreen.');
+    throw new ApiError(404, 'evergreen_rule_not_found', 'Evergreen rule not found.');
   }
   const mapped = mapRule(row);
-  if (!mapped) invalid('invalid_evergreen_rule', 'La regla guardada no es valida.');
+  if (!mapped) invalid('invalid_evergreen_rule', 'Saved evergreen rule is invalid.');
   return mapped;
 }
 
@@ -373,14 +373,14 @@ export async function upsertSchedulingWindow(request: Request) {
   if (!parsed.success) {
     invalid(
       'invalid_scheduling_window',
-      'Revisa el canal, los dias y el rango horario de America/Lima.',
+      'Check the channel, allowed days, and America/Lima hour range.',
     );
   }
   const body = parsed.data;
   if (body.endHour <= body.startHour || new Set(body.allowedDays).size !== body.allowedDays.length) {
     invalid(
       'invalid_scheduling_window',
-      'La hora final debe ser mayor que la inicial y los dias no pueden repetirse.',
+      'End hour must be after start hour and days cannot repeat.',
     );
   }
   let channel: string;
@@ -393,7 +393,7 @@ export async function upsertSchedulingWindow(request: Request) {
   const allowedDays = [...new Set(body.allowedDays)].sort((a, b) => a - b);
   const note =
     body.quietHoursNote ??
-    `Ventana personalizada de ${channel} en America/Lima.`;
+    `Custom ${channel} window in America/Lima.`;
   const now = new Date().toISOString();
   const existing = await ctx.db
     .prepare(
@@ -487,7 +487,7 @@ export async function createEvergreenRule(request: Request) {
   if (!parsed.success) {
     invalid(
       'invalid_evergreen_rule',
-      'Revisa titulo, cadencia, canales y limites de la regla evergreen.',
+      'Check the title, cadence, channels, and limits for the evergreen rule.',
     );
   }
   const body = parsed.data;
@@ -549,14 +549,14 @@ export async function updateEvergreenRule(request: Request, id: string) {
   const ruleId = requireRuleId(id);
   const parsed = patchRuleSchema.safeParse(await readInput(request));
   if (!parsed.success) {
-    invalid('invalid_evergreen_rule', 'La actualizacion de la regla no es valida.');
+    invalid('invalid_evergreen_rule', 'Invalid evergreen rule update.');
   }
   const body = parsed.data;
   const keys = Object.keys(body).filter(
     (key) => key !== 'dryRunOnly' && key !== 'liveAllowed',
   );
   if (!keys.length) {
-    invalid('invalid_evergreen_rule', 'Indica al menos un campo para actualizar.');
+    invalid('invalid_evergreen_rule', 'Provide at least one field to update.');
   }
   await ensureEvergreenTables(ctx.db);
   const current = await readRule(ctx.db, ctx.workspaceId, ruleId);
@@ -604,7 +604,7 @@ export async function updateEvergreenRule(request: Request, id: string) {
     )
     .run();
   if (!updated.meta?.changes) {
-    throw new ApiError(404, 'evergreen_rule_not_found', 'No se encontro la regla evergreen.');
+    throw new ApiError(404, 'evergreen_rule_not_found', 'Evergreen rule not found.');
   }
   const rule: EvergreenRuleRecord = {
     ...current,
@@ -625,7 +625,7 @@ export async function deleteEvergreenRule(request: Request, id: string) {
     .bind(ctx.workspaceId, ruleId)
     .run();
   if (!deleted.meta?.changes) {
-    throw new ApiError(404, 'evergreen_rule_not_found', 'No se encontro la regla evergreen.');
+    throw new ApiError(404, 'evergreen_rule_not_found', 'Evergreen rule not found.');
   }
   return respond({ deleted: true, id: ruleId, ...FLAGS });
 }
@@ -636,7 +636,7 @@ export async function previewEvergreenSchedule(request: Request) {
   if (!parsed.success) {
     invalid(
       'invalid_evergreen_preview',
-      'La simulacion evergreen solo acepta un calendario dry-run.',
+      'Evergreen simulation only accepts a dry-run schedule.',
     );
   }
   const body = parsed.data;
@@ -674,7 +674,7 @@ export async function previewEvergreenSchedule(request: Request) {
     ) {
       invalid(
         'invalid_evergreen_preview',
-        'Indica ruleId o cadencia, canales, repeticiones, espera y hora de Lima.',
+        'Provide ruleId or cadence, channels, maxRepeats, cooldownDays, and preferredHourLima.',
       );
     }
     input = {

@@ -278,6 +278,7 @@ try {
   assert.equal(overridden.window.startHour, 10);
   assert.equal(overridden.window.endHour, 16);
   assert.equal(overridden.window.maxPerDay, 2);
+  assert.equal(overridden.window.quietHoursNote, 'Custom X window in America/Lima.');
   assertFlags(overridden);
 
   const afterPut = await api('scheduling-windows');

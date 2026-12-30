@@ -70,7 +70,7 @@ export async function listMedia(request: Request) {
   const kind = params.get('kind');
   const q = (params.get('q') ?? '').trim().toLowerCase();
   if (kind !== null && kind !== 'image' && kind !== 'video')
-    throw new ApiError(400, 'invalid_media_kind', 'Elige imagen o vídeo.');
+    throw new ApiError(400, 'invalid_media_kind', 'Choose image or video.');
   await ensureMediaDimensionColumns(ctx.db);
   const rows = await ctx.db
     .prepare(`
@@ -117,11 +117,11 @@ export async function deleteMedia(request: Request, id: string) {
       .bind(ctx.workspaceId, id)
       .first();
     if (!asset)
-      throw new ApiError(404, 'media_not_found', 'No se encontró el archivo.');
+      throw new ApiError(404, 'media_not_found', 'Media file not found.');
     throw new ApiError(
       409,
       'media_in_use',
-      'Un borrador o una simulación usa este archivo.',
+      'A draft or simulation is currently using this file.',
     );
   }
   return respond({

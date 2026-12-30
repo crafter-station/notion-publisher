@@ -67,10 +67,26 @@ const TOOLTIP_STYLE = {
   borderRadius: '10px',
   color: 'var(--op-ink)',
   fontSize: '12px',
+  boxShadow: 'var(--op-shadow-popover)',
+};
+
+const TOOLTIP_LABEL_STYLE = {
+  color: 'var(--op-quiet)',
+  fontWeight: 600,
+  marginBottom: '4px',
 };
 
 const TOOLTIP_ITEM_STYLE = { color: 'var(--op-ink)' };
 const TOOLTIP_CURSOR = { fill: 'var(--op-hover)', stroke: 'var(--op-strong)' };
+const AXIS_LINE_STYLE = { stroke: 'var(--op-line)' };
+const AXIS_TICK_STYLE = { fill: 'var(--op-quiet)', fontSize: 11 };
+const LEGEND_STYLE = { fontSize: '12px', color: 'var(--op-quiet)' };
+
+const RANGE_LABELS: Record<AnalyticsRange, string> = {
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  all: 'All time',
+};
 
 function shortLimaDate(dateKey: string): string {
   const parts = dateKey.split('-');
@@ -110,8 +126,12 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     request<PublisherAnalyticsReport>(
       `analytics?range=${encodeURIComponent(range)}&format=json`,
+      'GET',
+      undefined,
+      controller.signal,
     )
       .then((data) => {
         if (active) {
@@ -119,7 +139,7 @@ export default function AnalyticsPage() {
         }
       })
       .catch((err: unknown) => {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setState((prev) => ({
             key: requestKey,
             report: prev.report,
@@ -132,6 +152,7 @@ export default function AnalyticsPage() {
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [range, requestKey]);
 
@@ -236,7 +257,11 @@ export default function AnalyticsPage() {
 
   const needsSignIn = error === SIGN_IN_REQUIRED;
   return (
-    <div className="op op-page op-studio" data-analytics-range={range}>
+    <div
+      className="op op-page op-studio"
+      data-analytics-range={range}
+      data-analytics-loaded-range={report?.range ?? ''}
+    >
       {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
         <div className="op-row">
@@ -384,7 +409,7 @@ export default function AnalyticsPage() {
                     <h2>Daily volume</h2>
                     <p>
                       Simulations and items per day in{' '}
-                      {report.timezone} (UTC-5).
+                      {report.timezone} (UTC-5) · {RANGE_LABELS[report.range]}.
                     </p>
                   </div>
                   <span className="op-tag queued">{report.timezone}</span>
@@ -398,20 +423,25 @@ export default function AnalyticsPage() {
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                       <XAxis
                         dataKey="label"
-                        stroke="var(--op-quiet)"
-                        tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
+                        stroke="var(--op-line)"
+                        axisLine={AXIS_LINE_STYLE}
+                        tickLine={AXIS_LINE_STYLE}
+                        tick={AXIS_TICK_STYLE}
                       />
                       <YAxis
                         allowDecimals={false}
-                        stroke="var(--op-quiet)"
-                        tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
+                        stroke="var(--op-line)"
+                        axisLine={AXIS_LINE_STYLE}
+                        tickLine={AXIS_LINE_STYLE}
+                        tick={AXIS_TICK_STYLE}
                       />
                       <Tooltip
                         contentStyle={TOOLTIP_STYLE}
+                        labelStyle={TOOLTIP_LABEL_STYLE}
                         itemStyle={TOOLTIP_ITEM_STYLE}
                         cursor={TOOLTIP_CURSOR}
                       />
-                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Legend wrapperStyle={LEGEND_STYLE} />
                       <Area
                         type="monotone"
                         dataKey="runs"
@@ -470,20 +500,25 @@ export default function AnalyticsPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                         <XAxis
                           dataKey="label"
-                          stroke="var(--op-quiet)"
-                          tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
+                          stroke="var(--op-line)"
+                          axisLine={AXIS_LINE_STYLE}
+                          tickLine={AXIS_LINE_STYLE}
+                          tick={AXIS_TICK_STYLE}
                         />
                         <YAxis
                           allowDecimals={false}
-                          stroke="var(--op-quiet)"
-                          tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
+                          stroke="var(--op-line)"
+                          axisLine={AXIS_LINE_STYLE}
+                          tickLine={AXIS_LINE_STYLE}
+                          tick={AXIS_TICK_STYLE}
                         />
                         <Tooltip
                           contentStyle={TOOLTIP_STYLE}
+                          labelStyle={TOOLTIP_LABEL_STYLE}
                           itemStyle={TOOLTIP_ITEM_STYLE}
                           cursor={TOOLTIP_CURSOR}
                         />
-                        <Legend wrapperStyle={{ fontSize: '12px' }} />
+                        <Legend wrapperStyle={LEGEND_STYLE} />
                         <Bar
                           dataKey="ready"
                           name="Ready"
@@ -560,20 +595,25 @@ export default function AnalyticsPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                         <XAxis
                           dataKey="label"
-                          stroke="var(--op-quiet)"
-                          tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
+                          stroke="var(--op-line)"
+                          axisLine={AXIS_LINE_STYLE}
+                          tickLine={AXIS_LINE_STYLE}
+                          tick={AXIS_TICK_STYLE}
                         />
                         <YAxis
                           allowDecimals={false}
-                          stroke="var(--op-quiet)"
-                          tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
+                          stroke="var(--op-line)"
+                          axisLine={AXIS_LINE_STYLE}
+                          tickLine={AXIS_LINE_STYLE}
+                          tick={AXIS_TICK_STYLE}
                         />
                         <Tooltip
                           contentStyle={TOOLTIP_STYLE}
+                          labelStyle={TOOLTIP_LABEL_STYLE}
                           itemStyle={TOOLTIP_ITEM_STYLE}
                           cursor={TOOLTIP_CURSOR}
                         />
-                        <Legend wrapperStyle={{ fontSize: '12px' }} />
+                        <Legend wrapperStyle={LEGEND_STYLE} />
                         <Bar
                           dataKey="total"
                           name="Total items"
