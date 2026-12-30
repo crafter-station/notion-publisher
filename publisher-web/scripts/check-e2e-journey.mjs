@@ -1031,6 +1031,32 @@ try {
   await dayPopover.locator(`[data-calendar-less="${busyDayKey}"]`).click();
   await dayPopover.waitFor({ state: 'detached' });
 
+  // Verify Slice N2-12 mobile 390x844 Calendar "+N more" viewport-clamped sheet (zero clipping)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await busyDayCell.locator(`[data-calendar-more="${busyDayKey}"]`).click();
+  await dayPopover.waitFor();
+  const mobilePopoverBox = await dayPopover.boundingBox();
+  assert(mobilePopoverBox, 'Mobile Calendar "+N more" sheet must be measurable');
+  assert(
+    mobilePopoverBox.x >= 0 && mobilePopoverBox.x + mobilePopoverBox.width <= 391,
+    `Mobile Calendar "+N more" sheet must fit horizontally within 390px viewport (x=${mobilePopoverBox.x}, width=${mobilePopoverBox.width})`,
+  );
+  assert(
+    mobilePopoverBox.y >= 0 && mobilePopoverBox.y + mobilePopoverBox.height <= 845,
+    `Mobile Calendar "+N more" sheet must fit vertically within 844px viewport (y=${mobilePopoverBox.y}, height=${mobilePopoverBox.height})`,
+  );
+  const mobileCalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  assert.equal(
+    mobileCalOverflow,
+    0,
+    'Mobile 390x844 Calendar with "+N more" sheet open must have 0 horizontal overflow',
+  );
+  await page.keyboard.press('Escape');
+  await dayPopover.waitFor({ state: 'detached' });
+  await page.setViewportSize(DESKTOP);
+
   console.log('[Journey C] 6. Composer auto-split long post into thread, stats footer, and safe inline draft delete');
   await page.goto(base + '/', { waitUntil: 'networkidle' });
   await page.locator('.rail').waitFor();

@@ -716,32 +716,39 @@ function LocalCalendar() {
                       </button>
                     )}
                     {isExpanded && (
-                      <section
-                        className={
-                          'op-day-popover' +
-                          (dayIndex >= 28 ? ' align-bottom' : '') +
-                          (dayIndex % 7 >= 4 ? ' align-right' : '')
-                        }
-                        aria-label={`All ${dayEntries.length} scheduled items on ${formatLimaShortDay(dateKey)}`}
-                        data-calendar-day-popover={dateKey}
-                      >
-                        <div className="op-day-popover-head">
-                          <strong>
-                            {formatLimaShortDay(dateKey)} · {dayEntries.length}
-                          </strong>
-                          <button
-                            type="button"
-                            className="op-day-less"
-                            data-calendar-less={dateKey}
-                            onClick={() => setExpandedDay(null)}
-                          >
-                            Show less
-                          </button>
-                        </div>
-                        <div className="op-day-popover-list">
-                          {dayEntries.map((entry) => renderMonthChip(entry))}
-                        </div>
-                      </section>
+                      <>
+                        <div
+                          className="op-day-popover-backdrop"
+                          aria-hidden="true"
+                          onClick={() => setExpandedDay(null)}
+                        />
+                        <section
+                          className={
+                            'op-day-popover' +
+                            (dayIndex >= 28 ? ' align-bottom' : '') +
+                            (dayIndex % 7 >= 4 ? ' align-right' : '')
+                          }
+                          aria-label={`All ${dayEntries.length} scheduled items on ${formatLimaShortDay(dateKey)}`}
+                          data-calendar-day-popover={dateKey}
+                        >
+                          <div className="op-day-popover-head">
+                            <strong>
+                              {formatLimaShortDay(dateKey)} · {dayEntries.length}
+                            </strong>
+                            <button
+                              type="button"
+                              className="op-day-less"
+                              data-calendar-less={dateKey}
+                              onClick={() => setExpandedDay(null)}
+                            >
+                              Show less
+                            </button>
+                          </div>
+                          <div className="op-day-popover-list">
+                            {dayEntries.map((entry) => renderMonthChip(entry))}
+                          </div>
+                        </section>
+                      </>
                     )}
                   </div>
                 );

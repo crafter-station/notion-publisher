@@ -1,15 +1,28 @@
 'use client';
 import {
   AlertTriangle,
+  ArrowBigDown,
+  ArrowBigUp,
   AtSign,
+  BadgeCheck,
+  Bookmark,
+  BookOpen,
   CheckCircle2,
+  Clock,
   Eye,
   Film,
+  Globe,
+  Heart,
   Image as ImageIcon,
   Link2,
   Mail,
+  MessageCircle,
   MessageSquare,
+  MoreHorizontal,
   Repeat2,
+  Send,
+  Share,
+  Share2,
   Sparkles,
   Tag,
   ThumbsUp,
@@ -58,6 +71,125 @@ function formatBytes(bytes: number): string {
   if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(2)} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${bytes} B`;
+}
+
+function initialsFrom(label: string | null | undefined, fallback = 'CS'): string {
+  const clean = (label ?? '').replace(/^[@/u]+/, '').trim();
+  if (!clean) return fallback;
+  const parts = clean.split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
+function handleFrom(label: string | null | undefined, fallback = 'crafterstation'): string {
+  const clean = (label ?? '')
+    .trim()
+    .replace(/^@/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '');
+  return clean || fallback;
+}
+
+function estimateReadMinutes(body: string): number {
+  const wordCount = body.trim() ? body.trim().split(/\s+/).length : 0;
+  return Math.max(1, Math.ceil(wordCount / 220));
+}
+
+function CompactCharRing({
+  count,
+  max,
+  label,
+}: {
+  count: number;
+  max: number | null;
+  label?: string;
+}) {
+  const ratio = max ? Math.min(1, count / max) : 0;
+  const tone =
+    max && count > max
+      ? 'over'
+      : max && count >= max * 0.85
+        ? 'near'
+        : 'ok';
+  const remaining = max ? max - count : null;
+  return (
+    <span
+      className={`op-pv-ring ${tone}`}
+      title={
+        max
+          ? `${count} / ${max}${label ? ` ${label}` : ' characters'}`
+          : `${count} characters`
+      }
+    >
+      {max && (
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+          <circle
+            cx="10"
+            cy="10"
+            r="7.5"
+            fill="none"
+            stroke="var(--op-line)"
+            strokeWidth="2.4"
+          />
+          <circle
+            cx="10"
+            cy="10"
+            r="7.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            pathLength="100"
+            strokeDasharray="100"
+            strokeDashoffset={100 * (1 - ratio)}
+            transform="rotate(-90 10 10)"
+          />
+        </svg>
+      )}
+      <span className="op-pv-ring-num">
+        {max && remaining !== null && remaining < 0
+          ? `-${Math.abs(remaining)}`
+          : max
+            ? `${count}/${max}`
+            : count}
+      </span>
+    </span>
+  );
+}
+
+function PreviewMediaGrid({
+  items,
+  bleed = false,
+}: {
+  items: ChannelPreviewMedia[];
+  bleed?: boolean;
+}) {
+  if (!items.length) return null;
+  const countClass = items.length === 1 ? 'single' : 'multi';
+  return (
+    <div
+      className={`op-pv-media-strip op-pv-media-grid ${countClass}${bleed ? ' bleed' : ''}`}
+    >
+      {items.map((m) => {
+        const isVideo = m.mime.startsWith('video/');
+        const label = m.fileName || m.id.slice(0, 8);
+        return (
+          <div key={m.id} className="op-pv-media-tile">
+            <div className="op-pv-media-tile-icon" aria-hidden="true">
+              {isVideo ? <Film size={18} /> : <ImageIcon size={18} />}
+            </div>
+            <div className="op-pv-media-tile-meta">
+              <strong title={label}>{label}</strong>
+              <small>
+                {isVideo ? 'Video' : 'Image'} · {formatBytes(m.bytes)}
+              </small>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function CharMeter({
@@ -220,6 +352,9 @@ export function ChannelPreviewCard({
 
   if (channelId === 'X') {
     const posts = threadPosts(body);
+    const displayName = accountLabel || 'Crafter Station';
+    const handle = handleFrom(accountLabel, 'crafterstation');
+    const avatarText = initialsFrom(accountLabel, 'CS');
     return (
       <div
         className={`op-pv op-pv-x ${compact ? 'compact' : ''}`}
@@ -227,54 +362,64 @@ export function ChannelPreviewCard({
         aria-label="X / Twitter preview"
       >
         <div className="op-pv-top">
-          <span className="op-pv-badge">X / Twitter · Thread ({posts.length})</span>
+          <span className="op-pv-badge">
+            X / Twitter · {posts.length > 1 ? `Thread (${posts.length})` : 'Post'}
+          </span>
           {routePill}
         </div>
-        <div className="op-pv-thread">
+        <div className="op-pv-thread op-pv-x-thread">
           {posts.map((post, index) => {
             const count = Array.from(post).length;
             return (
               <article className="op-pv-x-post" key={index}>
                 <div className="op-pv-rail">
-                  <span className="op-pv-avatar">X</span>
-                  {index < posts.length - 1 && <span className="op-pv-line" />}
+                  <span className="op-pv-avatar op-pv-avatar-x" aria-hidden="true">
+                    {avatarText}
+                  </span>
+                  {index < posts.length - 1 && (
+                    <span className="op-pv-line op-pv-line-x" aria-hidden="true" />
+                  )}
                 </div>
                 <div className="op-pv-x-content">
-                  <header className="op-pv-author">
-                    <strong>{accountLabel || 'Crafter Station'}</strong>
-                    <small>
-                      @{accountLabel?.replace(/^@/, '') || 'crafterstation'} ·{' '}
-                      {index + 1}/{posts.length}
-                    </small>
+                  <header className="op-pv-native-head">
+                    <div className="op-pv-native-identity">
+                      <strong>{displayName}</strong>
+                      <BadgeCheck
+                        size={15}
+                        className="op-pv-verified"
+                        aria-hidden="true"
+                      />
+                      <span className="op-pv-handle">@{handle}</span>
+                      <span className="op-pv-dot" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="op-pv-time">
+                        {posts.length > 1 ? `${index + 1}/${posts.length}` : 'now'}
+                      </span>
+                    </div>
+                    <CompactCharRing count={count} max={280} />
                   </header>
                   <p className="op-pv-text">
-                    {post || 'This post is empty.'}
+                    {post || 'Start writing your post for X.'}
                   </p>
                   {index === 0 && selectedMedia.length > 0 && (
-                    <div className="op-pv-media-strip">
-                      {selectedMedia.map((m) => (
-                        <span key={m.id} className="op-tag">
-                          {m.mime.startsWith('video/') ? (
-                            <Film size={12} />
-                          ) : (
-                            <ImageIcon size={12} />
-                          )}{' '}
-                          {m.fileName || m.id.slice(0, 8)} ·{' '}
-                          {formatBytes(m.bytes)}
-                        </span>
-                      ))}
-                    </div>
+                    <PreviewMediaGrid items={selectedMedia} />
                   )}
-                  <CharMeter count={count} max={280} />
-                  <div className="op-pv-actions" aria-hidden="true">
+                  <div className="op-pv-native-actions op-pv-x-actions" aria-hidden="true">
                     <span>
-                      <MessageSquare size={13} /> Reply
+                      <MessageCircle size={15} />
                     </span>
                     <span>
-                      <Repeat2 size={13} /> Repost
+                      <Repeat2 size={16} />
                     </span>
                     <span>
-                      <ThumbsUp size={13} /> Like
+                      <Heart size={15} />
+                    </span>
+                    <span>
+                      <Bookmark size={15} />
+                    </span>
+                    <span>
+                      <Share size={15} />
                     </span>
                   </div>
                 </div>
@@ -298,6 +443,8 @@ export function ChannelPreviewCard({
     const charCount = Array.from(body).length;
     const isComposio = effectiveConnector === 'composio_linkedin';
     const hasMention = /@[\w.-]+/.test(body);
+    const displayName = accountLabel || 'Crafter Station';
+    const avatarText = initialsFrom(accountLabel, 'CS');
     return (
       <article
         className={`op-pv op-pv-linkedin ${compact ? 'compact' : ''}`}
@@ -315,25 +462,54 @@ export function ChannelPreviewCard({
             {routePill}
           </div>
         </div>
-        <header className="op-pv-author">
-          <span className="op-pv-avatar li">in</span>
-          <div>
-            <strong>{accountLabel || 'Crafter Station'}</strong>
-            <small>Professional post · Local simulation</small>
+        <header className="op-pv-li-header">
+          <span className="op-pv-avatar op-pv-avatar-li" aria-hidden="true">
+            {avatarText}
+          </span>
+          <div className="op-pv-li-meta">
+            <div className="op-pv-li-name-row">
+              <strong>{displayName}</strong>
+              <span className="op-pv-li-degree">· 1st</span>
+            </div>
+            <small className="op-pv-li-headline">
+              Publishing Studio · Crafter Station
+            </small>
+            <small className="op-pv-li-time">
+              Just now · <Globe size={11} aria-hidden="true" />
+            </small>
           </div>
+          <CompactCharRing count={charCount} max={3000} />
         </header>
         <div className="op-pv-li-body">
           <p className="op-pv-text">
             {above || 'Write your LinkedIn post to preview it.'}
+            {below && <span className="op-pv-li-more"> …more</span>}
           </p>
           {below && (
             <>
               <div className="op-pv-fold">
-                <span>Feed preview · …see more</span>
+                <span>Below the fold preview</span>
               </div>
               <p className="op-pv-text op-pv-below">{below}</p>
             </>
           )}
+        </div>
+        {selectedMedia.length > 0 && (
+          <PreviewMediaGrid items={selectedMedia} bleed />
+        )}
+        <div className="op-pv-li-actions" aria-hidden="true">
+          <span>
+            <ThumbsUp size={15} /> Like
+          </span>
+          <span>
+            <MessageCircle size={15} /> Comment
+          </span>
+          <span>
+            <Repeat2 size={16} /> Repost
+          </span>
+          <span>
+            <Send size={15} /> Send
+          </span>
         </div>
         {isComposio && hasMention && (
           <div className="op-pv-alert warn">
@@ -341,43 +517,27 @@ export function ChannelPreviewCard({
             Composio sends LinkedIn @mentions as plain text without tagging profiles.
           </div>
         )}
-        <CharMeter count={charCount} max={3000} />
         <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
       </article>
     );
   }
 
-  if (
-    channelId === 'Threads' ||
-    channelId === 'Bluesky' ||
-    channelId === 'Mastodon'
-  ) {
-    const cap = channelId === 'Bluesky' ? 300 : 500;
-    const count = Array.from(body).length;
+  if (channelId === 'Threads') {
+    const posts = threadPosts(body);
     const autoVariant = mediaCheck.status === 'auto_selected_variant';
-    const visibility = settings.mastodon_visibility || 'private';
-    const visibilityNames: Record<string, string> = {
-      private: 'Followers only',
-      unlisted: 'Unlisted',
-      public: 'Public',
-      direct: 'Direct',
-    };
+    const handle = handleFrom(accountLabel, 'crafterstation');
+    const avatarText = initialsFrom(accountLabel, 'CS');
     return (
       <article
-        className={`op-pv op-pv-micro ${channelId.toLowerCase()} ${compact ? 'compact' : ''}`}
-        data-preview-channel={channelId}
-        aria-label={`Preview for ${channelDisplayName(channelId)}`}
+        className={`op-pv op-pv-threads ${compact ? 'compact' : ''}`}
+        data-preview-channel="Threads"
+        aria-label="Preview for Threads"
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            {channelDisplayName(channelId)} · Max. {cap}
+            Threads · {posts.length > 1 ? `Thread (${posts.length})` : 'Feed'}
           </span>
           <div className="op-row">
-            {channelId === 'Mastodon' && (
-              <span className="op-tag">
-                <Eye size={12} /> {visibilityNames[visibility] ?? visibility}
-              </span>
-            )}
             {autoVariant ? (
               <span className="op-tag approved_once">
                 <Sparkles size={12} /> Variant selected automatically
@@ -392,53 +552,258 @@ export function ChannelPreviewCard({
             {routePill}
           </div>
         </div>
-        <header className="op-pv-author">
-          <span className="op-pv-avatar">{channelId.slice(0, 2)}</span>
-          <div>
-            <strong>{accountLabel || 'Crafter Station'}</strong>
-            <small>
-              {channelId === 'Bluesky'
-                ? '@crafter.bsky.social'
-                : channelId === 'Mastodon'
-                  ? '@crafter@mastodon.social'
-                  : '@crafterstation'}
-            </small>
+        <div className="op-pv-thread op-pv-threads-list">
+          {posts.map((post, index) => {
+            const count = Array.from(post).length;
+            return (
+              <div className="op-pv-x-post" key={index}>
+                <div className="op-pv-rail">
+                  <span
+                    className="op-pv-avatar op-pv-avatar-threads"
+                    aria-hidden="true"
+                  >
+                    {avatarText}
+                  </span>
+                  {index < posts.length - 1 && (
+                    <span
+                      className="op-pv-line op-pv-line-threads"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <div className="op-pv-x-content">
+                  <header className="op-pv-native-head">
+                    <div className="op-pv-native-identity">
+                      <strong>{handle}</strong>
+                      <span className="op-pv-time">
+                        {posts.length > 1 ? `${index + 1}/${posts.length}` : 'now'}
+                      </span>
+                    </div>
+                    <div className="op-pv-head-right">
+                      <CompactCharRing count={count} max={500} />
+                      <MoreHorizontal
+                        size={15}
+                        className="op-pv-muted-icon"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </header>
+                  <p className="op-pv-text">
+                    {post || 'Start writing for Threads.'}
+                  </p>
+                  {index === 0 && selectedMedia.length > 0 && (
+                    <PreviewMediaGrid items={selectedMedia} />
+                  )}
+                  <div
+                    className="op-pv-native-actions op-pv-threads-actions"
+                    aria-hidden="true"
+                  >
+                    <span>
+                      <Heart size={16} />
+                    </span>
+                    <span>
+                      <MessageCircle size={16} />
+                    </span>
+                    <span>
+                      <Repeat2 size={17} />
+                    </span>
+                    <span>
+                      <Send size={15} />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+      </article>
+    );
+  }
+
+  if (channelId === 'Bluesky') {
+    const posts = threadPosts(body);
+    const autoVariant = mediaCheck.status === 'auto_selected_variant';
+    const displayName = accountLabel || 'Crafter Station';
+    const handle = handleFrom(accountLabel, 'crafter');
+    const avatarText = initialsFrom(accountLabel, 'CS');
+    return (
+      <article
+        className={`op-pv op-pv-bluesky ${compact ? 'compact' : ''}`}
+        data-preview-channel="Bluesky"
+        aria-label="Preview for Bluesky"
+      >
+        <div className="op-pv-top">
+          <span className="op-pv-badge">
+            Bluesky · {posts.length > 1 ? `Thread (${posts.length})` : 'Feed'}
+          </span>
+          <div className="op-row">
+            {autoVariant ? (
+              <span className="op-tag approved_once">
+                <Sparkles size={12} /> Variant selected automatically
+              </span>
+            ) : (
+              <span className="op-tag">
+                {selectedMedia.length
+                  ? `${selectedMedia.length} variant${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
+                  : `Limit ${formatBytes(profile.maxBytes)}`}
+              </span>
+            )}
+            {routePill}
           </div>
+        </div>
+        <div className="op-pv-thread op-pv-bsky-list">
+          {posts.map((post, index) => {
+            const count = Array.from(post).length;
+            return (
+              <div className="op-pv-x-post" key={index}>
+                <div className="op-pv-rail">
+                  <span
+                    className="op-pv-avatar op-pv-avatar-bsky"
+                    aria-hidden="true"
+                  >
+                    {avatarText}
+                  </span>
+                  {index < posts.length - 1 && (
+                    <span
+                      className="op-pv-line op-pv-line-bsky"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <div className="op-pv-x-content">
+                  <header className="op-pv-native-head">
+                    <div className="op-pv-native-identity">
+                      <strong>{displayName}</strong>
+                      <span className="op-pv-handle">@{handle}.bsky.social</span>
+                      <span className="op-pv-dot" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="op-pv-time">
+                        {posts.length > 1 ? `${index + 1}/${posts.length}` : 'now'}
+                      </span>
+                    </div>
+                    <CompactCharRing count={count} max={300} />
+                  </header>
+                  <p className="op-pv-text">
+                    {post || 'Start writing for Bluesky.'}
+                  </p>
+                  {index === 0 && selectedMedia.length > 0 && (
+                    <PreviewMediaGrid items={selectedMedia} />
+                  )}
+                  <div
+                    className="op-pv-native-actions op-pv-bsky-actions"
+                    aria-hidden="true"
+                  >
+                    <span>
+                      <MessageCircle size={15} />
+                    </span>
+                    <span>
+                      <Repeat2 size={16} />
+                    </span>
+                    <span>
+                      <Heart size={15} />
+                    </span>
+                    <span>
+                      <MoreHorizontal size={15} />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+      </article>
+    );
+  }
+
+  if (channelId === 'Mastodon') {
+    const cap = 500;
+    const count = Array.from(body).length;
+    const autoVariant = mediaCheck.status === 'auto_selected_variant';
+    const visibility = settings.mastodon_visibility || 'private';
+    const visibilityNames: Record<string, string> = {
+      private: 'Followers only',
+      unlisted: 'Unlisted',
+      public: 'Public',
+      direct: 'Direct',
+    };
+    const displayName = accountLabel || 'Crafter Station';
+    const handle = handleFrom(accountLabel, 'crafter');
+    return (
+      <article
+        className={`op-pv op-pv-micro mastodon ${compact ? 'compact' : ''}`}
+        data-preview-channel="Mastodon"
+        aria-label="Preview for Mastodon"
+      >
+        <div className="op-pv-top">
+          <span className="op-pv-badge">Mastodon · Max. {cap}</span>
+          <div className="op-row">
+            <span className="op-tag">
+              <Eye size={12} /> {visibilityNames[visibility] ?? visibility}
+            </span>
+            {autoVariant ? (
+              <span className="op-tag approved_once">
+                <Sparkles size={12} /> Variant selected automatically
+              </span>
+            ) : (
+              <span className="op-tag">
+                {selectedMedia.length
+                  ? `${selectedMedia.length} variant${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
+                  : `Limit ${formatBytes(profile.maxBytes)}`}
+              </span>
+            )}
+            {routePill}
+          </div>
+        </div>
+        <header className="op-pv-native-head">
+          <div className="op-pv-author">
+            <span className="op-pv-avatar">{initialsFrom(accountLabel, 'MA')}</span>
+            <div>
+              <strong>{displayName}</strong>
+              <small>@{handle}@mastodon.social · now</small>
+            </div>
+          </div>
+          <CompactCharRing count={count} max={cap} />
         </header>
         <p className="op-pv-text">
-          {body || `Start writing for ${channelDisplayName(channelId)}.`}
+          {body || 'Start writing for Mastodon.'}
         </p>
-        {selectedMedia.length > 0 && (
-          <div className="op-pv-media-strip">
-            {selectedMedia.map((m) => (
-              <span key={m.id} className="op-tag">
-                {m.mime.startsWith('video/') ? (
-                  <Film size={12} />
-                ) : (
-                  <ImageIcon size={12} />
-                )}{' '}
-                {m.fileName || m.id.slice(0, 8)} · {formatBytes(m.bytes)}
-              </span>
-            ))}
-          </div>
-        )}
-        <CharMeter count={count} max={cap} />
+        {selectedMedia.length > 0 && <PreviewMediaGrid items={selectedMedia} />}
+        <div className="op-pv-native-actions" aria-hidden="true">
+          <span>
+            <MessageCircle size={15} />
+          </span>
+          <span>
+            <Repeat2 size={16} />
+          </span>
+          <span>
+            <Heart size={15} />
+          </span>
+          <span>
+            <Bookmark size={15} />
+          </span>
+        </div>
         <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
       </article>
     );
   }
 
   if (channelId === 'Devto' || channelId === 'Dev.to') {
-    const coverImage = selectedImages[0] ?? media.find((m) => m.mime.startsWith('image/'));
+    const coverImage =
+      selectedImages[0] ?? media.find((m) => m.mime.startsWith('image/'));
     const videoRejected =
       hasVideo ||
       mediaCheck.rejected.some((r) =>
         r.reason.includes('does not support this media type'),
       );
     const missingTags = tagsList.length === 0 || tagsList.length > 4;
+    const readMinutes = estimateReadMinutes(body);
+    const displayName = accountLabel || 'Crafter Station';
     return (
       <article
-        className={`op-pv op-pv-devto ${compact ? 'compact' : ''}`}
+        className={`op-pv op-pv-editorial op-pv-devto ${compact ? 'compact' : ''}`}
         data-preview-channel="Devto"
         aria-label="Dev.to preview"
       >
@@ -446,7 +811,7 @@ export function ChannelPreviewCard({
           <span className="op-pv-badge">Dev.to · Article</span>
           {routePill}
         </div>
-        <div className="op-pv-cover">
+        <div className={`op-pv-cover${coverImage ? ' has-image' : ''}`}>
           {coverImage ? (
             <div className="op-pv-cover-ready">
               <ImageIcon size={18} />
@@ -457,28 +822,57 @@ export function ChannelPreviewCard({
             </div>
           ) : (
             <div className="op-pv-cover-empty">
-              <ImageIcon size={18} />
-              <span>16:9 cover (optional, images only)</span>
+              <ImageIcon size={16} />
+              <span>16:9 cover image slot (optional, images only)</span>
             </div>
           )}
         </div>
-        <h3 className="op-pv-article-title">
-          {title || 'Dev.to article title'}
-        </h3>
-        <div className="op-row">
-          {tagsList.length > 0 ? (
-            tagsList.map((tag) => (
-              <span key={tag} className="op-tag route">
-                <Tag size={11} /> #{tag.replace(/^#/, '')}
+        <div className="op-pv-editorial-body">
+          <header className="op-pv-editorial-author">
+            <span className="op-pv-avatar op-pv-avatar-sm" aria-hidden="true">
+              {initialsFrom(accountLabel, 'CS')}
+            </span>
+            <div>
+              <strong>{displayName}</strong>
+              <small>Just now · {readMinutes} min read</small>
+            </div>
+          </header>
+          <h3 className="op-pv-editorial-title">
+            {title || 'Dev.to article title'}
+          </h3>
+          <div className="op-pv-hashtag-row">
+            {tagsList.length > 0 ? (
+              tagsList.map((tag) => (
+                <span key={tag} className="op-pv-hashtag">
+                  #{tag.replace(/^#/, '')}
+                </span>
+              ))
+            ) : (
+              <span className="op-tag error">No tags</span>
+            )}
+          </div>
+          <p className="op-pv-text op-pv-editorial-excerpt">
+            {body || 'Write your article in Markdown.'}
+          </p>
+          <footer className="op-pv-editorial-footer" aria-hidden="true">
+            <div className="op-pv-editorial-metrics">
+              <span>
+                <Heart size={14} /> Reactions
               </span>
-            ))
-          ) : (
-            <span className="op-tag error">No tags</span>
-          )}
+              <span>
+                <MessageCircle size={14} /> Comments
+              </span>
+            </div>
+            <div className="op-pv-editorial-metrics">
+              <span className="op-pv-read-time">
+                <Clock size={13} /> {readMinutes} min read
+              </span>
+              <span>
+                <Bookmark size={14} />
+              </span>
+            </div>
+          </footer>
         </div>
-        <p className="op-pv-text">
-          {body || 'Write your article in Markdown.'}
-        </p>
         {(missingTags || videoRejected || hasLiteralEmbedVideo) && (
           <div className="op-pv-alerts">
             {missingTags && (
@@ -605,6 +999,7 @@ export function ChannelPreviewCard({
     const linkUrl = settings.reddit_link?.trim() || '';
     const kind =
       settings.reddit_kind || (linkUrl ? 'link' : 'self');
+    const authorName = accountLabel?.replace(/^u\//i, '') || 'crafterstation';
     return (
       <article
         className={`op-pv op-pv-reddit ${compact ? 'compact' : ''}`}
@@ -617,13 +1012,28 @@ export function ChannelPreviewCard({
           </span>
           {routePill}
         </div>
-        <div className="op-row">
-          <strong className="op-pv-reddit-sub">
-            r/{community || 'sin_subreddit'}
-          </strong>
-          {flair && <span className="op-tag route">Flair · {flair}</span>}
-          <small>{accountLabel || 'u/account'}</small>
-        </div>
+        <header className="op-pv-reddit-head">
+          <span className="op-pv-reddit-emblem" aria-hidden="true">
+            r/
+          </span>
+          <div className="op-pv-reddit-meta">
+            <div className="op-pv-native-identity">
+              <strong className="op-pv-reddit-sub">
+                r/{community || 'community'}
+              </strong>
+              <span className="op-pv-dot" aria-hidden="true">
+                ·
+              </span>
+              <span className="op-pv-time">u/{authorName} · Just now</span>
+            </div>
+            {flair && <span className="op-pv-reddit-flair">{flair}</span>}
+          </div>
+          <CompactCharRing
+            count={Array.from(redditTitle).length}
+            max={300}
+            label="title characters"
+          />
+        </header>
         <h3 className="op-pv-article-title">
           {redditTitle || 'Reddit post title'}
         </h3>
@@ -637,7 +1047,19 @@ export function ChannelPreviewCard({
             {body || 'Your post will appear here.'}
           </p>
         )}
-        <CharMeter count={Array.from(redditTitle).length} max={300} label="title characters" />
+        <div className="op-pv-reddit-pills" aria-hidden="true">
+          <span className="op-pv-reddit-pill op-pv-reddit-vote">
+            <ArrowBigUp size={16} />
+            <span>1</span>
+            <ArrowBigDown size={16} />
+          </span>
+          <span className="op-pv-reddit-pill">
+            <MessageCircle size={14} /> Comments
+          </span>
+          <span className="op-pv-reddit-pill">
+            <Share2 size={14} /> Share
+          </span>
+        </div>
         {!captionCheck.valid && (
           <div className="op-pv-alert error" role="alert">
             <AlertTriangle size={15} />
@@ -657,8 +1079,7 @@ export function ChannelPreviewCard({
       selectedImages[0] ?? media.find((m) => m.mime.startsWith('image/'));
     const maxTags = channelId === 'Ghost' ? null : 5;
     const tooManyTags = maxTags !== null && tagsList.length > maxTags;
-    const wordCount = body.trim() ? body.trim().split(/\s+/).length : 0;
-    const readMinutes = Math.max(1, Math.ceil(wordCount / 220));
+    const readMinutes = estimateReadMinutes(body);
     const subtitle =
       channelId === 'Medium' ? settings.medium_subtitle?.trim() || '' : '';
     const pubLabel =
@@ -667,9 +1088,10 @@ export function ChannelPreviewCard({
         : channelId === 'Ghost'
           ? 'status: draft · Admin API'
           : `publishStatus: draft · ~${readMinutes} min`;
+    const displayName = accountLabel || 'Crafter Station';
     return (
       <article
-        className={`op-pv op-pv-article ${channelId.toLowerCase()} ${compact ? 'compact' : ''}`}
+        className={`op-pv op-pv-editorial op-pv-article ${channelId.toLowerCase()} ${compact ? 'compact' : ''}`}
         data-preview-channel={channelId}
         aria-label={`Preview for ${channelDisplayName(channelId)}`}
       >
@@ -682,8 +1104,8 @@ export function ChannelPreviewCard({
             {routePill}
           </div>
         </div>
-        {(channelId === 'Hashnode' || channelId === 'Ghost') && (
-          <div className="op-pv-cover">
+        {(coverImage || channelId === 'Hashnode' || channelId === 'Ghost') && (
+          <div className={`op-pv-cover${coverImage ? ' has-image' : ''}`}>
             {coverImage ? (
               <div className="op-pv-cover-ready">
                 <ImageIcon size={18} />
@@ -694,32 +1116,63 @@ export function ChannelPreviewCard({
               </div>
             ) : (
               <div className="op-pv-cover-empty">
-                <ImageIcon size={18} />
-                <span>Optional cover (images only, up to 5 MB)</span>
+                <ImageIcon size={16} />
+                <span>Optional cover image (up to 5 MB)</span>
               </div>
             )}
           </div>
         )}
-        <h3 className="op-pv-article-title">
-          {title || `Draft title for ${channelDisplayName(channelId)}`}
-        </h3>
-        {subtitle && <p className="op-pv-subtitle">{subtitle}</p>}
-        <div className="op-row">
-          {tagsList.length > 0 ? (
-            tagsList.map((tag) => (
-              <span key={tag} className="op-tag route">
-                <Tag size={11} /> #{tag.replace(/^#/, '')}
+        <div className="op-pv-editorial-body">
+          <header className="op-pv-editorial-author">
+            <span className="op-pv-avatar op-pv-avatar-sm" aria-hidden="true">
+              {initialsFrom(accountLabel, 'CS')}
+            </span>
+            <div>
+              <strong>{displayName}</strong>
+              <small>
+                Just now · {readMinutes} min read
+              </small>
+            </div>
+          </header>
+          <h3 className="op-pv-editorial-title">
+            {title || `Draft title for ${channelDisplayName(channelId)}`}
+          </h3>
+          {subtitle && <p className="op-pv-subtitle">{subtitle}</p>}
+          <div className="op-pv-hashtag-row">
+            {tagsList.length > 0 ? (
+              tagsList.map((tag) => (
+                <span key={tag} className="op-pv-hashtag">
+                  #{tag.replace(/^#/, '')}
+                </span>
+              ))
+            ) : (
+              <small>
+                {maxTags ? `No tags (max. ${maxTags})` : 'No tags'}
+              </small>
+            )}
+          </div>
+          <p className="op-pv-text op-pv-editorial-excerpt">
+            {body || `Add Markdown content for ${channelDisplayName(channelId)}.`}
+          </p>
+          <footer className="op-pv-editorial-footer" aria-hidden="true">
+            <div className="op-pv-editorial-metrics">
+              <span>
+                <Heart size={14} /> Likes
               </span>
-            ))
-          ) : (
-            <small>
-              {maxTags ? `No tags (max. ${maxTags})` : 'No tags'}
-            </small>
-          )}
+              <span>
+                <MessageCircle size={14} /> Comments
+              </span>
+            </div>
+            <div className="op-pv-editorial-metrics">
+              <span className="op-pv-read-time">
+                <BookOpen size={13} /> {readMinutes} min read
+              </span>
+              <span>
+                <Bookmark size={14} />
+              </span>
+            </div>
+          </footer>
         </div>
-        <p className="op-pv-text">
-          {body || `Add Markdown content for ${channelDisplayName(channelId)}.`}
-        </p>
         {(tooManyTags || !title.trim() || !body.trim() || hasVideo) && (
           <div className="op-pv-alerts">
             {!title.trim() && (

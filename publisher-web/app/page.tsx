@@ -33,7 +33,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { Check, Copy, CopyPlus, Feather, GripVertical, Maximize2, Minimize2, PanelLeftClose, Scissors, Settings2, Smartphone, Trash2, Upload } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PenLine, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -99,6 +99,7 @@ export default function Home() {
   const [versions, setVersions] = useState<Record<string, string>>({}),
     [sidebar, setSidebar] = useState(true),
     [focusMode, setFocusMode] = useState(false),
+    [mobileDraftsOpen, setMobileDraftsOpen] = useState(false),
     [threadCopied, setThreadCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const [channelSettings, setChannelSettings] = useState<
@@ -467,6 +468,16 @@ export default function Home() {
   const exitFocusNow = useEffectEvent(() => {
     if (focusMode) setFocusMode(false);
   });
+  useEffect(() => {
+    if (!mobileDraftsOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMobileDraftsOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileDraftsOpen]);
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) {
@@ -1092,6 +1103,200 @@ export default function Home() {
           </div>
         </header>
         {signedIn === false && <LocalSignIn />}
+        <div className="mobile-studio-bar" data-mobile-studio-bar="true">
+          <button
+            type="button"
+            className="mobile-studio-drafts-btn"
+            data-mobile-drafts-toggle="true"
+            aria-expanded={mobileDraftsOpen}
+            aria-controls="mobile-drafts-sheet"
+            onClick={() => setMobileDraftsOpen(true)}
+          >
+            <FolderOpen size={15} aria-hidden="true" />
+            <span>{t('Drafts')}</span>
+            <span className="mobile-studio-count">{drafts.length}</span>
+          </button>
+          <button
+            type="button"
+            className="mobile-studio-new-btn"
+            data-mobile-new-draft="true"
+            disabled={saving}
+            onClick={newDraft}
+          >
+            <Plus size={15} aria-hidden="true" />
+            <span>New</span>
+          </button>
+          <small
+            className="mobile-save-dot"
+            data-saved={!!record && !dirty && !saving}
+            aria-live="polite"
+          >
+            {loading
+              ? 'Opening…'
+              : signedIn === null
+                ? 'Loading…'
+                : saving
+                  ? 'Saving…'
+                  : dirty || !record
+                    ? 'Unsaved'
+                    : 'Saved'}
+          </small>
+        </div>
+        {mobileDraftsOpen && (
+          <div className="mobile-drafts-backdrop">
+            <button
+              type="button"
+              className="mobile-drafts-scrim"
+              aria-label="Close drafts backdrop"
+              onClick={() => setMobileDraftsOpen(false)}
+            />
+            <dialog
+              open
+              id="mobile-drafts-sheet"
+              className="mobile-drafts-sheet"
+              aria-modal="true"
+              aria-label="Drafts and studio modes"
+              data-mobile-drafts-sheet="true"
+            >
+              <header className="mobile-drafts-sheet-head">
+                <strong>{t('Drafts')} ({drafts.length})</strong>
+                <button
+                  type="button"
+                  className="mobile-drafts-close"
+                  aria-label="Close drafts"
+                  onClick={() => setMobileDraftsOpen(false)}
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </header>
+              <fieldset className="mobile-drafts-modes" aria-label="Studio mode">
+                {(['write', 'plan', 'analyze'] as const).map((nextMode) => (
+                  <button
+                    key={nextMode}
+                    type="button"
+                    aria-pressed={mode === nextMode}
+                    onClick={() => {
+                      if (
+                        nextMode !== mode &&
+                        dirty &&
+                        !window.confirm('You have unsaved changes. Leave the composer?')
+                      ) {
+                        return;
+                      }
+                      setMode(nextMode);
+                      setMobileDraftsOpen(false);
+                    }}
+                  >
+                    {nextMode === 'write'
+                      ? t('Write')
+                      : nextMode === 'plan'
+                        ? t('Plan')
+                        : t('Analyze')}
+                  </button>
+                ))}
+              </fieldset>
+              <div className="mobile-drafts-toolbar">
+                <button
+                  type="button"
+                  className="rail-new-draft"
+                  disabled={saving}
+                  onClick={() => {
+                    newDraft();
+                    setMobileDraftsOpen(false);
+                  }}
+                >
+                  + {t('New draft')}
+                </button>
+                <div className="draft-search">
+                  <input
+                    aria-label="Search drafts in sheet"
+                    placeholder="Search drafts…"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      aria-label="Clear draft search"
+                      onClick={() => setQuery('')}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="mobile-drafts-list">
+                {matches.length === 0 && (
+                  <small>{search ? 'No matching drafts' : 'No drafts yet'}</small>
+                )}
+                {matches.map((d) => {
+                  const isConfirming = confirmDeleteDraftId === d.id;
+                  const isDeleting = deletingDraftId === d.id;
+                  const draftLabel = d.title || 'Untitled';
+                  return (
+                    <div
+                      key={d.id}
+                      className="draft-row"
+                      data-active={record?.id === d.id ? 'true' : undefined}
+                      data-confirming={isConfirming ? 'true' : undefined}
+                    >
+                      {isConfirming ? (
+                        <div className="draft-delete-confirm">
+                          <span>Delete draft?</span>
+                          <div className="draft-delete-confirm-actions">
+                            <button
+                              type="button"
+                              className="draft-delete-yes"
+                              disabled={isDeleting || saving}
+                              onClick={() => void deleteDraft(d.id)}
+                            >
+                              {isDeleting ? 'Deleting…' : 'Delete'}
+                            </button>
+                            <button
+                              type="button"
+                              className="draft-delete-no"
+                              disabled={isDeleting}
+                              onClick={() => setConfirmDeleteDraftId(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="draft-row-open"
+                            aria-current={record?.id === d.id ? 'page' : undefined}
+                            onClick={() => {
+                              setConfirmDeleteDraftId(null);
+                              setMode('write');
+                              setMobileDraftsOpen(false);
+                              void load(d.id);
+                            }}
+                          >
+                            {draftLabel}
+                          </button>
+                          {signedIn && role !== 'approver' && (
+                            <button
+                              type="button"
+                              className="draft-row-delete"
+                              aria-label={`Delete draft ${draftLabel}`}
+                              disabled={saving || deletingDraftId !== null}
+                              onClick={() => setConfirmDeleteDraftId(d.id)}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </dialog>
+          </div>
+        )}
         <div className="mobile-mode-switcher">
           <ModeSwitcher
             mode={mode}
@@ -2082,6 +2287,55 @@ export default function Home() {
             <span>Fewer tabs. More room to write.</span>
             <span>Open Publisher / Crafter Station</span>
           </footer>
+          <div className="mobile-action-bar" data-mobile-action-bar="true" role="toolbar" aria-label="Composer actions">
+            <button
+              type="button"
+              className="mobile-action-btn"
+              data-mobile-preview-toggle="true"
+              aria-pressed={view === 'preview'}
+              onClick={() => setView(view === 'preview' ? 'write' : 'preview')}
+            >
+              {view === 'preview' ? (
+                <>
+                  <PenLine size={16} aria-hidden="true" />
+                  <span>{t('Write')}</span>
+                </>
+              ) : (
+                <>
+                  <Eye size={16} aria-hidden="true" />
+                  <span>{t('Preview')}</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              className="mobile-action-btn"
+              data-mobile-simulate-btn="true"
+              onClick={() => {
+                if (view === 'preview') setView('write');
+                requestAnimationFrame(() => {
+                  document
+                    .querySelector('.inspector')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+              }}
+            >
+              <CalendarClock size={16} aria-hidden="true" />
+              <span>Simulate</span>
+            </button>
+            <button
+              type="button"
+              className="save-button mobile-action-save"
+              disabled={saving || !dirty || !signedIn}
+              onClick={save}
+            >
+              {loading
+                ? 'Opening…'
+                : saving
+                  ? (setOperation ? 'Processing…' : 'Saving…')
+                  : t('Save draft')}
+            </button>
+          </div>
         </div>
         {mode === 'plan' && (
           <PlanningView

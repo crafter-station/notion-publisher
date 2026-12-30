@@ -95,6 +95,7 @@ export function DryRunQuickstart({
     () => DEFAULT_SNAPSHOT,
   );
   const prefs = JSON.parse(prefsSnapshot) as QuickstartPrefs;
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -237,6 +238,7 @@ export function DryRunQuickstart({
     <section
       className="op-quickstart"
       data-quickstart-banner="true"
+      data-mobile-expanded={mobileExpanded ? 'true' : 'false'}
       aria-label="Dry-Run steps"
     >
       <span className="op-quickstart-badge">
@@ -291,13 +293,27 @@ export function DryRunQuickstart({
         <button
           type="button"
           className="op-quickstart-icon-btn"
+          data-quickstart-toggle="true"
           aria-expanded={!prefs.collapsed}
           aria-label={
             prefs.collapsed
               ? 'Expand Dry-Run guide'
               : 'Collapse Dry-Run guide'
           }
-          onClick={() => updateCollapsed(!prefs.collapsed)}
+          onClick={() => {
+            if (
+              typeof window !== 'undefined' &&
+              window.matchMedia('(max-width: 768px)').matches
+            ) {
+              const nextMobile = !mobileExpanded;
+              setMobileExpanded(nextMobile);
+              if (nextMobile && prefs.collapsed) {
+                updateCollapsed(false);
+              }
+              return;
+            }
+            updateCollapsed(!prefs.collapsed);
+          }}
         >
           {prefs.collapsed ? (
             <ChevronDown size={15} aria-hidden="true" />

@@ -242,14 +242,30 @@ try {
       (b) => b.textContent.includes('Simulate orchestration') && !b.disabled,
     ),
   );
-  // Check authentic per-channel preview cards in Composer "Preview" mode
+  // Check authentic native multi-channel preview cards in Composer "Preview" mode (Dark & Light)
   await button('Preview').click();
   await page.locator('[data-preview-channel="X"]').waitFor();
+  await page.locator('[data-preview-channel="X"] .op-pv-verified').waitFor();
+  await page.locator('[data-preview-channel="X"] .op-pv-x-actions').waitFor();
   await page
     .locator('[data-preview-channel="X"] [data-first-comment-preview="true"]')
     .waitFor();
-  await page.locator('.op-pv-tabs').getByRole('button', { name: 'Dev.to', exact: true }).click();
-  await page.locator('[data-preview-channel="Devto"]').waitFor();
+  for (const [tabLabel, channelAttr, requiredSelector] of [
+    ['LinkedIn', 'LinkedIn', '.op-pv-li-actions'],
+    ['Threads', 'Threads', '.op-pv-threads-actions'],
+    ['Bluesky', 'Bluesky', '.op-pv-bsky-actions'],
+    ['Dev.to', 'Devto', '.op-pv-editorial-footer'],
+    ['Reddit', 'Reddit', '.op-pv-reddit-pills'],
+  ]) {
+    await page
+      .locator('.op-pv-tabs')
+      .getByRole('button', { name: tabLabel, exact: true })
+      .click();
+    await page.locator(`[data-preview-channel="${channelAttr}"]`).waitFor();
+    await page
+      .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
+      .waitFor();
+  }
   await page.locator('.op-pv-tabs').getByRole('button', { name: 'X / Twitter', exact: true }).click();
   await page.locator('[data-preview-channel="X"]').waitFor();
   await page.locator('.preview-area').scrollIntoViewIfNeeded();
@@ -257,6 +273,13 @@ try {
     path: join(folder, '07-preview-cards-desktop.png'),
     animations: 'disabled',
   });
+  await setTheme('light');
+  await assertResponsiveLayout('/ (preview light desktop)');
+  await page.screenshot({
+    path: join(folder, '27-preview-cards-light-desktop.png'),
+    animations: 'disabled',
+  });
+  await setTheme('dark');
   await button('Write').click();
   await button('Multi-channel batch').click();
   // Verify Slice 9 campaign presets selector and local copy adapter preview
@@ -799,6 +822,67 @@ try {
         0,
         'Mobile Composer must have 0 horizontal overflow',
       );
+      // Verify Slice N2-12 mobile Composer ergonomics at 390x844
+      const mobileStudioBar = page.locator('[data-mobile-studio-bar="true"]');
+      await mobileStudioBar.waitFor();
+      assert.equal(
+        await mobileStudioBar.isVisible(),
+        true,
+        'Mobile studio bar must be visible at 390x844',
+      );
+      const mobileActionBar = page.locator('[data-mobile-action-bar="true"]');
+      await mobileActionBar.waitFor();
+      assert.equal(
+        await mobileActionBar.isVisible(),
+        true,
+        'Mobile sticky bottom action bar must be visible at 390x844',
+      );
+      const mobileBarMetrics = await page.evaluate(() => {
+        const textarea = document.querySelector('#post-0, #copy');
+        const taRect = textarea ? textarea.getBoundingClientRect() : null;
+        const bar = document.querySelector('[data-mobile-action-bar="true"]');
+        const barRect = bar ? bar.getBoundingClientRect() : null;
+        const barButtons = Array.from(bar ? bar.querySelectorAll('button') : []);
+        const quickstart = document.querySelector('[data-quickstart-banner="true"]');
+        return {
+          textareaTop: taRect ? Math.round(taRect.top) : null,
+          textareaBottom: taRect ? Math.round(taRect.bottom) : null,
+          actionBarTop: barRect ? Math.round(barRect.top) : null,
+          minActionBtnHeight: Math.min(
+            ...barButtons.map((b) => Math.round(b.getBoundingClientRect().height)),
+          ),
+          quickstartMobileExpanded: quickstart?.getAttribute('data-mobile-expanded'),
+          quickstartStepCount: quickstart
+            ? quickstart.querySelectorAll('[data-quickstart-step]').length
+            : 0,
+        };
+      });
+      assert.equal(
+        mobileBarMetrics.quickstartMobileExpanded,
+        'false',
+        'Dry-Run guide must collapse to a slim row by default on 390x844 mobile',
+      );
+      assert.equal(
+        mobileBarMetrics.quickstartStepCount,
+        4,
+        'All 4 Dry-Run quickstart steps must remain in the DOM on mobile',
+      );
+      assert(
+        mobileBarMetrics.textareaTop !== null &&
+          mobileBarMetrics.actionBarTop !== null &&
+          mobileBarMetrics.textareaTop < mobileBarMetrics.actionBarTop - 80,
+        `Mobile 390x844 writing textarea must be clearly visible above the sticky bottom bar (textareaTop=${mobileBarMetrics.textareaTop}, actionBarTop=${mobileBarMetrics.actionBarTop})`,
+      );
+      assert(
+        mobileBarMetrics.minActionBtnHeight >= 44,
+        `Mobile sticky bottom action bar buttons must have >=44px touch targets (got ${mobileBarMetrics.minActionBtnHeight}px)`,
+      );
+      // Verify Mobile Drafts sheet open + Escape close
+      await page.locator('[data-mobile-drafts-toggle="true"]').click();
+      const draftsSheet = page.locator('[data-mobile-drafts-sheet="true"]');
+      await draftsSheet.waitFor();
+      await page.keyboard.press('Escape');
+      await draftsSheet.waitFor({ state: 'detached' });
     }
     const shotName = mobileCaptures.get(path);
     if (shotName) await shoot(shotName);
