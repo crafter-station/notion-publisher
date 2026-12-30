@@ -1037,7 +1037,19 @@ export default function Home() {
           </div>
         )}
         <div hidden={mode !== 'write'}>
-          <div className="eyebrow">CREATE</div>
+          <div
+            className="rail-view-tabs"
+            data-rail-view-tabs="true"
+            aria-label="Studio workspace views"
+          >
+            <span className="rail-view-tab active" aria-current="page">
+              {t('Drafts')}
+              <span className="rail-view-count">{drafts.length}</span>
+            </span>
+            <Link href="/queue" className="rail-view-tab">
+              {t('Queue')}
+            </Link>
+          </div>
           <button
             type="button"
             className="nav-item rail-new-draft"

@@ -209,17 +209,6 @@ function AssetCard({
               {planning ? 'Calculating…' : 'Variant plan (Dry-Run)'}
             </button>
           </div>
-          {asset.canDelete && (
-            <button
-              type="button"
-              className="op-danger"
-              data-media-delete={asset.id}
-              disabled={removing}
-              onClick={() => void remove()}
-            >
-              <Trash2 size={14} /> Remove
-            </button>
-          )}
         </div>
         {plan && (
           <div className="op-row">
@@ -260,17 +249,30 @@ function AssetCard({
             ))}
           </div>
         )}
-        <div className="op-asset-usage">
-          <small>
-            {asset.attached
-              ? 'Attached to a draft'
-              : used
-                ? 'In a simulation'
-                : 'Unused'}
-          </small>
-          <Link href={'/?draft=' + encodeURIComponent(asset.draftId)}>
-            {asset.draftTitle || 'Open draft'}
-          </Link>
+        <div className="op-asset-usage op-between">
+          <div className="op-row op-asset-usage-meta">
+            <small>
+              {asset.attached
+                ? 'Attached to a draft'
+                : used
+                  ? 'In a simulation'
+                  : 'Unused'}
+            </small>
+            <Link href={'/?draft=' + encodeURIComponent(asset.draftId)}>
+              {asset.draftTitle || 'Open draft'}
+            </Link>
+          </div>
+          {asset.canDelete && (
+            <button
+              type="button"
+              className="op-danger op-asset-remove-btn"
+              data-media-delete={asset.id}
+              disabled={removing}
+              onClick={() => void remove()}
+            >
+              <Trash2 size={13} aria-hidden="true" /> Remove
+            </button>
+          )}
         </div>
         {asset.channels.length > 0 && (
           <small>

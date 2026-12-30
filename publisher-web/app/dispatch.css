@@ -9451,3 +9451,72 @@ html[data-theme='light'] .op-payload-pre {
     justify-content: center;
   }
 }
+
+
+/* === Slice N2-19: Fresh-eyes Typefully critic pass (Rail Drafts/Queue pill, Media footer, Approve CTA) === */
+.rail-view-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 10px;
+  border: 1px solid var(--op-line);
+  border-radius: 9px;
+  background: var(--op-chrome);
+}
+.rail-view-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--op-quiet);
+  text-decoration: none;
+  transition: background 120ms ease, color 120ms ease;
+}
+.rail-view-tab:hover {
+  color: var(--op-ink);
+  background: var(--op-hover);
+}
+.rail-view-tab.active {
+  background: var(--op-surface);
+  color: var(--op-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.rail-view-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--op-muted);
+}
+
+.op-asset-usage-meta {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.op .op-asset-remove-btn {
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+.op .op-approve-btn {
+  border-color: color-mix(in srgb, var(--op-success) 48%, var(--op-line));
+  background: color-mix(in srgb, var(--op-success) 13%, var(--op-surface));
+  color: var(--op-success);
+  font-weight: 600;
+}
+.op .op-approve-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--op-success) 20%, var(--op-surface));
+}
+html[data-theme='light'] .op .op-approve-btn {
+  background: #E9F7EF;
+  border-color: #A7DFBE;
+  color: #116631;
+}
+html[data-theme='light'] .op .op-approve-btn:hover:not(:disabled) {
+  background: #D7F1E2;
+}

@@ -130,6 +130,7 @@ export default function Settings() {
   return (
     <div className="settings-page op-studio">
       <header className="op-heading">
+        <span className="op-kicker">Workspace</span>
         <h1>{t('Settings')}</h1>
         <p>Manage security, agent access and team permissions.</p>
       </header>

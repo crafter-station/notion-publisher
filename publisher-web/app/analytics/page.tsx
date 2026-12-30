@@ -264,12 +264,15 @@ export default function AnalyticsPage() {
     >
       {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
-        <div className="op-row">
-          <h1>{t('Analytics')}</h1>
-          <span className="op-telemetry">
-            <ShieldCheck size={14} aria-hidden="true" />
-            Local metrics · Dry-Run
-          </span>
+        <div>
+          <span className="op-kicker">Insights</span>
+          <div className="op-row">
+            <h1>{t('Analytics')}</h1>
+            <span className="op-telemetry">
+              <ShieldCheck size={14} aria-hidden="true" />
+              Local metrics · Dry-Run
+            </span>
+          </div>
         </div>
         <div className="op-analytics-toolbar">
           <fieldset className="op-range" aria-label="Date range">

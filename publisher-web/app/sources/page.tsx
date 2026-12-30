@@ -522,9 +522,7 @@ export default function Sources() {
                           >
                             {BRIDGE_POLICY_LABELS[entry.policy] ?? entry.policy}
                           </span>
-                          <small className="op-bridge-policy-code">
-                            {entry.policy}
-                          </small>
+
                         </td>
                         <td className="op-bridge-cell-val" data-label="Before">
                           {formatBridgeValue(entry.before)}

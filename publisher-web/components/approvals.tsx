@@ -627,6 +627,7 @@ export function Approvals() {
                       {canDecide ? (
                         <button
                           type="button"
+                          className="op-approve-btn"
                           disabled={busy}
                           onClick={() =>
                             setPendingRunDecision({
