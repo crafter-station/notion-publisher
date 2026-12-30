@@ -1550,7 +1550,8 @@ try {
       'Dragged run must leave its source day ' + sourceDate,
     );
     if ((await targetMore.count()) > 0 && (await targetMore.getAttribute('aria-expanded')) === 'true') {
-      await targetMore.click();
+      // The open day popover covers the "+N more" toggle, so collapse it with its own "Show less" button.
+      await page.locator('[data-calendar-less="' + targetDropDay + '"]').click();
       await page.locator('[data-calendar-day-popover="' + targetDropDay + '"]').waitFor({ state: 'detached' });
     }
     await page.locator('[data-calendar-reschedule-notice="true"]').waitFor();
