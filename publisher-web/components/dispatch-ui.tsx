@@ -522,6 +522,21 @@ export function Preview({
               data-dry-run-payload-inspector="true"
             >
               {(() => {
+                const mcpCalls = value.items
+                  .map((item) => ({
+                    channelId: item.channelId,
+                    call: (
+                      item.payloadPreview as
+                        | {
+                            byoMcp?: {
+                              server?: { name?: string };
+                              request?: { params?: { name?: string } };
+                            };
+                          }
+                        | undefined
+                    )?.byoMcp,
+                  }))
+                  .filter((entry) => entry.call);
                 const payloadItems = value.items.map(
                   ({
                     channelId,
@@ -553,6 +568,18 @@ export function Preview({
                           Dry-Run only · no live request
                         </span>
                       </div>
+                      {mcpCalls.length > 0 && (
+                        <ul className="op-mcp-would-call" data-mcp-would-call="true">
+                          {mcpCalls.map((entry) => (
+                            <li key={entry.channelId}>
+                              <span className="op-tag pending">would call</span>{' '}
+                              {channel(entry.channelId)} · Bring your own MCP{' '}
+                              {entry.call?.server?.name ?? ''} · tools/call{' '}
+                              <code>{entry.call?.request?.params?.name ?? ''}</code> · not sent
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       <button
                         type="button"
                         className="op-payload-copy-btn"

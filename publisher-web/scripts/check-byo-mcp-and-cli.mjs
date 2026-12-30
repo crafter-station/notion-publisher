@@ -87,9 +87,28 @@ try {
   assert.equal(sched.code, 0);
   assert.equal(sched.out.run.mode, 'dry_run');
   assert.equal(sched.out.liveAllowed, false);
+  // Run 23: a channel mapped to an MCP tool carries the tools/call request it would send.
+  const sim = await cliRun(['simulate', '--draft', draftId, '--channels', 'ProductHunt,X']);
+  assert.equal(sim.code, 0);
+  const ph = sim.out.items.find((i) => i.channelId === 'ProductHunt');
+  assert(ph?.payloadPreview?.byoMcp, 'mapped channel must include the would-call payload');
+  assert.equal(ph.payloadPreview.byoMcp.label, 'would call');
+  assert.equal(ph.payloadPreview.byoMcp.sent, false);
+  assert.equal(ph.payloadPreview.byoMcp.request.method, 'tools/call');
+  assert.equal(ph.payloadPreview.byoMcp.request.params.name, 'start_launch');
+  assert.equal(ph.payloadPreview.byoMcp.request.params.arguments.channel, 'ProductHunt');
+  assert.equal(ph.payloadPreview.byoMcp.authHeader.valueFromEnv, 'OPEN_PUBLISHER_MCP_TEST_AUTH');
+  const x = sim.out.items.find((i) => i.channelId === 'X');
+  assert(!x?.payloadPreview?.byoMcp, 'unmapped channel must not include an MCP call');
+  const runId = sim.out.run.id;
+  const inspected = await (await fetch(base + '/api/v1/queue/' + runId, { headers })).json();
+  const stored = inspected.items.find((i) => i.channelId === 'ProductHunt');
+  assert.equal(stored?.payloadPreview?.byoMcp?.request?.params?.name, 'start_launch', 'queue inspector keeps the would-call payload');
+  assert(!calls.includes('tools/call'), 'write tool called: ' + calls.join(','));
+
   const bad = await cliRun(['schedule', '--draft', draftId, '--channels', 'X', '--at', 'tomorrow']);
   assert.equal(bad.code, 2);
-  console.log('BYO MCP and CLI passed: tools listed read-only (' + calls.join(', ') + '), mapping stored, fanout and schedule dry-run ok.');
+  console.log('BYO MCP and CLI passed: tools listed read-only (' + calls.join(', ') + '), mapping stored, fanout and schedule dry-run ok, mapped tools/call payload built and never sent.');
 } finally {
   if (id) await post('byo-mcp/' + id, undefined, 'DELETE');
   mock.close();

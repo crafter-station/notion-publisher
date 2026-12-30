@@ -21,6 +21,7 @@ import {
   type Target,
 } from './orchestrator';
 import { loadWorkspaceRoutingRules } from './routing-rules';
+import { attachMcpWouldCalls } from './byo-mcp';
 
 type Ctx = Awaited<ReturnType<typeof context>>;
 const statuses = [
@@ -346,6 +347,9 @@ export async function executeDryRun(
     plan.items.some((item) => !item.diagnostics.duplicateBlocked)
       ? 'queued'
       : plan.status;
+  // Run 23: channels mapped to a Bring your own MCP tool carry the tools/call
+  // request they would send, marked "would call". Nothing is sent.
+  plan.items = await attachMcpWouldCalls(ctx.db, ctx.workspaceId, plan.items, draft);
   const serialized = JSON.stringify(
     plan.items.map((item) => ({
       id: item.id,

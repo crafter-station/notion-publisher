@@ -209,3 +209,113 @@ export async function mapByoMcpTool(request: Request, id: string) {
     .run();
   return respond({ item: serialize(await load(ctx.db, ctx.workspaceId, id)) });
 }
+
+// Run 23: dry-run routing through assigned MCP tools.
+// Builds the exact tools/call request a mapped channel would send.
+// The request is only described (marked "would call"); it is never sent.
+
+export type McpMapping = {
+  serverId: string;
+  serverName: string;
+  serverUrl: string;
+  toolName: string;
+  authHeaderName: string;
+  authEnvName: string;
+};
+
+export async function loadMcpMappings(
+  db: D1Database,
+  workspaceId: string,
+): Promise<Map<string, McpMapping>> {
+  const map = new Map<string, McpMapping>();
+  try {
+    await ensureTable(db);
+    const rows = await db
+      .prepare('SELECT * FROM byo_mcp_servers WHERE workspace_id=? ORDER BY created_at')
+      .bind(workspaceId)
+      .all<Row>();
+    for (const row of rows.results ?? []) {
+      const mapping = JSON.parse(row.mapping_json || '{}') as Record<string, string>;
+      for (const [channelId, toolName] of Object.entries(mapping)) {
+        if (!map.has(channelId))
+          map.set(channelId, {
+            serverId: row.id,
+            serverName: row.name,
+            serverUrl: row.url,
+            toolName,
+            authHeaderName: row.auth_header_name,
+            authEnvName: row.auth_env_name,
+          });
+      }
+    }
+  } catch {
+    // Mapping lookup must never break a dry run.
+  }
+  return map;
+}
+
+export function mcpWouldCall(
+  mapping: McpMapping,
+  channelId: string,
+  draft: { title: string; body: string; versions?: Record<string, string>; channelSettings: Record<string, string> },
+  payloadPreview: unknown,
+) {
+  const settings = Object.fromEntries(
+    Object.entries(draft.channelSettings ?? {}).filter(
+      ([key, value]) => typeof value === 'string' && value.trim() && key !== 'content_type',
+    ),
+  );
+  return {
+    label: 'would call',
+    sent: false,
+    writeToolsCalled: false,
+    server: { id: mapping.serverId, name: mapping.serverName, url: mapping.serverUrl },
+    transport: 'streamable-http',
+    authHeader: mapping.authHeaderName
+      ? { name: mapping.authHeaderName, valueFromEnv: mapping.authEnvName || null }
+      : null,
+    request: {
+      jsonrpc: '2.0' as const,
+      method: 'tools/call' as const,
+      params: {
+        name: mapping.toolName,
+        arguments: {
+          channel: channelId,
+          title: draft.title,
+          text: draft.versions?.[channelId]?.trim() ? draft.versions[channelId] : draft.body,
+          settings,
+          payloadPreview,
+        },
+      },
+    },
+  };
+}
+
+type DryRunItem = { channelId: string; payloadPreview: unknown };
+
+export async function attachMcpWouldCalls<T extends DryRunItem>(
+  db: D1Database,
+  workspaceId: string,
+  items: T[],
+  draft: { title: string; body: string; versions?: Record<string, string>; channelSettings: Record<string, string> },
+): Promise<T[]> {
+  if (!items.length) return items;
+  const mappings = await loadMcpMappings(db, workspaceId);
+  if (!mappings.size) return items;
+  return items.map((item) => {
+    const mapping = mappings.get(item.channelId);
+    if (!mapping) return item;
+    const base =
+      item.payloadPreview && typeof item.payloadPreview === 'object' && !Array.isArray(item.payloadPreview)
+        ? (item.payloadPreview as Record<string, unknown>)
+        : { payload: item.payloadPreview };
+    if ('byoMcp' in base) return item;
+    return {
+      ...item,
+      payloadPreview: {
+        ...base,
+        byoMcp: mcpWouldCall(mapping, item.channelId, draft, item.payloadPreview),
+      },
+    };
+  });
+}
