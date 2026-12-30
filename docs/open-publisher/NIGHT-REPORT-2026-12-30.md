@@ -86,3 +86,35 @@
   - Keyboard shortcuts sheet inside `Cmd+K` Quick Jump palette (plus `?` trigger).
   - 3-step guided dry-run setup wizard on `/connectors` for Typefully, Postly, Composio, and Native APIs (env checklist + copyable `.env.local` template + dry-run probe + Open in Composer handoff).
   - Note for Run 4: use `antigravity` (`claude-opus-5-5` or `gemini-4-neon`) until Codex 6.3 resets at 03:53 America/Lima.
+
+
+## Run 4 (2026-12-30 00:22 - 00:56 America/Lima)
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Models used**: `antigravity` via Orca CLI (`orca agent launch --agent antigravity`). `claude-opus-5-5` exited after 8s with no assistant output, so both slices ran on `gemini-4-neon` (Codex 6.3 resets at 03:53 America/Lima).
+- **Commits pushed**:
+  - `65d5dfa` - `feat(slice-n2-6b): thread reordering, composer media dropzone, Cmd+K shortcuts sheet, and guided dry-run connector wizard`
+  - `94d00c5` - `feat(slice-n2-7): add Composer Focus mode, Copy thread, Duplicate draft, Queue edit jump, and light-mode token polish`
+
+### Verification
+- `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors)
+- `npm run lint`: PASS (`oxlint`, 0 warnings, 0 errors)
+- `npm run build`: PASS (`vinext build`)
+- `npm run test:dry-run`: **21/21 PASS**
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop 1440x900 + mobile 390x844, 21 screenshots, 0 console/page/HTTP errors, `navOverflow === 0`, 0 horizontal overflow)
+- **Visual audit & slop check**: Verified zero em dashes, zero generic purple gradients, and zero generic pulse animations in both diffs; visually inspected Run 4 desktop + mobile screenshots (`01-editor-desktop.png`, `02-queue-desktop.png`, `04-connectors-desktop.png`, `11-editor-mobile.png`).
+- **Screenshots saved on box**: `/workspace/open-publisher-night2/run4/` (all 21 desktop + mobile PNGs from `94d00c5`).
+
+### What now works
+- **Composer thread reordering**: HTML5 drag-and-drop handle (`GripVertical`) with neutral drop highlight + keyboard reordering (`Alt+ArrowUp` / `Alt+ArrowDown` preserving focus) + `Cmd+Shift+Enter` split with focus following the new post + calm 1-line onboarding hint on empty first post.
+- **Inline Composer media dropzone**: Drag-and-drop files or click compact attach wired to dry-run `/api/v1/media`, showing attached media chips (filename, MIME, `tabular-nums` size, remove action).
+- **Keyboard shortcuts sheet**: `Commands | Shortcuts` tabs inside `Cmd+K` Quick Jump plus direct `?` trigger outside text inputs, listing all working shortcuts (including `Cmd+Shift+F` Focus mode and `Esc` closing both palette and calendar detail drawer).
+- **Guided 3-step Dry-Run Setup Wizard on `/connectors`**: Choose primary provider (Typefully, Postly, Composio, Native APIs) with explicit X/Threads separation note, view env variable checklist (no secret inputs) with 1-click `.env.local` template copy, run dry-run `POST /api/v1/connectors/probe`, and jump straight to `Open in Composer`.
+- **Composer Focus Mode, Copy Thread & Duplicate Draft**: `Cmd+Shift+F` / `Focus` button collapses sidebars and centers a 680px distraction-free writing column; 1-click `Copy thread` with `Copied` state; `Duplicate` draft action; fixed right-rail `Copy variant` select padding.
+- **Queue polish & Light Mode token audit**: `Edit in Composer` (`/?draft=<id>`) button on queue cards, `tabular-nums` counts on queue filter pills, and semantic CSS tokens verified for both Dark (`#111113`) and Light (`#FFFFFF`) modes.
+
+### Minor gaps / Next Slice (Run 5)
+- **Slice N2-8 (Calendar & Mobile Polish + Real Interactive Verification)**:
+  - Fix minor mobile channel-pill aspect ratio on `/ ` (active `X` pill renders slightly tall/circular on 390px).
+  - Add direct `Edit in Composer` and quick-reschedule slot picker inside `/calendar` detail drawer so users can adjust Lima slots without leaving the calendar.
+  - Capture Light-mode desktop + mobile screenshots alongside Dark-mode screenshots for side-by-side comparison against `taste/typefully/reference-desktop.png`.
+  - Add Playwright assertions covering Focus mode toggle, `?` shortcuts sheet, thread `Alt+ArrowDown` reorder, and the `/connectors` 3-step wizard progression.
