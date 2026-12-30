@@ -1,4 +1,9 @@
-import { nextValidSlotLima, type SchedulingWindow } from './evergreen-windows';
+import {
+  DEFAULT_SCHEDULING_WINDOWS,
+  nextValidSlotLima,
+  resolveWindow,
+  type SchedulingWindow,
+} from './evergreen-windows';
 import {
   addLimaDays,
   formatLimaIso,
@@ -502,4 +507,141 @@ export function suggestBestTimeSlotsForWindow(
       maxPerDay: window.maxPerDay,
     };
   });
+}
+
+export type NextFreeLimaSlot = {
+  /** ISO 8601 timestamp with exact -05:00 America/Lima offset. */
+  iso: string;
+  /** Canonical UTC ISO 8601 timestamp. */
+  utcIso: string;
+  /** YYYY-MM-DD in America/Lima. */
+  limaDate: string;
+  /** HH:mm in America/Lima. */
+  limaTime: string;
+  /** Short weekday label in America/Lima, e.g. "Thu". */
+  weekdayShort: string;
+  /** Concise UI chip text, e.g. "Next free Lima slot: Thu 09:00 Lima". */
+  chipLabel: string;
+  /** Number of occupied slots or full days skipped. */
+  skippedCount: number;
+};
+
+const FALLBACK_LIMA_TIMES = ['09:00', '13:00', '18:30'] as const;
+const SLOT_COLLISION_MS = 15 * 60_000;
+
+/**
+ * Find the next available future America/Lima publishing slot for a channel
+ * respecting its configured evergreen/scheduling window while skipping
+ * occupied timestamps and days that have already reached maxPerDay.
+ */
+export function findNextFreeLimaSlot(
+  channelId: string,
+  options: {
+    windows?: readonly SchedulingWindow[];
+    occupiedTimestamps?: readonly string[];
+    countsByDate?: Readonly<Record<string, number>>;
+    fromIso?: string;
+  } = {},
+): NextFreeLimaSlot {
+  const fromMs = resolveFromMs(options.fromIso);
+  const canonical = normalizeChannelId(channelId) || channelId;
+  const window = resolveWindow(
+    canonical,
+    options.windows?.length ? options.windows : DEFAULT_SCHEDULING_WINDOWS,
+  );
+  const pad2 = (value: number) => String(value).padStart(2, '0');
+
+  const candidateSet = new Set<string>();
+  const addIfInWindow = (hhmm: string) => {
+    const hour = Number(hhmm.slice(0, 2));
+    if (
+      Number.isInteger(hour) &&
+      hour >= window.startHour &&
+      hour < window.endHour
+    ) {
+      candidateSet.add(hhmm);
+    }
+  };
+  for (const slot of getBestTimeSlots(canonical)) {
+    addIfInWindow(slot.time);
+  }
+  for (const fallbackTime of FALLBACK_LIMA_TIMES) {
+    addIfInWindow(fallbackTime);
+  }
+  if (candidateSet.size === 0) {
+    candidateSet.add(`${pad2(window.startHour)}:00`);
+  }
+  const candidateTimes = [...candidateSet].sort((a, b) => a.localeCompare(b));
+
+  const occupiedMsList = (options.occupiedTimestamps ?? [])
+    .map((ts) => Date.parse(ts))
+    .filter((ms) => Number.isFinite(ms));
+  const countsByDate = options.countsByDate ?? {};
+  const startDateKey = getLimaParts(new Date(fromMs)).dateKey;
+  const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Lima',
+    weekday: 'short',
+  });
+  const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Lima',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  let skippedCount = 0;
+  for (let dayOffset = 0; dayOffset <= 120; dayOffset += 1) {
+    const dateKey = addLimaDays(startDateKey, dayOffset);
+    const noonIso = limaDateTimeToUtcIso(dateKey, '12:00');
+    const weekday = getLimaParts(noonIso).weekday;
+    if (!window.allowedDays.includes(weekday)) continue;
+    if ((countsByDate[dateKey] ?? 0) >= window.maxPerDay) {
+      skippedCount += 1;
+      continue;
+    }
+    for (const time of candidateTimes) {
+      const utcIso = limaDateTimeToUtcIso(dateKey, time);
+      const candidateMs = Date.parse(utcIso);
+      if (candidateMs <= fromMs + 60_000) continue;
+      const collides = occupiedMsList.some(
+        (occupiedMs) => Math.abs(occupiedMs - candidateMs) < SLOT_COLLISION_MS,
+      );
+      if (collides) {
+        skippedCount += 1;
+        continue;
+      }
+      const iso = formatLimaIso(new Date(candidateMs));
+      const weekdayShort = weekdayFormatter.format(new Date(candidateMs));
+      const dateSuffix =
+        dayOffset >= 7
+          ? ` (${shortDateFormatter.format(new Date(candidateMs))})`
+          : '';
+      return {
+        iso,
+        utcIso,
+        limaDate: dateKey,
+        limaTime: time,
+        weekdayShort,
+        chipLabel: `Next free Lima slot: ${weekdayShort} ${time} Lima${dateSuffix}`,
+        skippedCount,
+      };
+    }
+  }
+
+  // Guaranteed deterministic fallback even if 120 days were completely full.
+  const fallback = suggestNextBestSlotLima(
+    canonical,
+    new Date(fromMs + 121 * 86_400_000).toISOString(),
+  );
+  const fallbackMs = Date.parse(fallback.iso);
+  const fallbackParts = getLimaParts(fallback.iso);
+  const weekdayShort = weekdayFormatter.format(new Date(fallbackMs));
+  return {
+    iso: fallback.iso,
+    utcIso: new Date(fallbackMs).toISOString(),
+    limaDate: fallbackParts.dateKey,
+    limaTime: fallbackParts.timeLabel,
+    weekdayShort,
+    chipLabel: `Next free Lima slot: ${weekdayShort} ${fallbackParts.timeLabel} Lima`,
+    skippedCount,
+  };
 }

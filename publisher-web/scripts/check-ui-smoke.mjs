@@ -391,6 +391,10 @@ try {
   assert(handoffMd.includes('America/Lima'));
   assert(handoffMd.includes(title));
   await shoot('02-queue-desktop');
+  await setTheme('light');
+  await assertResponsiveLayout('/queue (light desktop)');
+  await shoot('28-queue-light-desktop');
+  await setTheme('dark');
   await card.locator('.op-preview>summary').click();
   await page.setViewportSize(mobile);
   await assertResponsiveLayout('/queue (mobile)');
@@ -596,6 +600,10 @@ try {
   await page.locator('.op-health .op-tag').first().waitFor();
   await advanced.click();
   await shoot('04-connectors-desktop');
+  await setTheme('light');
+  await assertResponsiveLayout('/connectors (light desktop)');
+  await shoot('29-connectors-light-desktop');
+  await setTheme('dark');
   await button('Channels · 50').click();
   assert.equal(await page.locator('.op-matrix>div').count(), 51);
   await page.getByLabel('Search channels or connectors').fill('Bluesky');

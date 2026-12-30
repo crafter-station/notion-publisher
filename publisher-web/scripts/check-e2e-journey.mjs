@@ -276,6 +276,32 @@ try {
   if (!(await reloadX.isChecked())) await reloadX.check();
   if (!(await reloadLi.isChecked())) await reloadLi.check();
 
+  // Verify Slice N2-14 1-click "Next free slot" America/Lima scheduler
+  const nextFreeBtn = page.locator('[data-next-free-slot="true"]');
+  await nextFreeBtn.waitFor();
+  await nextFreeBtn.click();
+  const nextFreeChip = page.locator('[data-next-free-slot-chip="true"]');
+  await nextFreeChip.waitFor();
+  const nextFreeChipText = (await nextFreeChip.textContent())?.trim() || '';
+  assert(
+    nextFreeChipText.includes('Next free Lima slot:') &&
+      nextFreeChipText.includes('Lima'),
+    `Next free slot confirmation chip must confirm America/Lima slot (got: ${nextFreeChipText})`,
+  );
+  const autoScheduleVal = await page
+    .locator('.op-panel input[type=datetime-local]')
+    .inputValue();
+  assert.match(
+    autoScheduleVal,
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/,
+    `Next free slot must fill a valid YYYY-MM-DDTHH:mm Lima timestamp (got: ${autoScheduleVal})`,
+  );
+  const autoUtcMs = Date.parse(`${autoScheduleVal}:00-05:00`);
+  assert(
+    Number.isFinite(autoUtcMs) && autoUtcMs > Date.now(),
+    `Next free slot timestamp must be strictly in the future (got: ${autoScheduleVal})`,
+  );
+
   const slot = futureLimaSlot(2, 14, 30);
   await page.locator('.op-panel input[type=datetime-local]').fill(slot.inputValue);
   await page.locator('[data-stagger-preview="same"]').waitFor();

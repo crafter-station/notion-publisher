@@ -7736,3 +7736,193 @@ html[data-theme='light'] .op-studio {
     min-height: 38px;
   }
 }
+
+/* ==========================================================================
+   Slice N2-14: Next Free Slot (Lima) Scheduler & Light-Mode Secondary Routes
+   Contrast & Visual Polish Sweep
+   ========================================================================== */
+
+/* 1. Next free slot (Lima) 1-click scheduler button & confirmation chip */
+.op-schedule-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.op-schedule-quick-actions button {
+  flex: 1 1 130px;
+}
+.op button.op-next-free-btn {
+  border-color: color-mix(in srgb, var(--op-blue) 45%, var(--op-strong));
+  background: var(--op-blue-soft);
+  color: var(--op-blue);
+  font-weight: 600;
+}
+.op button.op-next-free-btn:hover:not(:disabled) {
+  border-color: var(--op-blue);
+  background: color-mix(in srgb, var(--op-blue) 18%, var(--op-surface));
+  color: var(--op-blue);
+}
+.op-next-free-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--op-success) 40%, var(--op-line));
+  background: var(--op-success-soft);
+  color: var(--op-success);
+  font-size: 12px;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2. Light-mode (#FFFFFF studio) contrast & visual polish sweep across
+   /queue, /connectors, /reviews, /sources, /media, and /settings */
+html[data-theme='light'],
+html[data-theme='light'] .op-studio {
+  --op-muted: #5F5F6B;
+  --op-quiet: #464650;
+  --op-amber: #9A4D09;
+  --op-amber-hover: #7D3D06;
+  --op-success: #147A3A;
+  --op-danger: #B42318;
+  --op-blue-soft: #E8F2FC;
+  --op-amber-soft: #FEF3E6;
+  --op-success-soft: #E9F7EF;
+  --op-danger-soft: #FEECEB;
+}
+
+/* Crisp badges & status pills in Light mode (WCAG AA >= 4.5:1) */
+html[data-theme='light'] .op-tag {
+  background: #F3F4F6;
+  border-color: #D4D4D8;
+  color: #3F3F46;
+}
+html[data-theme='light'] .op-tag.queued,
+html[data-theme='light'] .op-tag.route,
+html[data-theme='light'] .op-tag.op-role-administrator {
+  background: #E8F2FC;
+  border-color: #B4D4F5;
+  color: #0958A8;
+}
+html[data-theme='light'] .op-tag.approved_once,
+html[data-theme='light'] .op-tag.dry_run_ready,
+html[data-theme='light'] .op-tag.dry_run_verified,
+html[data-theme='light'] .op-tag.connected,
+html[data-theme='light'] .op-tag.op-role-approver,
+html[data-theme='light'] .op-safe,
+html[data-theme='light'] .op .op-env-pill.ok {
+  background: #E9F7EF;
+  border-color: #A7DFBE;
+  color: #116631;
+}
+html[data-theme='light'] .op-tag.pending,
+html[data-theme='light'] .op-tag.missing_config,
+html[data-theme='light'] .op-tag.blocked_by_gate,
+html[data-theme='light'] .op-tag.partial_stub,
+html[data-theme='light'] .op-tag.paused,
+html[data-theme='light'] .op-tag.disconnected,
+html[data-theme='light'] .op-tag.op-role-editor {
+  background: #FEF3E6;
+  border-color: #F3CA9B;
+  color: #8F4507;
+}
+html[data-theme='light'] .op-tag.error,
+html[data-theme='light'] .op-tag.revoked {
+  background: #FEECEB;
+  border-color: #F5B8B4;
+  color: #B42318;
+}
+html[data-theme='light'] .op-tag.discover_only,
+html[data-theme='light'] .op-tag.stub_only,
+html[data-theme='light'] .op-tag.dry_run_only {
+  background: #F4F4F6;
+  border-color: #D4D4D8;
+  color: #27272A;
+}
+
+/* Crisp secondary buttons, pressed toggles & segmented tabs in Light mode */
+html[data-theme='light'] .op :is(button, .op-button):where(:not(.op-primary, [aria-pressed='true'], .op-danger, .op-next-free-btn)) {
+  background: #FFFFFF;
+  border-color: #C8C8D0;
+  color: #18181B;
+}
+html[data-theme='light'] .op :is(button, .op-button):where(:not(.op-primary, [aria-pressed='true'], .op-danger, .op-next-free-btn)):hover:not(:disabled) {
+  background: #F3F4F6;
+  border-color: #A1A1AA;
+  color: #111113;
+}
+html[data-theme='light'] .op button[aria-pressed='true'] {
+  background: #E8F2FC;
+  border-color: #7BB4EC;
+  color: #0958A8;
+}
+html[data-theme='light'] .op-studio fieldset:is(.op-triage, .op-a3-filters, .op-range) {
+  background: #EFEFF2;
+  border: 1px solid #E2E2E7;
+}
+html[data-theme='light'] .op-studio fieldset:is(.op-triage, .op-a3-filters, .op-range) button[aria-pressed='true'] {
+  background: #FFFFFF;
+  border-color: #C8C8D0;
+  color: #111113;
+  box-shadow: 0 1px 2px rgb(17 17 19 / 6%);
+}
+html[data-theme='light'] .op-filter-count {
+  background: #EFEFF2;
+  border-color: #D4D4D8;
+  color: #3F3F46;
+}
+html[data-theme='light'] .op .op-danger {
+  color: #B42318;
+  border-color: #F5B8B4;
+  background: #FFFFFF;
+}
+html[data-theme='light'] .op .op-danger:hover:not(:disabled) {
+  background: #FEECEB;
+  border-color: #E08A84;
+  color: #912018;
+}
+
+/* Crisp cards, table rows & code/JSON blocks in Light mode */
+html[data-theme='light'] .op-card,
+html[data-theme='light'] .settings-card {
+  border-color: #DFDFE5;
+  box-shadow: 0 1px 2px rgb(17 17 19 / 4%);
+}
+html[data-theme='light'] .op-queue .op-run > header,
+html[data-theme='light'] .op-drawer-head,
+html[data-theme='light'] .op-matrix > div:first-child,
+html[data-theme='light'] .op-analytics-table th {
+  background: #F6F7F9;
+  color: #3F3F46;
+}
+html[data-theme='light'] .op-matrix > div + div:hover,
+html[data-theme='light'] .op-analytics-table tbody tr:hover {
+  background: #FAFAFC;
+}
+html[data-theme='light'] .op pre,
+html[data-theme='light'] .op code,
+html[data-theme='light'] .settings-card pre,
+html[data-theme='light'] .op-wizard-template {
+  background: #F4F5F7;
+  border: 1px solid #D4D4D8;
+  color: #18181B;
+}
+html[data-theme='light'] .op code.op-inline-code {
+  background: #E8F2FC;
+  border-color: #B4D4F5;
+  color: #0958A8;
+}
+html[data-theme='light'] .op-alert {
+  background: #FEF3E6;
+  border: 1px solid #F3CA9B;
+  color: #8F4507;
+}
+html[data-theme='light'] .op-next-free-chip {
+  background: #E9F7EF;
+  border-color: #A7DFBE;
+  color: #116631;
+}

@@ -6,6 +6,7 @@ import type { PublicationSetSnapshot } from './publication-set-picker';
 import {
   Bookmark,
   BookmarkPlus,
+  CalendarCheck,
   Check,
   Clock3,
   FileText,
@@ -17,7 +18,14 @@ import {
   Wand2,
   Workflow,
 } from 'lucide-react';
-import { suggestNextBestSlotLima } from '../lib/best-time-slots';
+import {
+  findNextFreeLimaSlot,
+  suggestNextBestSlotLima,
+} from '../lib/best-time-slots';
+import {
+  DEFAULT_SCHEDULING_WINDOWS,
+  type SchedulingWindow,
+} from '../lib/evergreen-windows';
 import { validateChannelCaption } from '../lib/caption-validator';
 import {
   FIRST_COMMENT_LIMITS,
@@ -39,6 +47,7 @@ import {
 import { channelCopy, postizVersionKey } from '../lib/postiz-versions';
 import {
   computeStaggeredSchedule,
+  getLimaParts,
   LIMA_TIMEZONE_LABEL,
   limaInputFromIso,
   limaLocalInputToUtcIso,
@@ -57,6 +66,7 @@ import {
   useList,
   mode,
   type Connector,
+  type Run,
   type Simulation,
 } from './dispatch-ui';
 
@@ -156,6 +166,8 @@ export function OrchestrationPanel({
     [autoFallback, setAutoFallback] = useState(false),
     [schedule, date] = useState(''),
     [bestSlotNotice, setBestSlotNotice] = useState(''),
+    [nextFreeSlotChip, setNextFreeSlotChip] = useState(''),
+    [findingFreeSlot, setFindingFreeSlot] = useState(false),
     [staggerMode, setStaggerMode] = useState<StaggerMode>('same'),
     [presets, setPresets] = useState<CampaignPreset[]>([]),
     [presetsError, setPresetsError] = useState(''),
@@ -627,6 +639,55 @@ export function OrchestrationPanel({
     setUtmNotice(
       `Links tagged: ${totalUpdatedUrls} · Channels: ${touchedChannels.size} · utm_campaign=${normalizedUtmCampaign}.`,
     );
+  }
+
+  async function applyNextFreeLimaSlot() {
+    if (busy || findingFreeSlot) return;
+    setFindingFreeSlot(true);
+    fail('');
+    set(null);
+    const targetChannel = channels[0] ?? channel;
+    try {
+      const [windowsResult, queueResult] = await Promise.allSettled([
+        request<{ items?: SchedulingWindow[] }>('scheduling-windows'),
+        request<{ items?: Run[] }>('queue'),
+      ]);
+      const windows =
+        windowsResult.status === 'fulfilled' &&
+        Array.isArray(windowsResult.value.items) &&
+        windowsResult.value.items.length > 0
+          ? windowsResult.value.items
+          : DEFAULT_SCHEDULING_WINDOWS;
+      const runs =
+        queueResult.status === 'fulfilled' &&
+        Array.isArray(queueResult.value.items)
+          ? queueResult.value.items
+          : [];
+      const occupiedTimestamps: string[] = [];
+      const countsByDate: Record<string, number> = {};
+      for (const run of runs) {
+        if (run.status === 'canceled') continue;
+        for (const item of run.items) {
+          if (item.status === 'canceled') continue;
+          if (item.channelId !== targetChannel) continue;
+          const effectiveAt = item.scheduledAt ?? run.scheduledAt;
+          if (!effectiveAt) continue;
+          occupiedTimestamps.push(effectiveAt);
+          const limaDay = getLimaParts(effectiveAt).dateKey;
+          countsByDate[limaDay] = (countsByDate[limaDay] ?? 0) + 1;
+        }
+      }
+      const nextSlot = findNextFreeLimaSlot(targetChannel, {
+        windows,
+        occupiedTimestamps,
+        countsByDate,
+      });
+      date(limaInputFromIso(nextSlot.iso));
+      setBestSlotNotice('');
+      setNextFreeSlotChip(nextSlot.chipLabel);
+    } finally {
+      setFindingFreeSlot(false);
+    }
   }
 
   async function simulate() {
@@ -1388,29 +1449,52 @@ export function OrchestrationPanel({
                 onChange={(e) => {
                   date(e.target.value);
                   setBestSlotNotice('');
+                  setNextFreeSlotChip('');
                   set(null);
                 }}
               />
             </label>
-            <button
-              type="button"
-              className="op-best-time-btn"
-              disabled={busy}
-              onClick={() => {
-                const targetChannel = channels[0] ?? channel;
-                const suggestion = suggestNextBestSlotLima(targetChannel);
-                date(limaInputFromIso(suggestion.iso));
-                setBestSlotNotice(
-                  `${displayName(targetChannel)}: ${suggestion.limaLabel} - ${suggestion.rationale}`,
-                );
-                set(null);
-                fail('');
-              }}
-            >
-              <Clock3 size={14} aria-hidden="true" />
-              Suggest best time (Lima)
-            </button>
+            <div className="op-schedule-quick-actions">
+              <button
+                type="button"
+                className="op-next-free-btn"
+                data-next-free-slot="true"
+                disabled={busy || findingFreeSlot}
+                onClick={() => void applyNextFreeLimaSlot()}
+              >
+                <CalendarCheck size={14} aria-hidden="true" />
+                {findingFreeSlot ? 'Finding slot…' : 'Next free slot'}
+              </button>
+              <button
+                type="button"
+                className="op-best-time-btn"
+                disabled={busy || findingFreeSlot}
+                onClick={() => {
+                  const targetChannel = channels[0] ?? channel;
+                  const suggestion = suggestNextBestSlotLima(targetChannel);
+                  date(limaInputFromIso(suggestion.iso));
+                  setNextFreeSlotChip('');
+                  setBestSlotNotice(
+                    `${displayName(targetChannel)}: ${suggestion.limaLabel} - ${suggestion.rationale}`,
+                  );
+                  set(null);
+                  fail('');
+                }}
+              >
+                <Clock3 size={14} aria-hidden="true" />
+                Suggest best time (Lima)
+              </button>
+            </div>
           </div>
+          {nextFreeSlotChip && (
+            <output
+              className="op-next-free-chip"
+              data-next-free-slot-chip="true"
+            >
+              <CalendarCheck size={13} aria-hidden="true" />
+              {nextFreeSlotChip}
+            </output>
+          )}
           {bestSlotNotice && (
             <small className="op-best-slot-hint" data-best-slot-notice="true">
               {bestSlotNotice}
