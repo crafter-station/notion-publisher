@@ -1,10 +1,9 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
-import { ProviderLogo } from '../../components/brand-logo';
+import { ChannelLogo, ProviderLogo } from '../../components/brand-logo';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ChevronDown, Database, FilePlus2, Lock, ShieldCheck } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { connectionProviders } from '../../lib/connection-providers';
@@ -724,17 +723,7 @@ export default function Sources() {
             return (
               <article className="channel-card" key={c.name}>
                 <div className="channel-card-title">
-                  {c.logo ? (
-                    <Image
-                      unoptimized
-                      src={'/channels/' + c.logo}
-                      alt=""
-                      width="32"
-                      height="32"
-                    />
-                  ) : (
-                    <div className="channel-monogram">{c.name.slice(0, 2)}</div>
-                  )}
+                  <ChannelLogo id={c.id} size={32} />
                   <div>
                     <h3>{c.name}</h3>
                     <small>{c.category}</small>

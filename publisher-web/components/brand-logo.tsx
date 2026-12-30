@@ -51,6 +51,10 @@ type BrandSpec = {
   hex: string;
   viewBox?: string;
   darkMono?: boolean;
+  // Official brand image (favicon or app icon from the brand site) when no vector is bundled.
+  src?: string;
+  // Dark artwork that needs a light tile to stay visible on dark surfaces.
+  tile?: boolean;
 };
 
 // Official brand SVGs for platforms not bundled in simple-icons (or trademark-omitted).
@@ -72,10 +76,12 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
     path: 'M18.92 15.8c-2.25 1.66-5.52 2.54-8.33 2.54-3.94 0-7.49-1.46-10.18-3.88-.21-.19-.02-.45.23-.3 2.9 1.69 6.49 2.71 10.2 2.71 2.5 0 5.25-.52 7.78-1.59.38-.16.7.25.3.52zm.94-1.07c-.29-.37-1.91-.17-2.64-.09-.22.03-.25-.17-.05-.31 1.29-.91 3.41-.65 3.66-.34.25.31-.07 2.45-1.29 3.47-.19.16-.37.07-.29-.13.27-.68.89-2.23.61-2.6zM15.8 5.2v6.18c0 .57.03 1.07.12 1.5.08.43.22.8.41 1.12.06.1.04.22-.06.28l-1.43.95c-.12.08-.28.05-.37-.06-.34-.44-.6-.93-.8-1.49-.72.85-1.63 1.38-2.92 1.38-1.66 0-2.95-1.03-2.95-2.83 0-1.65.99-2.63 2.66-3.17.99-.32 2.34-.45 3.34-.54v-.3c0-.99-.1-1.72-.94-2.06-.67-.27-1.73-.19-2.31.36-.34.33-.55.78-.65 1.32-.03.16-.17.27-.33.24l-1.62-.18c-.16-.02-.27-.16-.24-.32C8.08 4.46 10.1 3.3 12.22 3.3c1.09 0 2.28.29 2.97 1.07.61.69.61 1.62.61 2.83zm-2.01 4.48c-.96.05-2.01.14-2.66.45-.7.33-1.04.88-1.04 1.67 0 .93.62 1.49 1.52 1.49.79 0 1.43-.42 1.84-1.07.33-.52.34-1.22.34-2.03v-.51z',
   },
   LumaEventPage: {
+    src: '/brands/luma.png',
     hex: 'FF5C8D',
     path: 'M12 2c.62 4.95 4.05 8.38 9 9-4.95.62-8.38 4.05-9 9-.62-4.95-4.05-8.38-9-9 4.95-.62 8.38-4.05 9-9z',
   },
   Skool: {
+    src: '/brands/skool.png',
     hex: 'F8C630',
     path: 'M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm-7 9.18V16c0 2.21 3.13 4 7 4s7-1.79 7-4v-3.82L12 16l-7-3.82z',
   },
@@ -92,18 +98,22 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
     path: 'M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9zm0 4a5 5 0 1 1-5 5 5 5 0 0 1 5-5zm0 2.5A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5z',
   },
   Moltbook: {
+    src: '/brands/moltbook.png',
     hex: 'F97316',
     path: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 17.5v-12zm2.5-.5a.5.5 0 0 0-.5.5v10.17c.16-.11.33-.17.5-.17H18V5H6.5zM8 8h8v1.8H8V8zm0 3.2h6v1.8H8v-1.8z',
   },
   Typefully: {
+    src: '/brands/typefully.png',
     hex: '0E8BF1',
     path: 'M20.7 3.3c-3.9.2-8.4 2.1-11.5 5.2-2.6 2.6-4.1 5.9-4.5 9.1L3 19.3l1.7 1.7 1.7-1.7c3.2-.4 6.5-1.9 9.1-4.5 3.1-3.1 5-7.6 5.2-11.5zm-6.8 9.9c-1.8 1.8-4.1 3-6.5 3.4l5.4-5.4 1.4 1.4-1.3 1.3c.3-.2.7-.4 1-.7zm2.2-2.3l-2.3-2.3c1.6-1.4 3.5-2.4 5.4-2.8-.4 1.9-1.4 3.8-2.8 5.4l-.3-.3z',
   },
   Postly: {
+    src: '/brands/postly.png',
     hex: '2563EB',
     path: 'M4 4h9.5a5.5 5.5 0 0 1 0 11H8v5H4V4zm4 4v3h5.5a1.5 1.5 0 0 0 0-3H8z',
   },
   Composio: {
+    src: '/brands/composio.svg',
     hex: '4F46E5',
     path: 'M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.6 8 12 11.7 5.4 8 12 4.3zM5 9.9l6 3.3v6.5l-6-3.3V9.9zm14 0v6.5l-6 3.3v-6.5l6-3.3z',
   },
@@ -112,10 +122,13 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
     path: 'M3 11.5L20.5 3l-5.2 18-3.6-6.2L3 11.5zm8.9 1.6l2.2 3.8 2.9-10-8.8 4.3 3.7 1.9z',
   },
   Restream: {
+    src: '/brands/restream.png',
     hex: '2563EB',
     path: 'M4 5h10a5 5 0 0 1 2.2 9.48L20 20h-4.4l-3.3-5H8v5H4V5zm4 3.5V12h5.8a1.75 1.75 0 0 0 0-3.5H8z',
   },
   ONCE: {
+    src: '/brands/once.png',
+    tile: true,
     hex: '111113',
     darkMono: true,
     path: 'M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9zm0 4a5 5 0 1 1-5 5 5 5 0 0 1 5-5z',
@@ -259,15 +272,26 @@ function renderSpec(
       }
       aria-hidden="true"
     >
-      <svg
-        width={size}
-        height={size}
-        viewBox={spec.viewBox ?? '0 0 24 24'}
-        fill="currentColor"
-        focusable="false"
-      >
-        <path d={spec.path} />
-      </svg>
+      {spec.src ? (
+        <span
+          className={
+            'op-brand-logo-img' + (spec.tile ? ' has-tile' : '')
+          }
+          style={{
+            backgroundImage: 'url(' + JSON.stringify(spec.src) + ')',
+          }}
+        />
+      ) : (
+        <svg
+          width={size}
+          height={size}
+          viewBox={spec.viewBox ?? '0 0 24 24'}
+          fill="currentColor"
+          focusable="false"
+        >
+          <path d={spec.path} />
+        </svg>
+      )}
     </span>
   );
 }
@@ -289,6 +313,7 @@ export function ChannelLogo({
       <span
         className={'op-brand-logo is-mono' + (className ? ' ' + className : '')}
         data-brand-logo={id}
+        data-brand-fallback="true"
         style={{ width: size, height: size }}
         aria-hidden="true"
       >
@@ -316,11 +341,24 @@ export function ProviderLogo({
   const spec =
     PROVIDER_BRANDS[normalized] ??
     CHANNEL_BRANDS[id] ??
-    (normalized.startsWith('native')
-      ? CHANNEL_BRANDS.X
-      : normalized.startsWith('composio')
-        ? CUSTOM_BRANDS.Composio
-        : CUSTOM_BRANDS.Typefully);
+    (normalized.startsWith('composio')
+      ? CUSTOM_BRANDS.Composio
+      : undefined);
+  if (!spec) {
+    return (
+      <span
+        className={'op-brand-logo is-mono' + (className ? ' ' + className : '')}
+        data-brand-logo={id}
+        data-brand-fallback="true"
+        style={{ width: size, height: size }}
+        aria-hidden="true"
+      >
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="12" r="8" />
+        </svg>
+      </span>
+    );
+  }
   return renderSpec(spec, size, monochrome, className, id);
 }
 

@@ -11165,3 +11165,19 @@ html[data-theme='light'] .op-pv-visual.instagram {
 .coverage-setup-link {
   font-size: 12px;
 }
+
+/* Official brand images (run 21). */
+.op-brand-logo-img {
+  display: block;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 22%;
+}
+.op-brand-logo-img.has-tile {
+  background-color: #ffffff;
+  background-size: 78%;
+}
