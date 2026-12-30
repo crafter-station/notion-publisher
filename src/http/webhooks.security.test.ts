@@ -18,6 +18,7 @@ const WEBHOOKS = [
   '/webhooks/publish-composio',
   '/webhooks/publish-postiz',
   '/webhooks/publish-typefully',
+  '/webhooks/draft-typefully',
   '/webhooks/publish-restream',
 ] as const;
 
@@ -121,4 +122,13 @@ test('GET /capabilities does not require WEBHOOK_TOKEN', async () => {
       .on('error', reject);
   });
   assert.equal(res.status, 200);
+});
+
+test('the shared Typefully draft webhook makes no writes with the live gate closed', async () => {
+  const beforeCalls = fetchCalls;
+  const res = await post('/webhooks/draft-typefully?live=true', { token: TOKEN });
+  assert.equal(res.status, 200);
+  assert.equal(res.json.dry_run, true);
+  assert.equal(res.json.called_publish, false);
+  assert.equal(fetchCalls, beforeCalls);
 });

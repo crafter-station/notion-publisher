@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Fixture Blog</title>
+    <link>https://example.com/</link>
+    <item>
+      <title>Shipping dry-run publishing &amp; previews</title>
+      <link>https://example.com/posts/dry-run</link>
+      <guid>https://example.com/posts/dry-run</guid>
+      <pubDate>Tue, 29 Dec 2026 10:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Write once, preview <b>every</b> channel.</p>]]></description>
+    </item>
+    <item>
+      <title>Second post</title>
+      <link>https://example.com/posts/second</link>
+      <guid>second</guid>
+      <pubDate>Mon, 28 Dec 2026 10:00:00 GMT</pubDate>
+      <description>Another summary.</description>
+    </item>
+  </channel>
+</rss>

@@ -95,6 +95,7 @@ export async function executePublishComposioUseCase(
           subreddit: reddit.subreddit,
           title: reddit.title,
           kind: reddit.kind,
+          flair_id: reddit.flair_id || undefined,
           text: reddit.kind === 'self' ? reddit.body : undefined,
           url: reddit.kind === 'link' ? reddit.link_url : undefined,
         },

@@ -1,4 +1,8 @@
 import http from 'node:http';
+import { resolve } from 'node:path';
+import { createTypefullyWebhook } from '../controllers/typefully-webhook.controller';
+import { createTypefullyNotionRuntime } from '../services/typefully-notion-runtime';
+import { resolveConnectorLiveGate } from '../connectors/live-gate';
 import { env } from '../config/env';
 import { webhooksController } from '../controllers/webhooks.controller';
 import { authorizeWebhookRequest, requireWebhookToken } from './webhook-auth';
@@ -6,6 +10,14 @@ import { authorizeWebhookRequest, requireWebhookToken } from './webhook-auth';
 export { requireWebhookToken } from './webhook-auth';
 
 export function createPublisherRequestListener(token: string) {
+  const draftTypefully = createTypefullyWebhook(token, createTypefullyNotionRuntime({
+    notionToken: env.NOTION_TOKEN,
+    databaseId: env.NOTION_DATABASE_ID || '',
+    composioApiKey: env.COMPOSIO_API_KEY,
+    userId: env.COMPOSIO_USER_ID,
+    connectedAccountId: env.COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID,
+    journalDirectory: env.TYPEFULLY_JOURNAL_DIRECTORY || resolve(__dirname, '../../data/typefully-jobs'),
+  }));
   return async (req: http.IncomingMessage, res: http.ServerResponse) => {
     console.log(`[${new Date().toISOString()}] ${req.method} ${req.url} accessed.`);
     const path = req.url?.split('?')[0];
@@ -46,6 +58,14 @@ export function createPublisherRequestListener(token: string) {
     }
 
     if (req.method === 'POST') {
+      if (path === '/webhooks/draft-typefully') {
+        if (resolveConnectorLiveGate(env.TYPEFULLY_PUBLISH_LIVE).dryRun) {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ dry_run: true, called_publish: false }));
+          return;
+        }
+        return draftTypefully(req, res);
+      }
       if (path === '/webhooks/publish') {
         return webhooksController.handlePublish(req, res);
       }

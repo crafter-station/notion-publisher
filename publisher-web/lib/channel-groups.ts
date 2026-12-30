@@ -1,0 +1,76 @@
+// Display groups for the "+ more channels" menu.
+// The catalog keeps its own broad category; this map only controls menu grouping.
+
+export const CHANNEL_MENU_GROUPS = [
+  'Social',
+  'Professional',
+  'Community',
+  'Blogs and newsletters',
+  'Video and streaming',
+  'Music',
+  'Launch and product',
+  'Events',
+  'Messaging',
+  'Manual handoff',
+] as const;
+
+export type ChannelMenuGroup = (typeof CHANNEL_MENU_GROUPS)[number];
+
+const GROUP_BY_CHANNEL: Record<string, ChannelMenuGroup> = {
+  X: 'Social',
+  Threads: 'Social',
+  Bluesky: 'Social',
+  Mastodon: 'Social',
+  Instagram: 'Social',
+  Facebook: 'Social',
+  Pinterest: 'Social',
+  Tumblr: 'Social',
+  VK: 'Social',
+  MeWe: 'Social',
+  LinkedIn: 'Professional',
+  GoogleBusinessProfile: 'Professional',
+  Reddit: 'Community',
+  Discord: 'Community',
+  Slack: 'Community',
+  Lemmy: 'Community',
+  Skool: 'Community',
+  Farcaster: 'Community',
+  Nostr: 'Community',
+  Moltbook: 'Community',
+  dailydev: 'Community',
+  HackerNews: 'Community',
+  Whop: 'Community',
+  Substack: 'Blogs and newsletters',
+  WordPress: 'Blogs and newsletters',
+  Ghost: 'Blogs and newsletters',
+  Hashnode: 'Blogs and newsletters',
+  Devto: 'Blogs and newsletters',
+  Blogger: 'Blogs and newsletters',
+  Medium: 'Blogs and newsletters',
+  Listmonk: 'Blogs and newsletters',
+  Email: 'Blogs and newsletters',
+  YouTube: 'Video and streaming',
+  TikTok: 'Video and streaming',
+  Twitch: 'Video and streaming',
+  Kick: 'Video and streaming',
+  Spotify: 'Music',
+  AppleMusic: 'Music',
+  YouTubeMusic: 'Music',
+  AmazonMusic: 'Music',
+  Tidal: 'Music',
+  Deezer: 'Music',
+  Pandora: 'Music',
+  ProductHunt: 'Launch and product',
+  GumroadStorefront: 'Launch and product',
+  GitHubReleases: 'Launch and product',
+  Dribbble: 'Launch and product',
+  LumaEventPage: 'Events',
+  Eventbrite: 'Events',
+  Telegram: 'Messaging',
+  WhatsApp: 'Messaging',
+  Quora: 'Manual handoff',
+};
+
+export function channelMenuGroup(channelId: string): ChannelMenuGroup {
+  return GROUP_BY_CHANNEL[channelId] ?? 'Social';
+}

@@ -1,4 +1,3 @@
-import { env } from '../config/env';
 import {
   ConnectorResult,
   isDryRun,
@@ -19,9 +18,10 @@ export type ComposioExecuteBody = {
   version: string;
   connected_account_id?: string;
 };
+export const COMPOSIO_TYPEFULLY_TOOLKIT_VERSION = '20260908_00';
 
 export function isComposioConfigured(): boolean {
-  return !!env.COMPOSIO_API_KEY;
+  return !!process.env.COMPOSIO_API_KEY;
 }
 
 export type ComposioConnectedAccount = {
@@ -75,10 +75,10 @@ export function buildRedditExecuteBody(
   const missing: string[] = [];
   if (!auth.userId) missing.push('COMPOSIO_USER_ID');
   if (!args.subreddit) missing.push('subreddit');
-  if (!args.title) missing.push('title');
+  if (!args.title?.trim() || Array.from(args.title).length > 300) missing.push('title (1–300 characters)');
   const payload: Record<string, unknown> = {
     subreddit: args.subreddit.replace(/^r\//i, ''),
-    title: args.title.slice(0, 300),
+    title: args.title,
   };
   if (args.kind) payload.kind = args.kind;
   if (args.text) payload.text = args.text;
@@ -109,7 +109,7 @@ export function buildEventbriteExecuteBody(
     name: { html: asHtml(args.name) },
     start: { utc: args.start_utc, timezone: args.timezone },
     end: { utc: args.end_utc, timezone: args.timezone },
-    currency: (args.currency || env.COMPOSIO_EVENTBRITE_CURRENCY || 'USD').toUpperCase(),
+    currency: (args.currency || process.env.COMPOSIO_EVENTBRITE_CURRENCY || 'USD').toUpperCase(),
   };
   if (args.description_html) event.description = { html: asHtml(args.description_html) };
   if (args.online_event) event.online_event = true;
@@ -122,7 +122,7 @@ export function buildEventbriteExecuteBody(
       organization_id: args.organization_id,
       event,
     },
-    version: env.COMPOSIO_EVENTBRITE_TOOLKIT_VERSION || COMPOSIO_REDDIT_TOOLKIT_VERSION,
+    version: process.env.COMPOSIO_EVENTBRITE_TOOLKIT_VERSION || COMPOSIO_REDDIT_TOOLKIT_VERSION,
   };
   if (auth.connectedAccountId) body.connected_account_id = auth.connectedAccountId;
   return { body, missing };
@@ -138,7 +138,7 @@ export type ComposioToolExecuteResult = {
 export class ComposioService {
   private headers: Record<string, string>;
 
-  constructor(apiKey: string = env.COMPOSIO_API_KEY) {
+  constructor(apiKey: string = process.env.COMPOSIO_API_KEY || '') {
     if (!apiKey) {
       throw new Error('COMPOSIO_API_KEY is not configured');
     }
@@ -156,6 +156,8 @@ export class ComposioService {
   ): Promise<T> {
     const response = await fetch(`${API_BASE}${path}`, {
       method,
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
       headers: this.headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -238,7 +240,7 @@ export class ComposioService {
     const { body, missing } = buildRedditExecuteBody(args, auth);
     if (missing.length) throw new Error(`Incomplete Composio Reddit payload: ${missing.join('; ')}`);
 
-    if (isDryRun(options) || !livePublishAllowed(env.COMPOSIO_PUBLISH_LIVE)) {
+    if (isDryRun(options) || !livePublishAllowed(process.env.COMPOSIO_PUBLISH_LIVE)) {
       return { dry_run: true, called_publish: false, payload: body };
     }
 
@@ -261,7 +263,7 @@ export class ComposioService {
       throw new Error(`Incomplete Composio Eventbrite payload: ${missing.join('; ')}`);
     }
 
-    if (isDryRun(options) || !livePublishAllowed(env.COMPOSIO_PUBLISH_LIVE)) {
+    if (isDryRun(options) || !livePublishAllowed(process.env.COMPOSIO_PUBLISH_LIVE)) {
       return { dry_run: true, called_publish: false, payload: body };
     }
 
@@ -272,6 +274,44 @@ export class ComposioService {
       version: body.version,
     });
     return { dry_run: false, called_publish: true, payload: body, response };
+  }
+
+  async resolveTypefullyAccount(connectedAccountId: string, userId: string) {
+    if (!connectedAccountId || !userId) throw new Error('Typefully connected account and owner are required');
+    const account = await this.request<any>('GET', '/connected_accounts/' + encodeURIComponent(connectedAccountId));
+    if (account.id !== connectedAccountId || account.status !== 'ACTIVE' ||
+        (account.toolkit?.slug || account.toolkit_slug) !== 'typefully' ||
+        (account.user_id || account.userId || account.entity_id) !== userId) {
+      throw new Error('Configured Typefully connection is inactive or belongs to another owner/toolkit');
+    }
+    return { userId, connectedAccountId };
+  }
+
+  listTypefullySocialSets(auth: { userId: string; connectedAccountId?: string }, offset = 0) {
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('Invalid offset');
+    return this.executeTool('TYPEFULLY_LIST_SOCIAL_SETS', {
+      ...auth,
+      version: COMPOSIO_TYPEFULLY_TOOLKIT_VERSION,
+      arguments: { limit: 50, offset },
+    });
+  }
+
+  createTypefullyDraft(
+    args: { social_set_id: number; platforms: Record<string, unknown>; draft_title?: string; share?: boolean },
+    auth: { userId: string; connectedAccountId?: string }
+  ) {
+    if (!Number.isSafeInteger(args.social_set_id) || args.social_set_id <= 0) throw new Error('Typefully social set is required');
+    // Explicit allowlist prevents callers from smuggling publish_at into a draft action.
+    return this.executeTool('TYPEFULLY_CREATE_DRAFT', {
+      ...auth,
+      version: COMPOSIO_TYPEFULLY_TOOLKIT_VERSION,
+      arguments: {
+        social_set_id: args.social_set_id,
+        platforms: args.platforms,
+        draft_title: args.draft_title,
+        share: args.share ?? false,
+      },
+    });
   }
 }
 

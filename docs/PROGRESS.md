@@ -1,10 +1,13 @@
 # Progress + backlog
 
+**2026-09-22 — Product planning update:** [Agent-first experience and runtime plan](agent-first-plan.md) records the current requested direction, inspected implementation gaps, acceptance stages and open user decisions. The historical shipped/live labels below do not prove current hosted channel readiness. See also [hosted acceptance](hosted-acceptance-2026-09-22.md).
+
 How to read this file: **completed work first** (Gumroad + Postly), then what’s live, then what’s left.
 
 | Layer | Link |
 |---|---|
 | **Project** | [crafter-station/notion-publisher](https://github.com/crafter-station/notion-publisher) |
+| **Repository** | Transferred from `Nucleo-Lab` to [`crafter-station/notion-publisher`](https://github.com/crafter-station/notion-publisher) |
 | **Issues** | [crafter-station/notion-publisher/issues](https://github.com/crafter-station/notion-publisher/issues) |
 | **Milestones** | Shipped · Phase A CMS · Phase B Products · Phase C Social · Phase D Events/Music |
 
@@ -87,7 +90,7 @@ Content OS 📡 Canales destinos with an API but **no connector in this repo** a
 | GitHub catalog + Releases | `github.service` + import script + `/webhooks/publish-github` (TheVeller only) |
 | Luma create webhook | `luma.service` + cover CDN upload + `/webhooks/publish-luma` + Notion writeback |
 | Luma TNC import | `npm run luma:import-tnc` — five Aug-29 The Next Craft mirrored to Publisher |
-| Repo rename | `notion-publisher` under Nucleo Lab |
+| Repo transfer | `notion-publisher` moved from Nucleo Lab to Crafter Station |
 | CMS contract docs | One DB `Publisher`, views by **Layer** + `Source Tags`, Social shared `Caption`/media + overrides |
 | Publisher unify cutover | Schema + row migration + env triple-ID; archive old Templates DB |
 | Postly output rename | `Postly Publish Status` / `Postly URL`; Status option `Error`; Notion API stays `2022-06-28` |

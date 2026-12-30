@@ -132,12 +132,12 @@ Row recipe: `Source Tags`∋`Composio` + `Channels`∋`Reddit` (Social) and/or `
 
 Webhook: button → `POST /webhooks/publish-composio` (optional `?kind=self|link`). Discover: `GET /capabilities/composio`.
 
-## Skool (discover only)
+## Skool (MySkool, dry-run)
 
 | Notion property | Notes |
 |-----------------|-------|
 | `Skool Title` / `Body` / `Group ID` | props ready; no invent publish |
-| `Skool Publish Status` / `Post URL` | UI-only until MySkool write ships |
+| `Skool Publish Status` / `Post URL` | MySkool POST /v1/groups/:gid/posts is implemented upstream; Open Publisher builds the dry-run payload |
 | Button `Publish in Skool` | **do not** wire webhook that pretends success |
 
 Discover: `GET /capabilities/skool` · needs valid `SKOOL_API_KEY=sk_live_…`. Leave `SKOOL_GROUP_ID` empty until groups list succeeds.
@@ -154,7 +154,7 @@ Discover: `GET /capabilities/skool` · needs valid `SKOOL_API_KEY=sk_live_…`. 
 | `Publish in Postiz` (when added) | `/webhooks/publish-postiz` |
 | `Publish in Typefully` (when added) | `/webhooks/publish-typefully` |
 | `Publish in Restream` (when added) | `/webhooks/publish-restream` |
-| `Publish in Skool` | **not wired** — MySkool POST still Planned (#4) |
+| `Publish in Skool` | MySkool write route available upstream; live posting stays behind the global dry-run gate. Issue #4 can likely be closed (not closed here) |
 
 Automations are **not** readable via API. After ngrok restart, open each button → Edit automation → confirm host.
 
@@ -166,7 +166,7 @@ Automations are **not** readable via API. After ngrok restart, open each button 
 | `X Post` | unused; code reads `Twitter Post` |
 | `Postly Error` (rich_text) | unused leftover; aggregate errors use `Status`=`Error` |
 | Stub `* Publish Status` / URLs (Typefully / Postiz / ONCE) | props-only until clients ship |
-| Skool write props / button | blocked on MySkool `#4` |
+| Skool write props / button | MySkool POST /v1/groups/:gid/posts dry-run payload; live gate off |
 | `(ES)` / `(PT)` captions | EN path only |
 | `Migration Source Page ID` | audit |
 

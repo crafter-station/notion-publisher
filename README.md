@@ -1,27 +1,8 @@
 <div align="center">
 
-```
-            ╔════════════════════════════════════════════════════════════════════════╗
-            ║                                                                        ║
-            ║           ███╗   ██╗ ██████╗ ████████╗██╗ ██████╗ ███╗   ██╗           ║
-            ║           ████╗  ██║██╔═══██╗╚══██╔══╝██║██╔═══██╗████╗  ██║           ║
-            ║           ██╔██╗ ██║██║   ██║   ██║   ██║██║   ██║██╔██╗ ██║           ║
-            ║           ██║╚██╗██║██║   ██║   ██║   ██║██║   ██║██║╚██╗██║           ║
-            ║           ██║ ╚████║╚██████╔╝   ██║   ██║╚██████╔╝██║ ╚████║           ║
-            ║           ╚═╝  ╚═══╝ ╚═════╝    ╚═╝   ╚═╝ ╚═════╝ ╚═╝  ╚═══╝           ║
-            ║                                                                        ║
-            ║  ██████╗ ██╗   ██╗██████╗ ██╗     ██╗███████╗██╗  ██╗███████╗██████╗   ║
-            ║  ██╔══██╗██║   ██║██╔══██╗██║     ██║██╔════╝██║  ██║██╔════╝██╔══██╗  ║
-            ║  ██████╔╝██║   ██║██████╔╝██║     ██║███████╗███████║█████╗  ██████╔╝  ║
-            ║  ██╔═══╝ ██║   ██║██╔══██╗██║     ██║╚════██║██╔══██║██╔══╝  ██╔══██╗  ║
-            ║  ██║     ╚██████╔╝██████╔╝███████╗██║███████║██║  ██║███████╗██║  ██║  ║
-            ║  ╚═╝      ╚═════╝ ╚═════╝ ╚══════╝╚═╝╚══════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝  ║
-            ║                                                                        ║
-            ║                  notion-publisher · Crafter Station                    ║
-            ╚════════════════════════════════════════════════════════════════════════╝
-```
+# Open Publisher
 
-**Notion CMS orchestrator** — publish **events**, **products**, **social**, and **music/podcast** from Notion pages + automations.
+**Open Publisher — multi-provider publishing workspace** — publish **events**, **products**, **social**, and **music/podcast** from Notion pages + automations.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178C6?logo=typescript&logoColor=white)](./package.json)
 [![Node](https://img.shields.io/badge/Node-%3E%3D18-339933?logo=nodedotjs&logoColor=white)](./package.json)
@@ -57,7 +38,7 @@ Matrices · channels · discovery → **[CAPABILITIES.md](./CAPABILITIES.md)** �
 Source: [`docs/assets/publisher-capability-flow.excalidraw`](./docs/assets/publisher-capability-flow.excalidraw)
 
 ```text
-Notion CMS  →  notion-publisher (this repo · no UI)
+Notion CMS  →  Open Publisher backend
                     ├─ Events         → Luma (live · dry-run gate) · Eventbrite via Composio (live · dry-run) · Restream (live · dry-run only)
                     ├─ Products       → Gumroad (live · dry-run gate) · GitHub (live · dry-run gate · TheVeller) · Skool/MySkool (discover)
                     ├─ Social         → Postly (live · dry-run gate) · Composio Reddit (live · dry-run gate) · Typefully (live · dry-run · keys pending) · Postiz (live · dry-run · keys pending)
@@ -84,6 +65,25 @@ They sit under the Content OS page (`404da2435b4681eebbe6c73f68060bdd`). That pa
 **Mapped (stub):** ONCE.  
 Typefully never sends `publish_at`. Typefully / Postiz: **code on main**; host still needs keys + `*_PUBLISH_LIVE`.
 Favicons: [`docs/assets/logos/`](./docs/assets/logos/).
+
+**The product value is the destination layer:** one workspace orchestrates multiple
+providers to reach 48 mapped channels. A provider is not a channel, and mapped
+coverage does not prove a connected account or permission to publish.
+
+**Web UI:** [`publisher-web/`](./publisher-web) has a dark channel catalog with all
+48 destinations, category/provider filters, provider account reads and a separate
+Notion connection/record diagnostics view. The same catalog is exposed through
+`GET /api/v1/channels` and the HTTP MCP tool `publisher_list_channels`.
+
+**Discovery update (2026-09-11):** Typefully social-set details, read through Composio, returned connected accounts for X, LinkedIn, Threads, Bluesky, Mastodon and Substack. Substack is now included in the web catalog and text editor. This proves account discovery, not publishing support for every format.
+
+**Current verification:** hosted Notion reads work; hosted provider identity/account
+reads work for Postly, Gumroad, Luma, GitHub and MySkool. Private Typefully draft
+creation via Composio has been verified in the local backend. The hosted editor
+still stores drafts separately; bidirectional Notion sync, full per-channel editors
+and publishing from the web are not complete. Historical Postly failures require
+reconciliation; they do not indicate that Notion authentication is failing.
+
 
 Every `POST /webhooks/*` requires `Authorization: Bearer $WEBHOOK_TOKEN` (`WEBHOOK_TOKEN` ≥ 32; server will not boot without it). After [#21](https://github.com/crafter-station/notion-publisher/pull/21) Luma / Gumroad / GitHub / Postly / Composio also go through `resolveLiveGate` → **dry-run** until Ignacio turns the gate + token on the host. Typefully / Postiz stay on their own `*_PUBLISH_LIVE` flags (keys still pending). Restream is dry-run only (never go-live).
 
@@ -616,11 +616,42 @@ Webhook: `POST /webhooks/publish-typefully` · discover: `GET /capabilities/type
 
 Env: `TYPEFULLY_API_KEY`, `TYPEFULLY_SOCIAL_SET_ID`. Tag `Source Tags` → `Typefully`.
 
+#### Private Notion drafts via Composio
+
+Tag `Source Tags` → `Typefully` and select the intended `Channels`. This implementation rejects media until upload support is implemented, preventing silently incomplete drafts.
+
+Preview without mutation:
+```bash
+node scripts/preview-typefully-notion.cjs ENV_FILE NOTION_PAGE_ID
+```
+Create a private, unscheduled draft and return its link to Notion:
+```bash
+node scripts/create-typefully-notion.cjs ENV_FILE NOTION_PAGE_ID --create-draft-via-api
+```
+The API transport requires `COMPOSIO_API_KEY`, `COMPOSIO_USER_ID` and
+`COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID`. It verifies that the configured
+connection is active and belongs to the expected owner and toolkit before
+reserving a job. Use `--create-draft-via-cli` only for the local CLI session.
+
+`Typefully URL` receives the private editor URL; `Typefully Publish Status` becomes
+`In progress`, never `Published`. Persistent local receipts in `data/typefully-jobs`
+prevent duplicate creation for a page. Keep this directory when restarting or
+moving the worker. If the upstream outcome is uncertain, the command stops;
+inspect Typefully before resolving the reservation. A Notion writeback failure
+can be retried using the stored receipt without recreating the draft. This is a
+single-host workflow; replicas require shared transactional job storage.
+
+Verified 2026-09-09: one real X text draft created through Composio, Notion
+writeback read back, and repeat invocation reused the same draft. Scheduling,
+media, other platform writes and Notion button execution remain unverified.
+
 ---
 
 ### <img src="docs/assets/logos/postiz.png" width="22" alt=""> Postiz (live · dry-run default)
 
 Public API client (`POST /public/v1/posts`). Prefer **self-hosted** (`POSTIZ_API_BASE`) — no paid cloud plan assumed. Dry-run is the default: the exact create payload is built and validated, **`POST /posts` is not called**. Live create also needs `POSTIZ_PUBLISH_LIVE=true` and `?live=true`. Immediate `type=now` is never emitted.
+
+The hosted web app includes a live inventory adapter in Sources/API/MCP. Local Docker setup and operation are documented in [Postiz local](docs/postiz-local.md). Account authorization, hosted-to-server connectivity and publishing remain pending.
 
 Webhook: `POST /webhooks/publish-postiz` · discover: `GET /capabilities/postiz`.
 
@@ -860,7 +891,7 @@ Full ledger: **[docs/PROGRESS.md](./docs/PROGRESS.md)** · [repo](https://github
 
 ## Contributing
 
-Internal Nucleo Lab / Nebulabs tooling. Prefer tiny diffs; update [`CAPABILITIES.md`](./CAPABILITIES.md) when adding a distributor. Do not invent publish webhooks for stub/discover connectors. Agent rules: [`AGENTS.md`](./AGENTS.md).
+Internal Crafter Station tooling. Prefer tiny diffs; update [`CAPABILITIES.md`](./CAPABILITIES.md) when adding a distributor. Do not invent publish webhooks for stub/discover connectors.
 
 ## License
 

@@ -1,3 +1,4 @@
+import { extractComposioRedditContent as extractRedditContent, ComposioRedditKind } from './reddit-content';
 import { env } from '../config/env';
 import { PUBLISHER_PROPERTY_NAMES as PN } from '../config/schema';
 import { createPropertyReader } from '../readers/props';
@@ -499,13 +500,6 @@ function richTextProperty(value: string, field: string) {
 
 const PROPERTY_REJECTION = /validation_error|is not a property|expected to be|does not exist|invalid property/i;
 
-/** Only a rejection that names the optional `Postly Plan` property may drop it on retry. */
-function rejectsPostlyPlan(status: number, body: string) {
-  if (status !== 400 && status !== 422) return false;
-  if (!/postly\s*plan/i.test(body)) return false;
-  return PROPERTY_REJECTION.test(body) || /validation/i.test(body);
-}
-
 type PropertyPatchResult = { ok: true } | { ok: false; status: number; error: string };
 
 async function patchPageProperties(notion_page_id: string, properties: Record<string, unknown>): Promise<PropertyPatchResult> {
@@ -554,12 +548,13 @@ export async function getPostlyMetadata(notion_page_id: string): Promise<PostlyM
  * - `Postly URL` (url): first published URL (IG preferred, else any platform)
  * - `Post ID` (rich_text): multi-line `<network>: <id>` only, chunked across entries. Never diagnostics.
  * - `Postly Plan` (rich_text): per-network plan, queue notes, missing-field notes, chunked across entries.
- * - `Status` (status): aggregate — Published (EN) on full success, Error otherwise
+ * - `Status` (status): aggregate — Published (EN) on full success, In progress while unresolved, Error on rejection
  *
  * One PATCH sends every supplied field. Long values are chunked instead of truncated, and a field
  * that would need more than Notion's 100 rich_text entries is left untouched and reported in
  * `skipped`. If Notion rejects only the optional `Postly Plan` property (missing or mistyped in
  * the database), the write is retried without it so the real publish ids and statuses still persist.
+ * Postly Error records confirmed rejection versus pending/uncertain outcomes.
  */
 export async function updatePostlyMetadata(
   notion_page_id: string,
@@ -569,6 +564,7 @@ export async function updatePostlyMetadata(
     post_id?: string;
     postly_plan?: string;
     final_status?: FinalStatus;
+    postly_error?: string;
     /** @deprecated use postly_status */
     instagram_status?: PostlyPublishStatus;
     /** @deprecated use postly_url */
@@ -609,6 +605,9 @@ export async function updatePostlyMetadata(
   if (data.postly_plan !== undefined) {
     setRichText('Postly Plan', data.postly_plan);
   }
+  if (data.postly_error !== undefined) {
+    properties['Postly Error'] = { rich_text: data.postly_error ? [{ text: { content: data.postly_error.slice(0, 2000) } }] : [] };
+  }
   if (data.final_status) {
     properties['Status'] = { status: { name: data.final_status } };
   }
@@ -628,19 +627,16 @@ export async function updatePostlyMetadata(
   try {
     let result = await patchPageProperties(notion_page_id, properties);
 
-    if (
-      !result.ok &&
-      Object.prototype.hasOwnProperty.call(properties, 'Postly Plan') &&
-      rejectsPostlyPlan(result.status, result.error)
-    ) {
-      const { 'Postly Plan': _droppedPlan, ...rest } = properties;
-      console.warn(
-        `[NOTION] Postly Plan rejected by the database (${result.status}); retrying without it so publish results persist: ${result.error.slice(0, 300)}`
+    while (!result.ok && [400, 422].includes(result.status) && PROPERTY_REJECTION.test(result.error)) {
+      const message = result.error;
+      const optional = ['Postly Plan', 'Postly Error'].find(name =>
+        Object.prototype.hasOwnProperty.call(properties, name) && message.toLowerCase().includes(name.toLowerCase())
       );
-      skipped.push('Postly Plan');
-      if (Object.keys(rest).length > 0) {
-        result = await patchPageProperties(notion_page_id, rest);
-      }
+      if (!optional || Object.keys(properties).length === 1) break;
+      console.warn(`[NOTION] ${optional} rejected by the database (${result.status}); retrying without it`);
+      skipped.push(optional);
+      delete properties[optional];
+      result = await patchPageProperties(notion_page_id, properties);
     }
 
     if (!result.ok) {
@@ -1210,81 +1206,9 @@ export async function createPublisherGithubCatalogPage(input: {
 
 export type ComposioPublishStatus = 'Not started' | 'In progress' | 'Failed' | 'Published';
 
-export type ComposioRedditKind = 'self' | 'link';
-
-export interface ComposioRedditContent {
-  title: string;
-  body: string;
-  subreddit: string;
-  link_url: string;
-  kind: ComposioRedditKind;
-  channels: string[];
-  composio_user_id: string;
-  composio_connected_account_id: string;
-  is_complete: boolean;
-  missing: string[];
-}
-
-const _urlProp = (p: any): string => (typeof p?.url === 'string' ? p.url.trim() : '');
-
-const _multiSelectNames = (p: any): string[] =>
-  (p?.multi_select || []).map((x: any) => (x?.name || '').trim()).filter(Boolean);
-
-function normalizeSubreddit(raw: string): string {
-  return raw.trim().replace(/^r\//i, '');
-}
-
-/**
- * Publisher Composio + Reddit props → create payload.
- * kind: explicit option, else link if Reddit Link URL / Image / Screenshot, else self.
- */
-export function extractComposioRedditContent(
-  props: any,
-  options: { kind?: ComposioRedditKind } = {}
-): ComposioRedditContent {
-  const r = createPropertyReader(props || {});
-  const missing: string[] = [];
-  const title = r.richText(PN.redditTitle) || r.title(PN.name) || '';
-  const body = r.richText(PN.redditBody);
-  const subreddit =
-    normalizeSubreddit(r.richText(PN.redditSubreddit)) ||
-    normalizeSubreddit(env.COMPOSIO_REDDIT_SUBREDDIT);
-  const linkFromProp = r.url(PN.redditLinkUrl);
-  const mediaUrl = r.fileUrl(PN.image) || r.fileUrl(PN.screenshot) || '';
-  const link_url = linkFromProp || mediaUrl;
-  const channels = r.multiSelect(PN.channels);
-  const composio_user_id = r.richText(PN.composioUserId);
-  const composio_connected_account_id = r.richText(PN.composioConnectedAccountId);
-
-  let kind: ComposioRedditKind = options.kind || (link_url ? 'link' : 'self');
-  if (options.kind === 'link' && !link_url) {
-    missing.push('Reddit Link URL (or Image / Screenshot) for kind=link');
-  }
-  if (options.kind === 'self' && !body) {
-    missing.push('Reddit Body for kind=self');
-  }
-  if (!options.kind) {
-    if (kind === 'link' && !link_url) kind = 'self';
-    if (kind === 'self' && !body && link_url) kind = 'link';
-  }
-
-  if (!title) missing.push('Reddit Title (or Name)');
-  if (!subreddit) missing.push('Reddit Subreddit (or COMPOSIO_REDDIT_SUBREDDIT)');
-  if (kind === 'self' && !body) missing.push('Reddit Body');
-  if (kind === 'link' && !link_url) missing.push('Reddit Link URL (or Image / Screenshot)');
-
-  return {
-    title,
-    body,
-    subreddit,
-    link_url,
-    kind,
-    channels,
-    composio_user_id,
-    composio_connected_account_id,
-    is_complete: missing.length === 0,
-    missing,
-  };
+export type { ComposioRedditContent, ComposioRedditKind } from './reddit-content';
+export function extractComposioRedditContent(props: any, options: { kind?: ComposioRedditKind } = {}) {
+  return extractRedditContent(props, { ...options, defaultSubreddit: env.COMPOSIO_REDDIT_SUBREDDIT });
 }
 
 export interface ComposioEventbriteContent {

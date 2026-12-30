@@ -126,6 +126,7 @@ export const PUBLISHER_SCHEMA: SchemaBase = {
     ['postlyPublishStatus', 'Postly Publish Status', 'status'],
     ['postlyUrl', 'Postly URL', 'url'],
     ['postId', 'Post ID', 'rich_text'],
+    ['postlyError', 'Postly Error', 'rich_text'],
     ['postlyPlan', 'Postly Plan', 'rich_text'],
     ['lumaTitle', 'Luma Title', 'rich_text'],
     ['lumaName', 'Luma Name', 'rich_text'],
@@ -145,6 +146,8 @@ export const PUBLISHER_SCHEMA: SchemaBase = {
     ['githubPublishStatus', 'GitHub Publish Status', 'status'],
     ['githubReleaseUrl', 'GitHub Release URL', 'url'],
     ['githubReleaseId', 'GitHub Release ID', 'rich_text'],
+    ['redditFlairId', 'Reddit Flair ID', 'rich_text'],
+    ['redditPostType', 'Reddit Post Type', 'select', { options: ['self', 'link'] }],
     ['redditTitle', 'Reddit Title', 'rich_text'],
     ['redditBody', 'Reddit Body', 'rich_text'],
     ['redditSubreddit', 'Reddit Subreddit', 'rich_text'],
@@ -232,6 +235,9 @@ export const PUBLISHER_SCHEMA: SchemaBase = {
     ['skoolPostUrl', 'Skool Post URL', 'url'],
     ['oncePublishStatus', 'ONCE Publish Status', 'status'],
     ['onceUrl', 'ONCE URL', 'url'],
+    ['porAprobar', 'Por aprobar', 'checkbox', { readOnly: true }],
+    ['vence', 'Vence', 'date', { readOnly: true }],
+    ['urlPublicada', 'URL publicada', 'url'],
   ]),
 };
 
