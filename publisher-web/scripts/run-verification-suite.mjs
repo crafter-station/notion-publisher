@@ -49,6 +49,7 @@ const CHECKS = [
   'check-byo-mcp-and-cli.mjs',
   'check-feed-source.mjs',
   'check-ai-draft.mjs',
+  'check-provider-instances-brands.mjs',
 ];
 
 function sleep(ms) {
