@@ -186,7 +186,14 @@ assert.equal(
   29,
 );
 assert(health.items.every((c) => !c.liveAllowed));
-assert.equal(health.items.find((c) => c.id === 'skool').status, 'read_only');
+{
+  const skoolHealth = health.items.find((c) => c.id === 'skool');
+  assert.equal(
+    skoolHealth.status,
+    skoolHealth.configured ? 'dry_run' : 'missing_config',
+    'MySkool health must report dry_run when configured',
+  );
+}
 assert.equal(health.summary.stub_only, 2);
 for (const [id, pattern] of [
   ['postly', /5 MB/],

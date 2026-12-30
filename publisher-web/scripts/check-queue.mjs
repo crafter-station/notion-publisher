@@ -30,7 +30,7 @@ assert.equal(stored.items.find(i=>i.channelId==='Reddit').diagnostics.captionVal
 assert(
   stored.items
     .find((i) => i.connectorId === 'skool')
-    .gateReasons.includes('discover_only'),
+    .gateReasons.includes('dry_run_only'),
 );
 assert(
   !(await api('queue?connector=postiz')).items.some((i) => i.id === run.id),

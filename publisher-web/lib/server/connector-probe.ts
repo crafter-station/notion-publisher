@@ -309,7 +309,7 @@ const RATE_LIMIT_GUIDANCE: Record<Connector, RateLimitGuidance> = {
   },
   skool: {
     limitSummary:
-      'Skool integration is strictly discover/read-only (~30 req/min).',
+      'MySkool creates Skool posts with POST /v1/groups/:gid/posts (posts:write). Dry-run only here; live posting stays behind the global gate.',
     retryPolicy:
       'Retry read-only discovery requests with exponential jitter on 429/5xx.',
     maxRetries: 2,

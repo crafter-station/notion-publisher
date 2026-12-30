@@ -189,7 +189,7 @@ export async function identityConnections(
       state: 'read_verified',
       message:
         provider === 'skool'
-          ? 'MySkool groups loaded. Publishing is not available yet.'
+          ? 'MySkool groups loaded. Posts go through MySkool POST /v1/groups/:gid/posts in dry-run.'
           : `Identity verified on ${names[provider]}. Publishing permissions are checked separately.`,
     };
   } catch {

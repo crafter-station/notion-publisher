@@ -85,7 +85,7 @@ assert.equal(connectors.length, 29);
 for (const [id, mode] of Object.entries({
   once: 'stub_only',
   restream: 'dry_run_only',
-  skool: 'discover_only',
+  skool: 'dry_run_only',
 })) {
   const c = connectors.find((item) => item.id === id);
   assert.equal(c.capabilityMode, mode);

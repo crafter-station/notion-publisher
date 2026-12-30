@@ -14,7 +14,7 @@ assert(
 );
 assert.equal(
   items.find((c) => c.id === 'skool').capabilityMode,
-  'discover_only',
+  'dry_run_only',
 );
 assert.equal(
   items.find((c) => c.id === 'restream').capabilityMode,

@@ -73,9 +73,13 @@ export const GET = (request: Request) =>
     const items = await Promise.all(
       connectors().map(async (c) => {
         const status =
-          c.capabilityMode === 'discover_only'
-            ? 'read_only'
-            : c.capabilityMode !== 'live_gated'
+          c.id === 'skool'
+            ? c.configured
+              ? 'dry_run'
+              : 'missing_config'
+            : c.capabilityMode === 'discover_only'
+              ? 'read_only'
+              : c.capabilityMode !== 'live_gated'
               ? 'stub_only'
               : !c.configured
                 ? 'missing_config'
@@ -105,6 +109,7 @@ export const GET = (request: Request) =>
       disconnected: 0,
       missing_config: 0,
       read_only: 0,
+      dry_run: 0,
       stub_only: 0,
     };
     for (const item of items) summary[item.status as keyof typeof summary]++;

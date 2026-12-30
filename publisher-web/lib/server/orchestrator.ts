@@ -100,7 +100,7 @@ export function connectors(
       id === 'once'
         ? 'stub_only'
         : id === 'skool'
-          ? 'discover_only'
+          ? 'dry_run_only'
           : id === 'restream'
             ? 'dry_run_only'
             : 'live_gated';
@@ -372,14 +372,36 @@ function preview(
     case 'skool': {
       need(text.trim() || mediaIds.length, 'content_required');
       need(Array.from(text).length <= 10000, 'caption_too_long');
+      const envGroup = (env as unknown as Record<string, unknown>).SKOOL_GROUP_ID;
+      const groupId =
+        account?.accountId ??
+        s.skool_group_id ??
+        (typeof envGroup === 'string' && envGroup.trim() ? envGroup.trim() : null);
+      const skoolTitle = (title || text.split('\n')[0] || '').trim();
+      need(skoolTitle, 'title_required');
+      need(groupId, 'group_required');
       payload = {
-        endpoint: '/v1/groups/{groupId}/posts',
+        provider: 'MySkool',
+        baseUrl: 'https://api.myskool.xyz',
+        endpoint: '/v1/groups/' + (groupId ?? '{SKOOL_GROUP_ID}') + '/posts',
         method: 'POST',
-        group_id: account?.accountId ?? s.skool_group_id ?? null,
-        category_id: s.skool_category_id ?? null,
-        title: title || text.slice(0, 80),
-        content: text,
-        attachments: mediaIds,
+        scope: 'posts:write',
+        headers: {
+          Authorization: 'Bearer [SKOOL_API_KEY]',
+          'Content-Type': 'application/json',
+        },
+        group_id: groupId,
+        body: {
+          title: skoolTitle,
+          ...(text.trim() ? { content: text } : {}),
+          ...(s.skool_category_id ? { label: s.skool_category_id } : {}),
+          ...(mediaIds.length
+            ? { attachments: mediaIds.map((id) => ({ mediaId: id })) }
+            : {}),
+        },
+        expectedStatus: 201,
+        dryRun: true,
+        liveAllowed: false,
       };
       break;
     }

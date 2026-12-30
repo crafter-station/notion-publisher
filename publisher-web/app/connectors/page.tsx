@@ -130,7 +130,7 @@ const notes: Record<string, string> = {
   typefully:
     '10 MB without Pro on Bluesky and Mastodon. X video requires Pro.',
   composio_linkedin: 'Mentions appear as plain text.',
-  skool: 'Community lookup only.',
+  skool: 'MySkool post route, dry-run only.',
   restream: 'Simulate without starting a stream.',
   once: 'Audio distribution is not available yet.',
 };

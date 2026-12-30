@@ -244,7 +244,7 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 | `POSTLY_QUEUE_PENDING_BLOCK_WINDOW_MS` | Pending post blocking window |
 | `LUMA_API_KEY` | Optional Luma calendar API key |
 | `GITHUB_TOKEN` | Optional GitHub PAT for Releases |
-| `SKOOL_API_KEY` | Optional MySkool API key (read/discover only) |
+| `SKOOL_API_KEY` | Optional MySkool API key (group discovery and dry-run post payloads via POST /v1/groups/:gid/posts) |
 | `SKOOL_GROUP_ID` | Optional default Skool group ID |
 | `COMPOSIO_API_KEY` | Optional Composio API key |
 | `COMPOSIO_USER_ID` | Composio entity/user ID |
@@ -349,7 +349,7 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 
 - **Hard dry-run enforcement:** `GET /api/v1/safety-audit` and MCP `get_safety_audit` verify `dryRunEnforced: true`, `globalLiveGate: "off"`, and `livePublishAllowed: false`.
 - **Zero secret leaks:** Health and audit payloads report only boolean `configured` status and environment variable **names** (`requiredEnvKeys`, `missingEnvKeys`), never values.
-- **Honest capability modes:** `skool` (`discover_only`), `restream` (`dry_run_only`), and `once` (`stub_only`) explicitly declare their limits and never fabricate external publish IDs.
+- **Honest capability modes:** `skool` (`dry_run_only`, MySkool post route), `restream` (`dry_run_only`), and `once` (`stub_only`) explicitly declare their limits and never fabricate external publish IDs.
 - **Dry-run connector probe & clean-room Postiz inspector:** `POST /api/v1/connectors/probe` and MCP `probe_connector_health` inspect env var names, fallback routes, and rate-limit/retry guidance without writing to external APIs (and only run read-only `GET /api/public/v1/integrations` for Postiz when configured). `POST /api/v1/postiz/dry-run` compiles Postiz `/api/public/v1/posts` draft payloads locally, converts `America/Lima` timestamps to ISO UTC, and returns a safe `curl` preview using `<POSTIZ_API_KEY>` without sending HTTP POST requests.
 - **One-time A3 approvals:** Per `(draft x channel x account)` approvals are tracked in D1 (`0011_a3_approvals.sql`) and reset on draft content edits. `/reviews` shows a summary (pending, approved once, stale or expired, total), status and channel filters, an inline two-step confirm with an optional reviewer note, and a link back to the editor. Approving never sends live.
 - **Team roles on `/reviews`:** The signed-in role (administrator, approver, or editor) and a short capability matrix are always visible. Administrators can list members and invitations, invite or change an editor/approver, and remove a non-administrator with an inline confirm. Other roles see a read-only notice. No role can turn on a live send.

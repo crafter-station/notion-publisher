@@ -139,7 +139,7 @@ export const mode = (id: string) =>
   (
     ({
       once: 'stub_only',
-      skool: 'discover_only',
+      skool: 'dry_run_only',
       restream: 'dry_run_only',
     }) as Record<string, string>
   )[id];
