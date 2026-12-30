@@ -27,7 +27,7 @@ import { validateChannelCaption } from '../lib/caption-validator';
 import { channelCatalog } from '../lib/channels';
 import { threadChannels, threadPosts, threadText } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { Feather, PanelLeftClose, Settings2, Smartphone } from 'lucide-react';
+import { Feather, GripVertical, PanelLeftClose, Settings2, Smartphone, Upload } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -99,6 +99,11 @@ export default function Home() {
   const [variantGroups, setVariantGroups] = useState<Record<string, string>>({});
   const [mediaIds, setMediaIds] = useState<string[]>([]);
   const [previewMedia, setPreviewMedia] = useState<ChannelPreviewMedia[]>([]);
+  const [dragPostIndex, setDragPostIndex] = useState<number | null>(null);
+  const [dropPostIndex, setDropPostIndex] = useState<number | null>(null);
+  const [composerFileDrag, setComposerFileDrag] = useState(false);
+  const composerFileDragDepth = useRef(0);
+  const [droppedMediaFile, setDroppedMediaFile] = useState<{ file: File; seq: number } | null>(null);
   const [connectorCatalog, setConnectorCatalog] = useState<Connector[]>([]);
   const [postizCopy, setPostizCopy] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -362,16 +367,24 @@ export default function Home() {
   const saveNow = useEffectEvent(() => {
     if (!saving && dirty && signedIn && mode === 'write') void save();
   });
+  const newDraftNow = useEffectEvent(() => {
+    if (!saving && mode === 'write') newDraft();
+  });
   useEffect(() => {
     if (mode !== 'write') return;
-    function handleSave(event: KeyboardEvent) {
+    function handleComposerShortcuts(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) saveNow();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n' && !event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) newDraftNow();
       }
     }
-    window.addEventListener('keydown', handleSave);
-    return () => window.removeEventListener('keydown', handleSave);
+    window.addEventListener('keydown', handleComposerShortcuts);
+    return () => window.removeEventListener('keydown', handleComposerShortcuts);
   }, [mode]);
   useEffect(() => {
     if (!record || !signedIn || role === 'approver' || saving || mode !== 'write' || snapshot === saved) return;
@@ -585,9 +598,47 @@ export default function Home() {
   const matches = drafts.filter(draft =>
     draft.title.toLowerCase().includes(search) || draft.body.toLowerCase().includes(search),
   );
+  function focusThreadPost(index: number, selection?: [number, number]) {
+    requestAnimationFrame(() => {
+      const target = document.getElementById('post-' + index) as HTMLTextAreaElement | null;
+      if (!target) return;
+      target.focus();
+      if (selection) {
+        const [start, end] = selection;
+        target.setSelectionRange(start, end);
+      }
+    });
+  }
   function appendPost() {
     updatePosts([...posts, '']);
-    requestAnimationFrame(() => document.getElementById('post-' + posts.length)?.focus());
+    focusThreadPost(posts.length);
+  }
+  function insertOrSplitPost(index: number, selectionStart?: number, selectionEnd?: number) {
+    const current = posts[index] ?? '';
+    const canSplit =
+      selectionStart !== undefined &&
+      selectionEnd !== undefined &&
+      (selectionStart < current.length || selectionEnd < current.length) &&
+      current.length > 0;
+    const next = [...posts];
+    if (canSplit) {
+      const before = current.slice(0, selectionStart).trimEnd();
+      const after = current.slice(selectionEnd).trimStart();
+      next[index] = before;
+      next.splice(index + 1, 0, after);
+    } else {
+      next.splice(index + 1, 0, '');
+    }
+    updatePosts(next);
+    focusThreadPost(index + 1, [0, 0]);
+  }
+  function moveThreadPost(from: number, to: number, keepFocus = false, selection?: [number, number]) {
+    if (from === to || from < 0 || to < 0 || from >= posts.length || to >= posts.length) return;
+    const next = [...posts];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    updatePosts(next);
+    if (keepFocus) focusThreadPost(to, selection);
   }
   function updatePosts(next: string[]) {
     // Thread edits always create a channel version: shared copy stays intact.
@@ -1001,7 +1052,41 @@ export default function Home() {
               </div>
               <div className="composer-panes">
               {view !== 'preview' && (
-                <div className="writing-area">
+                <div
+                  className="writing-area"
+                  data-composer-dropzone="true"
+                  data-file-drag={composerFileDrag ? 'true' : undefined}
+                  onDragEnter={(event) => {
+                    if (dragPostIndex !== null || !event.dataTransfer.types.includes('Files')) return;
+                    event.preventDefault();
+                    composerFileDragDepth.current += 1;
+                    setComposerFileDrag(true);
+                  }}
+                  onDragOver={(event) => {
+                    if (dragPostIndex !== null || !event.dataTransfer.types.includes('Files')) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'copy';
+                  }}
+                  onDragLeave={(event) => {
+                    if (dragPostIndex !== null || !event.dataTransfer.types.includes('Files')) return;
+                    composerFileDragDepth.current = Math.max(0, composerFileDragDepth.current - 1);
+                    if (composerFileDragDepth.current === 0) setComposerFileDrag(false);
+                  }}
+                  onDrop={(event) => {
+                    if (dragPostIndex !== null || !event.dataTransfer.files.length) return;
+                    event.preventDefault();
+                    composerFileDragDepth.current = 0;
+                    setComposerFileDrag(false);
+                    const file = event.dataTransfer.files[0];
+                    if (file) setDroppedMediaFile({ file, seq: Date.now() });
+                  }}
+                >
+                  {composerFileDrag && (
+                    <output className="composer-file-drop-banner" data-composer-drop-banner="true">
+                      <Upload size={15} aria-hidden="true" />
+                      <span>Drop images or video to attach in dry-run</span>
+                    </output>
+                  )}
                   <input
                     className="draft-title"
                     aria-label="Internal title"
@@ -1024,56 +1109,109 @@ export default function Home() {
                         Each block is one post. Editing a block creates a separate version for this channel.
                       </p>
                       {posts.map((post, index) => (
-                        <div className="thread-post" key={index}>
+                        <div
+                          className="thread-post"
+                          key={index}
+                          data-thread-post={index}
+                          draggable={posts.length > 1 && !loading}
+                          data-dragging={dragPostIndex === index ? 'true' : undefined}
+                          data-drop-target={
+                            dropPostIndex === index &&
+                            dragPostIndex !== null &&
+                            dragPostIndex !== index
+                              ? 'true'
+                              : undefined
+                          }
+                          onDragStart={(event) => {
+                            if (posts.length < 2 || loading) {
+                              event.preventDefault();
+                              return;
+                            }
+                            if (event.target instanceof HTMLTextAreaElement) {
+                              event.preventDefault();
+                              return;
+                            }
+                            event.dataTransfer.effectAllowed = 'move';
+                            event.dataTransfer.setData('text/x-open-publisher-post', String(index));
+                            setDragPostIndex(index);
+                            setDropPostIndex(index);
+                          }}
+                          onDragOver={(event) => {
+                            if (dragPostIndex === null || dragPostIndex === index) return;
+                            event.preventDefault();
+                            event.dataTransfer.dropEffect = 'move';
+                            if (dropPostIndex !== index) setDropPostIndex(index);
+                          }}
+                          onDragLeave={(event) => {
+                            if (dragPostIndex === null) return;
+                            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && dropPostIndex === index) {
+                              setDropPostIndex(null);
+                            }
+                          }}
+                          onDrop={(event) => {
+                            if (dragPostIndex === null) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            const from = dragPostIndex;
+                            setDragPostIndex(null);
+                            setDropPostIndex(null);
+                            if (from !== index) moveThreadPost(from, index, true);
+                          }}
+                          onDragEnd={() => {
+                            setDragPostIndex(null);
+                            setDropPostIndex(null);
+                          }}
+                        >
                           <span className="thread-node" aria-hidden="true">CS</span>
                           <div className="thread-post-heading">
-                            <label htmlFor={`post-${index}`}>
-                              Post {index + 1}
-                            </label>
-                            <div className="thread-actions">
-                              <button
-                                type="button"
-                                disabled={loading || index === 0}
-                                aria-label={`Move post ${index + 1} up`}
-                                onClick={() => {
-                                  const next = [...posts];
-                                  [next[index - 1], next[index]] = [
-                                    next[index],
-                                    next[index - 1],
-                                  ];
-                                  updatePosts(next);
-                                }}
-                              >
-                                ↑
-                              </button>
-                              <button
-                                type="button"
-                                disabled={loading || index === posts.length - 1}
-                                aria-label={`Move post ${index + 1} down`}
-                                onClick={() => {
-                                  const next = [...posts];
-                                  [next[index + 1], next[index]] = [
-                                    next[index],
-                                    next[index + 1],
-                                  ];
-                                  updatePosts(next);
-                                }}
-                              >
-                                ↓
-                              </button>
-                              <button
-                                type="button"
-                                disabled={loading || posts.length === 1}
-                                aria-label={`Delete post ${index + 1}`}
-                                onClick={() =>
-                                  updatePosts(
-                                    posts.filter((_, i) => i !== index),
-                                  )
-                                }
-                              >
-                                Delete
-                              </button>
+                            <div className="thread-post-title">
+                              {posts.length > 1 && (
+                                <span
+                                  className="thread-drag-handle"
+                                  aria-hidden="true"
+                                  title="Drag to reorder post"
+                                >
+                                  <GripVertical size={14} />
+                                </span>
+                              )}
+                              <label htmlFor={`post-${index}`}>
+                                Post {index + 1}
+                              </label>
                             </div>
+                            {posts.length > 1 && (
+                              <div className="thread-actions">
+                                <button
+                                  type="button"
+                                  disabled={loading || index === 0}
+                                  aria-label={`Move post ${index + 1} up`}
+                                  title="Move up (Alt+Up)"
+                                  onClick={() => moveThreadPost(index, index - 1, true)}
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={loading || index === posts.length - 1}
+                                  aria-label={`Move post ${index + 1} down`}
+                                  title="Move down (Alt+Down)"
+                                  onClick={() => moveThreadPost(index, index + 1, true)}
+                                >
+                                  ↓
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={loading || posts.length === 1}
+                                  aria-label={`Delete post ${index + 1}`}
+                                  onClick={() =>
+                                    updatePosts(
+                                      posts.filter((_, i) => i !== index),
+                                    )
+                                  }
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            )}
                           </div>
                           <textarea
                             id={`post-${index}`}
@@ -1090,10 +1228,48 @@ export default function Home() {
                             }
                             readOnly={loading}
                             value={post}
-                            onKeyDown={event => {
+                            onKeyDown={(event) => {
                               if (event.key === 'Enter' && event.shiftKey && (event.metaKey || event.ctrlKey)) {
                                 event.preventDefault();
-                                if (!loading && !event.repeat) appendPost();
+                                if (!loading && !event.repeat) {
+                                  insertOrSplitPost(
+                                    index,
+                                    event.currentTarget.selectionStart,
+                                    event.currentTarget.selectionEnd,
+                                  );
+                                }
+                                return;
+                              }
+                              if (
+                                event.altKey &&
+                                !event.metaKey &&
+                                !event.ctrlKey &&
+                                !event.shiftKey &&
+                                event.key === 'ArrowUp' &&
+                                index > 0 &&
+                                !loading
+                              ) {
+                                event.preventDefault();
+                                moveThreadPost(index, index - 1, true, [
+                                  event.currentTarget.selectionStart,
+                                  event.currentTarget.selectionEnd,
+                                ]);
+                                return;
+                              }
+                              if (
+                                event.altKey &&
+                                !event.metaKey &&
+                                !event.ctrlKey &&
+                                !event.shiftKey &&
+                                event.key === 'ArrowDown' &&
+                                index < posts.length - 1 &&
+                                !loading
+                              ) {
+                                event.preventDefault();
+                                moveThreadPost(index, index + 1, true, [
+                                  event.currentTarget.selectionStart,
+                                  event.currentTarget.selectionEnd,
+                                ]);
                               }
                             }}
                             onChange={(e) =>
@@ -1112,6 +1288,11 @@ export default function Home() {
                           </small>
                         </div>
                       ))}
+                      {posts.length === 1 && !posts[0].trim() && (
+                        <p className="thread-empty-hint" data-thread-empty-hint="true">
+                          Cmd+Shift+Enter adds a thread post · Alt+Up/Down reorders · Cmd+K opens shortcuts
+                        </p>
+                      )}
                       <button
                         type="button"
                         className="add-thread-post"
@@ -1145,6 +1326,9 @@ export default function Home() {
                     onGroup={(id, value) => setVariantGroups(previous => ({ ...previous, [id]: value }))}
                     mediaIds={mediaIds}
                     disabled={loading || saving || role === 'approver'}
+                    externalDragActive={composerFileDrag}
+                    droppedFile={droppedMediaFile}
+                    onClearDroppedFile={() => setDroppedMediaFile(null)}
                     onAttach={(id) =>
                       setMediaIds((ids) =>
                         ids.includes(id) ? ids : [...ids, id],

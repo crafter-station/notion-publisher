@@ -99,6 +99,17 @@ export function CalendarDetailDrawer({
   }>({ key: '', detail: null, bridge: null, failed: false });
 
   useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [onClose]);
+
+  useEffect(() => {
     let active = true;
     Promise.all([
       request<Detail>('queue/' + run.id),

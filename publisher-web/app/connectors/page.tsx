@@ -2,12 +2,14 @@
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import {
   Search,
   ShieldCheck,
   Plug,
   ArrowUp,
   ArrowDown,
+  ArrowRight,
   RotateCcw,
   Save,
   SlidersHorizontal,
@@ -19,6 +21,7 @@ import {
   Check,
   Terminal,
   Clock3,
+  Compass,
 } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { postizIntegrations } from '../../lib/postiz-integrations';
@@ -94,6 +97,56 @@ const primaryProviders = [
   { name: 'Composio', id: 'composio' },
   { name: 'Native APIs', id: 'native' },
 ] as const;
+
+type WizardProviderId = (typeof primaryProviders)[number]['id'];
+
+const wizardProviderMeta: Record<
+  WizardProviderId,
+  {
+    name: string;
+    defaultConnectorId: string;
+    summary: string;
+    fallbackChannels: readonly string[];
+    fallbackEnvVars: readonly string[];
+  }
+> = {
+  typefully: {
+    name: 'Typefully',
+    defaultConnectorId: 'typefully',
+    summary: 'Threads, social sets, and draft queues via Composio dry-run.',
+    fallbackChannels: ['X', 'Threads', 'LinkedIn', 'Bluesky', 'Mastodon'],
+    fallbackEnvVars: [
+      'COMPOSIO_API_KEY',
+      'COMPOSIO_USER_ID',
+      'COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID',
+    ],
+  },
+  postly: {
+    name: 'Postly',
+    defaultConnectorId: 'postly',
+    summary: 'Broad multi-channel social routing with 5 MB media preflight.',
+    fallbackChannels: ['X', 'Threads', 'LinkedIn', 'Instagram', 'Bluesky', 'TikTok', 'YouTube', 'Reddit', 'Telegram', 'Devto'],
+    fallbackEnvVars: ['POSTLY_API_KEY', 'POSTLY_WORKSPACE_ID'],
+  },
+  composio: {
+    name: 'Composio',
+    defaultConnectorId: 'composio_linkedin',
+    summary: 'Managed OAuth connectors for LinkedIn, Reddit, Telegram, Discord, YouTube, and Eventbrite.',
+    fallbackChannels: ['LinkedIn', 'Reddit', 'Telegram', 'Discord', 'YouTube', 'Eventbrite'],
+    fallbackEnvVars: [
+      'COMPOSIO_API_KEY',
+      'COMPOSIO_USER_ID',
+      'COMPOSIO_LINKEDIN_CONNECTED_ACCOUNT_ID',
+    ],
+  },
+  native: {
+    name: 'Native APIs',
+    defaultConnectorId: 'native_x',
+    summary: 'Direct channel adapters for X, Bluesky, Mastodon, Telegram, Dev.to, Hashnode, Medium, Ghost, Substack, Product Hunt, and Resend.',
+    fallbackChannels: ['X', 'Bluesky', 'Mastodon', 'Telegram', 'Devto', 'Hashnode', 'Medium', 'Ghost', 'Substack', 'ProductHunt', 'HackerNews', 'Email'],
+    fallbackEnvVars: ['X_USER_ACCESS_TOKEN'],
+  },
+};
 
 const SAMPLE_MEDIA: Record<string, MediaItem[]> = {
   none: [],
@@ -505,6 +558,47 @@ export default function Connectors() {
   );
 
   const [selectedAccounts, setSelectedAccounts] = useState<Record<string, string>>({});
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [wizardProvider, setWizardProvider] = useState<WizardProviderId>('typefully');
+  const [wizardSubConnector, setWizardSubConnector] = useState<Record<string, string>>({});
+  const [wizardEnvCopied, setWizardEnvCopied] = useState(false);
+
+  const wizardMeta = wizardProviderMeta[wizardProvider];
+  const wizardGroupConnectors = catalog.data.filter((entry) =>
+    wizardProvider === 'native'
+      ? entry.id.startsWith('native_') || entry.id === 'resend_email'
+      : entry.id === wizardProvider || entry.id.startsWith(wizardProvider + '_'),
+  );
+  const activeWizardConnectorId =
+    wizardSubConnector[wizardProvider] &&
+    wizardGroupConnectors.some((c) => c.id === wizardSubConnector[wizardProvider])
+      ? wizardSubConnector[wizardProvider]
+      : wizardGroupConnectors[0]?.id ?? wizardMeta.defaultConnectorId;
+  const activeWizardConnector = catalog.data.find((c) => c.id === activeWizardConnectorId);
+  const activeWizardProbe = probeMap[activeWizardConnectorId];
+  const wizardSupportedChannels = wizardGroupConnectors.length
+    ? [...new Set(wizardGroupConnectors.flatMap((c) => c.channels))]
+    : [...wizardMeta.fallbackChannels];
+  const wizardRequiredEnvVars =
+    activeWizardProbe?.requiredEnvVars ??
+    activeWizardConnector?.configKeys ??
+    [...wizardMeta.fallbackEnvVars];
+  const wizardMissingEnvVars = activeWizardProbe?.missingEnvVars ?? wizardRequiredEnvVars;
+  const wizardEnvTemplate = [
+    `# Open Publisher (${wizardMeta.name}: ${activeWizardConnectorId})`,
+    '# Dry-run only: keep live publishing flags unset and never commit real secrets.',
+    ...wizardRequiredEnvVars.map((envKey) => `${envKey}=<${envKey}>`),
+  ].join('\n');
+
+  async function copyWizardEnvTemplate() {
+    try {
+      await navigator.clipboard.writeText(wizardEnvTemplate);
+      setWizardEnvCopied(true);
+      setTimeout(() => setWizardEnvCopied(false), 1800);
+    } catch {
+      // Clipboard API may be unavailable in headless contexts.
+    }
+  }
 
   const needsSignIn = [catalog.error, probeError, routingError].includes(SIGN_IN_REQUIRED);
   return (
@@ -529,6 +623,269 @@ export default function Connectors() {
           ))}
         </div>
       </div>
+
+      <section
+        className="op-card op-wizard"
+        data-setup-wizard="true"
+        aria-label="Guided Dry-Run Setup Wizard"
+      >
+        <div className="op-between op-wizard-head">
+          <div className="op-row">
+            <Compass size={17} aria-hidden="true" />
+            <div>
+              <h2>Guided Dry-Run Setup Wizard</h2>
+              <p>Prepare a primary provider locally in 3 steps without entering secrets or sending live posts.</p>
+            </div>
+          </div>
+          <span className="op-probe-gate" data-live-gate="dry-run">
+            Dry-Run only
+          </span>
+        </div>
+
+        <ol className="op-wizard-steps" aria-label="Setup steps">
+          {(
+            [
+              [1, 'Choose provider'],
+              [2, 'Env checklist'],
+              [3, 'Probe & handoff'],
+            ] as const
+          ).map(([stepNum, label]) => (
+            <li key={stepNum}>
+              <button
+                type="button"
+                className="op-wizard-step-btn"
+                aria-current={wizardStep === stepNum ? 'step' : undefined}
+                data-wizard-step={stepNum}
+                onClick={() => setWizardStep(stepNum)}
+              >
+                <span className="op-wizard-step-num">{stepNum}</span>
+                <span>{label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        {wizardStep === 1 && (
+          <div className="op-wizard-pane" data-wizard-pane="1">
+            <fieldset className="op-wizard-providers" aria-label="Primary providers">
+              {primaryProviders.map(({ id, name }) => {
+                const meta = wizardProviderMeta[id];
+                const isSelected = wizardProvider === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    data-wizard-provider={id}
+                    className={`op-wizard-provider-card${isSelected ? ' active' : ''}`}
+                    onClick={() => {
+                      setWizardProvider(id);
+                      setWizardEnvCopied(false);
+                    }}
+                  >
+                    <strong>{name}</strong>
+                    <small>{meta.summary}</small>
+                  </button>
+                );
+              })}
+            </fieldset>
+
+            <div className="op-wizard-provider-detail">
+              {wizardGroupConnectors.length > 1 && (
+                <label className="op-wizard-subselect">
+                  <span>Adapter to inspect</span>
+                  <select
+                    aria-label={`Adapter for ${wizardMeta.name}`}
+                    value={activeWizardConnectorId}
+                    onChange={(event) => {
+                      setWizardSubConnector({
+                        ...wizardSubConnector,
+                        [wizardProvider]: event.target.value,
+                      });
+                      setWizardEnvCopied(false);
+                    }}
+                  >
+                    {wizardGroupConnectors.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {provider(item.id)} ({item.id})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              <div className="op-wizard-channels">
+                <small>
+                  Supported channels ({wizardSupportedChannels.length})
+                </small>
+                <div className="op-env-pill-row">
+                  {wizardSupportedChannels.map((ch) => (
+                    <span key={ch} className="op-tag">
+                      {channel(ch)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <p className="op-wizard-note" data-x-threads-note="true">
+                X and Threads stay separate: each channel keeps its own copy, character limits, and routing rules.
+              </p>
+            </div>
+
+            <div className="op-wizard-footer">
+              <small>Postiz compatibility remains available in the advanced collapsible section below.</small>
+              <button
+                type="button"
+                className="op-primary"
+                onClick={() => setWizardStep(2)}
+              >
+                Continue to env checklist
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {wizardStep === 2 && (
+          <div className="op-wizard-pane" data-wizard-pane="2">
+            <div className="op-between op-wizard-env-head">
+              <div>
+                <strong>
+                  Required environment variables for {provider(activeWizardConnectorId)}
+                </strong>
+                <small>
+                  {wizardMissingEnvVars.length === 0
+                    ? `All ${wizardRequiredEnvVars.length} variables detected in local runtime.`
+                    : `${wizardRequiredEnvVars.length - wizardMissingEnvVars.length} of ${wizardRequiredEnvVars.length} set · dry-run only`}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="op-safety-copy-btn"
+                data-wizard-copy-env="true"
+                onClick={() => void copyWizardEnvTemplate()}
+              >
+                {wizardEnvCopied ? <Check size={13} /> : <Copy size={13} />}
+                {wizardEnvCopied ? 'Copied .env.local template' : 'Copy .env.local template'}
+              </button>
+            </div>
+
+            <ul className="op-wizard-env-list" data-wizard-env-list="true">
+              {wizardRequiredEnvVars.map((envKey) => {
+                const isMissing = wizardMissingEnvVars.includes(envKey);
+                return (
+                  <li key={envKey} className="op-wizard-env-item">
+                    <code>{envKey}</code>
+                    <span className={isMissing ? 'op-env-pill missing' : 'op-env-pill ok'}>
+                      {isMissing ? 'Missing in runtime' : 'Set in runtime'}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <pre className="op-wizard-template" data-wizard-env-template="true">
+              {wizardEnvTemplate}
+            </pre>
+
+            <p className="op-wizard-note">
+              Secrets are never entered or stored in the browser UI. Add placeholders to your local <code>.env.local</code> file; all live publish gates remain off.
+            </p>
+
+            <div className="op-wizard-footer">
+              <button type="button" onClick={() => setWizardStep(1)}>
+                Back to providers
+              </button>
+              <button
+                type="button"
+                className="op-primary"
+                onClick={() => setWizardStep(3)}
+              >
+                Continue to dry-run probe
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {wizardStep === 3 && (
+          <div className="op-wizard-pane" data-wizard-pane="3">
+            <div className="op-between op-wizard-probe-bar">
+              <div>
+                <strong>Dry-run probe for {provider(activeWizardConnectorId)}</strong>
+                <small>Runs POST /api/v1/connectors/probe locally with zero external mutations.</small>
+              </div>
+              <button
+                type="button"
+                className="op-primary"
+                data-wizard-run-probe="true"
+                disabled={probingId === activeWizardConnectorId || probeBusy}
+                onClick={() => void runDryRunProbe(activeWizardConnectorId)}
+              >
+                <RefreshCw
+                  size={14}
+                  className={probingId === activeWizardConnectorId ? 'op-spin' : ''}
+                />
+                {probingId === activeWizardConnectorId ? 'Probing…' : 'Run dry-run probe'}
+              </button>
+            </div>
+
+            <div className="op-wizard-summary" data-wizard-probe-summary="true">
+              <div>
+                <small>Readiness status</small>
+                {activeWizardProbe ? (
+                  <span className={'op-probe-pill ' + activeWizardProbe.status}>
+                    {probeLabels[activeWizardProbe.status]}
+                  </span>
+                ) : (
+                  <span className="op-tag">Not probed yet</span>
+                )}
+              </div>
+              <div>
+                <small>Live publishing gate</small>
+                <strong>Dry-Run only (blocked)</strong>
+              </div>
+              <div>
+                <small>Variables</small>
+                <strong>
+                  {wizardMissingEnvVars.length === 0
+                    ? 'All set'
+                    : `${wizardMissingEnvVars.length} missing`}
+                </strong>
+              </div>
+              <div>
+                <small>Fallback route</small>
+                <strong>
+                  {activeWizardProbe?.fallbackRoute.primaryAlternative
+                    ? provider(activeWizardProbe.fallbackRoute.primaryAlternative)
+                    : 'Manual dry-run'}
+                </strong>
+              </div>
+            </div>
+
+            {activeWizardProbe && (
+              <p className="op-wizard-note">
+                <strong>Rate limit guidance:</strong>{' '}
+                {activeWizardProbe.rateLimitGuidance.limitSummary}
+              </p>
+            )}
+
+            <div className="op-wizard-footer">
+              <button type="button" onClick={() => setWizardStep(2)}>
+                Back to env checklist
+              </button>
+              <Link
+                href="/"
+                className="op-wizard-composer-link"
+                data-wizard-open-composer="true"
+              >
+                {t('Open in Composer')}
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section
         className="op-card op-health op-readiness-panel"

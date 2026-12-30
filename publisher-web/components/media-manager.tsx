@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Film, Image as ImageIcon, Music, Paperclip, Upload, X } from 'lucide-react';
 import { selectMediaVariantsForChannel } from '../lib/media-preflight';
 const comparisons = [
   ['Postly · 5 MB', 'Instagram', 'postly'],
@@ -7,6 +8,16 @@ const comparisons = [
   ['Dev.to · images only', 'Devto', 'native_devto'],
   ['Telegram · photos 10 MB, video 50 MB', 'Telegram', 'native_telegram'],
 ];
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+function MediaTypeIcon({ mime }: { mime?: string }) {
+  if (mime?.startsWith('video/')) return <Film size={14} aria-hidden="true" />;
+  if (mime?.startsWith('audio/')) return <Music size={14} aria-hidden="true" />;
+  return <ImageIcon size={14} aria-hidden="true" />;
+}
 type Media = {
   declaredType: string;
   variantGroup?: string;
@@ -27,6 +38,9 @@ export function MediaManager({
   disabled,
   onAttach,
   onRemove,
+  externalDragActive = false,
+  droppedFile = null,
+  onClearDroppedFile,
 }: {
   draftId: string | null;
   groups: Record<string, string>;
@@ -36,6 +50,9 @@ export function MediaManager({
   disabled: boolean;
   onAttach: (id: string) => void;
   onRemove: (id: string) => void;
+  externalDragActive?: boolean;
+  droppedFile?: { file: File; seq: number } | null;
+  onClearDroppedFile?: () => void;
 }) {
   const [group, setGroup] = useState('');
   const [items, setItems] = useState<Record<string, Media>>({});
@@ -43,6 +60,9 @@ export function MediaManager({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('');
+  const [localDragActive, setLocalDragActive] = useState(false);
+  const dragDepthRef = useRef(0);
+  const lastDroppedSeqRef = useRef<number | null>(null);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
@@ -137,7 +157,7 @@ export function MediaManager({
       setAttempt(null);
       setProgress(100);
       setMessage(
-        'File uploaded privately. Save the draft to keep the attachment.',
+        'File uploaded privately in dry-run mode. Save the draft to keep the attachment.',
       );
     } catch (error) {
       if (!controller.signal.aborted)
@@ -150,6 +170,47 @@ export function MediaManager({
       if (!controller.signal.aborted) setBusy(false);
     }
   }
+  function queueFileForUpload(file: File) {
+    if (!draftId) {
+      setMessage('Save the draft first to attach files in dry-run.');
+      return;
+    }
+    if (disabled || busy || !!attempt) {
+      setMessage('Finish or resume the active upload before adding another file.');
+      return;
+    }
+    if (
+      !file.size ||
+      file.size > 5 * 1024 * 1024 * 1024 ||
+      !file.type.match(/^(image|video|audio)\//)
+    ) {
+      setMessage(
+        'Choose a supported image, video or audio file up to 5 GiB.',
+      );
+      return;
+    }
+    if (!/^[a-zA-Z0-9_-]{0,100}$/.test(group.trim())) {
+      setMessage(
+        'Use letters, numbers, hyphens or underscores in the group name.',
+      );
+      return;
+    }
+    void upload({
+      file,
+      variantGroup: group.trim() || undefined,
+      key: 'editor:' + crypto.randomUUID(),
+    });
+  }
+  const consumeDroppedFile = useEffectEvent((entry: { file: File; seq: number }) => {
+    queueFileForUpload(entry.file);
+    onClearDroppedFile?.();
+  });
+  useEffect(() => {
+    if (!droppedFile || lastDroppedSeqRef.current === droppedFile.seq) return;
+    lastDroppedSeqRef.current = droppedFile.seq;
+    consumeDroppedFile(droppedFile);
+  }, [droppedFile]);
+  const isDragActive = externalDragActive || localDragActive;
   const files = mediaIds.flatMap((id) =>
     items[id]
       ? [
@@ -163,18 +224,79 @@ export function MediaManager({
       : [],
   );
   return (
-    <section className="media-manager" aria-label="Draft files">
+    <section
+      className="media-manager"
+      aria-label="Draft files"
+      data-media-dropzone="true"
+      data-drag-active={isDragActive ? 'true' : undefined}
+    >
+      <div
+        className="op-media-drop-surface"
+        onDragEnter={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return;
+          event.preventDefault();
+          dragDepthRef.current += 1;
+          setLocalDragActive(true);
+        }}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragLeave={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return;
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) setLocalDragActive(false);
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.files.length) return;
+          event.preventDefault();
+          event.stopPropagation();
+          dragDepthRef.current = 0;
+          setLocalDragActive(false);
+          const file = event.dataTransfer.files[0];
+          if (file) queueFileForUpload(file);
+        }}
+      >
       <div className="media-heading">
         <h3>Images, video and audio</h3>
-        <span>Private</span>
+        <span>Dry-run private storage</span>
       </div>
-      <p>
-        Files stay in your workspace. Attaching them does not send them to any platform.
-      </p>
-      {!draftId ? (
-        <p>Save the draft to attach files.</p>
-      ) : (
-        <>
+      <div
+        className="op-media-dropzone-bar"
+        data-drag-active={isDragActive ? 'true' : undefined}
+      >
+        <div className="op-media-dropzone-copy">
+          <Upload size={15} aria-hidden="true" />
+          <span>
+            {isDragActive
+              ? 'Drop images or video to attach in dry-run'
+              : !draftId
+                ? 'Save the draft to attach files in dry-run.'
+                : 'Drop images or video to attach in dry-run'}
+          </span>
+        </div>
+        {draftId && (
+          <label className="media-picker op-media-attach-btn">
+            <Paperclip size={14} aria-hidden="true" />
+            Attach media
+            <input
+              aria-label="Add image, video or audio"
+              type="file"
+              accept="image/*,video/*,audio/*"
+              disabled={disabled || busy || !!attempt}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                queueFileForUpload(file);
+              }}
+            />
+          </label>
+        )}
+      </div>
+      {draftId && (
+        <div className="op-media-group-row">
           <label className="media-group">
             Variant group for new file
             <input
@@ -188,43 +310,10 @@ export function MediaManager({
           <small>
             Group different sizes of the same file. Leave blank for separate attachments.
           </small>
-          <label className="media-picker">
-            Add file
-            <input
-              aria-label="Add image, video or audio"
-              type="file"
-              accept="image/*,video/*,audio/*"
-              disabled={disabled || busy || !!attempt}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (!file) return;
-                if (
-                  !file.size ||
-                  file.size > 5 * 1024 * 1024 * 1024 ||
-                  !file.type.match(/^(image|video|audio)\//)
-                ) {
-                  setMessage(
-                    'Choose a supported image, video or audio file up to 5 GiB.',
-                  );
-                  return;
-                }
-                if (!/^[a-zA-Z0-9_-]{0,100}$/.test(group.trim()))
-                  return setMessage(
-                    'Use letters, numbers, hyphens or underscores in the group name.',
-                  );
-                void upload({
-                  file,
-                  variantGroup: group.trim() || undefined,
-                  key: 'editor:' + crypto.randomUUID(),
-                });
-              }}
-            />
-          </label>
-        </>
+        </div>
       )}
       {busy && (
-        <div aria-live="polite">
+        <div className="op-media-progress" aria-live="polite">
           <span>
             Uploading {attempt?.file.name} · {progress}%
           </span>
@@ -241,18 +330,21 @@ export function MediaManager({
         </button>
       )}
       {!!mediaIds.length && (
-        <ul>
+        <ul className="op-media-chips" data-media-chips="true">
           {mediaIds.map((id) => (
-            <li key={id}>
-              <div>
-                <strong>{items[id]?.fileName || 'Checking file…'}</strong>
-                <small>
+            <li key={id} className="op-media-chip" data-media-chip={id}>
+              <div className="op-media-chip-main">
+                <div className="op-media-chip-title">
+                  <MediaTypeIcon mime={items[id]?.declaredType} />
+                  <strong>{items[id]?.fileName || 'Checking file…'}</strong>
+                </div>
+                <small className="op-media-chip-meta">
                   {items[id]
-                    ? `${(items[id].size / 1024 / 1024).toFixed(2)} MB · ${items[id].declaredType}`
-                    : 'Private attachment'}
+                    ? `${items[id].declaredType} · ${formatFileSize(items[id].size)}`
+                    : 'Private dry-run attachment'}
                 </small>
                 {items[id] && (
-                  <label className="media-group">
+                  <label className="media-group op-media-chip-group">
                     Variant group
                     <input
                       aria-label={'Group for ' + items[id].fileName}
@@ -265,19 +357,23 @@ export function MediaManager({
                   </label>
                 )}
               </div>
-              <a
-                href={'/api/v1/media/' + encodeURIComponent(id) + '?download=1'}
-              >
-                Download
-              </a>
-              <button
-                type="button"
-                aria-label={'Remove ' + (items[id]?.fileName || 'attachment')}
-                disabled={disabled || busy}
-                onClick={() => onRemove(id)}
-              >
-                Remove
-              </button>
+              <div className="op-media-chip-actions">
+                <a
+                  href={'/api/v1/media/' + encodeURIComponent(id) + '?download=1'}
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  className="op-media-chip-remove"
+                  aria-label={'Remove ' + (items[id]?.fileName || 'attachment')}
+                  disabled={disabled || busy}
+                  onClick={() => onRemove(id)}
+                >
+                  <X size={13} aria-hidden="true" />
+                  <span>Remove</span>
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -315,6 +411,7 @@ export function MediaManager({
         </table>
       )}
       {message && <output>{message}</output>}
+      </div>
     </section>
   );
 }
