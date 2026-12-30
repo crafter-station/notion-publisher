@@ -29,5 +29,5 @@ test('docs and scripts do not link the old Nucleo-Lab/notion-publisher repo', ()
       if (FORBIDDEN.test(line)) hits.push(`${file}:${i + 1}:${line.trim()}`);
     }
   }
-  assert.deepEqual(hits, [], `replace Nucleo-Lab repo links with crafter-station/notion-publisher:\n${hits.join('\n')}`);
+  assert.deepEqual(hits, [], `replace Nucleo-Lab repo links with crafter-station/openpublisher:\n${hits.join('\n')}`);
 });

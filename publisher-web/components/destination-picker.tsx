@@ -1,6 +1,10 @@
 'use client';
 import { ChannelLogo } from './brand-logo';
 import { routeForFormat } from '../lib/provider-capabilities';
+import { pickInstanceRoute, routeText } from '../lib/provider-instances';
+import { useProviderInstances } from '../lib/use-provider-instances';
+import { BRAND_CHANGED_EVENT } from './draft-brand-bar';
+import { useEffect, useState } from 'react';
 import { channelCatalog } from '../lib/channels';
 import {
   derivedFields,
@@ -68,6 +72,20 @@ export function DestinationPicker({
   onChange: (next: DestinationSelection[]) => void;
   disabled?: boolean;
 }) {
+  const instances = useProviderInstances();
+  const [brandRoutes, setBrandRoutes] = useState<Record<string, string>>({});
+  const [brandName, setBrandName] = useState('');
+  useEffect(() => {
+    const onBrand = (event: Event) => {
+      const detail = (event as CustomEvent<{ resolutions?: { channel: string; resolved: boolean; routeText?: string; brand?: string }[] }>).detail;
+      const next: Record<string, string> = {};
+      for (const r of detail?.resolutions ?? []) if (r.resolved && r.routeText) next[r.channel] = r.routeText;
+      setBrandRoutes(next);
+      setBrandName(detail?.resolutions?.find((r) => r.resolved)?.brand ?? '');
+    };
+    window.addEventListener(BRAND_CHANGED_EVENT, onBrand);
+    return () => window.removeEventListener(BRAND_CHANGED_EVENT, onBrand);
+  }, []);
   const selected = new Set(value.map((d) => d.channel));
   const families = inferFamilies(value);
   const toggle = (channel: string) => {
@@ -176,6 +194,7 @@ export function DestinationPicker({
                 )}
                 {format.note && <small className="destination-note">{format.note}</small>}
                 {(() => { const route = routeForFormat(d.channel, format.id); return (<small className="destination-route" data-destination-route={d.channel} data-route-provider={route.provider ?? 'manual'} title={route.reason}>{route.label} · {route.reason}</small>); })()}
+                {(() => { if (brandRoutes[d.channel]) return (<small className="destination-instance-route" data-destination-instance-route={d.channel} data-route-brand={brandName}>{brandRoutes[d.channel]}</small>); const picked = pickInstanceRoute(d.channel, instances); return picked ? (<small className="destination-instance-route" data-destination-instance-route={d.channel} data-route-instance={picked.instanceId}>{routeText(picked.providerLabel, picked.accountLabel)}</small>) : null; })()}
                 <button
                   type="button"
                   aria-label={'Remove ' + nameOf(d.channel)}

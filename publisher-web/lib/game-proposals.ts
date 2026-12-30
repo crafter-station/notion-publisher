@@ -19,3 +19,23 @@ export const GAME_PROPOSALS: readonly GameProposal[] = [
   { id: 'indieGaming', name: 'r/IndieGaming', kind: 'Community', note: 'Community post with a clip or GIF, following subreddit rules.' },
   { id: 'clips', name: 'X / TikTok clips', kind: 'Clips', note: 'Short gameplay clips through the existing X and TikTok routes.' },
 ];
+
+// Run 28: games provider stubs. Dry-run only, no external calls.
+export type GameProviderStub = {
+  id: string;
+  name: string;
+  channels: { id: string; label: string }[];
+  role: string;
+  envVarName: string;
+  status: 'stub';
+};
+
+export const GAME_PROVIDER_STUBS: readonly GameProviderStub[] = [
+  { id: 'gameshipper', name: 'Gameshipper', channels: [{ id: 'Steam', label: 'Steam' }, { id: 'itchio', label: 'itch.io' }, { id: 'GitHubReleases', label: 'GitHub Releases' }], role: 'Primary games route for store pages and releases.', envVarName: 'GAMESHIPPER_API_KEY', status: 'stub' },
+  { id: 'gamepush', name: 'GamePush', channels: [{ id: 'crazygames-poki', label: 'Web portals (CrazyGames / Poki)' }, { id: 'newgrounds', label: 'Newgrounds' }], role: 'Web portal distribution.', envVarName: 'GAMEPUSH_API_KEY', status: 'stub' },
+  { id: 'deskifier', name: 'Deskifier', channels: [{ id: 'epic', label: 'Epic Games Store' }, { id: 'Steam', label: 'Steam (backup)' }, { id: 'itchio', label: 'itch.io (backup)' }], role: 'Epic Games Store, with Steam and itch.io as backup.', envVarName: 'DESKIFIER_API_KEY', status: 'stub' },
+];
+
+export function gameRoutesFor(channelId: string) {
+  return GAME_PROVIDER_STUBS.filter((p) => p.channels.some((c) => c.id === channelId)).map((p) => p.name);
+}

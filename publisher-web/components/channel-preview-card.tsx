@@ -64,6 +64,7 @@ export type ChannelPreviewProps = {
   channelId: string;
   connectorId?: string;
   accountLabel?: string | null;
+  instanceRoute?: string | null;
   title?: string;
   body: string;
   settings?: Record<string, string>;
@@ -405,6 +406,7 @@ export function ChannelPreviewCard({
   channelId,
   connectorId,
   accountLabel,
+  instanceRoute,
   title = '',
   body,
   settings = {},
@@ -481,6 +483,9 @@ export function ChannelPreviewCard({
   const routePill = (
     <span className="op-tag route">
       Route · {providerName(effectiveConnector)}
+      {instanceRoute ? (
+        <span data-preview-instance-route={channelId}> · {instanceRoute}</span>
+      ) : null}
     </span>
   );
 

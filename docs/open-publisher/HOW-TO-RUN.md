@@ -25,7 +25,7 @@ cd publisher-web && npm install
 
 ---
 
-## 2. Root Backend Commands (`crafter-station/notion-publisher`)
+## 2. Root Backend Commands (`crafter-station/openpublisher`)
 
 Run from the repository root:
 

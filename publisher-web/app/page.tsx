@@ -1,4 +1,7 @@
 'use client';
+import { useProviderInstances } from '../lib/use-provider-instances';
+import { BRAND_CHANGED_EVENT, DraftBrandBar } from '../components/draft-brand-bar';
+import { pickInstanceRoute, routeText } from '../lib/provider-instances';
 import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
@@ -136,6 +139,23 @@ function CharacterCount({ text, channel }: { text: string; channel: string }) {
 }
 
 export default function Home() {
+  const providerInstances = useProviderInstances();
+  const [brandPreviewRoutes, setBrandPreviewRoutes] = useState<{ brandId: string; routes: Record<string, string> } | null>(null);
+  useEffect(() => {
+    const onBrand = (event: Event) => {
+      const detail = (event as CustomEvent<{ brandId?: string; resolutions?: { channel: string; resolved: boolean; routeText?: string }[] }>).detail;
+      const routes: Record<string, string> = {};
+      for (const r of detail?.resolutions ?? []) if (r.resolved && r.routeText) routes[r.channel] = r.routeText;
+      setBrandPreviewRoutes(detail?.brandId ? { brandId: detail.brandId, routes } : null);
+    };
+    window.addEventListener(BRAND_CHANGED_EVENT, onBrand);
+    return () => window.removeEventListener(BRAND_CHANGED_EVENT, onBrand);
+  }, []);
+  const previewInstanceRoute = (channelId: string) => {
+    if (brandPreviewRoutes) return brandPreviewRoutes.routes[channelId] ?? null;
+    const picked = pickInstanceRoute(channelId, providerInstances);
+    return picked ? routeText(picked.providerLabel, picked.accountLabel) : null;
+  };
   const t = useTranslations();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'write' | 'preview' | 'split'>('write');
@@ -2377,6 +2397,7 @@ export default function Home() {
                       });
                     }}
                   />
+                  <DraftBrandBar draftId={record?.id || null} channels={parseDestinations(channelSettings.destinations).map((d) => d.channel)} />
                   <DestinationPicker
                     value={parseDestinations(channelSettings.destinations)}
                     disabled={loading || saving || role === 'approver'}
@@ -2587,6 +2608,7 @@ export default function Home() {
                   </div>
                   <ChannelPreviewCard
                     channelId={channel}
+                    instanceRoute={previewInstanceRoute(channel)}
                     connectorId={
                       isPostizCopy
                         ? 'postiz'
@@ -2645,6 +2667,7 @@ export default function Home() {
                   </div>
   <ChannelPreviewCard
     channelId={channel}
+    instanceRoute={previewInstanceRoute(channel)}
     connectorId={
       isPostizCopy
         ? 'postiz'

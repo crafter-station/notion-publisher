@@ -38,7 +38,7 @@ async function main() {
       'Reddit Title': {
         rich_text: [{ text: { content: `Publisher smoke link retry ${stamp}` } }],
       },
-      'Reddit Link URL': { url: 'https://github.com/crafter-station/notion-publisher' },
+      'Reddit Link URL': { url: 'https://github.com/crafter-station/openpublisher' },
       'Composio Publish Status': { status: { name: 'Not started' } },
     },
   });

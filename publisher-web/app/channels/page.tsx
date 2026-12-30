@@ -1,4 +1,5 @@
-import { GAME_PROPOSALS } from '../../lib/game-proposals';
+import { GAME_PROPOSALS, GAME_PROVIDER_STUBS, gameRoutesFor } from '../../lib/game-proposals';
+import { ProviderLogo } from '../../components/brand-logo';
 
 export const metadata = { title: 'Game publishing proposals | Open Publisher' };
 
@@ -24,6 +25,29 @@ export default function ChannelsPage() {
           </li>
         ))}
       </ul>
+      <section data-game-providers="true" className="game-providers">
+        <h2>Games provider stubs</h2>
+        <p>Provider routes for games. Stubs only: dry-run, no external calls, env var names only.</p>
+        <ul className="game-proposal-list">
+          {GAME_PROVIDER_STUBS.map((p) => (
+            <li key={p.id} data-game-provider={p.id}>
+              <ProviderLogo id={p.id} size={20} />
+              <span className="game-proposal-name">{p.name}</span>
+              <small className="game-proposal-note">{p.role} Env {p.envVarName}</small>
+              <small data-game-provider-channels={p.id}>{p.channels.map((c) => c.label + (gameRoutesFor(c.id).length > 1 ? ' [' + gameRoutesFor(c.id).join(' / ') + ']' : '')).join(', ')}</small>
+              <span className="onboarding-status is-gap">Stub</span>
+            </li>
+          ))}
+        </ul>
+        <ul className="game-proposal-list" data-game-channel-routes="true">
+          {[{ id: 'Steam', label: 'Steam' }, { id: 'itchio', label: 'itch.io' }, { id: 'GitHubReleases', label: 'GitHub Releases' }].map((c) => (
+            <li key={c.id} data-game-channel-route={c.id}>
+              <span className="game-proposal-name">{c.label}</span>
+              <small>Route: {gameRoutesFor(c.id).join(' / ') || 'Manual handoff'}</small>
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   );
 }

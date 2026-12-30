@@ -1,6 +1,6 @@
 # Open Publisher Night Two Morning Summary (2026-12-30)
 
-Branch: `feat/open-publisher-web` (PR #26 on `crafter-station/notion-publisher`)
+Branch: `feat/open-publisher-web` (PR #26 on `crafter-station/openpublisher`)
 Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Cloudflare deploy, no merge to `main`)
 
 ## What changed overnight (Runs 1 to 16)

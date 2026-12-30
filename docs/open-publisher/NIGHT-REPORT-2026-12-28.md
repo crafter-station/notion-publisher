@@ -1,16 +1,16 @@
 # Open Publisher: Overnight Autonomous Build Report (2026-12-28)
 
 - **Date:** 2026-12-28 (completed ~06:22 America/Lima, UTC-5)
-- **Repository:** `crafter-station/notion-publisher`
+- **Repository:** `crafter-station/openpublisher`
 - **Branch:** `feat/open-publisher-web` (no PR, no merge to `main`, no force-push)
 - **Worktree (Mac):** `/Users/nuevousuario/orca/workspaces/notion-publisher/open-publisher-web`
 - **Safety posture:** Strict dry-run (`liveAllowed: false`, all `*_PUBLISH_LIVE` flags OFF, `notionWritten: false`, zero live posts, zero deploys, zero spend, zero secrets exposed)
 
 ## Key Documentation Links (Branch `feat/open-publisher-web`)
 
-- Architecture & Status Audit: [`docs/open-publisher/PLAN.md`](https://github.com/crafter-station/notion-publisher/blob/feat/open-publisher-web/docs/open-publisher/PLAN.md)
-- Local Runbook & Verification: [`docs/open-publisher/HOW-TO-RUN.md`](https://github.com/crafter-station/notion-publisher/blob/feat/open-publisher-web/docs/open-publisher/HOW-TO-RUN.md)
-- This Night Report: [`docs/open-publisher/NIGHT-REPORT-2026-12-28.md`](https://github.com/crafter-station/notion-publisher/blob/feat/open-publisher-web/docs/open-publisher/NIGHT-REPORT-2026-12-28.md)
+- Architecture & Status Audit: [`docs/open-publisher/PLAN.md`](https://github.com/crafter-station/openpublisher/blob/feat/open-publisher-web/docs/open-publisher/PLAN.md)
+- Local Runbook & Verification: [`docs/open-publisher/HOW-TO-RUN.md`](https://github.com/crafter-station/openpublisher/blob/feat/open-publisher-web/docs/open-publisher/HOW-TO-RUN.md)
+- This Night Report: [`docs/open-publisher/NIGHT-REPORT-2026-12-28.md`](https://github.com/crafter-station/openpublisher/blob/feat/open-publisher-web/docs/open-publisher/NIGHT-REPORT-2026-12-28.md)
 
 ## Final Verification Results (2026-12-28 06:15-06:20 Lima)
 
