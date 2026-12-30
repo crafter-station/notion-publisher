@@ -1959,7 +1959,9 @@ function familyMetaLines(
     pairs
       .map(([label, value]) => [label, value?.trim() ?? ''] as [string, string])
       .filter(([, value]) => value);
-  if (channelId === 'X')
+  // Run 23: family fields only show while the draft's content type matches.
+  const type = settings.content_type?.trim() || 'social';
+  if (channelId === 'X' && type === 'game')
     return pick([
       ['Platforms', settings.game_platforms],
       ['Genre', settings.game_genre],
@@ -1967,14 +1969,14 @@ function familyMetaLines(
       ['Store', settings.game_store_links],
       ['Trailer', settings.game_trailer],
     ]);
-  if (channelId === 'Twitch')
+  if (channelId === 'Twitch' && type === 'stream')
     return pick([
       ['Stream', settings.stream_title],
       ['Starts', settings.stream_start],
       ['Category', settings.stream_category],
       ['Platforms via Restream', settings.stream_platforms],
     ]);
-  if (channelId === 'Spotify')
+  if (channelId === 'Spotify' && type === 'music')
     return pick([
       ['Release', settings.music_release_title],
       ['Artist', settings.music_artist],
