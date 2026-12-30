@@ -11844,3 +11844,33 @@ html[data-theme='light'] .dd-actions,
   text-transform: uppercase;
   color: var(--op-muted);
 }
+
+/* Game publishing proposals: same row rhythm as onboarding channel health. */
+.game-proposal-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.game-proposal-list li {
+  display: grid;
+  grid-template-columns: 180px 110px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 9px;
+}
+.game-proposal-name {
+  font-weight: 600;
+}
+.game-proposal-kind,
+.game-proposal-note {
+  color: var(--op-muted);
+}
+@media (max-width: 720px) {
+  .game-proposal-list li {
+    grid-template-columns: 1fr auto;
+  }
+}

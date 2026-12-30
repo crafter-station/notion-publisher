@@ -331,6 +331,10 @@ export default function Onboarding() {
             </li>
           ))}
         </ul>
+        <p className="onboarding-footnote">
+          Game publishing destinations are proposals only.{' '}
+          <a href="/channels" data-game-proposals-link="true">See game publishing proposals</a>
+        </p>
       </section>
     </div>
   );
