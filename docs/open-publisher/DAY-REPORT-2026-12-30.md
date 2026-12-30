@@ -173,3 +173,53 @@ Commit: ae07049 feat: add Bring your own MCP connector, Game/Stream/Music fields
 ### Screenshots
 
 - day/run22/*-3000.png: composer-more-channels-open, preview-producthunt-route, composer-game-fields, composer-stream-fields, composer-music-fields, composer-game-after-reload, composer-stream-after-reload, composer-music-after-reload, onboarding-byo-mcp, onboarding-byo-mcp-after-reload.
+
+## Run 23 (13:09 to 14:05 Lima)
+
+Tracking issue: #27 (left open, not closed by a merge). PR #26 untouched.
+
+Commits on feat/open-publisher-web:
+
+- 13eda86 fix(composer): show Game/Stream/Music fields in previews only for the matching content type
+- 0b13088 feat(byo-mcp): build the would-call tools/call payload for mapped channels in dry-run results and the payload inspector
+- 3b2ed1e feat(channels): add Quora copy-ready handoff and daily.dev native dry-run adapter
+- f9b0cea feat(queue): add channel filter and keep empty state with clear filters
+- b5385b2 test: expect 31 connectors, prefer newest MCP mapping, keep daily.dev adapter free of worker env imports
+- e9d73c0 fix(queue): show the filtered empty state when a status filter returns no runs
+
+### Changes
+
+- Family fields: the X, Twitch and Spotify previews show Game, Stream and Music/Podcast fields only while the draft content type is game, stream or music.
+- BYO MCP dry-run routing: when a channel is mapped to an MCP tool, the dry-run item payload includes `byoMcp` with the exact JSON-RPC `tools/call` request (tool name and arguments: channel, title, text, settings, channel payload), the server name and URL, and the auth header name with its env var name. It is marked "would call", `sent: false`. The payload inspector shows a "would call" line per mapped channel. If several servers map the same channel, the newest mapping wins. tools/call is never sent.
+- Quora: new `manual_quora` connector (dry-run only). The Composer inspector shows the Quora answer text with Copy answer, Open Quora and Log manual handoff. Logging saves the draft if needed and creates a dry-run queue item labeled "Copy-ready handoff".
+- daily.dev: new `native_dailydev` connector (dry-run only), labeled "Native · dry-run". Payload targets `POST https://api.daily.dev/public/v1/profile/posts`, lists the squad endpoint `POST /squads/{{DAILY_DEV_SQUAD_ID}}/posts`, uses `Bearer {{DAILY_DEV_TOKEN}}`, and builds a link post when the text has a URL, otherwise a written post. Health on /onboarding reports "Keys missing" without DAILY_DEV_TOKEN. Coverage went from 37/52 to 38/52.
+- Queue: new channel filter. When a filter returns nothing, the empty state now says "No simulations match your filters" with Clear filters.
+
+### Gates on e9d73c0
+
+- typecheck, lint, build, test:ui-smoke, test:e2e-journey: exit 0
+- test:dry-run: exit 0, 28/28 passed
+
+### Manual checks on localhost:3000 (local-test checkout, 13:42 to 14:00 Lima)
+
+- Family fields: Game shows platforms, genre and release date on X. Switching to Social keeps the saved game fields but the X preview hides them. Stream shows title, start and category on Twitch. Music shows release, artist, date and episode on Spotify. Pass.
+- BYO MCP routing: added local mock MCP, listed 3 tools read-only, mapped Product Hunt to start_launch. Simulate of X + Product Hunt shows "would call Product Hunt · Bring your own MCP Mock Product Hunt MCP · tools/call start_launch · not sent" in the dry-run result and in the queue inspector. The Product Hunt payload contains the tools/call request. X has none. The mock recorded only initialize, notifications/initialized and tools/list. Pass. The mock entry was deleted afterwards.
+- Quora: answer text is title plus body. Copy answer put the same text on the clipboard. Open Quora links to https://www.quora.com/ in a new tab. Log manual handoff showed "Manual handoff logged in the queue", and the queue run shows Quora, Dry-Run only, Copy-ready handoff. Pass.
+- daily.dev: preview route pill "Route · Native · dry-run". Simulate built the profile/posts payload with sent false. Queue item shows Dry-Run only and Native · dry-run. Onboarding health: "Keys missing". Pass.
+- Queue: channel filter Quora narrowed 4 results to 1, the Quora run. Quora plus Canceled showed "No simulations match your filters" with Clear filters, and Clear filters restored 4 results. Paused showed the same filtered empty state. Pass.
+
+### Known gaps
+
+- The daily.dev preview card says "Waiting for content for daily.dev" because there is no daily.dev preview design yet. The payload is correct.
+- The Quora row in onboarding health still says "No route yet" under the name, while its status says "Copy-ready handoff".
+- A daily.dev post whose text contains a URL is built as a link post.
+- Mapped MCP calls are described, not dispatched.
+- Commit 3b2ed1e holds two features (Quora and daily.dev). Later commits follow the one-change rule.
+
+### Local
+
+- notion-publisher-local-test at e9d73c0 plus the report commit. localhost:3000 restarted, new PID 35884. /, /onboarding, /connectors, /queue return 200.
+
+### Screenshots
+
+- day/run23/*-3000.png: family-game-x, family-social-hides-game, family-stream-twitch, family-music-spotify, byo-mcp-mapped, simulate-mcp-would-call, queue-mcp-would-call, quora-handoff, queue-quora-manual-handoff, dailydev-dry-run-payload, onboarding-dailydev-quora-health, queue-filter-channel-quora, queue-empty-state-filtered, queue-filter-status-paused.
