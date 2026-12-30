@@ -18,6 +18,9 @@ export type Brand = {
   routes: { channel: string; instanceId: string; provider: string; providerLabel: string; accountLabel: string; envVarName: string; note: string }[];
 };
 
+// Networks a seeded brand leaves for Ignacio to decide.
+const UNASSIGNED_CHANNELS = [{ brand: 'TheVeller', channel: 'Facebook' }];
+
 type BrandRow = { id: string; name: string; handle: string; logo: string; timezone: string };
 
 const channelIds = new Set(channelCatalog.map((c) => c.id));
@@ -111,7 +114,9 @@ async function seedBrands(db: D1Database, workspaceId: string) {
   const tfVeller = await ensureInstance(db, workspaceId, 'typefully', 'default', 'TYPEFULLY_API_KEY', ['X', 'Threads', 'Bluesky', 'Mastodon', 'LinkedIn'], veller);
   const postlyVeller = await ensureInstance(db, workspaceId, 'postly', 'TheVeller', 'POSTLY_API_KEY', ['LinkedIn', 'TikTok', 'YouTube', 'Instagram', 'Facebook'], veller);
   for (const c of ['X', 'Threads', 'Bluesky', 'Mastodon']) await mapRoute(db, workspaceId, veller, c, tfVeller);
-  for (const c of ['LinkedIn', 'TikTok', 'YouTube', 'Instagram', 'Facebook']) await mapRoute(db, workspaceId, veller, c, postlyVeller);
+  for (const c of ['LinkedIn', 'TikTok', 'YouTube', 'Instagram']) await mapRoute(db, workspaceId, veller, c, postlyVeller);
+  // Run 29: TheVeller Facebook was an assumption from run 28, not a decision by Ignacio. Remove it so it stays unassigned.
+  await db.prepare('DELETE FROM brand_routes WHERE workspace_id=? AND brand_id=? AND channel_id=? AND instance_id=?').bind(workspaceId, veller, 'Facebook', postlyVeller).run();
 }
 
 async function listBrands(db: D1Database, workspaceId: string): Promise<Brand[]> {
@@ -134,6 +139,7 @@ async function listBrands(db: D1Database, workspaceId: string): Promise<Brand[]>
         routeText: inst ? routeText(inst.providerLabel, b.name) : '',
       };
     }),
+    unassigned: UNASSIGNED_CHANNELS.filter((c) => !routes.results.some((r) => r.brand_id === b.id && r.channel_id === c.channel) && (b.name === 'TheVeller' ? c.brand === 'TheVeller' : false)).map((c) => c.channel),
   }));
 }
 
