@@ -1,6 +1,6 @@
 'use client';
 // oxlint-disable next/no-html-link-for-pages -- Sites sign-in requires top-level anchor navigation.
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
 import { PublicationSetPicker, type PublicationSetSnapshot } from '../components/publication-set-picker';
@@ -22,6 +22,7 @@ import {
   postizVersionKey,
   channelCopy,
 } from '../lib/postiz-versions';
+import { validateChannelCaption } from '../lib/caption-validator';
 import { channelCatalog } from '../lib/channels';
 import { threadChannels, threadPosts, threadText } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
@@ -33,6 +34,7 @@ import {
   EmptyStateCard,
   type DemoSeedResult,
 } from '../components/empty-state-card';
+type DraftSummary = { id: string; title: string; body: string };
 type DraftResponse = {
   id: string;
   revision: number;
@@ -44,18 +46,49 @@ type DraftResponse = {
   mediaIds?: string[];
   publicationSet?: PublicationSetSnapshot | null;
   notion?: { notion_url: string; imported_at: string } | null;
-  items: { id: string; title: string }[];
+  items: DraftSummary[];
   error?: { message: string };
 };
 const categories = [...new Set(channelCatalog.map((c) => c.category))];
+const quickChannels = ['X', 'Threads', 'LinkedIn', 'Bluesky', 'Instagram', 'Devto', 'Reddit'];
+
+function CharacterCount({ text, channel }: { text: string; channel: string }) {
+  const { charCount, maxChars } = validateChannelCaption(channel, text);
+  const ratio = maxChars ? charCount / maxChars : 0;
+  return (
+    <span className="character-count" data-tone={ratio > 1 ? 'over' : ratio >= 0.8 ? 'near' : 'normal'}>
+      {maxChars && (
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" fill="none" stroke="var(--op-strong)" strokeWidth="2" />
+          <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2"
+            pathLength="100" strokeDasharray="100" strokeDashoffset={100 * (1 - Math.min(1, ratio))}
+            transform="rotate(-90 10 10)" />
+        </svg>
+      )}
+      {charCount}{maxChars ? ' / ' + maxChars : ''} caracteres
+      {maxChars && charCount > maxChars && ' · ' + (maxChars - charCount) + ' restantes'}
+    </span>
+  );
+}
+
 export default function Home() {
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState<'write' | 'preview' | 'split'>('write');
+  const preview = view !== 'write';
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1280px)');
+    function collapse() {
+      if (!wide.matches) setView(current => current === 'split' ? 'write' : current);
+    }
+    wide.addEventListener('change', collapse);
+    return () => wide.removeEventListener('change', collapse);
+  }, []);
   const [setOperation, setSetOperation] = useState(false);
   const [mode, setMode] = useState<PublisherMode>('write');
   const [title, setTitle] = useState(''),
     [base, setBase] = useState(''),
     [channel, setChannel] = useState('X'),
     [versions, setVersions] = useState<Record<string, string>>({}),
-    [preview, setPreview] = useState(false),
     [sidebar, setSidebar] = useState(true);
   const [channelSettings, setChannelSettings] = useState<
     Record<string, string>
@@ -97,7 +130,7 @@ export default function Home() {
     ),
     [saving, setSaving] = useState(false),
     [message, setMessage] = useState(''),
-    [drafts, setDrafts] = useState<{ id: string; title: string }[]>([]);
+    [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const snapshot = JSON.stringify({
       title,
       body: base,
@@ -323,7 +356,35 @@ export default function Home() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  const failedSave = useRef<{ id?: string; snapshot: string } | null>(null);
+  const saveNow = useEffectEvent(() => {
+    if (!saving && dirty && signedIn && mode === 'write') void save();
+  });
+  useEffect(() => {
+    if (mode !== 'write') return;
+    function handleSave(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && !event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) saveNow();
+      }
+    }
+    window.addEventListener('keydown', handleSave);
+    return () => window.removeEventListener('keydown', handleSave);
+  }, [mode]);
+  useEffect(() => {
+    if (!record || !signedIn || role === 'approver' || saving || mode !== 'write' || snapshot === saved) return;
+    if (failedSave.current?.id === record.id && failedSave.current.snapshot === snapshot) return;
+    failedSave.current = null;
+    const previous = JSON.parse(saved) as Pick<DraftResponse, 'title' | 'body' | 'versions'>;
+    if (title === previous.title && base === previous.body &&
+        JSON.stringify(versions) === JSON.stringify(previous.versions)) return;
+    if (!base.trim() && !Object.values(versions).some(value => value.trim())) return;
+    const timer = window.setTimeout(() => saveNow(), 1400);
+    return () => window.clearTimeout(timer);
+  }, [record, signedIn, role, saving, mode, snapshot, saved, title, base, versions]);
+
   async function save() {
+    failedSave.current = null;
     setSaving(true);
     setMessage('');
     const sent = snapshot;
@@ -346,9 +407,10 @@ export default function Home() {
       setRecord({ id: data.id, revision: data.revision });
       setStatus(data.status);
       setSaved(sent);
-      setVariantGroups({});
+      setVariantGroups(current => current === variantGroups ? {} : current);
       await refresh();
     } catch (e) {
+      failedSave.current = { id: record?.id, snapshot: sent };
       setMessage(e instanceof Error ? e.message : 'No se pudo guardar.');
     } finally {
       setSaving(false);
@@ -464,7 +526,7 @@ export default function Home() {
       }),
     );
     setMessage('');
-    setPreview(false);
+    setView('write');
   }
   async function review(action: string) {
     if (!record || dirty || saving) return;
@@ -517,6 +579,14 @@ export default function Home() {
       .then(() => load(result.ids.draftId))
       .catch(() => {});
   }
+  const search = query.trim().toLowerCase();
+  const matches = drafts.filter(draft =>
+    draft.title.toLowerCase().includes(search) || draft.body.toLowerCase().includes(search),
+  );
+  function appendPost() {
+    updatePosts([...posts, '']);
+    requestAnimationFrame(() => document.getElementById('post-' + posts.length)?.focus());
+  }
   function updatePosts(next: string[]) {
     // Thread edits always create a channel version: shared copy stays intact.
     setVersions({ ...versions, [versionKey]: threadText(next) });
@@ -554,14 +624,20 @@ export default function Home() {
         )}
         <div hidden={mode !== 'write'}>
           <div className="eyebrow">CREAR</div>
-          <button className="nav-item" onClick={() => setPreview(false)}>
+          <button className="nav-item" onClick={() => setView('write')}>
             <Feather size={18} /> Editor
           </button>
           <button className="nav-item" disabled={saving} onClick={newDraft}>
             + Nuevo borrador
           </button>
+          <div className="draft-search">
+            <input aria-label="Buscar borradores" placeholder="Buscar borradores..."
+              value={query} onChange={event => setQuery(event.target.value)} />
+            {query && <button aria-label="Limpiar búsqueda" onClick={() => setQuery('')}>×</button>}
+          </div>
           <div className="draft-list">
             <div className="eyebrow">BORRADORES</div>
+            {search && !matches.length && <small>Sin resultados</small>}
             {signedIn && drafts.length === 0 && (
               <EmptyStateCard
                 compact
@@ -572,7 +648,7 @@ export default function Home() {
                 onSeeded={handleDemoLoaded}
               />
             )}
-            {drafts.map((d) => (
+            {matches.map((d) => (
               <button
                 key={d.id}
                 aria-current={record?.id === d.id ? 'page' : undefined}
@@ -629,15 +705,15 @@ export default function Home() {
                 Iniciar sesión
               </a>
             )}
-            <small aria-live="polite">
+            <small className="save-status" data-saved={!!record && !dirty && !saving} aria-live="polite">
               {loading
                 ? 'Abriendo borrador…'
                 : signedIn === null
                   ? 'Cargando espacio…'
                   : saving
-                    ? (setOperation ? 'Procesando conjunto…' : 'Guardando…')
-                    : dirty
-                      ? 'Cambios sin guardar'
+                    ? (setOperation ? 'Procesando conjunto…' : 'Guardando...')
+                    : dirty || !record
+                      ? 'Sin guardar'
                       : 'Guardado'}
             </small>
             <button
@@ -650,6 +726,7 @@ export default function Home() {
                 : saving
                   ? (setOperation ? 'Procesando conjunto…' : 'Guardando…')
                   : 'Guardar borrador'}
+              {!saving && <kbd aria-hidden="true" data-shortcut="⌘S" />}
             </button>
           </div>
         </header>
@@ -699,7 +776,7 @@ export default function Home() {
             />
           )}
           {signedIn && <PublicationSetPicker value={publicationSet} onChange={setPublicationSet} onBusyChange={busy => {setSaving(busy); setSetOperation(busy);}} disabled={saving} canEdit={role === 'administrator' || role === 'editor'} />}
-          <div className="composer-shell">
+          <div className="composer-shell" data-view={view}>
             <section className="composer">
               <div className="composer-toolbar">
                 <span>
@@ -708,15 +785,18 @@ export default function Home() {
                 <div className="segmented">
                   <button
                     aria-pressed={!preview}
-                    onClick={() => setPreview(false)}
+                    onClick={() => setView('write')}
                   >
                     Escribir
                   </button>
                   <button
-                    aria-pressed={preview}
-                    onClick={() => setPreview(true)}
+                    aria-pressed={view === 'preview'}
+                    onClick={() => setView('preview')}
                   >
                     Vista previa
+                  </button>
+                  <button className="split-toggle" aria-pressed={view === 'split'} onClick={() => setView('split')}>
+                    Dividida
                   </button>
                 </div>
               </div>
@@ -895,6 +975,14 @@ export default function Home() {
                 </Link>
                 <small>Social · Eventos · Productos · Música y podcast</small>
               </div>
+              <fieldset className="quick-channels" aria-label="Canales principales">
+                {quickChannels.map(id => (
+                  <button key={id} aria-pressed={channel === id} onClick={() => setChannel(id)}
+                    data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}>
+                    {id === 'Devto' ? 'Dev.to' : id}
+                  </button>
+                ))}
+              </fieldset>
               <div className="editor-channel-picker">
                 <label htmlFor="destination-channel">Canal de destino</label>
                 <select
@@ -929,7 +1017,8 @@ export default function Home() {
                   </small>
                 </details>
               </div>
-              {!preview ? (
+              <div className="composer-panes">
+              {view !== 'preview' && (
                 <div className="writing-area">
                   <input
                     className="draft-title"
@@ -955,6 +1044,7 @@ export default function Home() {
                       </p>
                       {posts.map((post, index) => (
                         <div className="thread-post" key={index}>
+                          <span className="thread-node" aria-hidden="true">CS</span>
                           <div className="thread-post-heading">
                             <label htmlFor={`post-${index}`}>
                               Publicación {index + 1}
@@ -1013,6 +1103,12 @@ export default function Home() {
                             }
                             readOnly={loading}
                             value={post}
+                            onKeyDown={event => {
+                              if (event.key === 'Enter' && event.shiftKey && (event.metaKey || event.ctrlKey)) {
+                                event.preventDefault();
+                                if (!loading && !event.repeat) appendPost();
+                              }
+                            }}
                             onChange={(e) =>
                               updatePosts(
                                 posts.map((text, i) =>
@@ -1022,7 +1118,7 @@ export default function Home() {
                             }
                           />
                           <small>
-                            {Array.from(post).length} caracteres ·{' '}
+                            <CharacterCount text={post} channel={channel} />{' '}
                             {post.trim()
                               ? 'Texto preparado'
                               : 'Falta el texto de esta publicación'}
@@ -1033,9 +1129,9 @@ export default function Home() {
                         type="button"
                         className="add-thread-post"
                         disabled={loading}
-                        onClick={() => updatePosts([...posts, ''])}
+                        onClick={appendPost}
                       >
-                        + Añadir publicación al hilo
+                        + Añadir publicación al hilo <kbd aria-hidden="true" data-shortcut="⌘⇧↵" />
                       </button>
                     </div>
                   ) : (
@@ -1164,15 +1260,16 @@ export default function Home() {
                     </fieldset>
                   )}
                   <div className="editor-footer">
-                    <span>
-                      {supportsThread
-                        ? `${posts.length} publicaciones`
-                        : `${Array.from(copy).length} caracteres`}
-                    </span>
+                    {supportsThread ? (
+                      <span>{posts.length} publicaciones</span>
+                    ) : (
+                      <CharacterCount text={copy} channel={channel} />
+                    )}
                     <span>Texto y versiones editables</span>
                   </div>
                 </div>
-              ) : (
+              )}
+              {preview && (
                 <div className="preview-area">
                   <div
                     className="op-pv-tabs"
@@ -1241,6 +1338,7 @@ export default function Home() {
                   )}
                 </div>
               )}
+              </div>
               <output className="draft-notice">
                 {message ||
                   (record

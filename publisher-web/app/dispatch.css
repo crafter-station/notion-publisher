@@ -4413,3 +4413,236 @@ html[data-theme='light'] .op-theme svg:first-child {
   min-height: 32px;
   padding: 5px 9px;
 }
+
+/* Composer */
+.publisher {
+  --op-accent: var(--op-blue);
+  --op-schedule: var(--op-amber);
+}
+.publisher .save-button,
+.publisher .op button.op-primary.op-schedule {
+  border-radius: 999px;
+  transition: background-color var(--op-motion);
+}
+.publisher .save-button {
+  background: var(--op-accent);
+  white-space: nowrap;
+}
+.publisher .op button.op-primary.op-schedule {
+  background: var(--op-schedule);
+}
+.publisher kbd::before {
+  content: attr(data-shortcut);
+}
+.publisher kbd {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 2px 4px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 5px;
+  font: 500 11px/1.1 var(--font-geist-mono), monospace;
+}
+.save-status,
+.publisher .character-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--op-quiet);
+}
+.save-status {
+  background: var(--op-hover);
+  border-radius: 999px;
+  padding: 4px 9px;
+}
+.save-status::before,
+.quick-channels [data-custom='true']::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--op-muted);
+}
+.save-status[data-saved='true']::before {
+  background: var(--op-success);
+}
+.draft-search {
+  display: flex;
+  align-items: center;
+  margin: 12px 0 4px;
+  border: 1px solid var(--op-line);
+  border-radius: 9px;
+  background: var(--op-surface);
+}
+.draft-search input {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: transparent;
+}
+.draft-search button {
+  padding: 4px 10px;
+}
+.quick-channels {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 10px 18px 2px;
+}
+.quick-channels button {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--op-quiet);
+  padding: 6px 10px;
+  border-radius: 999px;
+  transition: background-color var(--op-motion), color var(--op-motion);
+}
+.quick-channels button:hover,
+.publisher .thread-actions button:hover:enabled,
+.publisher .add-thread-post:hover {
+  background: var(--op-hover);
+}
+.quick-channels button[aria-pressed='true'] {
+  color: var(--op-accent);
+  background: var(--op-blue-soft);
+}
+.quick-channels [data-custom='true']::after {
+  background: var(--op-accent);
+}
+.publisher .thread-editor {
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.publisher .thread-help {
+  margin: 0 0 12px;
+  color: var(--op-quiet);
+}
+.publisher .thread-post {
+  position: relative;
+  padding: 0 0 22px 44px;
+  border: 0;
+}
+.thread-node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--op-ink);
+  background: var(--op-blue-soft);
+}
+.thread-post:has(+ .thread-post)::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 37px;
+  bottom: 5px;
+  width: 2px;
+  background: var(--op-line);
+}
+.publisher .thread-post-heading label {
+  margin: 0;
+}
+.publisher .thread-actions button,
+.publisher .add-thread-post {
+  background: transparent;
+  border: none;
+  padding: 5px 9px;
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--op-quiet);
+}
+.publisher .add-thread-post {
+  justify-self: start;
+  color: var(--op-accent);
+  font-weight: 500;
+}
+.publisher .thread-post textarea {
+  margin: 8px 0;
+  min-height: 112px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.publisher .thread-post small {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  color: var(--op-quiet);
+}
+.publisher .character-count {
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+.character-count svg {
+  color: var(--op-accent);
+}
+.character-count circle {
+  transition: stroke-dashoffset var(--op-motion);
+}
+.publisher .character-count[data-tone='near'],
+.character-count[data-tone='near'] svg {
+  color: var(--op-schedule);
+}
+.publisher .character-count[data-tone='over'],
+.character-count[data-tone='over'] svg {
+  color: var(--op-danger);
+}
+.split-toggle {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .split-toggle {
+    display: block;
+  }
+  .publisher .composer-shell[data-view='split'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-view='split'] .composer-panes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(380px, 42%);
+    align-items: start;
+  }
+  [data-view='split'] .writing-area {
+    width: 100%;
+    min-width: 0;
+  }
+  [data-view='split'] .preview-area {
+    position: sticky;
+    top: 0;
+    padding: 18px;
+    border-left: 1px solid var(--op-line);
+    max-height: 90vh;
+    overflow: auto;
+  }
+  [data-view='split'] .composer {
+    overflow: clip;
+  }
+}
+@media (max-width: 600px) {
+  .publisher kbd {
+    display: none;
+  }
+  .publisher .thread-actions button {
+    min-height: 40px;
+  }
+  .publisher .composer-toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
