@@ -1,0 +1,109 @@
+{
+  "sourceUrl": "https://typefully.com",
+  "capturedAt": "2026-12-29",
+  "colors": {
+    "dark": {
+      "background": {
+        "primary": "#111113",
+        "secondary": "#161619",
+        "tertiary": "#1C1C20"
+      },
+      "border": {
+        "subtle": "#27272D",
+        "strong": "#36363F"
+      },
+      "accent": {
+        "primary": "#3898FF",
+        "schedule": "#F28B30",
+        "success": "#22C55E",
+        "danger": "#F87171"
+      },
+      "text": {
+        "primary": "#FAFAFA",
+        "secondary": "#A1A1AA",
+        "muted": "#71717A"
+      }
+    },
+    "light": {
+      "background": {
+        "primary": "#FFFFFF",
+        "secondary": "#F7F7F8",
+        "tertiary": "#EFEFF1"
+      },
+      "border": {
+        "subtle": "#E6E6E9",
+        "strong": "#D4D4D8"
+      },
+      "accent": {
+        "primary": "#0E8BF1",
+        "schedule": "#E57A1F",
+        "success": "#16A34A",
+        "danger": "#DC2626"
+      },
+      "text": {
+        "primary": "#111113",
+        "secondary": "#52525B",
+        "muted": "#8E8E98"
+      }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "display": "var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif",
+      "body": "var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif",
+      "mono": "var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace"
+    },
+    "fontSize": {
+      "h1": "22px",
+      "h2": "15px",
+      "composer": "16px",
+      "body": "14px",
+      "small": "13px",
+      "micro": "11px"
+    },
+    "fontWeight": {
+      "semibold": 600,
+      "medium": 500,
+      "regular": 400
+    },
+    "lineHeight": {
+      "tight": 1.2,
+      "normal": 1.5,
+      "composer": 1.6
+    }
+  },
+  "spacing": {
+    "topbar": "48px",
+    "sidebar": "256px",
+    "section": "24px",
+    "element": "16px",
+    "tight": "8px"
+  },
+  "borderRadius": {
+    "card": "12px",
+    "button": "8px",
+    "input": "8px",
+    "pill": "9999px"
+  },
+  "shadow": {
+    "card": "0 1px 2px rgba(0, 0, 0, 0.06)",
+    "popover": "0 8px 24px rgba(0, 0, 0, 0.18)"
+  },
+  "animation": {
+    "duration": {
+      "fast": "120ms",
+      "normal": "180ms"
+    },
+    "easing": {
+      "default": "cubic-bezier(0.2, 0, 0, 1)"
+    }
+  },
+  "effects": [
+    "three-pane-studio",
+    "compact-top-chrome",
+    "connected-thread-cards",
+    "segmented-pill-tabs",
+    "hairline-neutral-surfaces",
+    "tabular-counters"
+  ]
+}
