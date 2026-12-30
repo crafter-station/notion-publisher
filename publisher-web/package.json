@@ -16,6 +16,7 @@
     "test:ui-smoke": "node scripts/run-ui-smoke.mjs",
     "test:e2e-journey": "node scripts/run-e2e-journey.mjs",
     "db:generate": "drizzle-kit generate",
+    "agents:bridge": "node scripts/agent-cli-bridge.mjs",
     "dev:loopback": "node scripts/loopback-dev.mjs"
   },
   "dependencies": {

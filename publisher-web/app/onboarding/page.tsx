@@ -1,5 +1,6 @@
 'use client';
 import { FeedSourcePanel } from '../../components/feed-source-panel';
+import { AgentSubscriptionPanel } from '../../components/agent-subscription-panel';
 import { AiProviderHealth } from '../../components/ai-provider-health';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -164,7 +165,7 @@ export default function Onboarding() {
       <div className="op-heading onboarding-heading">
         <div>
           <span className="op-kicker">Setup</span>
-          <h1>Connect your sources and publishers</h1>
+          <h1>Connect your sources and providers</h1>
           <p>Pick what you use. Every check runs in dry-run and never publishes.</p>
         </div>
         <div className="onboarding-coverage" data-coverage-meter="true" data-coverage-covered={summary.covered} data-coverage-total={summary.total}>
@@ -186,8 +187,8 @@ export default function Onboarding() {
         <header>
           <span className="onboarding-step-num">1</span>
           <div>
-            <h2>Source</h2>
-            <p>Where your drafts come from.</p>
+            <h2>Sources</h2>
+            <p>Where content comes from: Notion and RSS/JSON feeds only.</p>
           </div>
         </header>
         <ul className="onboarding-list">
@@ -213,8 +214,8 @@ export default function Onboarding() {
         <header>
           <span className="onboarding-step-num">2</span>
           <div>
-            <h2>Publishers</h2>
-            <p>Existing providers. Names of environment variables only, never values.</p>
+            <h2>Providers</h2>
+            <p>Publishing routes that publish on our behalf, such as Typefully, Postiz, MySkool and Restream. Names of environment variables only, never values.</p>
           </div>
         </header>
         <ul className="onboarding-list">
@@ -277,10 +278,13 @@ export default function Onboarding() {
         <header>
           <span className="onboarding-step-num">4</span>
           <div>
-            <h2>AI subscriptions</h2>
+            <h2>Connect your agent subscription</h2>
             <p>Bring your own AI for channel suggestions and per-channel variants. Mark the ones you use.</p>
           </div>
         </header>
+        <AgentSubscriptionPanel />
+        <details className="agent-advanced-keys" data-ai-advanced="true">
+        <summary>Advanced: bring your own API key</summary>
         <ul className="onboarding-ai" data-ai-providers="true">
           {AI_PROVIDERS.map((ai) => {
             const on = aiSelected.includes(ai.id);
@@ -303,6 +307,7 @@ export default function Onboarding() {
             );
           })}
         </ul>
+        </details>
         <AiProviderHealth />
         <p className="onboarding-footnote">
           Keys stay in your local environment. This page never asks for, shows or stores a key value. Until an AI provider is connected, fan-out uses a deterministic local adapter.
