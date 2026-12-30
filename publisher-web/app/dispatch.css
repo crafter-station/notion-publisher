@@ -12711,3 +12711,15 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
 .brand-card li { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr); }
 .brand-card li > code { grid-column: 2; overflow: hidden; }
 .brand-card li > small { grid-column: 2; }
+
+/* Run 30: preview route label stays on one line; truncates with a tooltip */
+.op-pv .op-tag.route {
+  display: inline-block;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  min-width: 0;
+}
+.op-pv .op-tag.route > span[data-preview-instance-route] { white-space: nowrap; }
