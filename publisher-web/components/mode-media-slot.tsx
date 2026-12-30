@@ -8,12 +8,16 @@ export type ModeMediaItem = { id: string; fileName?: string; mime: string };
 // Loads a private media file as an object URL for thumbnails.
 export function useMediaThumbnails(items: ModeMediaItem[]) {
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const latest = useRef(items);
+  useEffect(() => {
+    latest.current = items;
+  });
   const key = items.map((m) => m.id + ':' + m.mime).join(',');
   useEffect(() => {
     let cancelled = false;
     const created: string[] = [];
     void Promise.all(
-      items
+      latest.current
         .filter((m) => m.mime.startsWith('image/') || m.mime.startsWith('video/'))
         .map(async (m) => {
           try {
@@ -36,7 +40,7 @@ export function useMediaThumbnails(items: ModeMediaItem[]) {
     return () => {
       cancelled = true;
     };
-  }, [key, items]);
+  }, [key]);
   const live = useRef<string[]>([]);
   useEffect(() => {
     live.current = Object.values(urls);

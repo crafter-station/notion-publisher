@@ -6,7 +6,9 @@ import { MoreChannels } from '../components/more-channels';
 import { ChannelMenu } from '../components/channel-menu';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { CoverageMeter } from '../components/coverage-meter';
-import { ContentTypeFields, ContentTypePicker, FanOutPanel } from '../components/composer-content-tools';
+import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
+import { DerivedFields, DestinationPicker } from '../components/destination-picker';
+import { inferFamilies, parseDestinations, serializeDestinations } from '../lib/destination-formats';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
 import { channelCoverageState, coverageLabels } from '../lib/coverage';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -1976,44 +1978,7 @@ export default function Home() {
                       <span>Drop images or video to attach in dry-run</span>
                     </output>
                   )}
-                  <ContentTypePicker
-                    value={contentType}
-                    onChange={(id) => {
-                      setContentType(id);
-                      const family = contentTypeById(id);
-                      setChannelSettings((prev) => ({ ...prev, content_type: id }));
-                      if (channel !== family.previewChannel) setChannel(family.previewChannel);
-                    }}
-                  />
-                  <ContentTypeFields
-                    contentType={contentType}
-                    mediaItems={mediaIds.map((id) => previewMedia.find((m) => m.id === id) ?? { id, mime: '' })}
-                    mediaDisabled={loading || saving || role === 'approver'}
-                    onMediaFiles={(files) => {
-                      if (!files.length) return;
-                      if (!droppedMediaFile && !slotUploadQueue.length) {
-                        setDroppedMediaFile({ file: files[0], seq: Date.now() });
-                        setSlotUploadQueue(files.slice(1));
-                      } else {
-                        setSlotUploadQueue((queue) => [...queue, ...files]);
-                      }
-                    }}
-                    onMediaRemove={(id) => setMediaIds((ids) => ids.filter((value) => value !== id))}
-                    onMediaMove={(id, direction) =>
-                      setMediaIds((ids) => {
-                        const from = ids.indexOf(id);
-                        const to = from + direction;
-                        if (from < 0 || to < 0 || to >= ids.length) return ids;
-                        const next = [...ids];
-                        [next[from], next[to]] = [next[to], next[from]];
-                        return next;
-                      })
-                    }
-                    settings={channelSettings}
-                    onChange={(key, value) =>
-                      setChannelSettings((prev) => ({ ...prev, [key]: value }))
-                    }
-                  />
+
                   <input
                     className="draft-title"
                     aria-label="Internal title"
@@ -2342,6 +2307,58 @@ export default function Home() {
                       });
                     }}
                   />
+                  <DestinationPicker
+                    value={parseDestinations(channelSettings.destinations)}
+                    disabled={loading || saving || role === 'approver'}
+                    onChange={(next) => {
+                      const serialized = serializeDestinations(next);
+                      const families = inferFamilies(next);
+                      setChannelSettings((prev) => ({ ...prev, destinations: serialized, content_type: families[0] }));
+                      setContentType(families[0]);
+                      if (next.length && channel !== next[0].channel && next.some((d) => channelCatalog.some((c) => c.id === d.channel))) setChannel(next[0].channel);
+                    }}
+                  />
+                  <DerivedFields
+                    destinations={parseDestinations(channelSettings.destinations)}
+                    settings={channelSettings}
+                    disabled={loading || saving || role === 'approver'}
+                    onChange={(key, value) => setChannelSettings((prev) => ({ ...prev, [key]: value }))}
+                  />
+                  {inferFamilies(parseDestinations(channelSettings.destinations))
+                    .filter((family) => parseDestinations(channelSettings.destinations).length > 0 || family !== 'social')
+                    .map((family) => (
+                      <div key={family} data-inferred-family={family}>
+                  <ContentTypeFields
+                      contentType={family}
+                      mediaItems={mediaIds.map((id) => previewMedia.find((m) => m.id === id) ?? { id, mime: '' })}
+                      mediaDisabled={loading || saving || role === 'approver'}
+                      onMediaFiles={(files) => {
+                        if (!files.length) return;
+                        if (!droppedMediaFile && !slotUploadQueue.length) {
+                          setDroppedMediaFile({ file: files[0], seq: Date.now() });
+                          setSlotUploadQueue(files.slice(1));
+                        } else {
+                          setSlotUploadQueue((queue) => [...queue, ...files]);
+                        }
+                      }}
+                      onMediaRemove={(id) => setMediaIds((ids) => ids.filter((value) => value !== id))}
+                      onMediaMove={(id, direction) =>
+                        setMediaIds((ids) => {
+                          const from = ids.indexOf(id);
+                          const to = from + direction;
+                          if (from < 0 || to < 0 || to >= ids.length) return ids;
+                          const next = [...ids];
+                          [next[from], next[to]] = [next[to], next[from]];
+                          return next;
+                        })
+                      }
+                      settings={channelSettings}
+                      onChange={(key, value) =>
+                        setChannelSettings((prev) => ({ ...prev, [key]: value }))
+                      }
+                    />
+                        </div>
+                    ))}
                   {channel === 'Reddit' && !isPostizCopy && (
                     <fieldset className="reddit-fields">
                       <legend>Reddit options · Composio</legend>

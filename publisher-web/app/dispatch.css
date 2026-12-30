@@ -12414,3 +12414,92 @@ select.channel-menu-native {
   font-size: 11px;
   color: var(--op-quiet);
 }
+
+/* Unified destination picker (run 26) */
+.destination-picker {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--op-line, #2a2a2a);
+  border-radius: 12px;
+}
+.destination-picker-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+.destination-picker-head small,
+.destination-inferred {
+  color: var(--op-quiet, #8a8a8a);
+  font-size: 12px;
+}
+.destination-inferred { margin-left: auto; }
+.destination-bundles,
+.destination-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.destination-bundles button,
+.destination-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--op-line, #2a2a2a);
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.destination-bundles button { border-style: dashed; }
+.destination-chip.is-selected {
+  border-color: var(--op-accent, #4c8dff);
+  background: color-mix(in srgb, var(--op-accent, #4c8dff) 14%, transparent);
+}
+.destination-more select {
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+.destination-selected {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.destination-selected li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: var(--op-chrome, #161616);
+}
+.destination-selected select { font-size: 12px; }
+.destination-limit,
+.destination-note,
+.destination-format-static { color: var(--op-quiet, #8a8a8a); }
+.destination-selected li > button {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+}
+.derived-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.derived-field { display: grid; gap: 4px; font-size: 12px; }
+.derived-field small { color: var(--op-quiet, #8a8a8a); }
