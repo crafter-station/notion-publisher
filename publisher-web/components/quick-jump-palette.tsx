@@ -127,7 +127,7 @@ const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
   {
     id: 'shortcut-palette-tab',
     keys: ['Tab'],
-    description: 'Switch between Commands and Shortcuts tabs',
+    description: 'Show shortcuts from the search field',
   },
   {
     id: 'shortcut-close',
@@ -325,13 +325,14 @@ export function QuickJumpPalette({
         return;
       }
       if (open && event.key === 'Escape') {
+        event.stopPropagation();
         event.preventDefault();
         setInitialTab('commands');
         onOpenChange(false);
       }
     }
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+    window.addEventListener('keydown', handleGlobalKeyDown, true);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown, true);
   }, [open, onOpenChange]);
 
   if (!open) return null;
@@ -589,11 +590,35 @@ function QuickJumpModal({
 
   function handleDialogKeyDown(event: React.KeyboardEvent<HTMLDialogElement>) {
     if (event.key === 'Tab') {
-      event.preventDefault();
-      setTab((current) => (current === 'commands' ? 'shortcuts' : 'commands'));
+      if (event.target === inputRef.current && !event.shiftKey) {
+        event.preventDefault();
+        setTab('shortcuts');
+        return;
+      }
+      const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled)',
+      );
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey ? event.target === first : event.target === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
       return;
     }
-    if (tab !== 'commands') return;
+    if ((event.metaKey || event.ctrlKey) && ['n', 's', 'f'].includes(event.key.toLowerCase())) {
+      event.stopPropagation();
+      if (event.key.toLowerCase() !== 'f' || event.shiftKey) event.preventDefault();
+      return;
+    }
+    if (event.target instanceof HTMLElement && event.target.closest('[role="tab"]')) {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        setTab(tab === 'commands' ? 'shortcuts' : 'commands');
+      }
+      return;
+    }
+    if (event.target !== inputRef.current) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (navigableItems.length > 0) {
@@ -607,13 +632,6 @@ function QuickJumpModal({
         );
       }
     } else if (event.key === 'Enter') {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (
-        target?.closest('.op-quick-jump-tabs') ||
-        target?.closest('.op-quick-jump-close')
-      ) {
-        return;
-      }
       if (navigableItems[safeActiveIndex]) {
         event.preventDefault();
         executeNavigable(navigableItems[safeActiveIndex]);
@@ -948,13 +966,13 @@ function QuickJumpModal({
             </span>
           )}
           <span>
-            <kbd>Tab</kbd> Switch tab
+            <kbd>Tab</kbd> {tab === 'commands' ? 'Shortcuts from search' : 'Next control'}
           </span>
           <span>
             <kbd>Esc</kbd> Close
           </span>
           <span>
-            <kbd>⌘K</kbd> Commands
+            <kbd>⌘K</kbd> Close
           </span>
         </footer>
       </dialog>

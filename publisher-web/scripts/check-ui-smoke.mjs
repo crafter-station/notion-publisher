@@ -182,6 +182,15 @@ try {
     true,
     'Toggling Focus mode off must restore the right inspector',
   );
+  const splitSource = page.locator('#post-0');
+  await splitSource.fill('First second part');
+  await splitSource.evaluate((field) => field.setSelectionRange(6, 12));
+  await splitSource.press('Control+Shift+Enter');
+  await page.locator('#post-1:focus').waitFor();
+  assert.equal(await splitSource.inputValue(), 'First');
+  assert.equal(await page.locator('#post-1').inputValue(), 'second part');
+  await button('Delete post 2').click();
+  await splitSource.fill('');
   const title = 'Fotografía urbana · ' + Date.now().toString(36).toUpperCase();
   await page.getByLabel('Internal title').fill(title);
   const firstPost = page.locator('#post-0');
@@ -799,6 +808,17 @@ try {
     'true',
     'Shortcuts tab must be aria-selected when opened via ?',
   );
+  await quickJumpDialog.locator('[data-shortcuts-sheet="true"]').waitFor();
+  for (const id of ['quick-jump', 'save', 'new-draft', 'thread-split', 'thread-reorder', 'sheet', 'close']) {
+    await quickJumpDialog.locator(`[data-shortcut-row="shortcut-${id}"] kbd`).first().waitFor();
+  }
+  await page.keyboard.press('Tab');
+  await quickJumpDialog.locator('.op-quick-jump-close:focus').waitFor();
+  await page.keyboard.press('Shift+Tab');
+  await quickJumpDialog.locator('[data-quick-jump-tab="shortcuts"]:focus').waitFor();
+  await page.keyboard.press('ArrowLeft');
+  await quickJumpDialog.locator('input:focus').waitFor();
+  await page.keyboard.press('Tab');
   await quickJumpDialog.locator('[data-shortcuts-sheet="true"]').waitFor();
   await page.keyboard.press('Escape');
   await quickJumpDialog.waitFor({ state: 'detached' });

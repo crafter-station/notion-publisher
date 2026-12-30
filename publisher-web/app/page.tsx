@@ -950,22 +950,10 @@ export default function Home() {
     }
     updatePosts(next);
   }
-  function insertOrSplitPost(index: number, selectionStart?: number, selectionEnd?: number) {
-    const current = posts[index] ?? '';
-    const canSplit =
-      selectionStart !== undefined &&
-      selectionEnd !== undefined &&
-      (selectionStart < current.length || selectionEnd < current.length) &&
-      current.length > 0;
+  function insertOrSplitPost(index: number, offset: number) {
+    const current = posts[index];
     const next = [...posts];
-    if (canSplit) {
-      const before = current.slice(0, selectionStart).trimEnd();
-      const after = current.slice(selectionEnd).trimStart();
-      next[index] = before;
-      next.splice(index + 1, 0, after);
-    } else {
-      next.splice(index + 1, 0, '');
-    }
+    next.splice(index, 1, current.slice(0, offset).trimEnd(), current.slice(offset).trimStart());
     updatePosts(next);
     focusThreadPost(index + 1, [0, 0]);
   }
@@ -1857,8 +1845,8 @@ export default function Home() {
                 </div>
               </div>
               <div className="composer-panes">
-              {view !== 'preview' && (
                 <div
+                  hidden={view === 'preview'}
                   className="writing-area"
                   data-composer-dropzone="true"
                   data-file-drag={composerFileDrag ? 'true' : undefined}
@@ -1879,7 +1867,7 @@ export default function Home() {
                     if (composerFileDragDepth.current === 0) setComposerFileDrag(false);
                   }}
                   onDrop={(event) => {
-                    if (dragPostIndex !== null || !event.dataTransfer.files.length) return;
+                    if (dragPostIndex !== null || !event.dataTransfer.types.includes('Files')) return;
                     event.preventDefault();
                     composerFileDragDepth.current = 0;
                     setComposerFileDrag(false);
@@ -2038,11 +2026,7 @@ export default function Home() {
                               if (event.key === 'Enter' && event.shiftKey && (event.metaKey || event.ctrlKey)) {
                                 event.preventDefault();
                                 if (!loading && !event.repeat) {
-                                  insertOrSplitPost(
-                                    index,
-                                    event.currentTarget.selectionStart,
-                                    event.currentTarget.selectionEnd,
-                                  );
+                                  insertOrSplitPost(index, event.currentTarget.selectionStart);
                                 }
                                 return;
                               }
@@ -2276,7 +2260,6 @@ export default function Home() {
                     <span>Editable copy and versions</span>
                   </div>
                 </div>
-              )}
               {preview && (
                 <div className="preview-area">
                   <div className="op-pv-channel-bar">

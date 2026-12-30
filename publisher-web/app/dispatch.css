@@ -5113,10 +5113,10 @@ html[data-theme='light'] .op-theme svg:first-child {
   cursor: grabbing;
 }
 .publisher .thread-post[data-drop-target='true'] {
-  border: 1px solid var(--op-blue);
+  outline: 1px solid var(--op-quiet);
+  outline-offset: -1px;
   border-radius: 12px;
-  background: var(--op-blue-soft);
-  padding: 12px 12px 18px 44px;
+  background: var(--op-hover);
 }
 .publisher .thread-empty-hint {
   margin: 0 0 12px 44px;
@@ -5126,10 +5126,10 @@ html[data-theme='light'] .op-theme svg:first-child {
 }
 
 .writing-area[data-file-drag='true'] {
-  outline: 1.5px dashed var(--op-blue);
+  outline: 1.5px dashed var(--op-quiet);
   outline-offset: -8px;
   border-radius: 12px;
-  background: var(--op-blue-soft);
+  background: var(--op-hover);
 }
 .composer-file-drop-banner {
   display: flex;
@@ -5163,7 +5163,7 @@ html[data-theme='light'] .op-theme svg:first-child {
   transition: border-color var(--op-motion), background-color var(--op-motion);
 }
 .op-media-dropzone-bar[data-drag-active='true'] {
-  border-color: var(--op-blue);
+  border-color: var(--op-quiet);
   background: var(--op-hover);
 }
 .op-media-dropzone-copy {
@@ -5411,6 +5411,7 @@ html[data-theme='light'] .op-theme svg:first-child {
 /* Guided Dry-Run Setup Wizard on /connectors */
 .op-wizard {
   display: grid;
+  padding: clamp(12px, 2vw, 18px);
   gap: 14px;
   margin-bottom: 18px;
   min-width: 0;
