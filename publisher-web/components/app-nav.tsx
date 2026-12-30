@@ -1,12 +1,13 @@
 'use client';
 import { LocaleContext, useTranslations, type Locale } from '../lib/i18n';
 import { LocalSession } from './local-sign-in';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3,
   CalendarDays,
+  ChevronDown,
   Command,
   Moon,
   Sun,
@@ -22,13 +23,16 @@ import {
 import { QuickJumpPalette } from './quick-jump-palette';
 import { toggleAppTheme } from '../lib/theme';
 
-const pages = [
+const primaryPages = [
   ['/', 'Composer', PenLine],
   ['/queue', 'Queue', Layers3],
   ['/calendar', 'Calendar', CalendarDays],
+  ['/analytics', 'Analytics', BarChart3],
+] as const;
+
+const secondaryPages = [
   ['/media', 'Media', Images],
   ['/connectors', 'Connectors', Plug],
-  ['/analytics', 'Analytics', BarChart3],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],
   ['/settings', 'Settings', Settings],
@@ -96,6 +100,28 @@ function AppNav({
   const t = useTranslations();
   const path = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+
+  const activeSecondary = secondaryPages.find(([href]) => href === path);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    function onPointerDown(event: MouseEvent) {
+      if (moreRef.current && !moreRef.current.contains(event.target as Node)) {
+        setMoreOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMoreOpen(false);
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreOpen]);
 
   return (
     <>
@@ -103,10 +129,10 @@ function AppNav({
         {t('Skip to main content')}
       </a>
       <header className="op-nav">
-        <div className="op-brand">
+        <Link href="/" className="op-brand">
           <svg
-            width="26"
-            height="26"
+            width="22"
+            height="22"
             viewBox="0 0 24 24"
             fill="none"
             aria-hidden="true"
@@ -128,44 +154,82 @@ function AppNav({
               fill="#2E9EFF"
             />
           </svg>
-          Open Publisher
-        </div>
+          <span>Open Publisher</span>
+        </Link>
         <nav aria-label={t('Sections')}>
-          {pages.map(([href, label, Icon]) => (
+          {primaryPages.map(([href, label, Icon]) => (
             <Link
               key={href}
               href={href}
               aria-current={path === href ? 'page' : undefined}
-              ref={(node) => {
-                const nav = node?.parentElement;
-                if (!node || !nav || path !== href) return;
-                if (
-                  node.offsetLeft < nav.scrollLeft ||
-                  node.offsetLeft + node.offsetWidth >
-                    nav.scrollLeft + nav.clientWidth
-                )
-                  nav.scrollLeft = node.offsetLeft;
-              }}
             >
               <Icon size={15} aria-hidden="true" />
               {t(label)}
             </Link>
           ))}
+          <div className="op-nav-more" ref={moreRef} data-nav-more="true">
+            <button
+              type="button"
+              className={
+                'op-nav-more-btn' + (activeSecondary ? ' is-active' : '')
+              }
+              aria-expanded={moreOpen}
+              aria-haspopup="menu"
+              onClick={() => setMoreOpen((open) => !open)}
+            >
+              <span>{activeSecondary ? t(activeSecondary[1]) : 'More'}</span>
+              <ChevronDown size={13} aria-hidden="true" />
+            </button>
+            {moreOpen && (
+              <div className="op-nav-more-menu" role="menu">
+                {secondaryPages.map(([href, label, Icon]) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    role="menuitem"
+                    aria-current={path === href ? 'page' : undefined}
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                    <span>{t(label)}</span>
+                  </Link>
+                ))}
+                <hr className="op-nav-more-divider" />
+                <div className="op-nav-more-locale" aria-label={t('Language')}>
+                  <span>{t('Language')}</span>
+                  <div className="op-locale">
+                    <button
+                      type="button"
+                      lang="en"
+                      aria-pressed={locale === 'en'}
+                      onClick={() => onLocaleChange('en')}
+                    >
+                      EN
+                    </button>
+                    <span aria-hidden="true">/</span>
+                    <button
+                      type="button"
+                      lang="es"
+                      aria-pressed={locale === 'es'}
+                      onClick={() => onLocaleChange('es')}
+                    >
+                      ES
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </nav>
         <div className="op-nav-actions">
-          <div className="op-locale" aria-label={t('Language')}>
-            <button type="button" lang="en" aria-pressed={locale === 'en'} onClick={() => onLocaleChange('en')}>EN</button>
-            <span aria-hidden="true">/</span>
-            <button type="button" lang="es" aria-pressed={locale === 'es'} onClick={() => onLocaleChange('es')}>ES</button>
-          </div>
           <button
             type="button"
             aria-label={t('Toggle theme')}
             className="op-theme"
             onClick={toggleAppTheme}
           >
-            <Sun size={16} aria-hidden="true" />
-            <Moon size={16} aria-hidden="true" />
+            <Sun size={15} aria-hidden="true" />
+            <Moon size={15} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -177,12 +241,11 @@ function AppNav({
             onClick={() => setPaletteOpen(true)}
           >
             <Command size={13} aria-hidden="true" />
-            <span className="op-quick-jump-btn-label">{t('Quick Jump')}</span>
             <kbd>⌘K</kbd>
           </button>
           <span className="op-safe" title={t('No live publishing')}>
-            <ShieldCheck size={15} aria-hidden="true" />
-            <span>{t('Dry-Run')}<span> · {t('No live publishing')}</span></span>
+            <ShieldCheck size={14} aria-hidden="true" />
+            <span>{t('Dry-Run')}</span>
           </span>
         </div>
       </header>

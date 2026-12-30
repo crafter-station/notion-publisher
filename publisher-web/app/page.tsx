@@ -1194,21 +1194,7 @@ export default function Home() {
             })}
           </div>
         </div>
-        <p className="rail-note">
-          One idea.
-          <br />
-          <strong>A version for each channel.</strong>
-        </p>
-        <Link href="/sources" className="nav-item">
-          Channels and connections
-        </Link>
-        <Link href="/reviews" className="nav-item">
-          Team reviews
-        </Link>
-        <Link href="/settings" className="nav-item">
-          Team and agents
-        </Link>
-        <div className="rail-bottom">Open Publisher · In development</div>
+
       </aside>
       <section className="desk">
         <header className="topbar">
@@ -1584,10 +1570,7 @@ export default function Home() {
             <Link href="/reviews">{t('Reviews')}</Link>
             <Link href="/settings">Team and agents</Link>
           </nav>
-          <div className="page-heading">
-            <h1>{t('Composer')}</h1>
-            <p>Tailor your copy and check each channel before a dry run.</p>
-          </div>
+          <h1 className="sr-only">{t('Composer')}</h1>
           {signedIn && (
             <DryRunQuickstart
               hasDrafts={drafts.length > 0}
@@ -1842,9 +1825,10 @@ export default function Home() {
                   ))}
                 </fieldset>
                 <div className="editor-channel-picker">
-                  <label htmlFor="destination-channel">Destination channel</label>
+                  <label htmlFor="destination-channel" className="sr-only">Destination channel</label>
                   <select
                     id="destination-channel"
+                    aria-label="Destination channel"
                     value={channel}
                     onChange={(e) => setChannel(e.target.value)}
                   >
@@ -1863,9 +1847,7 @@ export default function Home() {
                       </optgroup>
                     ))}
                   </select>
-                  <Link href="/sources" className="catalog-editor-link-inline">
-                    Browse all {channelCatalog.length} channels →
-                  </Link>
+
                   <details className="channel-context">
                     <summary>Channel routes and availability</summary>
                     <small>
