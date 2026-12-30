@@ -1,3 +1,3 @@
 export const connectionProviders = [
-  'postly', 'postiz', 'typefully', 'reddit', 'gumroad', 'luma', 'github', 'skool',
+  'typefully', 'postly', 'reddit', 'gumroad', 'luma', 'github', 'skool', 'postiz',
 ] as const;

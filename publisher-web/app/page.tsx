@@ -5,7 +5,11 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
 import { PublicationSetPicker, type PublicationSetSnapshot } from '../components/publication-set-picker';
-import { OrchestrationPanel } from '../components/orchestration-panel';
+import {
+  OrchestrationPanel,
+  type OrchestrationActionState,
+  type OrchestrationPanelHandle,
+} from '../components/orchestration-panel';
 import { MediaManager } from '../components/media-manager';
 import Link from 'next/link';
 import { TypefullyExport } from '../components/typefully-export';
@@ -33,7 +37,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PenLine, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PenLine, Play, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -46,7 +50,43 @@ import {
   OPEN_PUBLISHER_SELECT_DRAFT_EVENT,
   OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT,
 } from '../components/quick-jump-palette';
-type DraftSummary = { id: string; title: string; body: string };
+type DraftSummary = {
+  id: string;
+  title: string;
+  body: string;
+  status?: string;
+  versions?: Record<string, string>;
+  updated_at?: string;
+};
+
+function draftExcerpt(draft: DraftSummary): string {
+  const raw =
+    draft.body?.trim() ||
+    Object.values(draft.versions ?? {}).find((v) => v?.trim()) ||
+    '';
+  if (!raw) return 'No copy yet';
+  return raw
+    .replace(/\r\n/g, '\n')
+    .replace(/\n\s*---\s*\n/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function draftActiveChannels(draft: DraftSummary): string[] {
+  if (!draft.versions) return [];
+  const seen = new Set<string>();
+  for (const [key, value] of Object.entries(draft.versions)) {
+    if (!value || !value.trim()) continue;
+    seen.add(key.replace(/^postiz_/, ''));
+  }
+  return [...seen];
+}
+
+function draftStatusMeta(status?: string): { label: string; tone: string } {
+  if (status === 'approved') return { label: 'Approved', tone: 'approved' };
+  if (status === 'in_review') return { label: 'In review', tone: 'in_review' };
+  return { label: 'Draft', tone: 'draft' };
+}
 type DraftResponse = {
   id: string;
   revision: number;
@@ -107,6 +147,13 @@ export default function Home() {
     [mobileDraftsOpen, setMobileDraftsOpen] = useState(false),
     [threadCopied, setThreadCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const orchestrationRef = useRef<OrchestrationPanelHandle | null>(null);
+  const [orchestrationAction, setOrchestrationAction] =
+    useState<OrchestrationActionState>({
+      canSimulate: false,
+      simulating: false,
+      batch: false,
+    });
   const [channelSettings, setChannelSettings] = useState<
     Record<string, string>
   >({});
@@ -1021,6 +1068,9 @@ export default function Home() {
               const isConfirming = confirmDeleteDraftId === d.id;
               const isDeleting = deletingDraftId === d.id;
               const draftLabel = d.title || 'Untitled';
+              const excerpt = draftExcerpt(d);
+              const activeChannels = draftActiveChannels(d);
+              const statusMeta = draftStatusMeta(d.status);
               return (
                 <div
                   key={d.id}
@@ -1064,7 +1114,36 @@ export default function Home() {
                           void load(d.id);
                         }}
                       >
-                        {draftLabel}
+                        <span className="draft-card-title">{draftLabel}</span>
+                        <span className="draft-card-excerpt">{excerpt}</span>
+                        <span className="draft-card-meta">
+                          <span
+                            className="draft-card-status"
+                            data-status={statusMeta.tone}
+                          >
+                            {statusMeta.label}
+                          </span>
+                          <span className="draft-card-channels">
+                            {activeChannels.length > 0 ? (
+                              <>
+                                <span
+                                  className="draft-card-dots"
+                                  aria-hidden="true"
+                                >
+                                  {activeChannels.slice(0, 4).map((ch) => (
+                                    <i key={ch} data-ch={ch.toLowerCase()} />
+                                  ))}
+                                </span>
+                                <span>
+                                  {activeChannels.length}{' '}
+                                  {activeChannels.length === 1 ? 'ch' : 'chs'}
+                                </span>
+                              </>
+                            ) : (
+                              <span>Shared</span>
+                            )}
+                          </span>
+                        </span>
                       </button>
                       {signedIn && role !== 'approver' && (
                         <button
@@ -1164,6 +1243,55 @@ export default function Home() {
                   : t('Save draft')}
               {!saving && <kbd aria-hidden="true" data-shortcut="⌘S" />}
             </button>
+            {mode === 'write' && (
+              <button
+                type="button"
+                className="topbar-schedule-btn"
+                data-topbar-schedule="true"
+                title="Jump to schedule slot picker (America/Lima)"
+                onClick={() => {
+                  if (focusMode) setFocusMode(false);
+                  if (view === 'preview') setView('write');
+                  requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                      orchestrationRef.current?.focusSchedule();
+                    });
+                  });
+                }}
+              >
+                <CalendarClock size={14} aria-hidden="true" />
+                <span>{t('Schedule')}</span>
+              </button>
+            )}
+            {mode === 'write' && (
+              <button
+                type="button"
+                className="topbar-simulate-btn"
+                data-topbar-simulate="true"
+                disabled={
+                  !orchestrationAction.canSimulate ||
+                  orchestrationAction.simulating
+                }
+                title={
+                  orchestrationAction.simulating
+                    ? 'Running dry-run simulation...'
+                    : !record || dirty
+                      ? 'Save draft before running a dry-run simulation'
+                      : 'Run strict dry-run simulation (never publishes live)'
+                }
+                onClick={() => {
+                  if (focusMode) setFocusMode(false);
+                  orchestrationRef.current?.simulate();
+                }}
+              >
+                <Play size={13} aria-hidden="true" />
+                <span>
+                  {orchestrationAction.simulating
+                    ? 'Simulating…'
+                    : t('Simulate')}
+                </span>
+              </button>
+            )}
           </div>
         </header>
         {signedIn === false && <LocalSignIn />}
@@ -1297,6 +1425,9 @@ export default function Home() {
                   const isConfirming = confirmDeleteDraftId === d.id;
                   const isDeleting = deletingDraftId === d.id;
                   const draftLabel = d.title || 'Untitled';
+                  const excerpt = draftExcerpt(d);
+                  const activeChannels = draftActiveChannels(d);
+                  const statusMeta = draftStatusMeta(d.status);
                   return (
                     <div
                       key={d.id}
@@ -1339,7 +1470,36 @@ export default function Home() {
                               void load(d.id);
                             }}
                           >
-                            {draftLabel}
+                            <span className="draft-card-title">{draftLabel}</span>
+                            <span className="draft-card-excerpt">{excerpt}</span>
+                            <span className="draft-card-meta">
+                              <span
+                                className="draft-card-status"
+                                data-status={statusMeta.tone}
+                              >
+                                {statusMeta.label}
+                              </span>
+                              <span className="draft-card-channels">
+                                {activeChannels.length > 0 ? (
+                                  <>
+                                    <span
+                                      className="draft-card-dots"
+                                      aria-hidden="true"
+                                    >
+                                      {activeChannels.slice(0, 4).map((ch) => (
+                                        <i key={ch} data-ch={ch.toLowerCase()} />
+                                      ))}
+                                    </span>
+                                    <span>
+                                      {activeChannels.length}{' '}
+                                      {activeChannels.length === 1 ? 'ch' : 'chs'}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span>Shared</span>
+                                )}
+                              </span>
+                            </span>
                           </button>
                           {signedIn && role !== 'approver' && (
                             <button
@@ -1632,58 +1792,57 @@ export default function Home() {
                   )}
                 </div>
               )}
-              <div className="catalog-editor-link">
-                <Link href="/sources">
-                  Browse all {channelCatalog.length} channels →
-                </Link>
-                <small>Social · Events · Products · Music and podcasts</small>
-              </div>
-              <fieldset className="quick-channels" aria-label="Main channels">
-                {quickChannels.map(id => (
-                  <button
-                    key={id}
-                    type="button"
-                    data-quick-channel={id}
-                    aria-pressed={channel === id}
-                    onClick={() => setChannel(id)}
-                    data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}
-                  >
-                    {id === 'Devto' ? 'Dev.to' : id}
-                  </button>
-                ))}
-              </fieldset>
-              <div className="editor-channel-picker">
-                <label htmlFor="destination-channel">Destination channel</label>
-                <select
-                  id="destination-channel"
-                  value={channel}
-                  onChange={(e) => setChannel(e.target.value)}
-                >
-                  {categories.map((category) => (
-                    <optgroup key={category} label={category}>
-                      {channelCatalog
-                        .filter((c) => c.category === category)
-                        .map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                            {versions[c.id] !== undefined
-                              ? ' · Custom copy'
-                              : ''}
-                          </option>
-                        ))}
-                    </optgroup>
+              <div className="composer-channel-strip">
+                <fieldset className="quick-channels" aria-label="Main channels">
+                  {quickChannels.map(id => (
+                    <button
+                      key={id}
+                      type="button"
+                      data-quick-channel={id}
+                      aria-pressed={channel === id}
+                      onClick={() => setChannel(id)}
+                      data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}
+                    >
+                      {id === 'Devto' ? 'Dev.to' : id}
+                    </button>
                   ))}
-                </select>
-                <details className="channel-context">
-                  <summary>Channel routes and availability</summary>
-                  <small>
-                    {destination.category} · Routes:{' '}
-                    {destination.routes.join(' / ')}
-                  </small>
-                  <small>
-                    Write your copy here. Publishing fields and native previews for this channel are still in development.
-                  </small>
-                </details>
+                </fieldset>
+                <div className="editor-channel-picker">
+                  <label htmlFor="destination-channel">Destination channel</label>
+                  <select
+                    id="destination-channel"
+                    value={channel}
+                    onChange={(e) => setChannel(e.target.value)}
+                  >
+                    {categories.map((category) => (
+                      <optgroup key={category} label={category}>
+                        {channelCatalog
+                          .filter((c) => c.category === category)
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                              {versions[c.id] !== undefined
+                                ? ' · Custom copy'
+                                : ''}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <Link href="/sources" className="catalog-editor-link-inline">
+                    Browse all {channelCatalog.length} channels →
+                  </Link>
+                  <details className="channel-context">
+                    <summary>Channel routes and availability</summary>
+                    <small>
+                      {destination.category} · Routes:{' '}
+                      {destination.routes.join(' / ')}
+                    </small>
+                    <small>
+                      Write your copy here. Publishing fields and native previews for this channel are still in development.
+                    </small>
+                  </details>
+                </div>
               </div>
               <div className="composer-panes">
               {view !== 'preview' && (
@@ -2268,6 +2427,8 @@ export default function Home() {
                 groups={variantGroups}
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
+                actionRef={orchestrationRef}
+                onActionStateChange={setOrchestrationAction}
                 onSetting={(key, value) =>
                   setChannelSettings((prev) => {
                     if (!value) {

@@ -1,7 +1,7 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   CalendarClock,
   CalendarDays,
@@ -166,9 +166,13 @@ function LocalCalendar() {
     scheduledAt: string;
   } | null>(null);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  const popoverListRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!expandedDay) return;
+    if (popoverListRef.current) {
+      popoverListRef.current.scrollTop = 0;
+    }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setExpandedDay(null);
@@ -381,6 +385,27 @@ function LocalCalendar() {
     });
     setFocusKey(entry.limaDate);
     setError('');
+    if (expandedDay === entry.limaDate) {
+      requestAnimationFrame(() => {
+        const list = popoverListRef.current;
+        if (!list || list.scrollTop <= 0) return;
+        const chips = Array.from(
+          list.querySelectorAll<HTMLElement>(':scope > button.op-event-compact'),
+        );
+        if (!chips.length) return;
+        const padTop = parseFloat(getComputedStyle(list).paddingTop) || 8;
+        const listTop = list.getBoundingClientRect().top + padTop;
+        const firstFull = chips.find(
+          (chip) => chip.getBoundingClientRect().top >= listTop - 2,
+        );
+        if (firstFull) {
+          const delta = firstFull.getBoundingClientRect().top - listTop;
+          if (delta > 1) {
+            list.scrollTop = Math.max(0, list.scrollTop + delta);
+          }
+        }
+      });
+    }
   }
 
   async function scheduleQuick() {
@@ -1004,7 +1029,10 @@ function LocalCalendar() {
                               Show less
                             </button>
                           </div>
-                          <div className="op-day-popover-list">
+                          <div
+                            ref={popoverListRef}
+                            className="op-day-popover-list"
+                          >
                             {dayEntries.map((entry) => renderMonthChip(entry))}
                           </div>
                         </section>

@@ -94,7 +94,7 @@ const destinations = [
     name: 'Hashnode',
     category: 'Social',
     logo: 'hashnode.png',
-    routes: ['Postly', 'Postiz', 'Native'],
+    routes: ['Postly', 'Native', 'Postiz'],
   },
   {
     name: 'Dev.to',
@@ -124,19 +124,19 @@ const destinations = [
     name: 'Mastodon',
     category: 'Social',
     logo: 'mastodon.png',
-    routes: ['Postiz', 'Typefully via Composio'],
+    routes: ['Typefully via Composio', 'Postiz'],
   },
   {
     name: 'Medium',
     category: 'Social',
     logo: 'medium.png',
-    routes: ['Postiz', 'Native'],
+    routes: ['Native', 'Postiz'],
   },
   {
     name: 'Discord',
     category: 'Social',
     logo: 'discord.png',
-    routes: ['Postiz'],
+    routes: ['Composio', 'Postiz'],
   },
   {
     name: 'Slack',

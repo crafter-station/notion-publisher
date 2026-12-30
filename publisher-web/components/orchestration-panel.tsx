@@ -1,6 +1,6 @@
 'use client';
 import { useTranslations } from '../lib/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
 import type { PublicationSetSnapshot } from './publication-set-picker';
 import {
@@ -112,6 +112,17 @@ type AdaptationPreview = {
   result: CopyAdaptationResult;
 };
 
+export type OrchestrationPanelHandle = {
+  simulate: () => void;
+  focusSchedule: () => void;
+};
+
+export type OrchestrationActionState = {
+  canSimulate: boolean;
+  simulating: boolean;
+  batch: boolean;
+};
+
 type Props = {
   record: { id: string; revision: number } | null;
   disabled: boolean;
@@ -130,6 +141,8 @@ type Props = {
     nextVersions: Record<string, string>,
     nextSettings?: Record<string, string>,
   ) => void;
+  actionRef?: RefObject<OrchestrationPanelHandle | null>;
+  onActionStateChange?: (state: OrchestrationActionState) => void;
 };
 
 const STAGGER_LABELS: Record<StaggerMode, string> = {
@@ -155,9 +168,17 @@ export function OrchestrationPanel({
   publicationSet,
   onSetting,
   onApplyAdaptedCopy,
+  actionRef,
+  onActionStateChange,
 }: Props) {
   const t = useTranslations();
   const catalog = useList<Connector>('connectors');
+  const scheduleInputRef = useRef<HTMLInputElement | null>(null);
+  const simulateFnRef = useRef<() => void>(() => {});
+  const onActionStateChangeRef = useRef(onActionStateChange);
+  useEffect(() => {
+    onActionStateChangeRef.current = onActionStateChange;
+  }, [onActionStateChange]);
   const [batch, toggle] = useState(false),
     [selected, select] = useState<string[]>([channel]),
     [labels, setLabels] = useState<Record<string, string>>({}),
@@ -751,6 +772,47 @@ export function OrchestrationPanel({
       title.trim() ||
       channels.some((id) => versions[id]?.trim() || versions['postiz_' + id]?.trim()),
   );
+  const canSimulate = Boolean(
+    channels.length &&
+      !channels.some((id) => !connectorFor(id)) &&
+      record &&
+      !disabled &&
+      !busy &&
+      !mediaError &&
+      media.length === mediaIds.length,
+  );
+
+  useEffect(() => {
+    simulateFnRef.current = () => {
+      void simulate();
+    };
+  });
+
+  useEffect(() => {
+    if (!actionRef) return;
+    actionRef.current = {
+      simulate: () => {
+        simulateFnRef.current();
+      },
+      focusSchedule: () => {
+        const input = scheduleInputRef.current;
+        if (!input) return;
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        input.focus({ preventScroll: true });
+      },
+    };
+    return () => {
+      actionRef.current = null;
+    };
+  }, [actionRef]);
+
+  useEffect(() => {
+    onActionStateChangeRef.current?.({
+      canSimulate,
+      simulating: busy,
+      batch,
+    });
+  }, [canSimulate, busy, batch]);
 
   return (
     <section className="op op-panel op-card op-form">
@@ -1444,6 +1506,7 @@ export function OrchestrationPanel({
             <label>
               Date and time (America/Lima, optional)
               <input
+                ref={scheduleInputRef}
                 type="datetime-local"
                 value={schedule}
                 onChange={(e) => {
@@ -1590,15 +1653,7 @@ export function OrchestrationPanel({
           </div>
           <button
             className="op-primary op-schedule"
-            disabled={
-              !channels.length ||
-              channels.some((id) => !connectorFor(id)) ||
-              !record ||
-              disabled ||
-              busy ||
-              mediaError ||
-              media.length !== mediaIds.length
-            }
+            disabled={!canSimulate}
             onClick={simulate}
           >
             <Play size={14} />
