@@ -44,6 +44,7 @@ import type {
 } from '../../lib/notion-bridge-preview';
 import type { ConnectionInventory } from '../../lib/server/connections';
 import { EmptyStateCard } from '../../components/empty-state-card';
+import { FeedSourcePanel } from '../../components/feed-source-panel';
 
 const BRIDGE_POLICY_LABELS: Record<string, string> = {
   read_only: 'Read-only',
@@ -340,6 +341,10 @@ export default function Sources() {
           <a href="#providers">Providers</a>
         </nav>
       </header>
+      <section id="feed-sources" className="feed-source-section" data-sources-feed="true">
+        <h2>RSS/JSON feed</h2>
+        <FeedSourcePanel />
+      </section>
       <section
         id="notion-bridge"
         className="op-notion-bridge"

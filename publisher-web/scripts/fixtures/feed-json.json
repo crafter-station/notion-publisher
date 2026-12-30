@@ -1,0 +1,13 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Fixture JSON Feed",
+  "items": [
+    {
+      "id": "jf-1",
+      "url": "https://example.com/jf/1",
+      "title": "JSON Feed item",
+      "content_text": "Body from a JSON Feed.",
+      "date_published": "2026-12-27T08:00:00Z"
+    }
+  ]
+}

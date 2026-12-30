@@ -1,4 +1,5 @@
 'use client';
+import { FeedSourcePanel } from '../../components/feed-source-panel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Check, CircleDashed, KeyRound } from 'lucide-react';
@@ -204,6 +205,7 @@ export default function Onboarding() {
             {tested.notion && <small className="onboarding-tested">{tested.notion}</small>}
           </li>
         </ul>
+        <FeedSourcePanel compact />
       </section>
 
       <section className="onboarding-step" data-onboarding-step="publishers">
