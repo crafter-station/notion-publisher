@@ -3,7 +3,7 @@
 Objective: Make Open Publisher work end-to-end in dry-run mode with UI and UX at Typefully's level (clean distraction-free composer, thread splitting, live per-channel preview, keyboard-first flow, smooth autosave, visual queue/calendar slots, light/dark neutral theme, zero AI slop).
 
 ## Baseline Audit (2026-12-29 22:48 Lima)
-- Repo: `crafter-station/notion-publisher`, branch `feat/open-publisher-web` (PR #26).
+- Repo: `crafter-station/openpublisher`, branch `feat/open-publisher-web` (PR #26).
 - Verification baseline: `typecheck` PASS, `lint` PASS, `test:dry-run` 21/21 PASS.
 - Visual & UX defects captured across all 9 routes (desktop 1440x900 + mobile 390x844):
   1. **Composer buried below the fold**: 450px+ of stacked headers, H1, 4-card Quickstart banner, and Publication Set box push the writing textarea off-screen at 1440x900.

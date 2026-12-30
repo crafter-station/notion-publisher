@@ -1,7 +1,7 @@
 # Open Publisher: Orchestration Architecture & Overnight Build Plan
 
 **Date:** 2026-12-27 (Overnight autonomous build, Lima UTC-5)  
-**Repository:** `crafter-station/notion-publisher` (branch `feat/open-publisher-web`)  
+**Repository:** `crafter-station/openpublisher` (branch `feat/open-publisher-web`)  
 **Product Goal:** Build **Open Publisher** as an improved, Postiz-inspired web workspace centered on **orchestrating existing publishing providers** (Postly, Typefully, Composio, native APIs, self-hosted Postiz, Luma, Gumroad, GitHub, Eventbrite, and more) with maximum channel coverage, strict dry-run safety, and non-destructive Notion CMS compatibility.
 
 ---
@@ -74,7 +74,7 @@ Given a `(channelId, piece, mediaVariants, preferredConnector?)`:
 ### 3.4 Postiz License & Integration Policy (AGPL-3.0)
 
 - **Postiz is licensed under AGPL-3.0.**
-- **Policy:** Do **NOT** copy, vendor, or inline Postiz source code into `crafter-station/notion-publisher`.
+- **Policy:** Do **NOT** copy, vendor, or inline Postiz source code into `crafter-station/openpublisher`.
 - **Safe integration path:** Run Postiz as an optional external self-hosted service (see `infra/postiz/` and `docs/postiz-local.md`) and talk to it strictly over its HTTP Public API (`/api/public/v1/integrations`, `/api/public/v1/posts`) via our own clean-room `postiz` adapter. This keeps our repo license-clean while unlocking Postiz's 34 long-tail social integrations when Ignacio chooses to run it.
 
 ---

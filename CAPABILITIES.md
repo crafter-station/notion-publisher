@@ -1,12 +1,12 @@
 # Publisher Capability Kit
 
-<img src="docs/assets/logos/notion.png" width="22" alt=""> **Notion is the CMS.** Repo: [`crafter-station/notion-publisher`](https://github.com/crafter-station/notion-publisher).
+<img src="docs/assets/logos/notion.png" width="22" alt=""> **Notion is the CMS.** Repo: [`crafter-station/openpublisher`](https://github.com/crafter-station/openpublisher).
 
 | Layer | Surfaces |
 |---|---|
 | **CMS** | <img src="docs/assets/logos/notion.png" width="16" alt=""> Notion (**live** — SSOT) |
 | **Events** | <img src="docs/assets/logos/luma.png" width="16" alt=""> Luma (**live · dry-run** gate), <img src="docs/assets/logos/eventbrite.png" width="16" alt=""> Eventbrite via Composio (**live · dry-run**), Restream (**live · dry-run only** — never go-live) |
-| **Products** | <img src="docs/assets/logos/gumroad.png" width="16" alt=""> Gumroad (**live · dry-run** gate), <img src="docs/assets/logos/github.png" width="16" alt=""> GitHub (**live · dry-run** gate · TheVeller Releases, draft by default), <img src="docs/assets/logos/skool.png" width="16" alt=""> Skool/MySkool (**discover** · write [#4](https://github.com/crafter-station/notion-publisher/issues/4) blocked) |
+| **Products** | <img src="docs/assets/logos/gumroad.png" width="16" alt=""> Gumroad (**live · dry-run** gate), <img src="docs/assets/logos/github.png" width="16" alt=""> GitHub (**live · dry-run** gate · TheVeller Releases, draft by default), <img src="docs/assets/logos/skool.png" width="16" alt=""> Skool/MySkool (**discover** · write [#4](https://github.com/crafter-station/openpublisher/issues/4) blocked) |
 | **Social** | <img src="docs/assets/logos/postly.png" width="16" alt=""> Postly (**live · dry-run** gate), <img src="docs/assets/logos/composio.png" width="16" alt=""> Composio Reddit (**live · dry-run** gate), <img src="docs/assets/logos/typefully.png" width="16" alt=""> Typefully (**live · dry-run** · code on main; keys pending), <img src="docs/assets/logos/postiz.png" width="16" alt=""> Postiz (**live · dry-run** · code on main; keys pending) |
 | **Music / Podcast** | <img src="docs/assets/logos/once.png" width="16" alt=""> ONCE.app (**stub**) |
 | **Not a publisher** | TikHub (read-only / scraper) |
@@ -24,7 +24,7 @@ Self-check: `npm run capabilities:check`
 
 ## Distributors
 
-Same truth as [README Status matrix](./README.md#status-matrix). After [#21](https://github.com/crafter-station/notion-publisher/pull/21) every `POST /webhooks/*` needs `WEBHOOK_TOKEN` (≥32). Luma / Gumroad / GitHub / Postly / Composio also use `resolveLiveGate`. Typefully / Postiz use their own `*_PUBLISH_LIVE` (keys pending). Restream never go-live. Content OS 📡 Canales destinos with no connector: [README · Canales en discover](./README.md#content-os--canales-en-discover).
+Same truth as [README Status matrix](./README.md#status-matrix). After [#21](https://github.com/crafter-station/openpublisher/pull/21) every `POST /webhooks/*` needs `WEBHOOK_TOKEN` (≥32). Luma / Gumroad / GitHub / Postly / Composio also use `resolveLiveGate`. Typefully / Postiz use their own `*_PUBLISH_LIVE` (keys pending). Restream never go-live. Content OS 📡 Canales destinos with no connector: [README · Canales en discover](./README.md#content-os--canales-en-discover).
 
 | | ID | Layer | Status | Site |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ Same truth as [README Status matrix](./README.md#status-matrix). After [#21](htt
 | | `restream` | Events | **live · dry-run only** (never go-live) | [restream.io](https://restream.io/) |
 | <img src="docs/assets/logos/gumroad.png" width="18" alt=""> | `gumroad` | Products | **live · dry-run** (gate) | [gumroad.com](https://gumroad.com/) |
 | <img src="docs/assets/logos/github.png" width="18" alt=""> | `github` | Products | **live · dry-run** (gate); Releases draft by default | [github.com](https://github.com/) |
-| <img src="docs/assets/logos/skool.png" width="18" alt=""> | `myskool` | Products | **discover** (write [#4](https://github.com/crafter-station/notion-publisher/issues/4) blocked) | [myskool.xyz](https://myskool.xyz/) |
+| <img src="docs/assets/logos/skool.png" width="18" alt=""> | `myskool` | Products | **discover** (write [#4](https://github.com/crafter-station/openpublisher/issues/4) blocked) | [myskool.xyz](https://myskool.xyz/) |
 | <img src="docs/assets/logos/postly.png" width="18" alt=""> | `postly` | Social | **live · dry-run** (gate) | [postly.ai](https://postly.ai/) |
 | <img src="docs/assets/logos/composio.png" width="18" alt=""> | `composio` Reddit | Social | **live · dry-run** (gate) | [composio.dev](https://composio.dev/) |
 | <img src="docs/assets/logos/typefully.png" width="18" alt=""> | `typefully` | Social | **live · dry-run** (code on main; keys pending) | [typefully.com](https://typefully.com/) |
@@ -104,7 +104,7 @@ Public API v2 drafts: `Authorization: Bearer $TYPEFULLY_API_KEY` → `POST /v2/s
 
 Dry-run is the default. **Never sends `publish_at`** (draft or `plan_at` only). Live needs `TYPEFULLY_PUBLISH_LIVE=true` and `?live=true` plus host keys (`TYPEFULLY_API_KEY`, `TYPEFULLY_SOCIAL_SET_ID`). The alias webhook still requires `WEBHOOK_TOKEN`. Platforms: X, LinkedIn, Threads, Mastodon, Bluesky.
 
-[#6](https://github.com/crafter-station/notion-publisher/issues/6) stays open for keys / go-live — the client is already on main.
+[#6](https://github.com/crafter-station/openpublisher/issues/6) stays open for keys / go-live — the client is already on main.
 
 ### Postiz (live · dry-run — code on main; keys pending — prefer self-hosted)
 
@@ -114,7 +114,7 @@ Dry-run is the default (exact payload, **no** create). Live needs `POSTIZ_PUBLIS
 
 Wired write channels: **Discord, Slack, Mastodon, Skool, Twitch, Kick, Warpcast, Nostr, Lemmy, Listmonk**. Skool here is Postiz's provider (not MySkool write).
 
-[#7](https://github.com/crafter-station/notion-publisher/issues/7) stays open for keys / go-live — the client is already on main.
+[#7](https://github.com/crafter-station/openpublisher/issues/7) stays open for keys / go-live — the client is already on main.
 
 Env: `POSTIZ_API_KEY`, optional `POSTIZ_API_BASE`, `POSTIZ_INTEGRATIONS`, `POSTIZ_DISCORD_CHANNEL`, `POSTIZ_SLACK_CHANNEL`, `POSTIZ_SKOOL_GROUP`, `POSTIZ_SKOOL_LABEL`, `POSTIZ_LISTMONK_LIST`.
 
@@ -148,7 +148,7 @@ Env: `GITHUB_TOKEN`, `GITHUB_PUBLISH_LIVE` · webhook `POST /webhooks/publish-gi
 
 Dry-run is the default (`resolveLiveGate` + `GITHUB_PUBLISH_LIVE=true`). No Release is created until both are live. If a live call reaches the use-case without `draft:false`, the Release stays a GitHub draft (`options.draft ?? true`).
 
-Catalog: `GET /capabilities/github` · `npm run github:import-repos -- --owner=TheVeller`. Releases refuse non-TheVeller owners ([#5](https://github.com/crafter-station/notion-publisher/issues/5)). Ngrok checklist: README GitHub section.
+Catalog: `GET /capabilities/github` · `npm run github:import-repos -- --owner=TheVeller`. Releases refuse non-TheVeller owners ([#5](https://github.com/crafter-station/openpublisher/issues/5)). Ngrok checklist: README GitHub section.
 
 ### Webhook auth
 
@@ -166,7 +166,7 @@ This is intentionally safe. Passing those Content OS values from Notion into the
 
 ### Skool (discover)
 
-Discover via `GET /capabilities/skool`; write blocked on MySkool `POST /v1/posts` ([#4](https://github.com/crafter-station/notion-publisher/issues/4)). Key must be `sk_live_…`.
+Discover via `GET /capabilities/skool`; write blocked on MySkool `POST /v1/posts` ([#4](https://github.com/crafter-station/openpublisher/issues/4)). Key must be `sk_live_…`.
 
 ## Code map
 
@@ -182,9 +182,9 @@ Discover via `GET /capabilities/skool`; write blocked on MySkool `POST /v1/posts
 
 ## Roadmap
 
-SSOT: **[docs/PROGRESS.md](./docs/PROGRESS.md)** · [repo](https://github.com/crafter-station/notion-publisher) · [issues](https://github.com/crafter-station/notion-publisher/issues)
+SSOT: **[docs/PROGRESS.md](./docs/PROGRESS.md)** · [repo](https://github.com/crafter-station/openpublisher) · [issues](https://github.com/crafter-station/openpublisher/issues)
 
-- **Completed:** milestone Shipped (#12–#14) · Luma (#9) · GitHub TheVeller (#5) · Composio Reddit · webhook auth + live gate ([#21](https://github.com/crafter-station/notion-publisher/pull/21))
-- **Next:** [#17](https://github.com/crafter-station/notion-publisher/issues/17)–[#19](https://github.com/crafter-station/notion-publisher/issues/19) planning
+- **Completed:** milestone Shipped (#12–#14) · Luma (#9) · GitHub TheVeller (#5) · Composio Reddit · webhook auth + live gate ([#21](https://github.com/crafter-station/openpublisher/pull/21))
+- **Next:** [#17](https://github.com/crafter-station/openpublisher/issues/17)–[#19](https://github.com/crafter-station/openpublisher/issues/19) planning
 - **Later:** Skool write (#4, blocked); Typefully (#6) / Postiz (#7) keys + `*_PUBLISH_LIVE` (code already live · dry-run); ONCE (#8)
 - **Discover catalog:** [Content OS · Canales en discover](./README.md#content-os--canales-en-discover) — do not invent webhooks for these destinos
