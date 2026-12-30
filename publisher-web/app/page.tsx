@@ -4,6 +4,7 @@ import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
 import { MoreChannels } from '../components/more-channels';
 import { ChannelMenu } from '../components/channel-menu';
+import { AiDraftPopover } from '../components/ai-draft-popover';
 import { CoverageMeter } from '../components/coverage-meter';
 import { ContentTypeFields, ContentTypePicker, FanOutPanel } from '../components/composer-content-tools';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
@@ -2108,6 +2109,20 @@ export default function Home() {
                               <label htmlFor={`post-${index}`}>
                                 Post {index + 1}
                               </label>
+                              <AiDraftPopover
+                                postIndex={index}
+                                current={post}
+                                channel={channel}
+                                title={title}
+                                contentType={contentType}
+                                disabled={loading}
+                                onApply={(text) =>
+                                  updatePosts(posts.map((value, i) => (i === index ? text : value)))
+                                }
+                                onExpand={(channelId, variant) =>
+                                  setVersions((prev) => ({ ...prev, [channelId]: variant }))
+                                }
+                              />
                             </div>
                             {posts.length > 1 && (
                               <div className="thread-actions">
