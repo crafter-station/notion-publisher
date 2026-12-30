@@ -1,4 +1,5 @@
 'use client';
+import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -314,8 +315,10 @@ export default function Queue() {
     }
   }
 
+  const needsSignIn = [queue.error, catalog.error].includes(SIGN_IN_REQUIRED);
   return (
     <div className="op op-page op-queue">
+      {needsSignIn && <LocalSignIn />}
       <div className="op-between op-heading">
         <div>
           <span className="op-kicker">Planificación</span>
@@ -551,7 +554,7 @@ export default function Queue() {
             : `${runs.length} ${runs.length === 1 ? 'resultado' : 'resultados'}`}
         </small>
       </div>
-      {(queue.error || catalog.error || handoffError) && (
+      {!needsSignIn && (queue.error || catalog.error || handoffError) && (
         <p role="alert">{queue.error || catalog.error || handoffError}</p>
       )}
       {queue.busy ? (

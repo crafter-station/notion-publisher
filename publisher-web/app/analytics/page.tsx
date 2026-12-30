@@ -1,4 +1,5 @@
 'use client';
+import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -60,10 +61,10 @@ const LAYER_LABELS: Record<string, string> = {
 };
 
 const TOOLTIP_STYLE = {
-  backgroundColor: '#0f1826',
-  border: '1px solid #29374a',
+  backgroundColor: 'var(--op-surface)',
+  border: '1px solid var(--op-strong)',
   borderRadius: '10px',
-  color: '#e4ecf9',
+  color: 'var(--op-ink)',
   fontSize: '12px',
 };
 
@@ -228,8 +229,10 @@ export default function AnalyticsPage() {
       report.preflight.captionBlocked
     : 0;
 
+  const needsSignIn = error === SIGN_IN_REQUIRED;
   return (
     <div className="op op-page" data-analytics-range={range}>
+      {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
         <div>
           <span className="op-kicker">Telemetría local</span>
@@ -294,7 +297,7 @@ export default function AnalyticsPage() {
         </div>
       </section>
 
-      {error && <p role="alert">{error}</p>}
+      {!needsSignIn && error && <p role="alert">{error}</p>}
 
       {loading && !report ? (
         <section className="op-card op-empty">
@@ -402,16 +405,16 @@ export default function AnalyticsPage() {
                       data={dailyChartData}
                       margin={{ top: 10, right: 16, left: -12, bottom: 0 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#223047" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                       <XAxis
                         dataKey="label"
-                        stroke="#8fa3bf"
-                        tick={{ fill: '#9eb2ce', fontSize: 11 }}
+                        stroke="var(--op-muted)"
+                        tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                       />
                       <YAxis
                         allowDecimals={false}
-                        stroke="#8fa3bf"
-                        tick={{ fill: '#9eb2ce', fontSize: 11 }}
+                        stroke="var(--op-muted)"
+                        tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                       />
                       <Tooltip contentStyle={TOOLTIP_STYLE} />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
@@ -419,8 +422,8 @@ export default function AnalyticsPage() {
                         type="monotone"
                         dataKey="runs"
                         name="Simulaciones"
-                        stroke="#90b3ff"
-                        fill="#90b3ff"
+                        stroke="var(--op-blue)"
+                        fill="var(--op-blue)"
                         fillOpacity={0.22}
                         strokeWidth={2}
                         isAnimationActive={false}
@@ -429,8 +432,8 @@ export default function AnalyticsPage() {
                         type="monotone"
                         dataKey="ready"
                         name="Ítems listos"
-                        stroke="#74dfbf"
-                        fill="#74dfbf"
+                        stroke="var(--op-success)"
+                        fill="var(--op-success)"
                         fillOpacity={0.2}
                         strokeWidth={2}
                         isAnimationActive={false}
@@ -439,8 +442,8 @@ export default function AnalyticsPage() {
                         type="monotone"
                         dataKey="blocked"
                         name="Ítems bloqueados"
-                        stroke="#ffc77f"
-                        fill="#ffc77f"
+                        stroke="var(--op-amber)"
+                        fill="var(--op-amber)"
                         fillOpacity={0.18}
                         strokeWidth={2}
                         isAnimationActive={false}
@@ -471,16 +474,16 @@ export default function AnalyticsPage() {
                         data={channelChartData}
                         margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#223047" />
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                         <XAxis
                           dataKey="label"
-                          stroke="#8fa3bf"
-                          tick={{ fill: '#9eb2ce', fontSize: 11 }}
+                          stroke="var(--op-muted)"
+                          tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                         />
                         <YAxis
                           allowDecimals={false}
-                          stroke="#8fa3bf"
-                          tick={{ fill: '#9eb2ce', fontSize: 11 }}
+                          stroke="var(--op-muted)"
+                          tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                         />
                         <Tooltip contentStyle={TOOLTIP_STYLE} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
@@ -488,7 +491,7 @@ export default function AnalyticsPage() {
                           dataKey="ready"
                           name="Listos"
                           stackId="readiness"
-                          fill="#74dfbf"
+                          fill="var(--op-success)"
                           radius={[0, 0, 0, 0]}
                           isAnimationActive={false}
                         />
@@ -496,7 +499,7 @@ export default function AnalyticsPage() {
                           dataKey="blocked"
                           name="Bloqueados"
                           stackId="readiness"
-                          fill="#ffc77f"
+                          fill="var(--op-amber)"
                           radius={[4, 4, 0, 0]}
                           isAnimationActive={false}
                         />
@@ -558,30 +561,30 @@ export default function AnalyticsPage() {
                         data={connectorChartData}
                         margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#223047" />
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                         <XAxis
                           dataKey="label"
-                          stroke="#8fa3bf"
-                          tick={{ fill: '#9eb2ce', fontSize: 11 }}
+                          stroke="var(--op-muted)"
+                          tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                         />
                         <YAxis
                           allowDecimals={false}
-                          stroke="#8fa3bf"
-                          tick={{ fill: '#9eb2ce', fontSize: 11 }}
+                          stroke="var(--op-muted)"
+                          tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                         />
                         <Tooltip contentStyle={TOOLTIP_STYLE} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
                         <Bar
                           dataKey="total"
                           name="Total ítems"
-                          fill="#90b3ff"
+                          fill="var(--op-blue)"
                           radius={[4, 4, 0, 0]}
                           isAnimationActive={false}
                         />
                         <Bar
                           dataKey="fallbackUsed"
                           name="Respaldo usado"
-                          fill="#d6bfff"
+                          fill="var(--op-quiet)"
                           radius={[4, 4, 0, 0]}
                           isAnimationActive={false}
                         />

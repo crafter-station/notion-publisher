@@ -7,8 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Circle,
-  Database,
-  Layers3,
+  ArrowUpRight,
   Rocket,
   ShieldCheck,
   Sparkles,
@@ -164,6 +163,7 @@ export function DryRunQuickstart({
   const steps: {
     id: QuickstartStepId;
     num: string;
+    label: string;
     title: string;
     detail: string;
     done: boolean;
@@ -172,6 +172,7 @@ export function DryRunQuickstart({
   }[] = [
     {
       id: 'seed',
+      label: 'Import',
       num: '01',
       title: 'Load Demo or Import from Notion',
       detail:
@@ -182,6 +183,7 @@ export function DryRunQuickstart({
     },
     {
       id: 'adapt',
+      label: 'Adapt copy',
       num: '02',
       title: 'Adapt Copy & Media Preflight',
       detail:
@@ -190,6 +192,7 @@ export function DryRunQuickstart({
     },
     {
       id: 'orchestrate',
+      label: 'Dry-run queue',
       num: '03',
       title: 'Dry-Run Orchestrate & Inspect Queue',
       detail:
@@ -200,6 +203,7 @@ export function DryRunQuickstart({
     },
     {
       id: 'audit',
+      label: 'Safety audit',
       num: '04',
       title: 'Verify Safety Audit',
       detail:
@@ -233,110 +237,86 @@ export function DryRunQuickstart({
       data-quickstart-banner="true"
       aria-label="Dry-Run Quickstart checklist"
     >
-      <div className="op-quickstart-head">
-        <div className="op-quickstart-title">
-          <span className="op-quickstart-badge">
-            <ShieldCheck size={13} aria-hidden="true" />
-            Dry-Run Quickstart · {completedCount}/4
-          </span>
-          <h2>Guided local workflow (zero external posts)</h2>
-        </div>
-
-        <div className="op-quickstart-controls">
-          <button
-            type="button"
-            className="op-quickstart-demo-btn"
-            data-quickstart-load-demo="true"
-            disabled={busy}
-            onClick={() => void handleLoadDemo()}
+      <span className="op-quickstart-badge">
+        <ShieldCheck size={14} aria-hidden="true" />
+        Dry-Run Quickstart · {completedCount}/4
+      </span>
+      <ol className="op-quickstart-steps" hidden={prefs.collapsed}>
+        {steps.map((step) => (
+          <li
+            key={step.id}
+            className={step.done ? 'done' : undefined}
+            data-quickstart-step={step.id}
+            title={step.detail}
           >
-            <Sparkles size={13} aria-hidden="true" />
-            {busy ? 'Loading…' : 'Load Dry-Run Demo Campaign'}
-          </button>
-          <button
-            type="button"
-            className="op-quickstart-icon-btn"
-            aria-expanded={!prefs.collapsed}
-            aria-label={
-              prefs.collapsed
-                ? 'Expand Dry-Run Quickstart'
-                : 'Collapse Dry-Run Quickstart'
-            }
-            onClick={() => updateCollapsed(!prefs.collapsed)}
-          >
-            {prefs.collapsed ? (
-              <ChevronDown size={15} aria-hidden="true" />
-            ) : (
-              <ChevronUp size={15} aria-hidden="true" />
-            )}
-          </button>
-          <button
-            type="button"
-            className="op-quickstart-icon-btn"
-            aria-label="Dismiss Dry-Run Quickstart"
-            onClick={() => updateDismissed(true)}
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      {!prefs.collapsed && (
-        <>
-          <ol className="op-quickstart-steps">
-            {steps.map((step) => (
-              <li
-                key={step.id}
-                className={step.done ? 'done' : undefined}
-                data-quickstart-step={step.id}
+            <button
+              type="button"
+              className="op-quickstart-check"
+              aria-pressed={step.done}
+              aria-label={`Toggle step ${step.num}: ${step.title}`}
+              onClick={() => toggleStep(step.id)}
+            >
+              {step.done ? (
+                <CheckCircle2 size={16} aria-hidden="true" />
+              ) : (
+                <Circle size={16} aria-hidden="true" />
+              )}
+              {step.label}
+            </button>
+            {step.href && (
+              <Link
+                href={step.href}
+                aria-label={step.hrefLabel}
+                title={step.hrefLabel}
               >
-                <button
-                  type="button"
-                  className="op-quickstart-check"
-                  aria-pressed={step.done}
-                  aria-label={`Toggle step ${step.num}: ${step.title}`}
-                  onClick={() => toggleStep(step.id)}
-                >
-                  {step.done ? (
-                    <CheckCircle2 size={16} aria-hidden="true" />
-                  ) : (
-                    <Circle size={16} aria-hidden="true" />
-                  )}
-                </button>
-                <div className="op-quickstart-step-body">
-                  <div className="op-quickstart-step-head">
-                    <span className="op-quickstart-num">{step.num}</span>
-                    <strong>{step.title}</strong>
-                  </div>
-                  <p>{step.detail}</p>
-                  {step.href && step.hrefLabel && (
-                    <Link href={step.href} className="op-quickstart-link">
-                      {step.id === 'seed' && (
-                        <Database size={12} aria-hidden="true" />
-                      )}
-                      {step.id === 'orchestrate' && (
-                        <Layers3 size={12} aria-hidden="true" />
-                      )}
-                      {step.id === 'audit' && (
-                        <ShieldCheck size={12} aria-hidden="true" />
-                      )}
-                      {step.hrefLabel}
-                    </Link>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
-
-          {notice && (
-            <output className="op-quickstart-notice">{notice}</output>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+      <div className="op-quickstart-controls">
+        <button
+          type="button"
+          className="op-quickstart-demo-btn"
+          data-quickstart-load-demo="true"
+          disabled={busy}
+          onClick={() => void handleLoadDemo()}
+        >
+          <Sparkles size={13} aria-hidden="true" />
+          {busy ? 'Loading…' : 'Load Dry-Run Demo Campaign'}
+        </button>
+        <button
+          type="button"
+          className="op-quickstart-icon-btn"
+          aria-expanded={!prefs.collapsed}
+          aria-label={
+            prefs.collapsed
+              ? 'Expand Dry-Run Quickstart'
+              : 'Collapse Dry-Run Quickstart'
+          }
+          onClick={() => updateCollapsed(!prefs.collapsed)}
+        >
+          {prefs.collapsed ? (
+            <ChevronDown size={15} aria-hidden="true" />
+          ) : (
+            <ChevronUp size={15} aria-hidden="true" />
           )}
-          {error && (
-            <p role="alert" className="op-quickstart-error">
-              {error}
-            </p>
-          )}
-        </>
+        </button>
+        <button
+          type="button"
+          className="op-quickstart-icon-btn"
+          aria-label="Dismiss Dry-Run Quickstart"
+          onClick={() => updateDismissed(true)}
+        >
+          <X size={15} aria-hidden="true" />
+        </button>
+      </div>
+      {notice && <output className="op-quickstart-notice">{notice}</output>}
+      {error && (
+        <p role="alert" className="op-quickstart-error">
+          {error}
+        </p>
       )}
     </section>
   );

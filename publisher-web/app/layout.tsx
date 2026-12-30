@@ -30,8 +30,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className="dark">
+    <html lang="es" className="dark" data-theme="dark" suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try {
+              if (localStorage.getItem('op-theme') === 'light') {
+                document.documentElement.dataset.theme = 'light';
+                document.documentElement.classList.remove('dark');
+              }
+            } catch {}`,
+          }}
+        />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
       <body

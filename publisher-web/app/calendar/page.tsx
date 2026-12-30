@@ -1,4 +1,5 @@
 'use client';
+import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   CalendarDays,
@@ -291,8 +292,10 @@ function LocalCalendar() {
         ? `Agenda cronológica · ${entries.length} ${entries.length === 1 ? 'programación' : 'programaciones'}`
         : formatLimaMonthTitle(focusKey);
 
+  const needsSignIn = [queue.error, drafts.error, catalog.error].includes(SIGN_IN_REQUIRED);
   return (
     <div className="op op-page">
+      {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
         <div>
           <span className="op-kicker">Planificación</span>
@@ -412,7 +415,7 @@ function LocalCalendar() {
         </div>
       </section>
 
-      <EvergreenWindowsPanel windows={windows} setWindows={setWindows} />
+      {!needsSignIn && <EvergreenWindowsPanel windows={windows} setWindows={setWindows} />}
 
       {!queue.busy && allScheduledRuns.length === 0 && (
         <EmptyStateCard
@@ -779,7 +782,7 @@ function LocalCalendar() {
         </aside>
       </div>
 
-      {(error || queue.error || drafts.error || catalog.error) && (
+      {!needsSignIn && (error || queue.error || drafts.error || catalog.error) && (
         <p role="alert">
           {error || queue.error || drafts.error || catalog.error}
         </p>

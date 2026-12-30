@@ -1,4 +1,5 @@
 'use client';
+import { SIGN_IN_REQUIRED } from './local-sign-in';
 import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -202,7 +203,7 @@ export async function request<T>(
         (res.status === 403
           ? 'Tu rol no permite esta acción.'
           : res.status === 401
-            ? 'Inicia sesión para continuar.'
+            ? SIGN_IN_REQUIRED
             : 'No se pudo completar la operación. Vuelve a intentarlo.'),
     );
   }

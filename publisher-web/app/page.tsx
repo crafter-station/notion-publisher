@@ -609,7 +609,6 @@ export default function Home() {
             >
               <PanelLeftClose size={18} />
             </button>
-            <span>Open Publisher / </span>
             <strong>
               {mode === 'write'
                 ? record
@@ -689,7 +688,6 @@ export default function Home() {
             <Link href="/settings">Equipo y agentes</Link>
           </nav>
           <div className="page-heading">
-            <div className="eyebrow">CONTENIDO</div>
             <h1>Editor de publicaciones</h1>
             <p>Adapta el texto y comprueba cada destino antes de simular.</p>
           </div>

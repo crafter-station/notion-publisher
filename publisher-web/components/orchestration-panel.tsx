@@ -1485,7 +1485,7 @@ export function OrchestrationPanel({
             </label>
           </div>
           <button
-            className="op-primary"
+            className="op-primary op-schedule"
             disabled={
               !channels.length ||
               channels.some((id) => !connectorFor(id)) ||

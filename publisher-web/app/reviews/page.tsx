@@ -1,4 +1,5 @@
 'use client';
+import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
 import { Approvals } from '../../components/approvals';
 import { TeamRolesPanel } from '../../components/team-roles-panel';
@@ -38,19 +39,21 @@ export default function Reviews() {
       window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
     };
   }, []);
+  const needsSignIn = current?.error === SIGN_IN_REQUIRED;
   return <div className="settings-page review-page">
+    {needsSignIn && <LocalSignIn />}
     <Link className="back-link" href="/">← Volver al editor</Link>
     <div className="eyebrow">OPEN PUBLISHER / EQUIPO</div>
     <h1>Revisiones del equipo</h1>
     <p>Abre el contenido para revisar sus versiones por canal. La aprobación corresponde a una versión concreta y se invalida al editarla.</p>
-    <Approvals/>
-    <TeamRolesPanel/>
+    {!needsSignIn && <Approvals/>}
+    {!needsSignIn && <TeamRolesPanel/>}
     <nav className="review-filters" aria-label="Estado de revisión">
       {(Object.keys(labels) as ReviewStatus[]).map(value => <button key={value} aria-pressed={status === value} onClick={() => setStatus(value)}>{labels[value]}</button>)}
       <button onClick={() => setAttempt(value => value + 1)} disabled={!current}>Actualizar</button>
     </nav>
     {!current && <output>Cargando {labels[status].toLowerCase()}…</output>}
-    {current?.error && <output className="settings-error">{current.error}</output>}
+    {!needsSignIn && current?.error && <output className="settings-error">{current.error}</output>}
     {current && !current.error && <>
       <p>{current.items.length} registros · Hasta 100 resultados recientes por estado.</p>
       {current.items.length === 0 ? (

@@ -1,4 +1,5 @@
 'use client';
+import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AgentConnection } from './agent-connection';
@@ -124,16 +125,18 @@ export default function Settings() {
       setBusy(false);
     }
   }
+  const needsSignIn = error === SIGN_IN_REQUIRED;
   return (
     <div className="settings-page">
+      {needsSignIn && <LocalSignIn />}
       <Link href="/" className="back-link">
         ← Volver al editor
       </Link>
       <div className="eyebrow">OPEN PUBLISHER</div>
       <h1>Tu equipo. Tus herramientas.</h1>
       <p>Controla quién participa y qué pueden hacer tus agentes.</p>
-      {error && <output className="settings-error">{error}</output>}
-      <SafetyAuditPanel />
+      {!needsSignIn && error && <output className="settings-error">{error}</output>}
+      {!needsSignIn && <SafetyAuditPanel />}
       <section className="settings-card" id="agents">
         <h2>Acceso de agentes</h2>
         <p>

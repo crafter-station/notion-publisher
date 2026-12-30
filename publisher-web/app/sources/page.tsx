@@ -1,4 +1,5 @@
 'use client';
+import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -255,8 +256,10 @@ export default function Sources() {
         .includes(query.toLowerCase()),
   );
   const routes = [...new Set(channelCatalog.flatMap((c) => [...c.routes]))];
+  const needsSignIn = [bridgeError, error].includes(SIGN_IN_REQUIRED);
   return (
     <div className="settings-page ecosystem-page">
+      {needsSignIn && <LocalSignIn />}
       <Link className="back-link" href="/">
         ← Volver al editor
       </Link>
@@ -362,7 +365,7 @@ export default function Sources() {
             Cargando vista previa del puente de Notion…
           </output>
         )}
-        {bridgeError && (
+        {!needsSignIn && bridgeError && (
           <output className="settings-error">{bridgeError}</output>
         )}
         {bridge?.liveError && (
@@ -736,7 +739,7 @@ export default function Sources() {
             description="Load a local dry-run demo campaign to test the full multi-channel workflow locally while Notion remains untouched."
           />
         )}
-        {error && <output className="settings-error">{error}</output>}
+        {!needsSignIn && error && <output className="settings-error">{error}</output>}
         {data && (
           <>
             <p className="connection-ok">
@@ -826,7 +829,7 @@ export default function Sources() {
           verifica todas sus operaciones.
         </p>
         {connectionsLoading && <output>Consultando proveedores…</output>}
-        {connectionError && (
+        {!needsSignIn && connectionError && (
           <output className="settings-error">{connectionError}</output>
         )}
         <div className="provider-grid">
@@ -857,7 +860,7 @@ export default function Sources() {
                         : 'Error de lectura'}
                 </span>
               </summary>
-              <p>{c.message}</p>
+              {c.message !== SIGN_IN_REQUIRED && <p>{c.message}</p>}
               {c.coverage && (
                 <section aria-label="Cobertura de variantes Postiz">
                   <h3>{c.coverage.active} de {c.coverage.total} variantes con cuenta activa</h3>

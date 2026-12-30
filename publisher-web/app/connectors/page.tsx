@@ -1,4 +1,5 @@
 'use client';
+import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useState, useEffect, useCallback } from 'react';
 import {
   Search,
@@ -502,8 +503,10 @@ export default function Connectors() {
     (item): item is ProbeItem => Boolean(item),
   );
 
+  const needsSignIn = [catalog.error, probeError, routingError].includes(SIGN_IN_REQUIRED);
   return (
     <div className="op op-page">
+      {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
         <div>
           <span className="op-kicker">Distribución</span>
@@ -655,7 +658,7 @@ export default function Connectors() {
             {probeNotice}
           </output>
         )}
-        {probeError && <p role="alert">{probeError}</p>}
+        {!needsSignIn && probeError && <p role="alert">{probeError}</p>}
         {health && <small>{health.warnings.join(' ')}</small>}
       </section>
 
@@ -1000,10 +1003,10 @@ export default function Connectors() {
         )}
 
         {routingNotice && <output className="op-notice">{routingNotice}</output>}
-        {routingError && <p role="alert">{routingError}</p>}
+        {!needsSignIn && routingError && <p role="alert">{routingError}</p>}
       </section>
 
-      {catalog.error && <p role="alert">{catalog.error}</p>}
+      {!needsSignIn && catalog.error && <p role="alert">{catalog.error}</p>}
       {view === 'Conectores' ? (
         layers.map(([title, ...keys]) => (
           <section key={title} className="op-group">

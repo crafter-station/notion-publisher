@@ -1,4 +1,5 @@
 'use client';
+import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -287,8 +288,10 @@ export default function MediaLibrary() {
     ],
     ['Vídeos', data.filter((asset) => asset.kind === 'video').length],
   ];
+  const needsSignIn = error === SIGN_IN_REQUIRED;
   return (
     <div className="op op-page">
+      {needsSignIn && <LocalSignIn />}
       <header className="op-between op-heading">
         <div>
           <span className="op-kicker">Contenido</span>
@@ -330,7 +333,7 @@ export default function MediaLibrary() {
           <option value="video">Vídeos</option>
         </select>
       </div>
-      {error ? (
+      {needsSignIn ? null : error ? (
         <p role="alert">{error}</p>
       ) : busy ? (
         <output>Cargando medios…</output>

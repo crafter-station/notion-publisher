@@ -6,6 +6,8 @@ import {
   BarChart3,
   CalendarDays,
   Command,
+  Moon,
+  Sun,
   Images,
   Layers3,
   PenLine,
@@ -28,6 +30,18 @@ const pages = [
   ['/reviews', 'Revisiones y A3', ClipboardCheck],
   ['/settings', 'Ajustes', Settings],
 ] as const;
+
+function toggleTheme() {
+  const root = document.documentElement;
+  const theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+  root.dataset.theme = theme;
+  root.classList.toggle('dark', theme === 'dark');
+  try {
+    localStorage.setItem('op-theme', theme);
+  } catch {
+    // The theme still works when storage is unavailable.
+  }
+}
 
 export function AppNav() {
   const path = usePathname();
@@ -88,6 +102,15 @@ export function AppNav() {
         <div className="op-nav-actions">
           <button
             type="button"
+            aria-label="Cambiar tema claro/oscuro"
+            className="op-theme"
+            onClick={toggleTheme}
+          >
+            <Sun size={16} aria-hidden="true" />
+            <Moon size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             className="op-quick-jump-btn"
             data-quick-jump-trigger="true"
             aria-label="Open Quick Jump palette (Ctrl+K or ?)"
@@ -99,9 +122,9 @@ export function AppNav() {
             <span className="op-quick-jump-btn-label">Quick Jump</span>
             <kbd>⌘K</kbd>
           </button>
-          <span className="op-safe">
+          <span className="op-safe" title="Dry-Run: activo (sin envios reales)">
             <ShieldCheck size={15} aria-hidden="true" />
-            Dry-Run: activo (sin envios reales)
+            <span>Dry-Run<span>: activo (sin envios reales)</span></span>
           </span>
         </div>
       </header>
