@@ -98,14 +98,17 @@ async function mapRoute(db: D1Database, workspaceId: string, brandId: string, ch
 async function seedBrands(db: D1Database, workspaceId: string) {
   const distilled = await ensureBrand(db, workspaceId, 'DistilledBrew', '@distilledbrew');
   const veller = await ensureBrand(db, workspaceId, 'TheVeller', '@theveller');
-  const tfDistilled = await ensureInstance(db, workspaceId, 'typefully', 'DistilledBrew', 'TYPEFULLY_API_KEY_DISTILLEDBREW', ['X', 'Threads', 'Bluesky', 'Mastodon'], distilled);
+  // Run 28 brand model B: Typefully instances are named "default" (TheVeller) and "distilledbrew" (DistilledBrew).
+  await db.prepare("UPDATE provider_instances SET label='distilledbrew' WHERE workspace_id=? AND provider='typefully' AND label='DistilledBrew' AND env_var_name='TYPEFULLY_API_KEY_DISTILLEDBREW'").bind(workspaceId).run();
+  await db.prepare("UPDATE provider_instances SET label='default' WHERE workspace_id=? AND provider='typefully' AND label='TheVeller' AND env_var_name='TYPEFULLY_API_KEY'").bind(workspaceId).run();
+  const tfDistilled = await ensureInstance(db, workspaceId, 'typefully', 'distilledbrew', 'TYPEFULLY_API_KEY_DISTILLEDBREW', ['X', 'Threads', 'Bluesky', 'Mastodon'], distilled);
   const postlyDistilled = await ensureInstance(db, workspaceId, 'postly', 'DistilledBrew', 'POSTLY_API_KEY_DISTILLEDBREW', ['LinkedIn', 'TikTok', 'YouTube', 'Instagram'], distilled);
   const postizDistilled = await ensureInstance(db, workspaceId, 'postiz', 'DistilledBrew', 'POSTIZ_API_KEY_DISTILLEDBREW', ['Lemmy'], distilled);
   for (const c of ['X', 'Threads', 'Bluesky', 'Mastodon']) await mapRoute(db, workspaceId, distilled, c, tfDistilled);
   for (const c of ['LinkedIn', 'TikTok', 'YouTube', 'Instagram']) await mapRoute(db, workspaceId, distilled, c, postlyDistilled);
   await mapRoute(db, workspaceId, distilled, 'Lemmy', postizDistilled);
   await mapRoute(db, workspaceId, distilled, 'dailydev', postlyDistilled, 'daily.dev squad: Crafter Station');
-  const tfVeller = await ensureInstance(db, workspaceId, 'typefully', 'TheVeller', 'TYPEFULLY_API_KEY', ['X', 'Threads', 'Bluesky', 'Mastodon', 'LinkedIn'], veller);
+  const tfVeller = await ensureInstance(db, workspaceId, 'typefully', 'default', 'TYPEFULLY_API_KEY', ['X', 'Threads', 'Bluesky', 'Mastodon', 'LinkedIn'], veller);
   const postlyVeller = await ensureInstance(db, workspaceId, 'postly', 'TheVeller', 'POSTLY_API_KEY', ['LinkedIn', 'TikTok', 'YouTube', 'Instagram', 'Facebook'], veller);
   for (const c of ['X', 'Threads', 'Bluesky', 'Mastodon']) await mapRoute(db, workspaceId, veller, c, tfVeller);
   for (const c of ['LinkedIn', 'TikTok', 'YouTube', 'Instagram', 'Facebook']) await mapRoute(db, workspaceId, veller, c, postlyVeller);
