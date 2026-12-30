@@ -409,6 +409,24 @@ try {
     'Simulated run awaiting A3 must appear in /reviews',
   );
 
+  // Verify Slice N2-13 inline "Preview copy" toggle on pending A3 approval row
+  const previewCopyToggle = pendingRunItem
+    .locator('[data-review-preview-toggle]')
+    .first();
+  await previewCopyToggle.waitFor();
+  await previewCopyToggle.click();
+  const inlineCopyPreview = pendingRunItem.locator('[data-review-copy-preview]');
+  await inlineCopyPreview.waitFor();
+  await page.waitForFunction(
+    (expected) =>
+      Array.from(document.querySelectorAll('[data-review-copy-preview]')).some(
+        (el) => el.textContent?.includes(expected),
+      ),
+    updatedPost1Text,
+  );
+  await previewCopyToggle.click();
+  await inlineCopyPreview.waitFor({ state: 'detached' });
+
   await pendingRunItem.getByRole('button', { name: 'Approve once', exact: true }).click();
   const approvalNote = `Dry-run A3 approved ${stamp}`;
   await pendingRunItem.getByLabel('Reviewer note').fill(approvalNote);
@@ -1031,8 +1049,20 @@ try {
   await dayPopover.locator(`[data-calendar-less="${busyDayKey}"]`).click();
   await dayPopover.waitFor({ state: 'detached' });
 
-  // Verify Slice N2-12 mobile 390x844 Calendar "+N more" viewport-clamped sheet (zero clipping)
+  // Verify Slice N2-12 + N2-13 mobile 390x844 Calendar non-clipping dots + "+N more" viewport-clamped sheet
   await page.setViewportSize({ width: 390, height: 844 });
+  const mobileDots = busyDayCell.locator(`[data-calendar-day-dots="${busyDayKey}"]`);
+  await mobileDots.waitFor();
+  assert.equal(
+    await mobileDots.isVisible(),
+    true,
+    'Mobile <=640px Month day cell must render non-clipping dot indicators',
+  );
+  assert.equal(
+    await busyDayCell.locator(':scope > button.op-event-compact').first().isVisible(),
+    false,
+    'Mobile <=640px Month day cell must hide clipped inline text chips',
+  );
   await busyDayCell.locator(`[data-calendar-more="${busyDayKey}"]`).click();
   await dayPopover.waitFor();
   const mobilePopoverBox = await dayPopover.boundingBox();

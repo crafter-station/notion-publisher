@@ -2044,38 +2044,65 @@ export default function Home() {
               )}
               {preview && (
                 <div className="preview-area">
-                  <div
-                    className="op-pv-tabs"
-                    role="toolbar"
-                    aria-label="Switch preview channel"
-                  >
-                    {[
-                      'X',
-                      'LinkedIn',
-                      'Threads',
-                      'Bluesky',
-                      'Mastodon',
-                      'Devto',
-                      'Hashnode',
-                      'Medium',
-                      'Ghost',
-                      'Substack',
-                      'ProductHunt',
-                      'HackerNews',
-                      'Instagram',
-                      'TikTok',
-                      'Reddit',
-                      'Email',
-                    ].map((id) => (
-                      <button
-                        type="button"
-                        key={id}
-                        aria-pressed={channel === id}
-                        onClick={() => setChannel(id)}
-                      >
-                        {channelCatalog.find((c) => c.id === id)?.name ?? id}
-                      </button>
-                    ))}
+                  <div className="op-pv-channel-bar">
+                    <div
+                      className="op-pv-tabs"
+                      role="toolbar"
+                      aria-label="Switch preview channel"
+                    >
+                      {[
+                        'X',
+                        'LinkedIn',
+                        'Threads',
+                        'Bluesky',
+                        'Mastodon',
+                        'Devto',
+                        'Hashnode',
+                        'Medium',
+                        'Ghost',
+                        'Substack',
+                        'ProductHunt',
+                        'HackerNews',
+                        'Instagram',
+                        'TikTok',
+                        'Reddit',
+                        'Email',
+                      ].map((id) => (
+                        <button
+                          type="button"
+                          key={id}
+                          aria-pressed={channel === id}
+                          onClick={() => setChannel(id)}
+                        >
+                          {channelCatalog.find((c) => c.id === id)?.name ?? id}
+                        </button>
+                      ))}
+                    </div>
+                    {view === 'preview' && (
+                      <label className="op-pv-all-channels">
+                        <span className="sr-only">All preview channels</span>
+                        <select
+                          aria-label="All preview channels"
+                          value={channel}
+                          onChange={(e) => setChannel(e.target.value)}
+                        >
+                          {categories.map((category) => (
+                            <optgroup key={category} label={category}>
+                              {channelCatalog
+                                .filter((c) => c.category === category)
+                                .map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name}
+                                    {versions[c.id] !== undefined
+                                      ? ' · Custom'
+                                      : ''}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                   </div>
                   <ChannelPreviewCard
                     channelId={channel}

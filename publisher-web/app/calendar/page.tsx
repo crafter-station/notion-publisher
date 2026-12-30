@@ -638,7 +638,7 @@ function LocalCalendar() {
                     : dayEntries;
                 const isExpanded =
                   view === 'month' &&
-                  hiddenCount > 0 &&
+                  dayEntries.length > 0 &&
                   expandedDay === dateKey;
                 return (
                   <div
@@ -658,14 +658,53 @@ function LocalCalendar() {
                       onClick={() => {
                         setFocusKey(dateKey);
                         setSelected(null);
-                        setExpandedDay(null);
                         setError('');
+                        if (
+                          view === 'month' &&
+                          dayEntries.length > 0 &&
+                          typeof window !== 'undefined' &&
+                          window.matchMedia('(max-width: 640px)').matches
+                        ) {
+                          setExpandedDay((current) =>
+                            current === dateKey ? null : dateKey,
+                          );
+                          return;
+                        }
+                        setExpandedDay(null);
                       }}
                     >
                       {view === 'week'
                         ? formatLimaShortDay(dateKey)
                         : dayNum}
                     </button>
+                    {view === 'month' && dayEntries.length > 0 && (
+                      <button
+                        type="button"
+                        className="op-day-dots"
+                        data-calendar-day-dots={dateKey}
+                        aria-label={`Open ${dayEntries.length} scheduled ${dayEntries.length === 1 ? 'item' : 'items'} on ${formatLimaShortDay(dateKey)}`}
+                        onClick={() => {
+                          setFocusKey(dateKey);
+                          setExpandedDay((current) =>
+                            current === dateKey ? null : dateKey,
+                          );
+                        }}
+                      >
+                        <span className="op-day-dot-row" aria-hidden="true">
+                          {dayEntries.slice(0, MONTH_VISIBLE_LIMIT).map((entry) => {
+                            const dotStatus = entry.run.paused
+                              ? 'paused'
+                              : entry.run.status;
+                            return (
+                              <span
+                                key={entry.key}
+                                className={'op-day-dot ' + dotStatus}
+                              />
+                            );
+                          })}
+                        </span>
+                      </button>
+                    )}
                     {view === 'month'
                       ? visibleEntries.map((entry) => renderMonthChip(entry))
                       : dayEntries.map((entry) => {
@@ -712,7 +751,8 @@ function LocalCalendar() {
                           )
                         }
                       >
-                        +{hiddenCount} more
+                        +{hiddenCount}
+                        <span className="op-day-more-word"> more</span>
                       </button>
                     )}
                     {isExpanded && (

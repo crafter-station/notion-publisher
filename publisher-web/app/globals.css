@@ -121,8 +121,9 @@ html[data-theme='light'] {
   --op-ink: #111113;
   --op-quiet: #52525B;
   --op-muted: #8E8E98;
-  --op-blue: #0E8BF1;
-  --op-blue-hover: #087DD9;
+  --op-blue: #0B6BCB;
+  --op-blue-hover: #0958A8;
+  --op-on-action: #FFFFFF;
   --op-amber: #E57A1F;
   --op-amber-hover: #D86D13;
   --op-success: #16A34A;

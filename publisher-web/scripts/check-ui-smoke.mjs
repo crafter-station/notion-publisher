@@ -245,6 +245,11 @@ try {
   // Check authentic native multi-channel preview cards in Composer "Preview" mode (Dark & Light)
   await button('Preview').click();
   await page.locator('[data-preview-channel="X"]').waitFor();
+  assert.equal(
+    await page.locator('.quick-channels').isVisible(),
+    false,
+    'Composer Preview mode must hide duplicate editor .quick-channels pill bar',
+  );
   await page.locator('[data-preview-channel="X"] .op-pv-verified').waitFor();
   await page.locator('[data-preview-channel="X"] .op-pv-x-actions').waitFor();
   await page
@@ -339,6 +344,15 @@ try {
   await shoot('01-editor-desktop');
   await setTheme('light');
   await assertResponsiveLayout('/ (light desktop)');
+  await page.waitForFunction(() => {
+    const btn = document.querySelector('.rail-new-draft');
+    if (!btn) return false;
+    const style = getComputedStyle(btn);
+    return (
+      style.backgroundColor === 'rgb(11, 107, 203)' &&
+      style.color === 'rgb(255, 255, 255)'
+    );
+  });
   await shoot('22-editor-light-desktop');
   await setTheme('dark');
   await page.locator('.op-result a').click();

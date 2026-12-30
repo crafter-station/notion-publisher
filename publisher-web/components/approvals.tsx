@@ -2,7 +2,9 @@
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ShieldCheck, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, Plus, ShieldCheck } from 'lucide-react';
+import { channelCopy } from '../lib/postiz-versions';
+import { threadChannels, threadPosts } from '../lib/thread-content';
 import {
   useList,
   request,
@@ -51,6 +53,13 @@ type PendingRunDecision = {
   item: PendingRunApproval;
   note: string;
 };
+type DraftPreviewSnapshot = {
+  title: string;
+  body: string;
+  versions: Record<string, string>;
+  channelSettings?: Record<string, string>;
+  error?: string;
+};
 
 const FILTERS: { id: FilterId; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -96,6 +105,139 @@ export function Approvals() {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [pendingRunDecision, setPendingRunDecision] =
     useState<PendingRunDecision | null>(null);
+  const [openPreviews, setOpenPreviews] = useState<Record<string, boolean>>({});
+  const [draftPreviews, setDraftPreviews] = useState<
+    Record<string, DraftPreviewSnapshot>
+  >({});
+  const [loadingPreviewIds, setLoadingPreviewIds] = useState<
+    Record<string, boolean>
+  >({});
+
+  async function toggleCopyPreview(rowKey: string, targetDraftId: string) {
+    const nextOpen = !openPreviews[rowKey];
+    setOpenPreviews((prev) => ({ ...prev, [rowKey]: nextOpen }));
+    if (
+      !nextOpen ||
+      draftPreviews[targetDraftId] ||
+      loadingPreviewIds[targetDraftId]
+    ) {
+      return;
+    }
+    setLoadingPreviewIds((prev) => ({ ...prev, [targetDraftId]: true }));
+    try {
+      const data = await request<{
+        title?: string;
+        body?: string;
+        versions?: Record<string, string>;
+        channelSettings?: Record<string, string>;
+      }>('drafts/' + encodeURIComponent(targetDraftId));
+      setDraftPreviews((prev) => ({
+        ...prev,
+        [targetDraftId]: {
+          title: data.title ?? '',
+          body: data.body ?? '',
+          versions: data.versions ?? {},
+          channelSettings: data.channelSettings ?? {},
+        },
+      }));
+    } catch (reason: unknown) {
+      setDraftPreviews((prev) => ({
+        ...prev,
+        [targetDraftId]: {
+          title: '',
+          body: '',
+          versions: {},
+          error:
+            reason instanceof Error
+              ? reason.message
+              : 'Could not load draft copy.',
+        },
+      }));
+    } finally {
+      setLoadingPreviewIds((prev) => ({ ...prev, [targetDraftId]: false }));
+    }
+  }
+
+  function renderInlineCopyPreview(
+    rowKey: string,
+    targetDraftId: string,
+    channelId: string,
+  ) {
+    if (!openPreviews[rowKey]) return null;
+    const isLoading = Boolean(loadingPreviewIds[targetDraftId]);
+    const snapshot = draftPreviews[targetDraftId];
+    if (isLoading || !snapshot) {
+      return (
+        <div
+          className="op-review-copy-preview"
+          data-review-copy-preview={rowKey}
+        >
+          <small>Loading channel copy…</small>
+        </div>
+      );
+    }
+    if (snapshot.error) {
+      return (
+        <div
+          className="op-review-copy-preview"
+          data-review-copy-preview={rowKey}
+        >
+          <p role="alert">{snapshot.error}</p>
+        </div>
+      );
+    }
+    const isCustom = snapshot.versions[channelId] !== undefined;
+    const resolvedCopy = channelCopy(
+      snapshot.versions,
+      snapshot.body,
+      channelId,
+      false,
+    );
+    const isThread = threadChannels.includes(channelId);
+    const posts = isThread ? threadPosts(resolvedCopy) : [resolvedCopy];
+    const totalChars = Array.from(resolvedCopy).length;
+    const redditSub = snapshot.channelSettings?.reddit_subreddit?.trim();
+    const redditTitle = snapshot.channelSettings?.reddit_title?.trim();
+    return (
+      <div
+        className="op-review-copy-preview"
+        data-review-copy-preview={rowKey}
+      >
+        <div className="op-review-copy-head">
+          <span className="op-tag route">
+            {channel(channelId)} · {isCustom ? 'Custom copy' : 'Shared copy'}
+          </span>
+          <small>
+            {isThread && posts.length > 1
+              ? `${posts.length} posts · `
+              : ''}
+            {totalChars} chars
+          </small>
+        </div>
+        {channelId === 'Reddit' && (redditSub || redditTitle) && (
+          <small className="op-review-copy-meta">
+            {redditSub ? `r/${redditSub.replace(/^\/?r\//i, '')}` : ''}
+            {redditSub && redditTitle ? ' · ' : ''}
+            {redditTitle ?? ''}
+          </small>
+        )}
+        {posts.length > 1 ? (
+          <ol className="op-review-copy-thread">
+            {posts.map((post, idx) => (
+              <li key={idx}>
+                <small>Post {idx + 1}</small>
+                <p>{post.trim() || '(Empty post)'}</p>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="op-review-copy-body">
+            {resolvedCopy.trim() || '(No copy written yet)'}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   useEffect(() => {
     request<{ role: string }>('session')
@@ -399,6 +541,7 @@ export function Approvals() {
           {visibleRunItems.map((item) => {
             const deciding =
               pendingRunDecision?.key === item.key ? pendingRunDecision : null;
+            const previewOpen = Boolean(openPreviews[item.key]);
             return (
               <div
                 className="op-run-a3-item"
@@ -419,6 +562,21 @@ export function Approvals() {
                     v{item.draftRevision}
                   </span>
                   <Badge value="pending" />
+                  <button
+                    type="button"
+                    className="op-review-preview-btn"
+                    data-review-preview-toggle={item.key}
+                    aria-expanded={previewOpen}
+                    onClick={() => void toggleCopyPreview(item.key, item.draftId)}
+                  >
+                    <Eye size={13} aria-hidden="true" />
+                    Preview copy
+                    {previewOpen ? (
+                      <ChevronUp size={13} aria-hidden="true" />
+                    ) : (
+                      <ChevronDown size={13} aria-hidden="true" />
+                    )}
+                  </button>
                   <Link
                     className="op-button"
                     href={'/?draft=' + encodeURIComponent(item.draftId)}
@@ -492,6 +650,7 @@ export function Approvals() {
                     </>
                   )}
                 </div>
+                {renderInlineCopyPreview(item.key, item.draftId, item.channelId)}
               </div>
             );
           })}
@@ -518,6 +677,9 @@ export function Approvals() {
           const deciding =
             pendingAction?.id === approval.id ? pendingAction : null;
           const open = approval.status === 'pending' || approval.status === 'approved_once';
+          const canPreview = freshPending(approval);
+          const previewKey = `approval:${approval.id}`;
+          const previewOpen = Boolean(openPreviews[previewKey]);
           return (
             <div className="op-decision" key={approval.id}>
               <Logo id={approval.channelId} />
@@ -557,6 +719,25 @@ export function Approvals() {
                         : approval.status
                   }
                 />
+                {canPreview && (
+                  <button
+                    type="button"
+                    className="op-review-preview-btn"
+                    data-review-preview-toggle={previewKey}
+                    aria-expanded={previewOpen}
+                    onClick={() =>
+                      void toggleCopyPreview(previewKey, approval.draftId)
+                    }
+                  >
+                    <Eye size={13} aria-hidden="true" />
+                    Preview copy
+                    {previewOpen ? (
+                      <ChevronUp size={13} aria-hidden="true" />
+                    ) : (
+                      <ChevronDown size={13} aria-hidden="true" />
+                    )}
+                  </button>
+                )}
                 <Link
                   className="op-button"
                   href={'/?draft=' + encodeURIComponent(approval.draftId)}
@@ -625,6 +806,12 @@ export function Approvals() {
                   </>
                 ) : null}
               </div>
+              {canPreview &&
+                renderInlineCopyPreview(
+                  previewKey,
+                  approval.draftId,
+                  approval.channelId,
+                )}
             </div>
           );
         })

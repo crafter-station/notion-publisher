@@ -7496,3 +7496,243 @@ html[data-theme='light'] .op-pv {
     max-width: 100%;
   }
 }
+
+/* ==========================================================================
+   Slice N2-13: Light-Mode Primary CTA Contrast, Mobile Calendar Dots,
+   Unified Composer Preview Channel Bar & Reviews Inline Copy Preview
+   ========================================================================== */
+
+/* 1. WCAG AA >= 4.5:1 primary CTA contrast in Light & Dark modes (enabled + disabled) */
+html[data-theme='light'],
+html[data-theme='light'] .op-studio {
+  --op-blue: #0B6BCB;
+  --op-blue-hover: #0958A8;
+  --op-on-action: #FFFFFF;
+}
+
+.publisher .save-button,
+.publisher .rail-new-draft,
+.publisher .mobile-action-save,
+.op button.op-primary,
+.op-studio label.op-media-upload-btn,
+.op a.op-wizard-composer-link {
+  background: var(--op-blue);
+  border: 1px solid transparent;
+  color: var(--op-on-action);
+  font-weight: 620;
+}
+
+.publisher .save-button:hover:not(:disabled),
+.publisher .rail-new-draft:hover:not(:disabled),
+.publisher .mobile-action-save:hover:not(:disabled),
+.op button.op-primary:hover:not(:disabled),
+.op-studio label.op-media-upload-btn:hover,
+.op a.op-wizard-composer-link:hover {
+  background: var(--op-blue-hover);
+  border-color: transparent;
+  color: var(--op-on-action);
+}
+
+.publisher .save-button:disabled,
+.publisher .mobile-action-save:disabled,
+.publisher .rail-new-draft:disabled,
+.op button.op-primary:disabled {
+  background: var(--op-hover);
+  border: 1px solid var(--op-strong);
+  color: var(--op-quiet);
+  opacity: 1;
+  cursor: default;
+}
+
+/* 2. Unified Composer Preview channel bar (no duplicate stacked channel pickers) */
+[data-view='preview'] .composer > .quick-channels,
+[data-view='preview'] .composer > .editor-channel-picker,
+[data-view='preview'] .composer > .catalog-editor-link {
+  display: none;
+}
+
+.op-pv-channel-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  min-width: 0;
+}
+.op-pv-channel-bar .op-pv-tabs {
+  flex: 1 1 320px;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.op-pv-all-channels {
+  flex: 0 0 auto;
+  min-width: 170px;
+  max-width: 100%;
+}
+.op-pv-all-channels select {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--op-strong);
+  background: var(--op-surface);
+  color: var(--op-ink);
+  font-size: 12.5px;
+}
+@media (max-width: 768px) {
+  .op-pv-channel-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .op-pv-channel-bar .op-pv-tabs {
+    flex: none;
+    width: 100%;
+  }
+  .op-pv-all-channels {
+    width: 100%;
+    min-width: 0;
+  }
+  .op-pv-all-channels select {
+    min-height: 38px;
+    font-size: 13.5px;
+  }
+}
+
+/* 3. Mobile Calendar Month view (<=640px) clean non-clipping dot indicators */
+.op button.op-day-dots {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .op-grid:not(.week) .op-day {
+    min-height: 62px;
+    padding: 3px 2px 4px;
+    align-items: center;
+    gap: 3px;
+  }
+  .op-grid:not(.week) .op-day > button:first-child {
+    justify-content: center;
+    padding: 2px;
+    min-height: 24px;
+    font-size: 12px;
+  }
+  .op-grid:not(.week) .op-day > button.op-event-compact {
+    display: none;
+  }
+  .op-grid:not(.week) .op-day > button.op-day-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 20px;
+    padding: 2px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+  }
+  .op-grid:not(.week) .op-day > button.op-day-dots:hover {
+    background: var(--op-hover);
+  }
+  .op-day-dot-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .op-day-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--op-blue);
+    flex: none;
+  }
+  .op-day-dot.dry_run_verified {
+    background: var(--op-success);
+  }
+  .op-day-dot.blocked_by_gate,
+  .op-day-dot.partial_stub {
+    background: var(--op-amber);
+  }
+  .op-day-dot.paused {
+    background: var(--op-muted);
+  }
+  .op-day-more-word {
+    display: none;
+  }
+  .op-grid:not(.week) .op-day > button.op-day-more {
+    justify-content: center;
+    min-height: 20px;
+    padding: 1px 4px;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+}
+
+/* 4. Reviews inline expandable copy preview on pending A3 rows */
+.op-review-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.op-review-copy-preview {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--op-line);
+  background: var(--op-chrome);
+  min-width: 0;
+}
+.op-review-copy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.op-review-copy-head small {
+  font-variant-numeric: tabular-nums;
+}
+.op-review-copy-meta {
+  display: block;
+  color: var(--op-quiet);
+}
+.op-review-copy-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--op-ink);
+}
+.op-review-copy-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.op-review-copy-thread li {
+  display: grid;
+  gap: 3px;
+  padding-left: 10px;
+  border-left: 2px solid var(--op-strong);
+}
+.op-review-copy-thread p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--op-ink);
+}
+@media (max-width: 640px) {
+  .op-review-preview-btn {
+    min-height: 38px;
+  }
+}
