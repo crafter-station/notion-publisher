@@ -12602,3 +12602,112 @@ select.channel-menu-native {
 .event-letter { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; background: #374151; font-size: 12px; }
 .event-preview pre { font-size: 11px; white-space: pre-wrap; max-height: 220px; overflow: auto; }
 .event-source { color: var(--op-quiet, #8a8a8a); }
+
+/* Run 29: keep route labels on one clean line */
+.destination-instance-route {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.destination-selected li > .destination-route { flex: 0 1 auto; min-width: 0; }
+.brand-card li {
+  grid-template-columns: minmax(64px, 84px) minmax(0, 1.3fr) minmax(0, 1.5fr);
+}
+.brand-card li {
+  display: grid;
+  grid-template-columns: minmax(72px, 96px) minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 8px;
+  flex-wrap: nowrap;
+}
+.brand-card li > span,
+.brand-card li > code {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.brand-card li > small { grid-column: 2 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Run 29: Bluesky dark preview follows the app theme (Bluesky dark palette from @bsky.app/alf: bg #000000, text #FFFFFF, secondary #667B99, muted #A5B2C5, lines #232E3E) */
+html:not([data-theme='light']) .op-pv-bluesky {
+  background: #000000;
+  color: #ffffff;
+  border-color: rgb(0, 106, 255);
+}
+html:not([data-theme='light']) .op-pv-bluesky > .op-pv-top,
+html:not([data-theme='light']) .op-pv-bsky-post + .op-pv-bsky-post {
+  border-color: #232e3e;
+  color: #a5b2c5;
+}
+html:not([data-theme='light']) .op-pv-bluesky .op-pv-bsky-name,
+html:not([data-theme='light']) .op-pv-bluesky .op-pv-bsky-text {
+  color: #ffffff;
+}
+html:not([data-theme='light']) .op-pv-bluesky .op-pv-bsky-handle-row,
+html:not([data-theme='light']) .op-pv-bluesky .op-pv-bsky-time {
+  color: #667b99;
+}
+html:not([data-theme='light']) .op-pv-bluesky .op-pv-bsky-actions,
+html:not([data-theme='light']) .op-pv-bluesky .op-pv-bsky-actions span {
+  color: #a5b2c5;
+}
+html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
+  background: #232e3e;
+  color: #a5b2c5;
+}
+
+/* Run 29: LinkedIn link preview as the real two-part card: large image on top, title band below */
+.op-pv-linkedin .op-pv-li-double-card .op-pv-link-card-linkedin {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--li-line);
+  border-bottom: 1px solid var(--li-line);
+  border-radius: 0;
+  background: transparent;
+}
+.op-pv-linkedin .op-pv-li-double-card .op-pv-link-card-thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.91 / 1;
+  order: 0;
+}
+.op-pv-linkedin .op-pv-li-double-card .op-pv-link-card-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+}
+.op-pv-linkedin .op-pv-li-double-card .op-pv-link-card-meta {
+  order: 1;
+  padding: 8px 16px 10px;
+  gap: 2px;
+  background: color-mix(in srgb, var(--li-ink) 6%, var(--li-bg));
+}
+.op-pv-linkedin .op-pv-li-double-card .op-pv-link-card-meta strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--li-ink);
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.op-pv-linkedin .op-pv-li-double-card .op-pv-link-card-meta small,
+.op-pv-linkedin .op-pv-li-double-card .op-pv-link-card-desc {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--li-muted);
+}
+.brands-grid { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+.brand-card li { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr) max-content; }
+.brand-card li > code { overflow: visible; }
+.op-pv .op-tag.route { flex-wrap: wrap; row-gap: 0; }
+.op-pv .op-tag.route > span[data-preview-instance-route] { white-space: nowrap; }
+/* Run 29: channel and route share one line; the env var name sits under the route */
+.brand-card li { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr); }
+.brand-card li > code { grid-column: 2; overflow: hidden; }
+.brand-card li > small { grid-column: 2; }

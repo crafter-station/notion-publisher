@@ -194,7 +194,7 @@ export function DestinationPicker({
                 )}
                 {format.note && <small className="destination-note">{format.note}</small>}
                 {(() => { const route = routeForFormat(d.channel, format.id); return (<small className="destination-route" data-destination-route={d.channel} data-route-provider={route.provider ?? 'manual'} title={route.reason}>{route.label} · {route.reason}</small>); })()}
-                {(() => { if (brandRoutes[d.channel]) return (<small className="destination-instance-route" data-destination-instance-route={d.channel} data-route-brand={brandName}>{brandRoutes[d.channel]}</small>); const picked = pickInstanceRoute(d.channel, instances); return picked ? (<small className="destination-instance-route" data-destination-instance-route={d.channel} data-route-instance={picked.instanceId}>{routeText(picked.providerLabel, picked.accountLabel)}</small>) : null; })()}
+                {(() => { if (brandRoutes[d.channel]) return (<small className="destination-instance-route" data-destination-instance-route={d.channel} data-route-brand={brandName} title={brandRoutes[d.channel]}>{brandRoutes[d.channel]}</small>); const picked = pickInstanceRoute(d.channel, instances); return picked ? (<small className="destination-instance-route" data-destination-instance-route={d.channel} data-route-instance={picked.instanceId} title={routeText(picked.providerLabel, picked.accountLabel)}>{routeText(picked.providerLabel, picked.accountLabel)}</small>) : null; })()}
                 <button
                   type="button"
                   aria-label={'Remove ' + nameOf(d.channel)}
