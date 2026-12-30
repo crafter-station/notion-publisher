@@ -3,7 +3,7 @@
 Branch: `feat/open-publisher-web` (PR #26 on `crafter-station/notion-publisher`)
 Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Cloudflare deploy, no merge to `main`)
 
-## What changed overnight (Runs 1 to 12)
+## What changed overnight (Runs 1 to 13)
 
 1. **Typefully-grade neutral studio UI & Light/Dark theme**
    - Replaced the legacy navy dashboard layout with a crisp neutral Dark (`#111113`) and Light (`#FFFFFF`) studio palette with WCAG AA contrast across all 9 routes.
@@ -28,11 +28,15 @@ Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Clo
      - `npm run typecheck`: PASS (0 errors)
      - `npm run lint`: PASS (0 warnings, 0 errors)
      - `npm run build`: PASS (`vinext build`)
-     - `npm run test:dry-run`: 22/22 PASS (including mocked go-live readiness probe with 0 network calls)
+     - `npm run test:dry-run`: 23/23 PASS (including recorded native LinkedIn/Threads fixtures and mocked go-live readiness probe with 0 network calls)
      - `npm run test:ui-smoke`: PASS (9 routes, desktop 1440x900 + mobile 390x844, Dark + Light, 0 errors)
      - `npm run test:e2e-journey`: PASS (Journeys A + B + C, 0 errors)
      - Final 9-route visual pass: 0px horizontal overflow on every route in Dark/Light desktop and 390x844 mobile; 0 console/page/HTTP errors; 0 em dashes, 0 purple gradients, 0 generic pulse animations.
    - Final screenshots saved on box at `/workspace/open-publisher-night2/final/` (22 PNGs covering all 9 routes in Dark + Light desktop plus mobile Composer, Connectors, and Sources).
+6. **Native LinkedIn & Threads dry-run adapters (Run 13 / Slice N2-24)**
+   - Added `native_linkedin` (LinkedIn Posts API `/rest/posts`, member `urn:li:person:...` and organization `urn:li:organization:...` URN validation, 3,000-char commentary limit, single image/video and up to 20-image carousel rules, first-comment request preview, env vars `LINKEDIN_ACCESS_TOKEN` + `LINKEDIN_AUTHOR_URN`).
+   - Added `native_threads` (Threads Graph API two-step container creation `/v1.0/{user_id}/threads` then publish `/v1.0/{user_id}/threads_publish`, multi-post thread replies via `reply_to_id`, 500-char per-post validation, single image/video and up to 20-item carousel containers, env vars `THREADS_ACCESS_TOKEN` + `THREADS_USER_ID`).
+   - Exposed both adapters in the Dry-Run Payload Inspector, per-channel `ChannelPreviewCard` extraction, `/connectors` Guided Setup Wizard, `/sources` readiness bars, and `POST /api/v1/connectors/probe` (29 connectors total, 14 native previews; Threads default routing stays Typefully first with `native_threads` as an option; LinkedIn default stays `composio_linkedin` first with `native_linkedin` as an option).
 
 ## How to try it right now
 
@@ -47,13 +51,12 @@ Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Clo
 ## What is still not done
 
 - **No real provider or Notion keys are configured locally**: all primary providers currently report `Missing variables` and Notion runs on local dry-run fixtures (`fixture-fallback`).
-- **Native LinkedIn and native Threads adapters**: not implemented as standalone native connectors; LinkedIn routes through Postly, Typefully via Composio, Composio LinkedIn, or Postiz, and Threads routes through Typefully via Composio, Postly, or Postiz.
 - **Live publishing and Notion writeback**: intentionally blocked by the global dry-run gate (`liveAllowed: false`, `writeback: blocked`).
 - **Production deployment & merge**: not deployed to Cloudflare and PR #26 is still open and unmerged.
 
 ## What needs Ignacio's approval (A3)
 
-1. **Credentials setup**: Add your chosen local env vars following `docs/open-publisher/GO-LIVE-CHECKLIST.md` (Typefully via Composio, Postly, Composio connectors, native X/Bluesky, and `NOTION_TOKEN` + `NOTION_DATABASE_ID` for live read-only Notion). Never paste secrets in chat.
+1. **Credentials setup**: Add your chosen local env vars following `docs/open-publisher/GO-LIVE-CHECKLIST.md` (Typefully via Composio, Postly, Composio connectors, native X/Bluesky/LinkedIn/Threads, and `NOTION_TOKEN` + `NOTION_DATABASE_ID` for live read-only Notion). Never paste secrets in chat.
 2. **Cloudflare deploy decision**: Confirm whether you want `publisher-web` deployed to Cloudflare (and whether to keep it in dry-run mode first).
 3. **PR #26 merge decision**: Confirm when you want `feat/open-publisher-web` merged into `main`.
 4. **Live publishing gate**: Explicit approval is required before enabling any live publish flag or Notion writeback.

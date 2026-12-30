@@ -366,3 +366,35 @@ Models: Codex 6.3 (`gpt-6.3-astra`) via Orca for the first part of Slice N2-21, 
 - `npm run test:ui-smoke`: **PASS** (9 routes, desktop + mobile, dark + light, 0 errors)
 - `npm run test:e2e-journey`: **PASS** (Journeys A + B + C, 0 errors)
 
+
+
+## Run 13 (05:02 to 05:17 Lima, 2026-12-30)
+
+- **Mode**: Direct isolated worktree (`/Users/nuevousuario/build/op-night2-run13`, SWE Bot executor; no Cloud Agents, no Orca `claude` agent).
+- **Slice N2-24 commit**: `2f2197a` (`feat(slice-n2-24): add dry-run native adapters for LinkedIn Posts API and Threads Graph API`).
+
+### What was delivered (Slice N2-24)
+- **`native_linkedin` (LinkedIn Posts API)**:
+  - Builds exact `POST /rest/posts` dry-run payloads with `LinkedIn-Version: 202501` and `X-Restli-Protocol-Version: 2.0.0`, supporting member (`urn:li:person:...`) and organization (`urn:li:organization:...`) author URNs, `PUBLIC`/`CONNECTIONS` visibility, single image/video, up to 20-image multiImage carousels, and `firstComment` + `firstCommentRequest` (`/rest/socialActions/{{POST_URN}}/comments`).
+  - Validates 3,000-char commentary cap, author URN format, visibility, and media rules (no mixed video + image, max 20 images).
+  - Env-var-only readiness via `LINKEDIN_ACCESS_TOKEN` + `LINKEDIN_AUTHOR_URN` (0 network calls).
+- **`native_threads` (Threads Graph API)**:
+  - Builds exact two-step `POST /v1.0/{user_id}/threads` (create container) followed by `POST /v1.0/{user_id}/threads_publish` (publish container) request sequences, chaining multi-post thread replies and optional `firstComment` via `reply_to_id`, plus `is_carousel_item: true` child containers for 2 to 20-item carousels.
+  - Validates 500-char limit per post across multi-post threads (`caption-validator.ts` updated to split `native_threads` on `\n\n\n\n`), empty thread posts, `reply_control`, and max 20 media items.
+  - Env-var-only readiness via `THREADS_ACCESS_TOKEN` + `THREADS_USER_ID` (0 network calls).
+- **UI, Preview, Probe & Routing**:
+  - Updated `extractPreviewFromQueueItem` in `components/channel-preview-card.tsx` to render LinkedIn `commentary` and Threads `steps` thread copy (and scoped `mastodon_visibility` to Mastodon).
+  - Added rate-limit guidance in `connector-probe.ts`, media profiles in `media-preflight.ts`, channel labels in `channel-labels.ts`, wizard notes/summary in `app/connectors/page.tsx`, and `Native` route tags in `lib/channels.ts`.
+  - Routing defaults preserved: **Threads** stays `typefully` first with `native_threads` as an option; **LinkedIn** stays `composio_linkedin` first with `native_linkedin` as an option.
+- **Tests & Docs**:
+  - Added `scripts/check-native-linkedin-threads.mjs` with recorded fixture payloads, limit/media rejection checks, env-var-only readiness checks, preview extraction checks, and local API routing/orchestration dry-run checks (registered in `run-verification-suite.mjs`).
+  - Updated `scripts/check-go-live-readiness.mjs` and connector count assertions (27 -> 29 across 11 scripts).
+  - Updated `docs/open-publisher/GO-LIVE-CHECKLIST.md`, `docs/open-publisher/PLAN.md`, and `docs/open-publisher/MORNING-SUMMARY-2026-12-30.md`.
+
+### Verification
+- `npm run typecheck`: PASS
+- `npm run lint`: PASS
+- `npm run build`: PASS
+- `npm run test:dry-run`: **23/23 PASS**
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop + mobile, 30 screenshots dark + light, 0 errors)
+- `npm run test:e2e-journey`: **PASS** (Journeys A + B + C, 0 console/page/HTTP errors)
