@@ -13,6 +13,8 @@ const HELP = {
     'draft create': 'Create a draft: --title <text> --body <text> [--body-file <path>]',
     simulate: 'Dry-run simulation: --draft <id> --channels <A,B,C>',
     fanout: 'Propose channels and per-channel variants: --draft <id> [--type social|launch|game|stream|music|event|article] or --body <text> [--title <text>]',
+    accounts: 'Provider accounts (instances): list | add --provider <id> [--label <text>] [--env <ENV_VAR_NAME>] | rename --id <id> --label <text> | remove --id <id> | map (aggregated channel map)',
+    brands: 'Brands: list | create --name <text> [--handle <text>] | set-draft --draft <id> --brand <id> | resolve --draft <id> --channels <A,B>',
     schedule: 'Dry-run schedule: --draft <id> --channels <A,B,C> --at <ISO datetime with offset>',
   },
   options: {
@@ -96,6 +98,7 @@ async function main() {
     return;
   }
   const command = positional[0] === 'draft' && positional[1] === 'create' ? 'draft create' : positional[0];
+  const sub = positional[1] || 'list';
   if (!HELP.commands[command]) fail(flags, 'unknown_command', 'Unknown command: ' + positional.join(' '), 2);
 
   let base;
@@ -181,6 +184,51 @@ async function main() {
         'Scheduled dry-run ' + (p.run?.id || '') + ' at ' + p.scheduledAt + ' status ' + (p.run?.status || ''),
         ...(p.items || []).map((i) => '  ' + String(i.channelId).padEnd(20) + String(i.connectorId).padEnd(22) + i.status),
       ].join('\n'));
+      return;
+    }
+
+    if (command === 'accounts') {
+      let data;
+      if (sub === 'list') data = await api(base, cookie, 'provider-instances');
+      else if (sub === 'add') {
+        if (typeof flags.provider !== 'string') fail(flags, 'missing_arguments', 'Pass --provider <id>.', 2);
+        const body = { provider: flags.provider };
+        if (typeof flags.label === 'string') body.label = flags.label;
+        if (typeof flags.env === 'string') body.envVarName = flags.env;
+        if (typeof flags.channels === 'string') body.channels = flags.channels.split(',').map((c) => c.trim()).filter(Boolean);
+        data = await api(base, cookie, 'provider-instances', 'POST', body);
+      } else if (sub === 'rename') {
+        if (typeof flags.id !== 'string' || typeof flags.label !== 'string') fail(flags, 'missing_arguments', 'Pass --id <id> and --label <text>.', 2);
+        data = await api(base, cookie, 'provider-instances/' + encodeURIComponent(flags.id), 'PATCH', { label: flags.label });
+      } else if (sub === 'remove') {
+        if (typeof flags.id !== 'string') fail(flags, 'missing_arguments', 'Pass --id <id>.', 2);
+        data = await api(base, cookie, 'provider-instances/' + encodeURIComponent(flags.id), 'DELETE');
+      } else if (sub === 'map') data = await api(base, cookie, 'provider-instances');
+      else fail(flags, 'unknown_command', 'Unknown accounts subcommand: ' + sub, 2);
+      emit(flags, { ok: true, command: 'accounts ' + sub, liveAllowed: false, ...data }, (p) => sub === 'map'
+        ? (p.channelMap || []).map((e) => '  ' + e.channel.padEnd(22) + e.routes.map((r) => 'via ' + r.providerLabel + ' · ' + r.accountLabel).join(', ')).join('\n')
+        : (p.instances || []).map((i) => '  ' + i.id + '  ' + (i.providerLabel + ' · ' + i.label).padEnd(32) + i.envVarName.padEnd(34) + i.health + '  ' + i.channels.join(',')).join('\n'));
+      return;
+    }
+
+    if (command === 'brands') {
+      let data;
+      if (sub === 'list') data = await api(base, cookie, 'brands');
+      else if (sub === 'create') {
+        if (typeof flags.name !== 'string') fail(flags, 'missing_arguments', 'Pass --name <text>.', 2);
+        data = await api(base, cookie, 'brands', 'POST', { name: flags.name, handle: typeof flags.handle === 'string' ? flags.handle : '' });
+      } else if (sub === 'set-draft') {
+        if (typeof flags.draft !== 'string' || typeof flags.brand !== 'string') fail(flags, 'missing_arguments', 'Pass --draft <id> and --brand <id>.', 2);
+        data = await api(base, cookie, 'drafts/' + encodeURIComponent(flags.draft) + '/brand', 'PUT', { brandId: flags.brand });
+      } else if (sub === 'resolve') {
+        if (typeof flags.draft !== 'string' || typeof flags.channels !== 'string') fail(flags, 'missing_arguments', 'Pass --draft <id> and --channels <A,B>.', 2);
+        data = await api(base, cookie, 'brands/resolve', 'POST', { draftId: flags.draft, channels: flags.channels.split(',').map((c) => c.trim()).filter(Boolean) });
+      } else fail(flags, 'unknown_command', 'Unknown brands subcommand: ' + sub, 2);
+      emit(flags, { ok: true, command: 'brands ' + sub, liveAllowed: false, ...data }, (p) => p.brands
+        ? p.brands.map((b) => '  ' + b.id + '  ' + b.name + ' ' + b.handle + '\n' + b.routes.map((r) => '      ' + r.channel.padEnd(14) + r.routeText + '  ' + r.envVarName + (r.note ? '  (' + r.note + ')' : '')).join('\n')).join('\n')
+        : p.resolutions
+          ? p.resolutions.map((r) => '  ' + r.channel.padEnd(14) + (r.resolved ? r.routeText + '  ' + r.envVarName : r.reason)).join('\n')
+          : JSON.stringify(p));
       return;
     }
 
