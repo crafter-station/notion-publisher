@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { Check, CircleDashed, KeyRound } from 'lucide-react';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ChannelLogo, ProviderLogo } from '../../components/brand-logo';
+import { ByoMcpPanel } from '../../components/byo-mcp-panel';
+import { useMcpMappedChannels } from '../../lib/use-mcp-mapped';
 import { request } from '../../components/dispatch-ui';
 import {
   coverageLabels,
@@ -89,7 +91,8 @@ export default function Onboarding() {
   const [tested, setTested] = useState<Record<string, string>>({});
   const [aiSelected, setAiSelected] = useState<string[]>([]);
   const rows = useMemo(() => coverageRows(), []);
-  const summary = useMemo(() => coverageSummary(), []);
+  const mcpMapped = useMcpMappedChannels();
+  const summary = useMemo(() => coverageSummary(mcpMapped), [mcpMapped]);
 
   const load = useCallback(async () => {
     try {
@@ -264,6 +267,7 @@ export default function Onboarding() {
             </li>
           ))}
         </ul>
+        <ByoMcpPanel />
       </section>
 
       <section className="onboarding-step" data-onboarding-step="ai">

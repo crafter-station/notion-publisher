@@ -1,9 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { coverageSummary } from '../lib/coverage';
+import { useMcpMappedChannels } from '../lib/use-mcp-mapped';
 
 export function CoverageMeter({ compact = false }: { compact?: boolean }) {
-  const summary = coverageSummary();
+  const mapped = useMcpMappedChannels();
+  const summary = coverageSummary(mapped);
   const pct = summary.total ? Math.round((summary.covered / summary.total) * 100) : 0;
   return (
     <Link

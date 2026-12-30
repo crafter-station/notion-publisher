@@ -11415,3 +11415,131 @@ html[data-theme='light'] .op-pv-visual.instagram {
   color: var(--op-quiet);
   font-size: 12px;
 }
+
+/* Run 22: the open "+ more channels" panel takes its own row, so it never covers the content-type picker */
+.publisher .composer-channel-strip:has(.more-channels[open]) {
+  flex-wrap: wrap;
+}
+.publisher .composer-channel-strip .more-channels[open] {
+  display: flex;
+  flex: 1 0 100%;
+  order: 20;
+  justify-content: flex-start;
+}
+.publisher .composer-channel-strip .more-channels[open] > summary {
+  display: none;
+}
+.publisher .composer-channel-strip .more-channels[open] > .more-channels-panel {
+  position: static;
+  width: 320px;
+  margin: 6px 0 2px;
+  box-shadow: none;
+}
+.op-pv-family-meta {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+.op-pv-family-meta div {
+  display: flex;
+  gap: 6px;
+}
+.op-pv-family-meta dt {
+  color: var(--op-quiet);
+  min-width: 72px;
+}
+.op-pv-family-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Run 22: Bring your own MCP panel */
+.byo-mcp {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.byo-mcp-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: end;
+}
+.byo-mcp-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--op-quiet);
+}
+.byo-mcp-form input,
+.byo-mcp-map-row select {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  background: var(--op-surface);
+  color: var(--op-ink);
+  font-size: 13px;
+}
+.byo-mcp-note,
+.byo-mcp-message {
+  color: var(--op-quiet);
+  font-size: 12px;
+}
+.byo-mcp-server {
+  align-items: flex-start;
+}
+.byo-mcp-actions {
+  display: flex;
+  gap: 6px;
+}
+.byo-mcp-remove {
+  border: 0;
+  background: none;
+  color: var(--op-quiet);
+  font-size: 12px;
+  cursor: pointer;
+}
+.byo-mcp-mapping {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.byo-mcp-mapping li,
+.byo-mcp-map-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.byo-mcp-mapping button {
+  border: 0;
+  background: none;
+  color: var(--op-quiet);
+  cursor: pointer;
+  font-size: 12px;
+}
+.byo-mcp-map-row {
+  margin-top: 6px;
+}
+@media (max-width: 768px) {
+  .byo-mcp-form {
+    grid-template-columns: 1fr;
+  }
+}
+.byo-mcp .onboarding-list > li.byo-mcp-server {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.byo-mcp .byo-mcp-mapping li {
+  display: flex;
+  grid-template-columns: none;
+  padding: 2px 0;
+  border-top: 0;
+}
+.byo-mcp-actions {
+  align-self: start;
+}

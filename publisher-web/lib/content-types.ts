@@ -60,9 +60,15 @@ export const contentTypes: ContentType[] = [
     label: 'Game',
     short: 'Game',
     channels: ['X', 'Reddit', 'Discord', 'YouTube', 'TikTok', 'Bluesky', 'Mastodon'],
-    hint: 'Proposal: clips and devlogs for X, Reddit, Discord, YouTube and TikTok.',
+    hint: 'Proposal: platforms, store links, trailer, genre and release date. Clips and devlogs for X, Reddit, Discord, YouTube and TikTok.',
     proposal: true,
-    fields: [],
+    fields: [
+      { key: 'game_platforms', label: 'Platforms', placeholder: 'PC, Switch, PlayStation', max: 200 },
+      { key: 'game_store_links', label: 'Store links', placeholder: 'https://store.steampowered.com/...', max: 1000 },
+      { key: 'game_trailer', label: 'Trailer', placeholder: 'https://youtu.be/...', max: 500 },
+      { key: 'game_genre', label: 'Genre', placeholder: 'Roguelike, puzzle', max: 120 },
+      { key: 'game_release_date', label: 'Release date', placeholder: 'YYYY-MM-DD', max: 10 },
+    ],
     previewChannel: 'X',
   },
   {
@@ -71,7 +77,12 @@ export const contentTypes: ContentType[] = [
     short: 'Stream',
     channels: ['Twitch', 'Kick', 'YouTube', 'X', 'Discord', 'Bluesky'],
     hint: 'Go-live announcements. Twitch and Kick are route ready, credentials pending.',
-    fields: [],
+    fields: [
+      { key: 'stream_start', label: 'Start time', placeholder: 'YYYY-MM-DD HH:MM', max: 40 },
+      { key: 'stream_title', label: 'Stream title', placeholder: 'Title shown on the stream', max: 140 },
+      { key: 'stream_category', label: 'Category', placeholder: 'Software and Game Development', max: 120 },
+      { key: 'stream_platforms', label: 'Platforms (via Restream)', placeholder: 'Twitch, YouTube, Kick', max: 200 },
+    ],
     previewChannel: 'Twitch',
   },
   {
@@ -80,7 +91,14 @@ export const contentTypes: ContentType[] = [
     short: 'Music',
     channels: ['Spotify', 'AppleMusic', 'YouTubeMusic', 'AmazonMusic', 'Tidal', 'Deezer', 'Pandora', 'YouTube', 'Instagram', 'TikTok'],
     hint: 'Release metadata for ONCE distribution and music socials.',
-    fields: [],
+    fields: [
+      { key: 'music_release_title', label: 'Release title', placeholder: 'Single, album or episode title', max: 200 },
+      { key: 'music_artist', label: 'Artist', placeholder: 'Artist or podcast name', max: 200 },
+      { key: 'music_isrc', label: 'ISRC (optional)', placeholder: 'PE-ABC-26-00001', max: 20 },
+      { key: 'music_upc', label: 'UPC (optional)', placeholder: '012345678905', max: 20 },
+      { key: 'music_release_date', label: 'Release date', placeholder: 'YYYY-MM-DD', max: 10 },
+      { key: 'podcast_episode', label: 'Episode number (podcasts)', placeholder: '12', max: 10 },
+    ],
     previewChannel: 'Spotify',
   },
   {

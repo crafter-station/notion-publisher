@@ -12,6 +12,8 @@ const HELP = {
     channels: 'Channel catalog with provider routes from GET /api/v1/channels',
     'draft create': 'Create a draft: --title <text> --body <text> [--body-file <path>]',
     simulate: 'Dry-run simulation: --draft <id> --channels <A,B,C>',
+    fanout: 'Propose channels and per-channel variants: --draft <id> [--type social|launch|game|stream|music|event|article] or --body <text> [--title <text>]',
+    schedule: 'Dry-run schedule: --draft <id> --channels <A,B,C> --at <ISO datetime with offset>',
   },
   options: {
     '--json': 'Print one JSON object to stdout (default when stdout is not a TTY)',
@@ -145,6 +147,40 @@ async function main() {
       if (!title && !body) fail(flags, 'missing_content', 'Pass --title or --body.', 2);
       const draft = await api(base, cookie, 'drafts', 'POST', { title, body, versions: {}, channelSettings: {} });
       emit(flags, { ok: true, command, draft }, (p) => 'Draft ' + p.draft.id + ' saved (revision ' + p.draft.revision + ').');
+      return;
+    }
+
+    if (command === 'fanout') {
+      let title = typeof flags.title === 'string' ? flags.title : '';
+      let body = typeof flags.body === 'string' ? flags.body : '';
+      let contentType = typeof flags.type === 'string' ? flags.type : '';
+      if (typeof flags.draft === 'string') {
+        const data = await api(base, cookie, 'drafts/' + encodeURIComponent(flags.draft));
+        const draft = data.draft || data;
+        title = title || draft.title || '';
+        body = body || draft.body || '';
+        contentType = contentType || draft.channelSettings?.content_type || '';
+      }
+      if (!title && !body) fail(flags, 'missing_content', 'Pass --draft <id> or --body <text>.', 2);
+      const result = await api(base, cookie, 'fan-out', 'POST', { title, body, contentType: contentType || 'social' });
+      emit(flags, { ok: true, command, ...result }, (p) => [
+        'Fan-out (' + p.provider + ', ' + p.contentType + ', dry-run):',
+        ...p.proposals.map((x) => '  ' + String(x.channelName).padEnd(20) + x.reason),
+      ].join('\n'));
+      return;
+    }
+
+    if (command === 'schedule') {
+      const draftId = typeof flags.draft === 'string' ? flags.draft : '';
+      const channels = typeof flags.channels === 'string' ? flags.channels.split(',').map((c) => c.trim()).filter(Boolean) : [];
+      const at = typeof flags.at === 'string' ? flags.at : '';
+      if (!draftId || !channels.length || !at) fail(flags, 'missing_arguments', 'Pass --draft <id>, --channels <A,B> and --at <ISO datetime>.', 2);
+      if (!/(Z|[+-]\d{2}:\d{2})$/.test(at) || Number.isNaN(Date.parse(at))) fail(flags, 'invalid_schedule', '--at must be an ISO datetime with offset, e.g. 2027-01-10T15:00:00-05:00.', 2);
+      const result = await api(base, cookie, 'drafts/' + encodeURIComponent(draftId) + '/orchestrate', 'POST', { channels, scheduledAt: at });
+      emit(flags, { ok: true, command, liveAllowed: false, scheduledAt: at, ...result }, (p) => [
+        'Scheduled dry-run ' + (p.run?.id || '') + ' at ' + p.scheduledAt + ' status ' + (p.run?.status || ''),
+        ...(p.items || []).map((i) => '  ' + String(i.channelId).padEnd(20) + String(i.connectorId).padEnd(22) + i.status),
+      ].join('\n'));
       return;
     }
 

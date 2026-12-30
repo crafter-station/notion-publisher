@@ -12,7 +12,7 @@ const names: Record<string, string> = {
   native_medium: 'Medium API',
   native_ghost: 'Ghost Admin API',
   native_substack: 'Substack Drafts',
-  native_producthunt: 'Product Hunt API',
+  native_producthunt: 'Bring your own MCP · Product Hunt',
   native_hackernews: 'Hacker News',
   resend_email: 'Resend',
   postly: 'Postly',

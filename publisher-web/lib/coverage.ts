@@ -49,8 +49,11 @@ export function coverageRows(): CoverageRow[] {
   }));
 }
 
-export function coverageSummary() {
-  const rows = coverageRows();
+export function coverageSummary(mcpMapped: readonly string[] = []) {
+  const mapped = new Set(mcpMapped);
+  const rows = coverageRows().map((row) =>
+    row.state !== 'covered' && mapped.has(row.id) ? { ...row, state: 'covered' as CoverageState } : row,
+  );
   const count = (state: CoverageState) => rows.filter((r) => r.state === state).length;
   return {
     covered: count('covered'),
@@ -58,5 +61,6 @@ export function coverageSummary() {
     credentialsPending: count('credentials_pending'),
     nativeComingNext: count('native_coming_next'),
     copyReadyHandoff: count('copy_ready_handoff'),
+    mcpMapped: rows.filter((r) => r.state === 'covered' && mapped.has(r.id)).length,
   };
 }

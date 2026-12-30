@@ -527,6 +527,16 @@ export function ChannelPreviewCard({
                   <p className="op-pv-text">
                     {post || 'Start writing your post for X.'}
                   </p>
+                  {index === 0 && familyMetaLines('X', settings).length > 0 && (
+                    <dl className="op-pv-family-meta" data-preview-family-meta="X">
+                      {familyMetaLines('X', settings).map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
                   {index === 0 && selectedMedia.length > 0 ? (
                     <PreviewMediaGrid items={selectedMedia} />
                   ) : (() => {
@@ -1709,6 +1719,16 @@ export function ChannelPreviewCard({
             {settings.event_location?.trim()}
           </p>
         )}
+      {familyMetaLines(channelId, settings).length > 0 && (
+        <dl className="op-pv-family-meta" data-preview-family-meta={channelId}>
+          {familyMetaLines(channelId, settings).map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <p className="op-pv-text">
         {body || `Waiting for content for ${channelDisplayName(channelId)}.`}
       </p>
@@ -1928,4 +1948,40 @@ export function extractPreviewFromQueueItem(
     diagnostics: runItem?.diagnostics,
     compact: true,
   };
+}
+
+// Run 22: Game, Stream and Music/Podcast fields shown on the family's lead channel preview.
+function familyMetaLines(
+  channelId: string,
+  settings: Record<string, string>,
+): [string, string][] {
+  const pick = (pairs: [string, string | undefined][]) =>
+    pairs
+      .map(([label, value]) => [label, value?.trim() ?? ''] as [string, string])
+      .filter(([, value]) => value);
+  if (channelId === 'X')
+    return pick([
+      ['Platforms', settings.game_platforms],
+      ['Genre', settings.game_genre],
+      ['Release date', settings.game_release_date],
+      ['Store', settings.game_store_links],
+      ['Trailer', settings.game_trailer],
+    ]);
+  if (channelId === 'Twitch')
+    return pick([
+      ['Stream', settings.stream_title],
+      ['Starts', settings.stream_start],
+      ['Category', settings.stream_category],
+      ['Platforms via Restream', settings.stream_platforms],
+    ]);
+  if (channelId === 'Spotify')
+    return pick([
+      ['Release', settings.music_release_title],
+      ['Artist', settings.music_artist],
+      ['Release date', settings.music_release_date],
+      ['ISRC', settings.music_isrc],
+      ['UPC', settings.music_upc],
+      ['Episode', settings.podcast_episode],
+    ]);
+  return [];
 }

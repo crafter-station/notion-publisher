@@ -46,6 +46,7 @@ const CHECKS = [
   'check-media-variant-plan.mjs',
   'check-all-50-channels-dry-run.mjs',
   'check-brand-logos.mjs',
+  'check-byo-mcp-and-cli.mjs',
 ];
 
 function sleep(ms) {

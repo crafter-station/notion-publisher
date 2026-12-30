@@ -95,6 +95,21 @@ const previewFields: Record<string, number> = {
   event_end: 40,
   event_location: 500,
   content_type: 16,
+  game_platforms: 200,
+  game_store_links: 1000,
+  game_trailer: 500,
+  game_genre: 120,
+  game_release_date: 10,
+  stream_start: 40,
+  stream_title: 140,
+  stream_category: 120,
+  stream_platforms: 200,
+  music_release_title: 200,
+  music_artist: 200,
+  music_isrc: 20,
+  music_upc: 20,
+  music_release_date: 10,
+  podcast_episode: 10,
 };
 export function parseChannelSettings(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
