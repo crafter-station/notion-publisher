@@ -10834,3 +10834,21 @@ html[data-theme='light'] .op-pv-visual.instagram {
     line-height: 22px;
   }
 }
+
+/* Run 19: Typefully-simple composer opening. Title placeholder, then the post. */
+.publisher .writing-area .draft-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  margin: 0 0 6px;
+}
+.publisher .writing-area .draft-title::placeholder {
+  color: var(--op-quiet);
+  opacity: 0.7;
+}
+.publisher .writing-area .copy-scope-label {
+  display: inline-flex;
+  margin: 2px 0 10px;
+  font-size: 12px;
+  color: var(--op-quiet);
+}

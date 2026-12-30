@@ -1925,7 +1925,10 @@ export default function Home() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
-                  <label htmlFor={supportsThread ? 'post-0' : 'copy'}>
+                  <label
+                    htmlFor={supportsThread ? 'post-0' : 'copy'}
+                    className={custom ? 'copy-scope-label' : 'sr-only'}
+                  >
                     {custom
                       ? `Copy for ${channelName}${isPostizCopy ? ' · Postiz' : ''}`
                       : 'Shared copy'}
@@ -1935,9 +1938,6 @@ export default function Home() {
                       className="thread-editor"
                       aria-label={`Posts for ${channelName}`}
                     >
-                      <p className="thread-help">
-                        Each block is one post. Editing a block creates a separate version for this channel.
-                      </p>
                       {posts.map((post, index) => (
                         <div
                           className="thread-post"
