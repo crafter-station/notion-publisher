@@ -113,6 +113,13 @@ try {
     'Auto-bootstrap must land directly in Composer at /',
   );
 
+  const railTabs = page.locator('[data-rail-view-tabs="true"]');
+  const queueBadge = railTabs.locator('a[href="/queue"] .rail-view-count');
+  assert.equal(await queueBadge.count(), 1, 'Queue tab must show an active run count');
+  const initialCount = Number(await queueBadge.innerText());
+  assert(Number.isInteger(initialCount) && initialCount >= 0);
+  const preflight = page.locator('[data-thread-preflight-pill="true"]');
+
   console.log('[Journey A] 2. Create a new draft with unique title');
   const stamp = Date.now().toString(36).toUpperCase();
   const draftTitle = `E2E Launch Thread ${stamp}`;
@@ -194,6 +201,7 @@ try {
   assert.equal(await liCheckbox.isChecked(), true, 'LinkedIn must be selected');
 
   await button('Split preview').click();
+  assert.equal(await preflight.innerText(), '3 posts · All within limit');
   const xPreview = page.locator('[data-preview-channel="X"]');
   await xPreview.waitFor();
   await xPreview.locator('.op-pv-media-strip').waitFor();
@@ -327,6 +335,7 @@ try {
     'Orchestration panel must convert America/Lima datetime-local to exact UTC ISO (+5h)',
   );
   const simulation = await orchestrateResp.json();
+  await queueBadge.filter({ hasText: new RegExp('^' + (initialCount + 1) + '$') }).waitFor();
   assert.equal(simulation.run.mode, 'dry_run', 'Run mode must be strict dry_run');
   assert.equal(simulation.run.liveAllowed, false, 'liveAllowed must be false');
   assert.equal(simulation.run.status, 'queued', 'Future scheduled run must be queued');
@@ -384,6 +393,15 @@ try {
 
   await page.goto(base + '/queue', { waitUntil: 'networkidle' });
   await page.reload({ waitUntil: 'networkidle' });
+  const statusPills = page.locator('[data-queue-status-pill]');
+  assert.deepEqual(await statusPills.allTextContents(), ['All', 'Queued', 'Paused', 'Blocked', 'Canceled']);
+  const statusSelect = page.getByLabel('Status', { exact: true });
+  for (const value of ['blocked_by_gate', 'queued', 'canceled', 'paused', '']) {
+    const pill = page.locator(`[data-queue-status-pill="${value || 'all'}"]`);
+    await pill.click();
+    assert.equal(await statusSelect.inputValue(), value);
+    assert.equal(await pill.getAttribute('aria-pressed'), 'true');
+  }
   const queueCard = page.locator(`#run-${runId}`);
   await queueCard.waitFor();
   const queueCardText = (await queueCard.textContent()) || '';
@@ -764,7 +782,8 @@ try {
 
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator(`#run-${setRunId}[data-run-status="paused"]`).waitFor();
-  await page.getByLabel('Status').selectOption('paused');
+  await statusSelect.selectOption('paused');
+  assert.equal(await page.locator('[data-queue-status-pill="paused"]').getAttribute('aria-pressed'), 'true');
   await page.locator(`#run-${setRunId}[data-run-status="paused"]`).waitFor();
   assert.equal(
     await page.locator(`#run-${runId}`).count(),
@@ -1131,6 +1150,7 @@ try {
   assert(Array.from(longXPost).length > 280, 'Test input must exceed 280 characters for X');
   await page.locator('#post-0').fill(longXPost);
 
+  assert.equal(await preflight.innerText(), '1 post · 1 over limit');
   const splitBtn = page.locator('[data-split-long-post="0"]');
   await splitBtn.waitFor();
   assert.equal(
@@ -1162,6 +1182,7 @@ try {
     'No post should remain over limit after splitting into thread',
   );
 
+  assert.equal(await preflight.innerText(), splitCount + ' posts · All within limit');
   const threadStats = page.locator('[data-thread-stats="true"]');
   await threadStats.waitFor();
   const threadStatsText = (await threadStats.textContent())?.trim() || '';
@@ -1487,6 +1508,7 @@ try {
   });
   await page.screenshot({
     path: join(SCREEN_DIR, 'e2e-11-queue-bulk-payload-light.png'),
+    animations: 'disabled',
   });
   await page.evaluate(() => {
     document.documentElement.setAttribute('data-theme', 'dark');

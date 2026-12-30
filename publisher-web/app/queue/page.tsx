@@ -579,6 +579,17 @@ export default function Queue() {
         </button>
       </div>
       <div className="op-row op-triage">
+        {['', 'queued', 'paused', 'blocked_by_gate', 'canceled'].map((value) => (
+          <button
+            key={value}
+            type="button"
+            data-queue-status-pill={value || 'all'}
+            aria-pressed={status === value}
+            onClick={() => setStatus(value)}
+          >
+            {value ? states[value] : 'All'}
+          </button>
+        ))}
         <button
           type="button"
           aria-pressed={duplicates}

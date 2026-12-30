@@ -142,6 +142,7 @@ type Props = {
     nextSettings?: Record<string, string>,
   ) => void;
   actionRef?: RefObject<OrchestrationPanelHandle | null>;
+  onSimulated?: () => void;
   onActionStateChange?: (state: OrchestrationActionState) => void;
 };
 
@@ -170,6 +171,7 @@ export function OrchestrationPanel({
   onApplyAdaptedCopy,
   actionRef,
   onActionStateChange,
+  onSimulated,
 }: Props) {
   const t = useTranslations();
   const catalog = useList<Connector>('connectors');
@@ -758,6 +760,7 @@ export function OrchestrationPanel({
           },
         ),
       );
+      onSimulated?.();
     } catch (e) {
       fail((e as Error).message);
     } finally {

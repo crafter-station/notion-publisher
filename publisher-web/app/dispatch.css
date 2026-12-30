@@ -6919,8 +6919,15 @@ html[data-theme='light'] .op-pv {
   .publisher .mobile-mode-switcher,
   .publisher .mobile-navigation,
   .publisher .catalog-editor-link,
-  .publisher .composer-toolbar {
+  .publisher .composer-toolbar-actions > :not([data-thread-preflight-pill]) {
     display: none;
+  }
+  .publisher .composer-toolbar {
+    padding: 8px 14px;
+    justify-content: space-between;
+  }
+  .publisher .composer-toolbar-actions {
+    width: auto;
   }
   .publisher .page-heading {
     position: absolute;
@@ -9496,7 +9503,14 @@ html[data-theme='light'] .op-payload-pre {
 .rail-view-count {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: var(--op-muted);
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--op-hover);
+  color: var(--op-ink);
+  text-align: center;
+  font-weight: 600;
+  line-height: 16px;
 }
 
 .op-asset-usage-meta {
@@ -9525,4 +9539,37 @@ html[data-theme='light'] .op .op-approve-btn {
 }
 html[data-theme='light'] .op .op-approve-btn:hover:not(:disabled) {
   background: #D7F1E2;
+}
+
+.publisher [data-thread-preflight-pill] {
+  --preflight-ink: #70dfa0;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--preflight-ink) 28%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--preflight-ink) 9%, var(--op-surface));
+  color: var(--preflight-ink);
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.publisher [data-thread-preflight-pill][data-over-limit='true'] {
+  --preflight-ink: #ff91aa;
+}
+html[data-theme='light'] .publisher [data-thread-preflight-pill] {
+  --preflight-ink: #116631;
+}
+html[data-theme='light'] .publisher [data-thread-preflight-pill][data-over-limit='true'] {
+  --preflight-ink: #a51542;
+}
+
+.op-queue .op-triage button[data-queue-status-pill] {
+  padding-inline: 12px;
+  border-radius: 999px;
+  font-weight: 550;
+}
+.op-queue .op-triage button[data-queue-status-pill][aria-pressed='true'] {
+  border-color: var(--op-ink);
+  background: var(--op-ink);
+  color: var(--op-surface);
 }

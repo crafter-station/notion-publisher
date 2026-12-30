@@ -19,6 +19,7 @@ import {
   type ChannelPreviewMedia,
 } from '../components/channel-preview-card';
 import {
+  request,
   routes as connectorRoutes,
   type Connector,
 } from '../components/dispatch-ui';
@@ -899,9 +900,33 @@ export default function Home() {
   const supportsThread = threadChannels.includes(channel);
   const posts = supportsThread ? threadPosts(copy) : [copy];
   const stats = computeThreadStats(posts);
+  const overLimit = posts.filter((post) => {
+    const { charCount, maxChars } = validateChannelCaption(channel, post);
+    return maxChars && charCount > maxChars;
+  }).length;
+  const [queueCount, setQueueCount] = useState<number | null>(null);
+  const [queueRevision, setQueueRevision] = useState(0);
+  function refreshQueueCount() {
+    setQueueRevision((revision) => revision + 1);
+  }
+  useEffect(() => {
+    if (!signedIn) return;
+    let active = true;
+    void request<{ count: number }>('queue?count=active')
+      .then(({ count }) => {
+        if (active) setQueueCount(count);
+      })
+      .catch(() => {
+        if (active) setQueueCount(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [signedIn, queueRevision]);
   useEffect(() => {
     const onDemoChanged = () => {
       if (signedIn) {
+        refreshQueueCount();
         void refresh().catch(() => {});
       }
     };
@@ -1036,6 +1061,9 @@ export default function Home() {
             </span>
             <Link href="/queue" className="rail-view-tab">
               {t('Queue')}
+              {signedIn && queueCount !== null && (
+                <span className="rail-view-count">{queueCount}</span>
+              )}
             </Link>
           </div>
           <button
@@ -1615,6 +1643,10 @@ export default function Home() {
                       <span>{t('Duplicate')}</span>
                     </button>
                   )}
+                  <output data-thread-preflight-pill="true" data-over-limit={overLimit > 0}>
+                    {posts.length} {posts.length === 1 ? 'post' : 'posts'} ·{' '}
+                    {overLimit ? `${overLimit} over limit` : 'All within limit'}
+                  </output>
                   <div className="segmented">
                     <button
                       aria-pressed={!preview}
@@ -2423,6 +2455,7 @@ export default function Home() {
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
                 actionRef={orchestrationRef}
+                onSimulated={refreshQueueCount}
                 onActionStateChange={setOrchestrationAction}
                 onSetting={(key, value) =>
                   setChannelSettings((prev) => {

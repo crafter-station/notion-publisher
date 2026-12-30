@@ -500,6 +500,15 @@ export async function createDispatch(
 }
 export async function listQueue(request: Request) {
   const ctx = await context(request);
+  const params = new URL(request.url).searchParams;
+  if (params.size === 1 && params.get('count') === 'active') {
+    const row = await ctx.db
+      .prepare(`SELECT COUNT(*) AS count ${joinDraft}
+        WHERE r.workspace_id=? AND r.status!='canceled'`)
+      .bind(ctx.workspaceId)
+      .first<{ count: number }>();
+    return respond({ count: row?.count ?? 0 });
+  }
   const filters = z
     .strictObject({
       status: z.enum(statuses).optional(),
@@ -507,7 +516,7 @@ export async function listQueue(request: Request) {
       publicationSetId: z.uuid().optional(),
       after: z.uuid().optional(),
     })
-    .safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    .safeParse(Object.fromEntries(params));
   if (!filters.success)
     throw new ApiError(400, 'invalid_filter', 'Invalid queue filter.');
   const { status, connector, publicationSetId, after } = filters.data;
