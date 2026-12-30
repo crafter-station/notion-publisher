@@ -1,5 +1,6 @@
 'use client';
 import { FeedSourcePanel } from '../../components/feed-source-panel';
+import { AiProviderHealth } from '../../components/ai-provider-health';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Check, CircleDashed, KeyRound } from 'lucide-react';
@@ -302,6 +303,7 @@ export default function Onboarding() {
             );
           })}
         </ul>
+        <AiProviderHealth />
         <p className="onboarding-footnote">
           Keys stay in your local environment. This page never asks for, shows or stores a key value. Until an AI provider is connected, fan-out uses a deterministic local adapter.
         </p>
