@@ -118,3 +118,35 @@
   - Add direct `Edit in Composer` and quick-reschedule slot picker inside `/calendar` detail drawer so users can adjust Lima slots without leaving the calendar.
   - Capture Light-mode desktop + mobile screenshots alongside Dark-mode screenshots for side-by-side comparison against `taste/typefully/reference-desktop.png`.
   - Add Playwright assertions covering Focus mode toggle, `?` shortcuts sheet, thread `Alt+ArrowDown` reorder, and the `/connectors` 3-step wizard progression.
+
+
+## Run 5 (2026-12-30 00:54 - 01:22 America/Lima)
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Models used**: `antigravity` via Orca CLI (`orca agent launch --agent antigravity`). Tested `claude-opus-5-5` once as requested (exited in ~6s with no assistant output), then ran both Slice N2-8 and Slice N2-9 on `gemini-4-neon` (Codex 6.3 resets at 03:53 America/Lima).
+- **Commits pushed**:
+  - `29f29f8` - `feat(slice-n2-8): fix mobile X pill aspect ratio, add Calendar drawer Edit in Composer and Lima reschedule, and expand Playwright interactive and light-mode checks`
+  - `32ca411` - `feat(slice-n2-9): add Playwright E2E dry-run journey suite and fix reload persistence, Lima scheduling, A3 reviews, and Notion fixture import`
+
+### Verification
+- `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors)
+- `npm run lint`: PASS (`oxlint`, 0 warnings, 0 errors)
+- `npm run build`: PASS (`vinext build`)
+- `npm run test:dry-run`: **21/21 PASS**
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop 1440x900 + mobile 390x844, 25 dark + light screenshots, 0 console/page/HTTP errors, interactive assertions for Focus mode, `?` shortcuts sheet, `Alt+ArrowDown` thread reorder, 3-step `/connectors` wizard, mobile `X` pill geometry, and `/calendar` drawer Edit + Lima reschedule)
+- `npm run test:e2e-journey`: **PASS** (new isolated Playwright E2E suite on port 3017; verifies `GET /` returns HTTP 200 OK without redirect, full 10-step Creator Workflow with reload persistence + 5-step Notion fixture import into Composer with reload persistence, 0 console/page/HTTP errors)
+- **Visual & slop audit**: Verified zero em dashes, zero generic purple gradients, and zero generic pulse animations in all diffs; visually compared Light-mode Composer (`22-editor-light-desktop.png`) side-by-side against `taste/typefully/reference-desktop.png`, plus mobile Light-mode (`23-editor-light-mobile.png`), Calendar Light-mode (`24-calendar-light-desktop.png`), and the 3 E2E journey screenshots.
+- **Screenshots saved on box**: `/workspace/open-publisher-night2/run5/` (dark + light Composer/Calendar desktop & mobile, `typefully-reference-desktop.png`, plus `e2e-01-composer-thread-media-preview.png`, `e2e-02-calendar-queue-scheduled.png`, `e2e-03-notion-imported-draft.png`).
+
+### What now works (including real functional bugs fixed in Slice N2-9)
+- **Mobile `X` pill & Calendar drawer (Slice N2-8)**: Fixed 390px mobile `X` channel pill aspect ratio (`min-width: 48px`, `height: 32px`, single-line); added prominent `Edit in Composer` (`/?draft=<id>`) button and stable 1-click America/Lima quick-reschedule feedback inside `/calendar` detail drawer.
+- **Composer reload persistence & draft URL sync**: Saving or loading a draft updates the URL to `/?draft=<id>`, autosave now persists `mediaIds` and `channelSettings` alongside copy, and stable `draftSessionKey` prevents losing multi-channel selection, schedule state, or active media uploads when switching preview tabs or saving.
+- **Media attachment on unsaved drafts**: `MediaManager` auto-creates the draft via `onEnsureDraft` before uploading to dry-run `/api/v1/media`, and immediately hydrates preview media metadata for Preview / Split preview.
+- **Timezone-safe America/Lima scheduling**: Replaced browser-local `new Date(schedule)` parsing in `orchestration-panel.tsx` and `dispatch-ui.tsx` with `limaLocalInputToUtcIso`, `limaInputFromIso`, and `formatLimaStamp` (verified with Playwright running in `UTC`).
+- **A3 approvals in `/reviews`**: Simulated runs awaiting A3 now surface directly in `/reviews` under `Simulated runs awaiting A3` with persistent 1-click dry-run approval (`POST /api/v1/approvals`).
+- **Notion dry-run fixture import**: `POST /api/v1/notion/import` now supports `fixtureId` / `fixture-...` records in strict dry-run (`notionWritten: false`), and `/sources` imports directly into `/?draft=<id>` with full reload persistence.
+
+### Still open / Next Slice (Run 6)
+- **Slice N2-10 (Deep Functional Audit of Remaining Flows & Edge Cases)**:
+  - E2E Playwright coverage for Queue actions (pause/resume/cancel/duplicate/export handoff), Media library (`/media`) upload/delete/reuse across drafts, Publication Sets creation and filtering, Campaigns/Presets save & apply, and Settings safety-audit + token management.
+  - Visual polish pass on `/calendar` Month view density when many slots stack on one day (e.g. "+N more" collapse or compact chip toggle) so busy days stay scannable like Typefully's calendar.
+  - Keep Codex 6.3 (`gpt-6.3-astra`) ready to resume after 03:53 America/Lima; until then continue with `antigravity` (`gemini-4-neon`).
