@@ -150,3 +150,35 @@
   - E2E Playwright coverage for Queue actions (pause/resume/cancel/duplicate/export handoff), Media library (`/media`) upload/delete/reuse across drafts, Publication Sets creation and filtering, Campaigns/Presets save & apply, and Settings safety-audit + token management.
   - Visual polish pass on `/calendar` Month view density when many slots stack on one day (e.g. "+N more" collapse or compact chip toggle) so busy days stay scannable like Typefully's calendar.
   - Keep Codex 6.3 (`gpt-6.3-astra`) ready to resume after 03:53 America/Lima; until then continue with `antigravity` (`gemini-4-neon`).
+
+
+## Run 6 (2026-12-30 01:21 - 01:55 America/Lima)
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Model used**: `antigravity` (`gemini-4-neon`) via Orca CLI (`orca agent launch --agent antigravity --model gemini-4-neon`) for both Slice N2-10 and Slice N2-11 (Codex 6.3 resets at 03:53 America/Lima).
+- **Commits pushed**:
+  - `cc6bad9` - `feat(slice-n2-10): add Calendar month +N more collapse, Queue pause/resume and set filter, Media library upload/reuse, and secondary E2E suite`
+  - `fc9c33b` - `feat(slice-n2-11): add Composer auto-split thread, stats footer, inline draft delete, Calendar drawer preview fix, and Analytics light-mode polish`
+
+### Verification
+- `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors)
+- `npm run lint`: PASS (`oxlint`, 0 warnings, 0 errors across 273 files)
+- `npm run build`: PASS (`vinext build`)
+- `npm run test:dry-run`: **21/21 PASS**
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop 1440x900 + mobile 390x844, 26 dark + light screenshots including `26-analytics-light-desktop.png`, 0 console/page/HTTP errors)
+- `npm run test:e2e-journey`: **PASS** (Journeys A + B + C covering Creator Workflow, Notion fixture import, Queue pause/resume/cancel/export, Media library upload/reuse/delete, Publication Sets, Campaign Presets, Settings safety audit & token lifecycle, Calendar Month `+N more` collapse/expand & Channel preview, Composer auto-split thread + stats footer + safe inline draft delete, and Analytics range switching; 0 console/page/HTTP errors, 9 screenshots)
+- **Visual & slop audit**: Verified zero em dashes, zero generic purple gradients, and zero generic pulse animations in both diffs; visually inspected Run 6 screenshots (`01-editor-desktop.png`, `26-analytics-light-desktop.png`, `e2e-04-queue-secondary-flows.png`, `e2e-05-media-library-upload.png`, `e2e-06-settings-safety-audit.png`, `e2e-07-calendar-month-more-collapsed.png`, `e2e-08-calendar-month-more-expanded.png`).
+- **Screenshots saved on box**: `/workspace/open-publisher-night2/run6/`
+
+### What now works
+- **Calendar Month `+N more` collapse & reliable Drawer Preview**: Busy days with 4+ slots render 3 compact chips + a `+N more` button (`tabular-nums`) opening an anchored scrollable popover (`<= 2px` grid height delta, `Escape` / `Show less`), and `CalendarDetailDrawer` decouples `/api/v1/queue/:id` from `notion/writeback-preview` so Channel preview renders reliably with a `Retry preview` fallback.
+- **Queue Pause/Resume, Publication Set filter & JSON Handoff export**: `PATCH /api/v1/queue/:id` persists Pause/Resume in D1 `targets_json`, `/queue` supports `Paused` and Publication Set filtering, and header JSON/Markdown exports route through `/api/v1/queue/export`.
+- **Media Library direct upload & cross-draft reuse**: `/media` includes a dry-run `Upload media` button and `Attach in Composer` handoff (`/?draft=<id>&attachMedia=<mediaId>`), and media readiness validation is scoped to `workspace_id` + `state = 'ready'` so cross-draft reuse no longer fails with HTTP 409.
+- **Publication Sets dry-run flow & English server copy**: Publication Sets can be created, selected, and filtered in dry-run without external API keys; remaining Spanish server strings (including `evergreen-windows.ts`) were updated to English.
+- **Composer Typefully Craft (Slice N2-11)**: Auto-split long post into thread (`Split into thread` when exceeding channel limit, with immediate autosave), compact `tabular-nums` thread stats footer (`N posts · W words · C chars · ~Xs read`), clean full-width `+ New draft` primary sidebar CTA, and safe inline draft delete via `DELETE /api/v1/drafts/:id`.
+- **Analytics Light-Mode & Range Switching**: Recharts axes, gridlines, and tooltips use neutral theme tokens legible in both `#111113` dark and `#FFFFFF` light modes, with `AbortController`-safe `7d / 30d / All` switching.
+
+### Remaining / Next Slice (Run 7)
+- **Slice N2-12 (Mobile Studio Ergonomics, Multi-Channel Preview Polish & Remaining Edge Cases)**:
+  - Audit mobile 390x844 ergonomics across Composer (drawer/sidebar toggle, sticky bottom Save/Simulate bar), Calendar Month `+N more` popover on narrow viewports, and Queue/Media cards.
+  - Visual polish pass on realistic preview cards for Threads, LinkedIn, Bluesky, Dev.to, and Reddit (dark + light) and Composer Split Preview density.
+  - Switch back to Codex 6.3 (`gpt-6.3-astra`) once quota resets at 03:53 America/Lima (continue with `antigravity` / `gemini-4-neon` before then).
