@@ -20,6 +20,7 @@ import { MediaManager } from '../components/media-manager';
 import Link from 'next/link';
 import { TypefullyExport } from '../components/typefully-export';
 import { RedditPreview } from '../components/reddit-preview';
+import { QuoraHandoff } from '../components/quora-handoff';
 import {
   ChannelPreviewCard,
   type ChannelPreviewMedia,
@@ -2446,6 +2447,15 @@ export default function Home() {
                         : []
                     }
                   />
+                  {channel === 'Quora' && (
+                    <QuoraHandoff
+                      title={title}
+                      body={copy}
+                      getDraftId={async () =>
+                        record && !dirty ? record.id : await save()
+                      }
+                    />
+                  )}
                   {channel === 'Reddit' && !isPostizCopy && (
                     <RedditPreview
                       title={title}

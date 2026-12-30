@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { api, draftInput } from './dispatch-fixture.mjs';
 
 const { items: connectorList } = await api('connectors');
-assert.equal(connectorList.length, 29, 'Expected 29 connectors');
+assert.equal(connectorList.length, 31, 'Expected 31 connectors');
 for (const c of connectorList) {
   assert.equal(c.liveAllowed, false, 'Connector ' + c.id + ' must have liveAllowed=false');
   assert(Array.isArray(c.configKeys) && c.configKeys.length > 0, 'Connector ' + c.id + ' missing configKeys');

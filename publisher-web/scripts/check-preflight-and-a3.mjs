@@ -81,7 +81,7 @@ assert(
 assert(!validate('Reddit', 'Body', { title: 'Title' }).valid);
 assert.equal((await fetch(base + '/api/v1/approvals')).status, 401);
 const connectors = (await api('connectors')).items;
-assert.equal(connectors.length, 29);
+assert.equal(connectors.length, 31);
 for (const [id, mode] of Object.entries({
   once: 'stub_only',
   restream: 'dry_run_only',

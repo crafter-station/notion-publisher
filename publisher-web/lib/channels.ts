@@ -294,7 +294,6 @@ const destinations = [
     category: 'Social',
     logo: '',
     routes: ['Native'],
-    availability: 'native, coming next',
   },
   {
     name: 'Quora',

@@ -4,6 +4,8 @@ import {
 } from '../caption-validator';
 import { resolveFirstComment } from '../channel-settings';
 import { threadPosts } from '../thread-content';
+import { env } from 'cloudflare:workers';
+import { quoraAnswerText } from '../quora-answer';
 import type { MediaItem } from '../media-preflight';
 
 // Only public request structures belong here. Account credentials, upload URLs
@@ -62,6 +64,10 @@ export const nativeRoutes = {
     ['PRODUCTHUNT_DEVELOPER_TOKEN'],
   ],
   native_hackernews: ['social', ['HackerNews'], ['HN_USERNAME']],
+  // Run 23: daily.dev Public API, dry-run only. DAILY_DEV_SQUAD_ID is optional.
+  native_dailydev: ['social', ['dailydev'], ['DAILY_DEV_TOKEN']],
+  // Run 23: Quora has no publishing API. Manual copy-ready handoff, dry-run only.
+  manual_quora: ['social', ['Quora'], []],
   resend_email: [
     'social',
     ['Email'],
@@ -615,6 +621,70 @@ export function nativePreview(
         title: hn.title,
         ...(url ? { url } : { text: body }),
         dry_run_only: true,
+      });
+    }
+    case 'native_dailydev': {
+      // Shaped to the daily.dev Public API:
+      //   POST /profile/posts and POST /squads/{id}/posts
+      // Link post: { url, commentary? }. Written post: { title, content?, imageUrl? }.
+      // The request is only described. Nothing is sent.
+      const bindings = env as unknown as Record<string, unknown>;
+      const squad =
+        typeof bindings.DAILY_DEV_SQUAD_ID === 'string'
+          ? bindings.DAILY_DEV_SQUAD_ID.trim()
+          : '';
+      const bodyUrl = text.match(/https?:\/\/[^\s)]+/)?.[0] ?? '';
+      const link = settings.dailydev_url?.trim() || bodyUrl;
+      const image = settings.dailydev_image_url?.trim() ?? '';
+      const isLink = Boolean(link);
+      if (isLink && !/^https?:\/\//.test(link)) issues.push('invalid_dailydev_url');
+      if (!isLink && !title.trim()) issues.push('title_required');
+      if (!isLink && Array.from(title.trim()).length > 250)
+        issues.push('dailydev_title_too_long');
+      if (isLink && Array.from(text).length > 250)
+        issues.push('dailydev_commentary_too_long');
+      if (!isLink && Array.from(text).length > 20000)
+        issues.push('dailydev_content_too_long');
+      if (image && !/^https?:\/\//.test(image)) issues.push('invalid_dailydev_image_url');
+      const postBody = isLink
+        ? { url: link, ...(text.trim() ? { commentary: text.trim() } : {}) }
+        : {
+            title: title.trim(),
+            ...(text.trim() ? { content: text } : {}),
+            ...(image ? { imageUrl: image } : {}),
+          };
+      const endpoint = squad
+        ? '/squads/' + encodeURIComponent(squad) + '/posts'
+        : '/profile/posts';
+      return result('https://api.daily.dev/public/v1' + endpoint, {
+        method: 'POST',
+        route: 'native_dry_run',
+        label: 'Native · dry-run',
+        target: squad ? 'squad' : 'profile',
+        available_endpoints: ['POST /profile/posts', 'POST /squads/{id}/posts'],
+        headers: {
+          authorization: 'Bearer {{DAILY_DEV_TOKEN}}',
+          'content-type': 'application/json',
+        },
+        body: postBody,
+        post_kind: isLink ? 'link' : 'written',
+        dryRun: true,
+        liveAllowed: false,
+        sent: false,
+      });
+    }
+    case 'manual_quora': {
+      const answer = quoraAnswerText(title, text);
+      if (!answer.trim()) issues.push('content_required');
+      return result('manual:quora', {
+        route: 'copy_ready_handoff',
+        label: 'Copy-ready handoff',
+        handoff: 'manual',
+        answer_markdown: answer,
+        open_url: 'https://www.quora.com/',
+        dryRun: true,
+        liveAllowed: false,
+        sent: false,
       });
     }
     case 'resend_email':

@@ -95,6 +95,8 @@ const previewFields: Record<string, number> = {
   event_end: 40,
   event_location: 500,
   content_type: 16,
+  dailydev_url: 500,
+  dailydev_image_url: 500,
   game_platforms: 200,
   game_store_links: 1000,
   game_trailer: 500,

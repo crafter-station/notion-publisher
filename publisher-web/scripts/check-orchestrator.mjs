@@ -3,7 +3,7 @@ import { base } from './local-test-url.mjs';
 import { api, draftInput } from './dispatch-fixture.mjs';
 assert.equal((await fetch(base + '/api/v1/connectors')).status, 401);
 const { items } = await api('connectors');
-assert.equal(items.length, 29);
+assert.equal(items.length, 31);
 assert(
   items.every(
     (c) =>

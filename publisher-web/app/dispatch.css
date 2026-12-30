@@ -11543,3 +11543,61 @@ html[data-theme='light'] .op-pv-visual.instagram {
 .byo-mcp-actions {
   align-self: start;
 }
+
+/* Run 23: Quora copy-ready handoff and MCP would-call note */
+.quora-handoff {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: var(--op-surface);
+}
+.quora-handoff header {
+  display: grid;
+  gap: 2px;
+}
+.quora-handoff header small {
+  color: var(--op-quiet);
+  font-size: 12px;
+}
+.quora-handoff-text {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--op-bg, transparent);
+  border: 1px solid var(--op-line);
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 13px;
+  max-height: 220px;
+  overflow: auto;
+}
+.quora-handoff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.quora-handoff-actions button,
+.quora-handoff-actions a {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  background: var(--op-surface);
+  color: var(--op-ink);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.op-mcp-would-call {
+  flex-basis: 100%;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}

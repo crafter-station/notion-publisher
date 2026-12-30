@@ -143,7 +143,7 @@ function assertAuditShape(payload, knownSecretValues = []) {
     payload.connectors.configured + payload.connectors.unconfigured,
     29,
   );
-  assert.equal(payload.connectors.items.length, 29);
+  assert.equal(payload.connectors.items.length, 31);
   for (const item of payload.connectors.items) {
     assert.equal(typeof item.id, 'string');
     assert.equal(typeof item.layer, 'string');

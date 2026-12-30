@@ -180,7 +180,7 @@ assert.equal(
 for (const path of ['accounts/health', 'notion/writeback-preview'])
   assert.equal((await fetch(base + '/api/v1/' + path)).status, 401);
 const health = await api('accounts/health');
-assert.equal(health.items.length, 29);
+assert.equal(health.items.length, 31);
 assert.equal(
   Object.values(health.summary).reduce((a, b) => a + b, 0),
   29,

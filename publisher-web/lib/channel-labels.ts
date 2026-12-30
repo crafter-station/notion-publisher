@@ -14,6 +14,8 @@ const names: Record<string, string> = {
   native_substack: 'Substack Drafts',
   native_producthunt: 'Bring your own MCP · Product Hunt',
   native_hackernews: 'Hacker News',
+  native_dailydev: 'Native · dry-run',
+  manual_quora: 'Copy-ready handoff',
   resend_email: 'Resend',
   postly: 'Postly',
   typefully: 'Typefully',

@@ -267,6 +267,19 @@ const RATE_LIMIT_GUIDANCE: Record<Connector, RateLimitGuidance> = {
     maxRetries: 0,
     backoffStrategy: 'manual-review',
   },
+  native_dailydev: {
+    limitSummary:
+      'daily.dev Public API: 10 posts a day on free accounts across profile and squads; dry-run builds the payload only.',
+    retryPolicy: 'Honor 429 rate limits; never retry a publish automatically.',
+    maxRetries: 0,
+    backoffStrategy: 'manual-review',
+  },
+  manual_quora: {
+    limitSummary: 'No publishing API; manual copy-ready handoff.',
+    retryPolicy: 'Manual posting only.',
+    maxRetries: 0,
+    backoffStrategy: 'manual-review',
+  },
   resend_email: {
     limitSummary:
       'Resend API default 2 req/s (plan-dependent); dry-run simulates without loading recipients.',

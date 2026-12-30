@@ -103,7 +103,9 @@ export function connectors(
           ? 'dry_run_only'
           : id === 'restream'
             ? 'dry_run_only'
-            : 'live_gated';
+            : id === 'native_dailydev' || id === 'manual_quora'
+              ? 'dry_run_only'
+              : 'live_gated';
     const gateReasons = ['global_live_gate_off'];
     if (!configured) gateReasons.push('missing_config');
     if (capabilityMode !== 'live_gated')
@@ -342,6 +344,8 @@ function preview(
     case 'native_substack':
     case 'native_producthunt':
     case 'native_hackernews':
+    case 'native_dailydev':
+    case 'manual_quora':
     case 'resend_email':
       return nativePreview(
         id,

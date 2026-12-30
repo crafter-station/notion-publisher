@@ -633,7 +633,7 @@ try {
   await page.locator('[data-run-probe="true"]').click();
   const probeJson = await (await probeResponse).json();
   assert.equal(probeJson.liveGate, 'dry-run');
-  assert.equal(probeJson.items.length, 29);
+  assert.equal(probeJson.items.length, 31);
   await page.locator('[data-probe-notice="true"]').waitFor();
   await page.locator('[data-probe-status]').first().waitFor();
   await page.locator('[data-missing-env="true"]').first().waitFor();

@@ -141,6 +141,8 @@ export const mode = (id: string) =>
       once: 'stub_only',
       skool: 'dry_run_only',
       restream: 'dry_run_only',
+      native_dailydev: 'dry_run_only',
+      manual_quora: 'dry_run_only',
     }) as Record<string, string>
   )[id];
 export function Badge({
