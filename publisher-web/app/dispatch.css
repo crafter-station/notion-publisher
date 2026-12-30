@@ -12504,7 +12504,15 @@ select.channel-menu-native {
 .derived-field { display: grid; gap: 4px; font-size: 12px; }
 .derived-field small { color: var(--op-quiet, #8a8a8a); }
 
-/* Run 27: agent subscription onboarding */
+/* Run 27: route labels and agent subscription onboarding */
+.destination-route {
+  color: var(--op-quiet, #8a8a8a);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 46%;
+}
 .agent-subscription {
   display: grid;
   gap: 8px;

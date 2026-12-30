@@ -851,7 +851,7 @@ export default function Connectors() {
       {needsSignIn && <LocalSignIn />}
       <div className="coverage-meter-row">
         <CoverageMeter />
-        <Link href="/onboarding" className="coverage-setup-link">Set up sources and publishers</Link>
+        <Link href="/onboarding" className="coverage-setup-link">Set up sources and providers</Link>
       </div>
       <div className="op-heading op-between">
         <div>

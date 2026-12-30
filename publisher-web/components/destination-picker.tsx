@@ -1,5 +1,6 @@
 'use client';
 import { ChannelLogo } from './brand-logo';
+import { routeForFormat } from '../lib/provider-capabilities';
 import { channelCatalog } from '../lib/channels';
 import {
   derivedFields,
@@ -174,6 +175,7 @@ export function DestinationPicker({
                   </small>
                 )}
                 {format.note && <small className="destination-note">{format.note}</small>}
+                {(() => { const route = routeForFormat(d.channel, format.id); return (<small className="destination-route" data-destination-route={d.channel} data-route-provider={route.provider ?? 'manual'} title={route.reason}>{route.label} · {route.reason}</small>); })()}
                 <button
                   type="button"
                   aria-label={'Remove ' + nameOf(d.channel)}

@@ -336,11 +336,14 @@ export default function Sources() {
         <h1>{t('Sources')}</h1>
         <nav className="op-source-links" aria-label="Source sections">
           <a href="#notion-bridge">Notion bridge</a>
-          <a href="#channels">{channelCatalog.length} channels</a>
+          <a href="#feed-sources">RSS/JSON feed</a>
           <a href="#cms">Notion CMS</a>
           <a href="#providers">Providers</a>
         </nav>
       </header>
+      <p className="op-layers-note" data-layers-note="true">
+        Sources are where content comes from: Notion and RSS/JSON feeds only. Providers (Typefully, Postiz, MySkool, Restream and similar) are publishing routes. Channels (X, YouTube, Skool, Product Hunt and others) are destinations. The channel and provider lists below are shown for reference.
+      </p>
       <section id="feed-sources" className="feed-source-section" data-sources-feed="true">
         <h2>RSS/JSON feed</h2>
         <FeedSourcePanel />
@@ -652,7 +655,7 @@ export default function Sources() {
       <section id="channels" className="catalog-section">
         <div className="source-heading">
           <div>
-            <div className="eyebrow">DESTINATIONS</div>
+            <div className="eyebrow">CHANNELS / DESTINATIONS (reference)</div>
             <h2>Where do you want to publish?</h2>
           </div>
           <span>
@@ -804,7 +807,7 @@ export default function Sources() {
       <section id="cms" className="settings-card">
         <div className="source-heading">
           <div>
-            <div className="eyebrow">01 / CONTENT</div>
+            <div className="eyebrow">SOURCE / CONTENT</div>
             <h2>Notion CMS</h2>
           </div>
           <button
@@ -914,7 +917,7 @@ export default function Sources() {
         )}
       </section>
       <section id="providers">
-        <div className="eyebrow">02 / ORCHESTRATION</div>
+        <div className="eyebrow">PROVIDERS / PUBLISHING ROUTES (reference)</div>
         <h2>Providers and accounts</h2>
         <p>
           A route can cover multiple channels. Verifying an account does not confirm every operation.
