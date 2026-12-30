@@ -249,3 +249,10 @@ Issue: #28, left open. Steering at 14:23 Lima added the grouped channel menu and
 - No real AI generation: AI_GATEWAY_API_KEY is not set on the Mac that serves localhost:3000.
 - daily.dev source avatar and action sizes are approximate.
 - localhost:3000 binds [::]:3000, which answers IPv4 and IPv6 on all interfaces, not only loopback.
+
+## Run 25 (refs #29)
+
+- Security: localhost:3000 is served by scripts/loopback-dev.mjs (npm run dev:loopback). It runs vinext on 127.0.0.1:3100 and listens only on 127.0.0.1:3000 and [::1]:3000. 127.0.0.1, localhost and [::1] return 200. 192.168.0.20 and 100.95.10.22 are unreachable.
+- Per-mode composer: Music, Stream and Product launch open their fields as a mode panel (border 1px, radius 12px, padding 12px, 3 columns). Added music track, platform links and cover URL; stream thumbnail URL; launch links. Each panel shows a Cover, Thumbnail or Media gallery slot with the attached media count. Social post keeps the standard layout.
+- Previews: added a YouTube community post clone and a Product Hunt feed row. X, Threads, LinkedIn, Bluesky, Instagram, Reddit and daily.dev already render platform-style posts. Approximate values are in RUN25-PREVIEW-NOTES.md.
+- Gates: typecheck, lint, build, test:ui-smoke, test:e2e-journey exit 0; test:dry-run 30/30.
