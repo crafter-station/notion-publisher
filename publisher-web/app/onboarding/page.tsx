@@ -324,7 +324,7 @@ export default function Onboarding() {
             <li key={row.id} data-channel-coverage={row.state} data-channel-id={row.id}>
               <ChannelLogo id={row.id} size={16} />
               <span className="onboarding-channel-name">{row.name}</span>
-              <small className="onboarding-channel-routes">{row.routes.join(' / ') || (row.state === 'copy_ready_handoff' ? 'Copy-ready handoff' : row.state === 'native_coming_next' ? 'Native, coming next' : 'No route yet')}</small>
+              <small className="onboarding-channel-routes">{row.routes.join(' / ') || (row.state === 'copy_ready_handoff' ? 'Manual copy' : row.state === 'native_coming_next' ? 'Native' : 'No route yet')}</small>
               <span className={'onboarding-status ' + (row.state === 'covered' ? '' : 'is-gap')}>
                 {channelHealth(row.id, row.state)}
               </span>
