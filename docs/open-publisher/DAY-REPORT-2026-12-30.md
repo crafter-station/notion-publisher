@@ -223,3 +223,29 @@ Commits on feat/open-publisher-web:
 ### Screenshots
 
 - day/run23/*-3000.png: family-game-x, family-social-hides-game, family-stream-twitch, family-music-spotify, byo-mcp-mapped, simulate-mcp-would-call, queue-mcp-would-call, quora-handoff, queue-quora-manual-handoff, dailydev-dry-run-payload, onboarding-dailydev-quora-health, queue-filter-channel-quora, queue-empty-state-filtered, queue-filter-status-paused.
+
+## Run 24 (refs #28)
+
+Issue: #28, left open. Steering at 14:23 Lima added the grouped channel menu and the AI first draft.
+
+### Done
+
+- daily.dev preview: drafts render as the daily.dev grid post card, measured from the official dailydotdev/apps source (radius 16px, border 1px #A8B3CE at 20%, background #1E2229, title 20px/26px, cover 160px radius 12px).
+- Onboarding health: Quora route column says "Manual copy" and the status says "Copy-ready handoff". Other rows checked: no other row says "No route yet".
+- Composer: Cmd+K shortcuts list grouped into Global, Composer and Quick Jump. Mobile drafts list reuses the "No drafts yet" empty state.
+- Sources: generic RSS/JSON feed source (RSS, Atom, JSON Feed), visible in /sources and onboarding step 1. Manual check used https://blog.github.com/feed/ and created a draft.
+- Games: /channels lists 7 game publishing proposals marked "Proposal", linked from onboarding.
+- Channel menu: "+ more channels" shows 52 channels with brand icons in 10 groups, with search. The native select stays hidden for existing tests.
+- AI first draft: sparkle button per post opens a popover with topic, angle, links, tone, audience, CTA, saved configs, Generate, Iterate and Expand.
+- AI providers: Vercel AI Gateway, OpenAI-compatible and Anthropic read from local env on the server. Without a key, the local deterministic adapter is labeled. Onboarding AI subscriptions shows status and Test.
+
+### Gates on b3fd16b
+
+- typecheck, lint, build, test:ui-smoke, test:e2e-journey: exit 0
+- test:dry-run: exit 0, 30/30 passed, AI check ran on the mock provider
+
+### Known gaps
+
+- No real AI generation: AI_GATEWAY_API_KEY is not set on the Mac that serves localhost:3000.
+- daily.dev source avatar and action sizes are approximate.
+- localhost:3000 binds [::]:3000, which answers IPv4 and IPv6 on all interfaces, not only loopback.
