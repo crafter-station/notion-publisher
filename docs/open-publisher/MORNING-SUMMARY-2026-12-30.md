@@ -3,7 +3,7 @@
 Branch: `feat/open-publisher-web` (PR #26 on `crafter-station/notion-publisher`)
 Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Cloudflare deploy, no merge to `main`)
 
-## What changed overnight (Runs 1 to 15)
+## What changed overnight (Runs 1 to 16)
 
 1. **Typefully-grade neutral studio UI & Light/Dark theme**
    - Replaced the legacy navy dashboard layout with a crisp neutral Dark (`#111113`) and Light (`#FFFFFF`) studio palette with WCAG AA contrast across all 9 routes.
@@ -52,6 +52,21 @@ Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Clo
    - Real blocks keep **Blocked**, for example a duplicate blocked by the "Block duplicates" policy.
    - New test check-queue-dry-run-status-copy.mjs (dry-run suite is now 25/25).
    - Calendar drag E2E (Journey C, step 9) is deterministic: the HTML5 drag lifecycle is dispatched with one shared DataTransfer instead of synthetic mouse moves, the test waits for the moved run to render on the target day (expanding "+N more" when the day is collapsed), and asserts it left the source day. A second cause was found: a busy target day hides extra chips behind "+N more". test:e2e-journey passed 3 times in a row.
+
+9. **Morning Polish Brief (Run 16, 06:32-07:05 Lima: Typefully-level cleanup, real brand logos, platform previews, all 50+ channels dry-run)**
+   - **Real official logos everywhere (`52bf087`)**: Installed `simple-icons@16.42.0` (CC0-1.0) and built `components/brand-logo.tsx` (`ChannelLogo` + `ProviderLogo`) covering all 50 catalog channels (44 `simple-icons` SVGs + official custom SVGs for LinkedIn, Slack, Eventbrite, Amazon Music, Luma, Skool, Whop, Nostr, Listmonk, Moltbook) and all providers (Typefully, Postly, Composio, Postiz, Notion, Resend, Gumroad, GitHub, Luma, Restream, Skool, ONCE). Automatic monochrome dark/light contrast adaptation; zero letter-avatars.
+   - **Less cluttered menus & calmer Composer (`1286f13`)**: Reduced top bar `<nav>` from 9 links to 4 primary routes (`Composer`, `Queue`, `Calendar`, `Analytics`) plus a `More` dropdown (`Media`, `Connectors`, `Sources`, `Reviews`, `Settings`, `EN / ES`). Removed redundant Composer heading/subtitle and left-rail footer links; stripped outer Composer card borders and nested inspector boxes for Typefully-style whitespace.
+   - **Platform-accurate per-channel previews (`d406b15`)**: Upgraded `components/channel-preview-card.tsx` with official `ChannelLogo` badges, native URL link preview cards (X, LinkedIn, Threads, Bluesky), exact 1/2/3/4-image grid aspect-ratio geometry, authentic X 5-column action bar + `#1D9BF0` verified badge + thread spine, interactive LinkedIn `...see more` fold at ~210 chars + reaction summary row, and an authentic Instagram `1:1` square feed card with story-ring header, carousel dots, IG action bar, and interactive 125-char `... more` caption fold.
+   - **All 50+ UI channels functional end-to-end in dry-run (`a1d7945`)**: Replaced the `{ operation: 'none' }` stub in `lib/server/orchestrator.ts` for `once` (Spotify, Apple Music, YouTube Music, Amazon Music, Tidal, Deezer, Pandora), `skool`, and `restream` with real validated dry-run API payloads (`/v1/releases`, `/v1/groups/{groupId}/posts`, `/v2/user/events`). Added `scripts/check-all-50-channels-dry-run.mjs` verifying all 51 unique channels across 29 connectors return non-empty dry-run payloads with `liveAllowed: false`, `externalRef: null`, and explicit `configKeys` (dry-run suite now **26/26 PASS**).
+   - **Deterministic thread drag-reorder (`aa5dd7f`)**: Added `DataTransfer` fallback in `app/page.tsx` and deterministic 5-event HTML5 drag lifecycle in `scripts/check-e2e-journey.mjs` (`test:e2e-journey` PASS with 0 errors).
+   - **Required env vars by connector (live gate remains OFF)**:
+     - Typefully (X, LinkedIn, Threads, Bluesky, Mastodon): `COMPOSIO_API_KEY`, `COMPOSIO_USER_ID`, `COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID`
+     - Postly (multi-channel social): `POSTLY_API_KEY`, `POSTLY_WORKSPACE_ID`
+     - Postiz (optional multi-channel): `POSTIZ_API_KEY`, `POSTIZ_BASE_URL`
+     - Composio per-platform: `COMPOSIO_API_KEY`, `COMPOSIO_USER_ID` + `COMPOSIO_REDDIT_CONNECTED_ACCOUNT_ID` / `COMPOSIO_LINKEDIN_CONNECTED_ACCOUNT_ID` / `COMPOSIO_TELEGRAM_CONNECTED_ACCOUNT_ID` / `COMPOSIO_DISCORD_CONNECTED_ACCOUNT_ID` / `COMPOSIO_YOUTUBE_CONNECTED_ACCOUNT_ID` / `COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID` + `COMPOSIO_EVENTBRITE_ORGANIZATION_ID`
+     - Native APIs: X (`X_USER_ACCESS_TOKEN`), LinkedIn (`LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_AUTHOR_URN`), Threads (`THREADS_ACCESS_TOKEN`, `THREADS_USER_ID`), Bluesky (`BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`), Mastodon (`MASTODON_BASE_URL`, `MASTODON_ACCESS_TOKEN`), Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`), Dev.to (`DEVTO_API_KEY`), Hashnode (`HASHNODE_TOKEN`, `HASHNODE_PUBLICATION_ID`), Medium (`MEDIUM_INTEGRATION_TOKEN`, `MEDIUM_AUTHOR_ID`), Ghost (`GHOST_ADMIN_URL`, `GHOST_ADMIN_API_KEY`), Substack (`SUBSTACK_PUBLICATION_URL`, `SUBSTACK_SESSION_TOKEN`), Product Hunt (`PRODUCTHUNT_DEVELOPER_TOKEN`), Hacker News (`HN_USERNAME`), Email (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_AUDIENCE_ID`)
+     - Products / Events / Video / Community / Music: Gumroad (`GUMROAD_TOKEN`), GitHub (`GITHUB_TOKEN`), Luma (`LUMA_API_KEY`), Restream (`RESTREAM_ACCESS_TOKEN`), Skool (`SKOOL_API_KEY`), ONCE (`ONCE_API_KEY`).
+   - **Morning screenshots**: saved on box at `/workspace/open-publisher-night2/morning/` (Dark + Light, Desktop `1440x900` & Mobile `390x844`, plus per-channel previews and `/connectors`).
 
 ## How to try it right now
 
