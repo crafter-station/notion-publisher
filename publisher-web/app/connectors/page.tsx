@@ -30,6 +30,7 @@ import {
   type PostizDryRunInspectorResult,
 } from '../../lib/postiz-dry-run-inspector';
 import type { MediaItem } from '../../lib/media-preflight';
+import type { DryRunReadiness, NotionReadiness } from '../../lib/connector-readiness';
 import {
   request,
   Badge,
@@ -191,6 +192,11 @@ const probeLabels: Record<ProbeStatus, string> = {
   'env-missing': 'Missing variables',
   'configured-gated': 'Ready for dry-run',
 };
+const dryRunReadinessLabels: Record<DryRunReadiness, string> = {
+  ready: 'Ready for dry-run',
+  'missing-config': 'Missing variables',
+  'not-applicable': 'Unavailable',
+};
 type ProbeItem = {
   connectorId: string;
   layer: string;
@@ -198,6 +204,7 @@ type ProbeItem = {
   primaryChannels: string[];
   capabilityMode: string;
   status: ProbeStatus;
+  dryRunReadiness?: DryRunReadiness;
   configured: boolean;
   requiredEnvVars: string[];
   missingEnvVars: string[];
@@ -245,6 +252,12 @@ type ProbeReport = {
     'configured-gated': number;
     'env-missing': number;
   };
+  dryRunSummary?: {
+    ready: number;
+    'missing-config': number;
+    'not-applicable': number;
+  };
+  notion?: NotionReadiness;
   items: ProbeItem[];
 };
 
@@ -586,6 +599,27 @@ export default function Connectors() {
     activeWizardConnector?.configKeys ??
     [...wizardMeta.fallbackEnvVars];
   const wizardMissingEnvVars = activeWizardProbe?.missingEnvVars ?? wizardRequiredEnvVars;
+  const activeWizardReadiness: DryRunReadiness =
+    activeWizardProbe?.dryRunReadiness ??
+    (wizardMissingEnvVars.length === 0 ? 'ready' : 'missing-config');
+  const getGroupReadiness = (groupId: WizardProviderId) => {
+    const groupProbes = Object.values(probeMap).filter((entry) =>
+      groupId === 'native'
+        ? entry.connectorId.startsWith('native_') || entry.connectorId === 'resend_email'
+        : entry.connectorId === groupId || entry.connectorId.startsWith(groupId + '_'),
+    );
+    const defaultId = wizardProviderMeta[groupId].defaultConnectorId;
+    const picked =
+      groupProbes.find((entry) => entry.connectorId === (wizardSubConnector[groupId] ?? defaultId)) ??
+      groupProbes[0];
+    const readiness: DryRunReadiness =
+      picked?.dryRunReadiness ??
+      (picked && picked.missingEnvVars.length === 0 ? 'ready' : 'missing-config');
+    const missingCount = picked
+      ? picked.missingEnvVars.length
+      : wizardProviderMeta[groupId].fallbackEnvVars.length;
+    return { picked, readiness, missingCount };
+  };
   const wizardEnvTemplate =
     wizardSnippetFormat === 'names'
       ? wizardRequiredEnvVars.join('\n')
@@ -831,12 +865,26 @@ export default function Connectors() {
               {primaryProviders.map(({ id, name }) => {
                 const meta = wizardProviderMeta[id];
                 const isSelected = wizardProvider === id;
+                const groupStatus = getGroupReadiness(id);
+                const pillTone =
+                  groupStatus.readiness === 'ready'
+                    ? 'ready-dry-run'
+                    : groupStatus.readiness === 'missing-config'
+                      ? 'env-missing'
+                      : 'configured-gated';
+                const pillText =
+                  groupStatus.readiness === 'ready'
+                    ? 'Ready for dry-run'
+                    : groupStatus.missingCount > 0
+                      ? `${groupStatus.missingCount} missing var${groupStatus.missingCount === 1 ? '' : 's'}`
+                      : dryRunReadinessLabels[groupStatus.readiness];
                 return (
                   <button
                     key={id}
                     type="button"
                     aria-pressed={isSelected}
                     data-wizard-provider={id}
+                    data-dry-run-readiness={groupStatus.readiness}
                     className={`op-wizard-provider-card${isSelected ? ' active' : ''}`}
                     onClick={() => {
                       setWizardProvider(id);
@@ -845,6 +893,17 @@ export default function Connectors() {
                   >
                     <strong>{name}</strong>
                     <small>{meta.summary}</small>
+                    <span
+                      className="op-wizard-provider-status"
+                      data-wizard-provider-readiness={id}
+                    >
+                      <span className={'op-probe-pill ' + pillTone}>
+                        {pillText}
+                      </span>
+                      <span className="op-probe-gate" data-live-gate="dry-run">
+                        Live gate off
+                      </span>
+                    </span>
                   </button>
                 );
               })}
@@ -920,6 +979,24 @@ export default function Connectors() {
                 </small>
               </div>
               <div className="op-row op-wizard-snippet-actions">
+                <span
+                  className={
+                    'op-probe-pill ' +
+                    (activeWizardReadiness === 'ready'
+                      ? 'ready-dry-run'
+                      : activeWizardReadiness === 'missing-config'
+                        ? 'env-missing'
+                        : 'configured-gated')
+                  }
+                  data-wizard-env-readiness={activeWizardReadiness}
+                >
+                  {activeWizardReadiness === 'ready'
+                    ? 'Ready for dry-run'
+                    : `${wizardMissingEnvVars.length} missing var${wizardMissingEnvVars.length === 1 ? '' : 's'}`}
+                </span>
+                <span className="op-probe-gate" data-live-gate="dry-run">
+                  Live gate off
+                </span>
                 <span className="op-tag approved_once" data-wizard-no-secrets="true">
                   No secret values
                 </span>
@@ -1037,10 +1114,20 @@ export default function Connectors() {
 
             <div className="op-wizard-summary" data-wizard-probe-summary="true">
               <div>
-                <small>Readiness status</small>
+                <small>Dry-run readiness</small>
                 {activeWizardProbe ? (
-                  <span className={'op-probe-pill ' + activeWizardProbe.status}>
-                    {probeLabels[activeWizardProbe.status]}
+                  <span
+                    className={
+                      'op-probe-pill ' +
+                      (activeWizardReadiness === 'ready'
+                        ? 'ready-dry-run'
+                        : activeWizardReadiness === 'missing-config'
+                          ? 'env-missing'
+                          : 'configured-gated')
+                    }
+                    data-wizard-dry-run-readiness={activeWizardReadiness}
+                  >
+                    {dryRunReadinessLabels[activeWizardReadiness]}
                   </span>
                 ) : (
                   <span className="op-tag">Not probed yet</span>
@@ -1048,13 +1135,13 @@ export default function Connectors() {
               </div>
               <div>
                 <small>Live publishing gate</small>
-                <strong>Dry-Run only (blocked)</strong>
+                <strong data-live-gate="dry-run">Live gate off (dry-run only)</strong>
               </div>
               <div>
-                <small>Variables</small>
-                <strong>
+                <small>Missing variables</small>
+                <strong data-wizard-missing-vars={wizardMissingEnvVars.length}>
                   {wizardMissingEnvVars.length === 0
-                    ? 'All set'
+                    ? 'None (all set)'
                     : `${wizardMissingEnvVars.length} missing`}
                 </strong>
               </div>
@@ -1167,6 +1254,7 @@ export default function Connectors() {
                   key={id}
                   className="op-readiness-card"
                   data-readiness-card={item.connectorId}
+                  data-dry-run-readiness={item.dryRunReadiness ?? (item.missingEnvVars.length === 0 ? 'ready' : 'missing-config')}
                 >
                   <div className="op-between">
                     <strong className="op-readiness-title">
@@ -1198,7 +1286,7 @@ export default function Connectors() {
                   )}
                   <div className="op-row op-readiness-meta">
                     <span className="op-probe-gate" data-live-gate={item.liveGate}>
-                      Dry-Run only
+                      Live gate off
                     </span>
                     <small data-fallback-route="true">
                       Fallback:{' '}
@@ -1223,6 +1311,47 @@ export default function Connectors() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {probeReport?.notion && (
+          <div
+            className="op-notion-readiness-strip"
+            data-connectors-notion-readiness={probeReport.notion.dryRunReadiness}
+          >
+            <div className="op-row">
+              <strong>Notion Publisher DB</strong>
+              <span
+                className={
+                  'op-probe-pill ' +
+                  (probeReport.notion.dryRunReadiness === 'ready'
+                    ? 'ready-dry-run'
+                    : 'env-missing')
+                }
+                data-dry-run-readiness={probeReport.notion.dryRunReadiness}
+              >
+                {probeReport.notion.dryRunReadiness === 'ready'
+                  ? 'Ready for dry-run'
+                  : `Missing ${probeReport.notion.missingEnvVars.length} vars`}
+              </span>
+              <span className="op-probe-gate" data-live-gate="dry-run">
+                Writeback blocked
+              </span>
+            </div>
+            <div className="op-row op-env-pill-row">
+              {probeReport.notion.missingEnvVars.length > 0 ? (
+                probeReport.notion.missingEnvVars.map((envName) => (
+                  <code key={envName} className="op-env-pill missing">
+                    {envName}
+                  </code>
+                ))
+              ) : (
+                <span className="op-env-pill ok">All variables set</span>
+              )}
+              <Link href="/sources#notion-bridge" className="op-inline-link">
+                Open Sources bridge
+              </Link>
+            </div>
           </div>
         )}
 

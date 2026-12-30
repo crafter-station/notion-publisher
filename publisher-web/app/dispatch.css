@@ -9623,3 +9623,66 @@ html[data-theme='light'] .publisher [data-thread-preflight-pill][data-over-limit
   background: var(--op-ink);
   color: var(--op-surface);
 }
+
+
+/* Slice N2-23: Per-provider & Notion dry-run readiness surfaces */
+.op-wizard-provider-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+  width: 100%;
+}
+.op-notion-readiness-strip,
+.op-sources-readiness-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--op-line);
+  background: var(--op-chrome);
+  margin: 10px 0 14px;
+  min-width: 0;
+}
+.op-sources-readiness-pills,
+.op-sources-env-pills,
+.op-sources-provider-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.op-sources-provider-meta {
+  margin: 8px 0 10px;
+}
+.op-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--op-blue);
+  text-decoration: none;
+}
+.op-inline-link:hover {
+  text-decoration: underline;
+}
+html[data-theme='light'] .op-notion-readiness-strip,
+html[data-theme='light'] .op-sources-readiness-bar {
+  background: #F9FAFB;
+  border-color: #E4E4E7;
+}
+html[data-theme='light'] .op-inline-link {
+  color: #0958A8;
+}
+@media (max-width: 640px) {
+  .op-inline-link {
+    min-height: 44px;
+  }
+}

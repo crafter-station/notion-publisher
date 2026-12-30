@@ -7,6 +7,37 @@ import Image from 'next/image';
 import { ChevronDown, Database, FilePlus2, Lock, ShieldCheck } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { connectionProviders } from '../../lib/connection-providers';
+import type { DryRunReadiness, NotionReadiness } from '../../lib/connector-readiness';
+
+type SourceProbeItem = {
+  connectorId: string;
+  status: 'ready-dry-run' | 'env-missing' | 'configured-gated';
+  dryRunReadiness?: DryRunReadiness;
+  requiredEnvVars: string[];
+  missingEnvVars: string[];
+  liveGate: 'dry-run';
+};
+type SourceProbeReport = {
+  liveGate: 'dry-run';
+  liveAllowed: false;
+  dryRunSummary?: {
+    ready: number;
+    'missing-config': number;
+    'not-applicable': number;
+  };
+  notion?: NotionReadiness;
+  items: SourceProbeItem[];
+};
+const providerToProbePrefix: Record<string, string[]> = {
+  typefully: ['typefully'],
+  postly: ['postly'],
+  reddit: ['composio_reddit', 'composio_linkedin'],
+  postiz: ['postiz'],
+  skool: ['skool'],
+  luma: ['luma'],
+  gumroad: ['gumroad'],
+  github: ['github'],
+};
 import type {
   NotionBridgePreviewResponse,
   NotionBridgeRow,
@@ -125,6 +156,7 @@ export default function Sources() {
   );
   const [bridgeLoading, setBridgeLoading] = useState(true);
   const [bridgeError, setBridgeError] = useState('');
+  const [probeReport, setProbeReport] = useState<SourceProbeReport | null>(null);
   const [selectedBridgeId, setSelectedBridgeId] = useState('');
   const [loadingLocalDraft, setLoadingLocalDraft] = useState(false);
   const [localDraftId, setLocalDraftId] = useState('');
@@ -247,6 +279,32 @@ export default function Sources() {
       controller.abort();
     };
   }, []);
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    void fetch('/api/v1/connectors/probe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result = (await response.json()) as SourceProbeReport;
+        if (active) setProbeReport(result);
+      })
+      .catch(() => {
+        // Readiness probe is additive; keep sources usable if unavailable.
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+  const probeById: Record<string, SourceProbeItem> = {};
+  for (const item of probeReport?.items ?? []) {
+    probeById[item.connectorId] = item;
+  }
   const activeBridgeRow: NotionBridgeRow | null = bridge
     ? bridge.items.find((item) => item.id === selectedBridgeId) ??
       bridge.selected
@@ -310,6 +368,45 @@ export default function Sources() {
             </span>
           </div>
         </div>
+        {probeReport?.notion && (
+          <div
+            className="op-sources-readiness-bar"
+            data-sources-notion-readiness={probeReport.notion.dryRunReadiness}
+          >
+            <div className="op-sources-readiness-pills">
+              <span
+                className={
+                  'op-probe-pill ' +
+                  (probeReport.notion.dryRunReadiness === 'ready'
+                    ? 'ready-dry-run'
+                    : 'env-missing')
+                }
+                data-dry-run-readiness={probeReport.notion.dryRunReadiness}
+              >
+                {probeReport.notion.dryRunReadiness === 'ready'
+                  ? 'Ready for dry-run'
+                  : `Missing ${probeReport.notion.missingEnvVars.length} vars`}
+              </span>
+              <span className="op-probe-gate" data-live-gate="dry-run">
+                Live gate off · writeback blocked
+              </span>
+            </div>
+            <div className="op-sources-env-pills">
+              {probeReport.notion.missingEnvVars.length > 0 ? (
+                probeReport.notion.missingEnvVars.map((envName) => (
+                  <code key={envName} className="op-env-pill missing">
+                    {envName}
+                  </code>
+                ))
+              ) : (
+                <span className="op-env-pill ok">All Notion variables set</span>
+              )}
+              <Link href="/connectors" className="op-inline-link">
+                Setup in Connectors
+              </Link>
+            </div>
+          </div>
+        )}
 
         <div className="op-bridge-collection-bar">
           <span className="op-bridge-collection-label">Source collection</span>
@@ -827,13 +924,48 @@ export default function Sources() {
         <p>
           A route can cover multiple channels. Verifying an account does not confirm every operation.
         </p>
+        {probeReport?.dryRunSummary && (
+          <div
+            className="op-sources-readiness-bar"
+            data-sources-provider-readiness-summary="true"
+          >
+            <div className="op-sources-readiness-pills">
+              <span className="op-probe-pill ready-dry-run">
+                {probeReport.dryRunSummary.ready} · ready for dry-run
+              </span>
+              <span className="op-probe-pill env-missing">
+                {probeReport.dryRunSummary['missing-config']} · missing vars
+              </span>
+              <span className="op-probe-gate" data-live-gate="dry-run">
+                Live gate off
+              </span>
+            </div>
+            <Link href="/connectors" className="op-inline-link">
+              Open setup wizard
+            </Link>
+          </div>
+        )}
         {connectionsLoading && <output>Checking providers…</output>}
         {connectionError && (
           <output className="settings-error">{connectionError}</output>
         )}
         <div className="provider-grid">
-          {[...connections].sort((a, b) => connectionProviders.indexOf(a.provider as typeof connectionProviders[number]) - connectionProviders.indexOf(b.provider as typeof connectionProviders[number])).map((c) => (
-            <details className="settings-card" key={c.provider}>
+          {[...connections].sort((a, b) => connectionProviders.indexOf(a.provider as typeof connectionProviders[number]) - connectionProviders.indexOf(b.provider as typeof connectionProviders[number])).map((c) => {
+            const candidateIds = providerToProbePrefix[c.provider] ?? [c.provider];
+            const probeItem = candidateIds
+              .map((id) => probeById[id])
+              .find(Boolean);
+            const readiness: DryRunReadiness | null = probeItem
+              ? (probeItem.dryRunReadiness ??
+                (probeItem.missingEnvVars.length === 0 ? 'ready' : 'missing-config'))
+              : null;
+            return (
+            <details
+              className="settings-card"
+              key={c.provider}
+              data-source-provider-card={c.provider}
+              data-dry-run-readiness={readiness ?? undefined}
+            >
               <summary>
                 <strong>
                   {(
@@ -859,6 +991,41 @@ export default function Sources() {
                         : 'Read failed'}
                 </span>
               </summary>
+              {probeItem && readiness && (
+                <div
+                  className="op-sources-provider-meta"
+                  data-source-provider-readiness={c.provider}
+                >
+                  <span
+                    className={
+                      'op-probe-pill ' +
+                      (readiness === 'ready'
+                        ? 'ready-dry-run'
+                        : readiness === 'missing-config'
+                          ? 'env-missing'
+                          : 'configured-gated')
+                    }
+                  >
+                    {readiness === 'ready'
+                      ? 'Ready for dry-run'
+                      : readiness === 'missing-config'
+                        ? `Missing ${probeItem.missingEnvVars.length} var${probeItem.missingEnvVars.length === 1 ? '' : 's'}`
+                        : 'Unavailable'}
+                  </span>
+                  <span className="op-probe-gate" data-live-gate="dry-run">
+                    Live gate off
+                  </span>
+                  {probeItem.missingEnvVars.length > 0 && (
+                    <div className="op-sources-env-pills">
+                      {probeItem.missingEnvVars.map((envName) => (
+                        <code key={envName} className="op-env-pill missing">
+                          {envName}
+                        </code>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               {c.message !== SIGN_IN_REQUIRED && <p>{c.message}</p>}
               {c.coverage && (
                 <section aria-label="Postiz integration coverage">
@@ -897,7 +1064,8 @@ export default function Sources() {
                 </p>
               ))}
             </details>
-          ))}
+            );
+          })}
           {[
             [
               'Composio',
