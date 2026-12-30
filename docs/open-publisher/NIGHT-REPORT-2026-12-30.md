@@ -275,3 +275,36 @@
   - Switch to Codex 6.3 (`gpt-6.3-astra`, resets 03:53 America/Lima) via Orca CLI.
   - Audit `/connectors` guided setup wizard ergonomics (copyable env-var snippets, clear primary vs Postiz compatibility separation) and `/queue` batch actions + dry-run payload inspector readability in Dark & Light modes.
   - Audit `/calendar` Week view drag-and-drop & mobile touch ergonomics and add any missing visual polish against Typefully's reference.
+
+
+## Run 10 (2026-12-30 03:31 - 04:08 America/Lima)
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Model / Execution**:
+  - Direct surgical edits (03:31 - 03:49 America/Lima, before Codex 6.3 quota reset at 03:53) for **Slice N2-18** and **Slice N2-19**.
+  - **Codex 6.3 (`gpt-6.3-astra`) via Orca CLI** (`orca agent launch --agent codex --model gpt-6.3-astra --surface chat`, session `7397d0fb-1aba-4a80-9c63-ccff33531bf2`) after 03:53 reset for **Slice N2-20**.
+- **Commits pushed**:
+  - `fab0cb4` - `feat(slice-n2-18): polish connectors wizard & primary/Postiz separation, queue bulk actions & payload inspector, and mobile week touch ergonomics`
+  - `0003135` - `feat(slice-n2-19): fresh-eyes Typefully critic pass across Composer rail, Media, Reviews, Analytics, Sources, and Settings`
+  - `0d85591` - `feat(slice-n2-20): add live Queue badge in Composer rail, thread preflight pill, and Queue quick-status triage pills`
+
+### Verification
+- `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors)
+- `npm run lint`: PASS (`oxlint`, 0 warnings, 0 errors)
+- `npm run build`: PASS (`vinext build`)
+- `npm run test:dry-run`: **21/21 PASS**
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop 1440x900 + mobile 390x844, 30 screenshots Dark + Light, 0 console/page/HTTP errors)
+- `npm run test:e2e-journey`: **PASS** (Journeys A + B + C including new Journey C #10 covering `/connectors` wizard formats & primary/Postiz bands, `/queue` bulk actions & Dark/Light payload inspector, `/calendar` Week 390x844 touch targets >= 44px, and Composer rail Queue count + thread preflight pill + Queue quick-status pills; 12 screenshots, 0 errors)
+- **Visual & slop audit**: Verified zero em dashes, zero generic purple gradients, and zero generic pulse animations across all three commits.
+- **Screenshots saved on box**: `/workspace/open-publisher-night2/run10/`
+
+### What now works
+- **`/connectors` Setup Wizard & Provider Separation (Slice N2-18)**: Added `.env.local` / `Shell export` / `Var names only` snippet formats with explicit `No secret values` badge, 1-click per-variable `Copy name` buttons, fixed wizard header icon alignment, and visually separated **Primary providers** (Typefully, Postly, Composio, Native APIs) from **Postiz compatibility** (optional, AGPL isolation, drafts only).
+- **`/queue` Bulk Actions & Dry-Run Payload Inspector (Slice N2-18 & N2-20)**: Added multi-run checkbox selection, `Select all visible`, dry-run bulk `Pause`, `Resume`, `Re-verify`, and `Cancel` actions, quick-status triage pills (`All`, `Queued`, `Paused`, `Blocked`, `Canceled`) synced with the status select, and a high-contrast Dark/Light Dry-Run Payload Inspector with channel filter pills and `Copy JSON`.
+- **`/calendar` Week Touch Ergonomics at 390x844 (Slice N2-18)**: Added a mobile 7-day jump strip (`Mon`..`Sun` with active slot dots) and upgraded all Week view day headers, entry cards, and `+1d` / `Next free` buttons to >= 44px touch targets with `touch-action: manipulation` and zero horizontal overflow.
+- **Fresh-Eyes Typefully Critic Pass Across All 9 Screens (Slice N2-19 & N2-20)**: Added Typefully's `Drafts | Queue` segmented pill with live counts in the Composer left rail, added a live Thread Preflight pill (`N posts · All within limit` / `N over limit`) in the Composer toolbar, unified uppercase kickers on `/analytics` (`INSIGHTS`) and `/settings` (`WORKSPACE`), moved Media `Remove` cleanly into the card footer, accented `Approve once` on `/reviews`, and removed raw snake_case policy noise on `/sources`.
+
+### Remaining / Next Slice (Run 11)
+- **Slice N2-21 (Codex 6.3 via Orca — Thread Composer Micro-Interactions & Final Pre-Morning Polish)**:
+  - Add drag-to-reorder handles + visual drop indicator for multi-post threads in Composer (alongside existing `Alt+Up/Down` keyboard reorder) and verify in E2E.
+  - Polish `/queue` Campaigns view cards with 1-click `Copy handoff Markdown` and expand/collapse polish in Dark & Light.
+  - Audit `/sources` Notion Bridge on 390x844 mobile in Dark mode and verify zero regressions across all 9 routes.
