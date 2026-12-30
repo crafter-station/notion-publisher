@@ -113,18 +113,18 @@ export function AppNav() {
             type="button"
             className="op-quick-jump-btn"
             data-quick-jump-trigger="true"
-            aria-label="Open Quick Jump palette (Ctrl+K or ?)"
+            aria-label="Abrir accesos rápidos (Ctrl+K o ?)"
             aria-haspopup="dialog"
             aria-expanded={paletteOpen}
             onClick={() => setPaletteOpen(true)}
           >
             <Command size={13} aria-hidden="true" />
-            <span className="op-quick-jump-btn-label">Quick Jump</span>
+            <span className="op-quick-jump-btn-label">Atajos</span>
             <kbd>⌘K</kbd>
           </button>
-          <span className="op-safe" title="Dry-Run: activo (sin envios reales)">
+          <span className="op-safe" title="Simulación activa (sin envíos reales)">
             <ShieldCheck size={15} aria-hidden="true" />
-            <span>Dry-Run<span>: activo (sin envios reales)</span></span>
+            <span>Simulación<span> activa (sin envíos reales)</span></span>
           </span>
         </div>
       </header>

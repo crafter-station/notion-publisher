@@ -68,6 +68,9 @@ const TOOLTIP_STYLE = {
   fontSize: '12px',
 };
 
+const TOOLTIP_ITEM_STYLE = { color: 'var(--op-ink)' };
+const TOOLTIP_CURSOR = { fill: 'var(--op-hover)', stroke: 'var(--op-strong)' };
+
 function shortLimaDate(dateKey: string): string {
   const parts = dateKey.split('-');
   if (parts.length !== 3) return dateKey;
@@ -231,20 +234,18 @@ export default function AnalyticsPage() {
 
   const needsSignIn = error === SIGN_IN_REQUIRED;
   return (
-    <div className="op op-page" data-analytics-range={range}>
+    <div className="op op-page op-studio" data-analytics-range={range}>
       {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
-        <div>
-          <span className="op-kicker">Telemetría local</span>
-          <h1>Analítica de orquestación</h1>
-          <p>
-            Resumen local de simulaciones, preparación por canal, uso de
-            conectores, embudo A3 y preflight en horario America/Lima (UTC-5).
-          </p>
+        <div className="op-row">
+          <h1>Analítica</h1>
+          <span className="op-telemetry">
+            <ShieldCheck size={14} aria-hidden="true" />
+            Telemetría local · dry-run
+          </span>
         </div>
-
         <div className="op-analytics-toolbar">
-          <div className="op-row">
+          <fieldset className="op-range" aria-label="Periodo">
             {RANGE_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
@@ -255,7 +256,7 @@ export default function AnalyticsPage() {
                 {opt.label}
               </button>
             ))}
-          </div>
+          </fieldset>
           <button
             type="button"
             disabled={loading}
@@ -284,19 +285,6 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      <section className="op-analytics-banner" aria-label="Aviso de modo Dry-Run">
-        <ShieldCheck size={18} />
-        <div>
-          <strong>Solo telemetría local · Dry-Run activo</strong>
-          <p>
-            Todas las cifras provienen de tus tablas locales D1 (simulaciones,
-            ítems, aprobaciones A3, borradores, presets y reglas de
-            enrutamiento). No existen métricas externas de redes sociales ni
-            publicaciones reales.
-          </p>
-        </div>
-      </section>
-
       {!needsSignIn && error && <p role="alert">{error}</p>}
 
       {loading && !report ? (
@@ -314,7 +302,7 @@ export default function AnalyticsPage() {
               <dd>{report.summary.totalRuns}</dd>
               <small>
                 {report.summary.draftCount} borradores ·{' '}
-                {report.summary.presetCount} presets guardados
+                {report.summary.presetCount} plantillas
               </small>
             </div>
             <div className="op-card">
@@ -382,8 +370,8 @@ export default function AnalyticsPage() {
             <EmptyStateCard
               testId="analytics"
               icon={<BarChart3 size={22} />}
-              title="No local telemetry in this range"
-              description="Load a local 6-channel dry-run demo campaign to populate channel readiness charts, America/Lima daily series, preflight scorecards, and A3 funnel metrics."
+              title="No hay datos locales en este periodo"
+              description="Carga una campaña de prueba para seis canales y consulta el volumen diario, las validaciones y las aprobaciones A3."
               onSeeded={() => setRefreshTick((n) => n + 1)}
             />
           ) : (
@@ -393,14 +381,14 @@ export default function AnalyticsPage() {
                   <div>
                     <h2>Volumen diario de orquestación</h2>
                     <p>
-                      Corridas e ítems agrupados por fecha calendario en{' '}
+                      Simulaciones e ítems por día en{' '}
                       {report.timezone} (UTC-5).
                     </p>
                   </div>
                   <span className="op-tag queued">{report.timezone}</span>
                 </div>
                 <div className="op-chart-box" data-analytics-chart="daily">
-                  <ResponsiveContainer width="100%" height={260} minWidth={0}>
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <AreaChart
                       data={dailyChartData}
                       margin={{ top: 10, right: 16, left: -12, bottom: 0 }}
@@ -408,15 +396,19 @@ export default function AnalyticsPage() {
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                       <XAxis
                         dataKey="label"
-                        stroke="var(--op-muted)"
+                        stroke="var(--op-quiet)"
                         tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                       />
                       <YAxis
                         allowDecimals={false}
-                        stroke="var(--op-muted)"
+                        stroke="var(--op-quiet)"
                         tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                       />
-                      <Tooltip contentStyle={TOOLTIP_STYLE} />
+                      <Tooltip
+                        contentStyle={TOOLTIP_STYLE}
+                        itemStyle={TOOLTIP_ITEM_STYLE}
+                        cursor={TOOLTIP_CURSOR}
+                      />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
                       <Area
                         type="monotone"
@@ -469,7 +461,7 @@ export default function AnalyticsPage() {
                     </span>
                   </div>
                   <div className="op-chart-box" data-analytics-chart="channels">
-                    <ResponsiveContainer width="100%" height={260} minWidth={0}>
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                       <BarChart
                         data={channelChartData}
                         margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
@@ -477,15 +469,19 @@ export default function AnalyticsPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                         <XAxis
                           dataKey="label"
-                          stroke="var(--op-muted)"
+                          stroke="var(--op-quiet)"
                           tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                         />
                         <YAxis
                           allowDecimals={false}
-                          stroke="var(--op-muted)"
+                          stroke="var(--op-quiet)"
                           tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                         />
-                        <Tooltip contentStyle={TOOLTIP_STYLE} />
+                        <Tooltip
+                          contentStyle={TOOLTIP_STYLE}
+                          itemStyle={TOOLTIP_ITEM_STYLE}
+                          cursor={TOOLTIP_CURSOR}
+                        />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
                         <Bar
                           dataKey="ready"
@@ -556,7 +552,7 @@ export default function AnalyticsPage() {
                     className="op-chart-box"
                     data-analytics-chart="connectors"
                   >
-                    <ResponsiveContainer width="100%" height={260} minWidth={0}>
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                       <BarChart
                         data={connectorChartData}
                         margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
@@ -564,15 +560,19 @@ export default function AnalyticsPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--op-line)" />
                         <XAxis
                           dataKey="label"
-                          stroke="var(--op-muted)"
+                          stroke="var(--op-quiet)"
                           tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                         />
                         <YAxis
                           allowDecimals={false}
-                          stroke="var(--op-muted)"
+                          stroke="var(--op-quiet)"
                           tick={{ fill: 'var(--op-quiet)', fontSize: 11 }}
                         />
-                        <Tooltip contentStyle={TOOLTIP_STYLE} />
+                        <Tooltip
+                          contentStyle={TOOLTIP_STYLE}
+                          itemStyle={TOOLTIP_ITEM_STYLE}
+                          cursor={TOOLTIP_CURSOR}
+                        />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
                         <Bar
                           dataKey="total"
@@ -704,7 +704,7 @@ export default function AnalyticsPage() {
                 <div>
                   <h2>
                     <CheckCircle2 size={17} />
-                    Scorecard de preflight (Media y Copy)
+                    Validación de archivos y textos
                   </h2>
                   <p>
                     Resultados de validación local guardados en el diagnóstico
@@ -715,7 +715,7 @@ export default function AnalyticsPage() {
 
               <div className="op-score-block">
                 <div className="op-funnel-meta">
-                  <strong>Preflight de archivos (Media)</strong>
+                  <strong>Revisión de archivos</strong>
                   <span>{mediaTotal} evaluados</span>
                 </div>
                 <div className="op-bar-track">
@@ -747,7 +747,7 @@ export default function AnalyticsPage() {
 
               <div className="op-score-block">
                 <div className="op-funnel-meta">
-                  <strong>Validación de texto (Copy)</strong>
+                  <strong>Revisión de textos</strong>
                   <span>{captionTotal} evaluados</span>
                 </div>
                 <div className="op-bar-track">

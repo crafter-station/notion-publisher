@@ -453,8 +453,8 @@ function LocalCalendar() {
                   compact
                   testId="calendar-agenda"
                   icon={<ListTodo size={18} />}
-                  title="No scheduled runs in Agenda view"
-                  description="Load the local dry-run demo campaign with staggered America/Lima windows or clear active filters."
+                  title="No hay simulaciones en la agenda"
+                  description="Carga una campaña de prueba con horarios de Lima o borra los filtros."
                   onSeeded={() => {
                     queue.reload();
                     drafts.reload();
@@ -784,8 +784,8 @@ function LocalCalendar() {
         <EmptyStateCard
           testId="calendar"
           icon={<CalendarDays size={22} />}
-          title="No scheduled dry-run slots yet"
-          description="Load a local 6-channel dry-run demo campaign with staggered America/Lima (09:00, 13:00, 18:30) slots, or open the Composer to schedule your own draft."
+          title="Aún no hay simulaciones programadas"
+          description="Carga una campaña de prueba para seis canales a las 09:00, 13:00 y 18:30 de Lima o programa un borrador desde el editor."
           onSeeded={() => {
             queue.reload();
             drafts.reload();

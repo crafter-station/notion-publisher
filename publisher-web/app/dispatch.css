@@ -151,7 +151,7 @@
   margin: 0 0 12px;
   gap: 6px;
 }
-.op-tools fieldset.op-triage, fieldset.op-a3-filters {
+.op-tools fieldset.op-triage, fieldset.op-a3-filters, fieldset.op-range {
   flex: none;
   min-inline-size: 0;
   max-width: 100%;
@@ -162,17 +162,17 @@
   border-radius: 10px;
   background: var(--op-chrome);
 }
-.op-studio :is(.op-triage, .op-a3-filters) button {
+.op-studio :is(.op-triage, .op-a3-filters, .op-range) button {
   min-height: 28px;
   font-size: 12px;
   padding: 4px 9px;
 }
-.op-studio fieldset:is(.op-triage, .op-a3-filters) button {
+.op-studio fieldset:is(.op-triage, .op-a3-filters, .op-range) button {
   background: transparent;
   border-color: transparent;
   color: var(--op-quiet);
 }
-.op-studio fieldset:is(.op-triage, .op-a3-filters) button[aria-pressed='true'] {
+.op-studio fieldset:is(.op-triage, .op-a3-filters, .op-range) button[aria-pressed='true'] {
   background: var(--op-surface);
   border-color: var(--op-line);
   color: var(--op-ink);
@@ -2217,35 +2217,46 @@ fieldset.op-confirm {
   align-items: center;
   gap: 10px;
 }
-.op-analytics-banner {
+[data-analytics-range],
+.settings-page.op-studio {
+  --op-muted: var(--op-quiet);
+  --op-text: var(--op-ink);
+}
+.op-telemetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1px solid var(--op-line);
+  border-radius: 99px;
+  background: var(--op-chrome);
+  font-size: 12px;
+}
+.op-range {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 13px 16px;
-  margin-bottom: 20px;
-  border-radius: 12px;
-  border: 1px solid var(--op-strong);
-  background: var(--op-hover);
-  color: var(--op-success);
-  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
-.op-analytics-banner strong {
-  color: var(--op-success);
-}
-.op-analytics-banner p {
-  color: var(--op-success);
-  margin-top: 2px;
+@media (max-width: 640px) {
+  .op-analytics-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+  .op-range button {
+    flex: 1;
+  }
 }
 .op-analytics-kpi {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0 0 22px;
+  gap: 10px;
+  margin: 0 0 16px;
 }
 .op-analytics-kpi > div {
-  padding: 15px 16px;
+  padding: 12px 14px;
   display: grid;
-  gap: 5px;
+  gap: 3px;
   align-content: start;
 }
 .op-analytics-kpi dt {
@@ -2257,25 +2268,17 @@ fieldset.op-confirm {
 }
 .op-analytics-kpi dd {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 640;
   letter-spacing: -0.6px;
   font-variant-numeric: tabular-nums;
   color: var(--op-ink);
 }
 .op-analytics-kpi small {
-  color: var(--op-blue);
-  font-size: 11px;
+  color: var(--op-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
   line-height: 1.4;
-}
-.op-analytics-kpi > div:nth-child(2) dd {
-  color: var(--op-success);
-}
-.op-analytics-kpi > div:nth-child(4) dd {
-  color: var(--op-amber);
-}
-.op-analytics-kpi > div:nth-child(6) dd {
-  color: var(--op-blue);
 }
 .op-analytics-grid {
   display: grid;
@@ -2283,8 +2286,12 @@ fieldset.op-confirm {
   gap: 18px;
   margin-bottom: 18px;
 }
+.op-analytics-card,
+.op-analytics-kpi > div {
+  border-radius: 12px;
+}
 .op-analytics-card {
-  padding: 18px 20px;
+  padding: 16px;
   display: grid;
   gap: 14px;
   min-width: 0;
@@ -2458,6 +2465,19 @@ fieldset.op-confirm {
   .op-analytics-kpi dd {
     font-size: 20px;
   }
+  .op-analytics-table th,
+  .op-analytics-table td {
+    padding: 7px 4px;
+    font-size: 11px;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  .op-analytics-table td:first-child {
+    overflow-wrap: anywhere;
+  }
+  .op-analytics-table .op-row {
+    gap: 4px;
+  }
   .op-analytics-card {
     padding: 14px;
   }
@@ -2604,39 +2624,85 @@ fieldset.op-confirm {
 }
 
 /* Slice 12: Notion Publisher DB Compatibility Bridge (/sources) */
+.settings-page.op-studio {
+  max-width: 1160px;
+  padding: 24px clamp(14px, 3vw, 24px) 64px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.settings-page.op-studio h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.settings-page.op-studio h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.settings-page .op-heading p {
+  margin-top: 4px;
+  color: var(--op-muted);
+}
+.settings-page.op-studio .settings-card,
+.ecosystem-page .channel-card {
+  padding: clamp(12px, 2vw, 16px);
+  border-radius: 12px;
+}
+.settings-page.op-studio > .settings-card {
+  margin: 16px 0;
+}
+.op-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--op-muted);
+  font-size: 13px;
+}
+.op-source-links a:hover {
+  color: var(--op-ink);
+  text-decoration: underline;
+}
+.op-agent-connection label {
+  margin: 12px 0;
+}
+.settings-page.op-studio pre {
+  padding: 12px;
+  background: var(--op-chrome);
+  border: 1px solid var(--op-line);
+  color: var(--op-ink);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .op-notion-bridge {
-  margin: 0 0 42px;
-  padding: 24px;
-  border-radius: 16px;
+  margin: 0 0 24px;
+  padding: 16px;
+  border-radius: 12px;
   border: 1px solid var(--op-line);
   background: var(--op-surface);
   display: grid;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
 }
 .op-bridge-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 10px;
 }
 .op-bridge-head h2 {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 6px 0;
-  font-size: 22px;
+  margin: 0;
+  font-size: 15px;
   color: var(--op-ink);
 }
 .op-bridge-head h2 svg {
-  color: var(--op-blue);
+  color: var(--op-muted);
   flex-shrink: 0;
-}
-.op-bridge-subtitle {
-  margin: 0;
-  font-size: 14px;
-  color: var(--op-quiet);
 }
 .op-bridge-badges {
   display: flex;
@@ -2648,28 +2714,21 @@ fieldset.op-confirm {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 11px;
+  padding: 3px 8px;
+  color: var(--op-muted);
+  border: 1px solid var(--op-line);
+  background: var(--op-chrome);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 560;
   line-height: 1.35;
-}
-.op-bridge-pill.safe {
-  background: var(--op-success-soft);
-  border: 1px solid var(--op-strong);
-  color: var(--op-success);
-}
-.op-bridge-pill.mode {
-  background: var(--op-blue-soft);
-  border: 1px solid var(--op-strong);
-  color: var(--op-blue);
 }
 .op-bridge-collection-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 11px 14px;
+  padding: 7px 10px;
   border-radius: 10px;
   background: var(--op-canvas);
   border: 1px solid var(--op-line);
@@ -2680,32 +2739,28 @@ fieldset.op-confirm {
   font-weight: 680;
   letter-spacing: 1.2px;
   text-transform: uppercase;
-  color: var(--op-blue);
+  color: var(--op-muted);
 }
 .op-bridge-collection-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 13px;
-  color: var(--op-blue);
+  font-size: 12px;
+  color: var(--op-muted);
   overflow-wrap: anywhere;
 }
 .op-bridge-invariants {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 14px;
 }
 .op-bridge-invariant {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: var(--op-hover);
-  border: 1px solid var(--op-line);
   color: var(--op-quiet);
   font-size: 12px;
 }
 .op-bridge-invariant svg {
-  color: var(--op-success);
+  color: var(--op-quiet);
   flex-shrink: 0;
 }
 .op-bridge-status {
@@ -2724,7 +2779,7 @@ fieldset.op-confirm {
 }
 .op-bridge-body {
   display: grid;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
 }
 .op-bridge-controls {
@@ -2744,7 +2799,7 @@ fieldset.op-confirm {
 .op-bridge-select-label select {
   width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: 36px;
   padding: 9px 12px;
   border-radius: 9px;
   border: 1px solid var(--op-strong);
@@ -2753,23 +2808,25 @@ fieldset.op-confirm {
   font-size: 14px;
 }
 .op-bridge-cta {
+  min-width: 0;
   display: grid;
   gap: 6px;
   justify-items: end;
 }
+.op-bridge-cta output,
 .op-bridge-cta small {
   font-size: 12px;
-  color: var(--op-blue);
+  color: var(--op-muted);
   text-align: right;
   max-width: 340px;
 }
-.op-bridge-primary-btn {
+.op-bridge-cta .op-bridge-primary-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 42px;
-  padding: 10px 16px;
+  min-height: 36px;
+  padding: 7px 12px;
   border-radius: 9px;
   border: 1px solid transparent;
   background: var(--op-blue);
@@ -2793,7 +2850,7 @@ fieldset.op-confirm {
   margin: 0;
 }
 .op-bridge-meta-grid > div {
-  padding: 12px 14px;
+  padding: 9px 11px;
   border-radius: 10px;
   border: 1px solid var(--op-line);
   background: var(--op-surface);
@@ -2806,7 +2863,7 @@ fieldset.op-confirm {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.8px;
-  color: var(--op-blue);
+  color: var(--op-muted);
 }
 .op-bridge-meta-grid dd {
   margin: 0;
@@ -2831,18 +2888,18 @@ fieldset.op-confirm {
   color: var(--op-amber);
 }
 .op-bridge-flag.ok {
-  background: var(--op-success-soft);
+  background: var(--op-chrome);
   border: 1px solid var(--op-strong);
-  color: var(--op-success);
+  color: var(--op-quiet);
 }
 .op-bridge-split-posts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 10px;
   min-width: 0;
 }
 .op-bridge-snippet {
-  padding: 14px 16px;
+  padding: 10px 12px;
   border-radius: 11px;
   border: 1px solid var(--op-line);
   background: var(--op-canvas);
@@ -2863,8 +2920,8 @@ fieldset.op-confirm {
 }
 .op-bridge-snippet header span {
   font-size: 11px;
-  color: var(--op-success);
-  background: var(--op-success-soft);
+  color: var(--op-quiet);
+  background: var(--op-chrome);
   border: 1px solid var(--op-strong);
   border-radius: 6px;
   padding: 2px 7px;
@@ -2896,7 +2953,7 @@ fieldset.op-confirm {
 }
 .op-bridge-diff-meta {
   font-size: 12px;
-  color: var(--op-blue);
+  color: var(--op-muted);
 }
 .op-bridge-table-wrap {
   width: 100%;
@@ -2937,31 +2994,11 @@ fieldset.op-confirm {
   border: 1px solid var(--op-line);
   color: var(--op-quiet);
 }
-.op-bridge-policy.read_only {
-  background: var(--op-hover);
-  border-color: var(--op-line);
-  color: var(--op-ink);
-}
-.op-bridge-policy.read_merge_write {
-  background: var(--op-blue-soft);
-  border-color: var(--op-strong);
-  color: var(--op-blue);
-}
-.op-bridge-policy.clear_on_success {
-  background: var(--op-hover);
-  border-color: var(--op-strong);
-  color: var(--op-amber);
-}
-.op-bridge-policy.delivery_record {
-  background: var(--op-success-soft);
-  border-color: var(--op-strong);
-  color: var(--op-success);
-}
 .op-bridge-policy-code {
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: var(--op-blue);
+  color: var(--op-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 .op-bridge-cell-val {
@@ -2979,28 +3016,60 @@ fieldset.op-confirm {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .op-bridge-controls {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .op-bridge-cta {
     justify-items: start;
   }
+  .op-bridge-cta output,
   .op-bridge-cta small {
     text-align: left;
   }
 }
 @media (max-width: 720px) {
   .op-notion-bridge {
-    padding: 16px;
-  }
-  .op-bridge-head h2 {
-    font-size: 19px;
+    padding: 12px;
   }
   .op-bridge-meta-grid,
   .op-bridge-split-posts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .op-bridge-primary-btn {
     width: 100%;
+  }
+  .op-bridge-table,
+  .op-bridge-table tbody {
+    display: block;
+  }
+  .op-bridge-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .op-bridge-table tr {
+    display: grid;
+    gap: 6px;
+    padding: 12px;
+  }
+  .op-bridge-table tr + tr {
+    border-top: 1px solid var(--op-line);
+  }
+  .op-bridge-table td {
+    padding: 0;
+    min-width: 0;
+    border: 0;
+  }
+  .op-bridge-cell-val::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    color: var(--op-muted);
+  }
+  .op-bridge-policy-code {
+    display: inline;
+    margin-left: 6px;
   }
 }
 
@@ -3119,24 +3188,22 @@ fieldset.op-confirm {
 }
 
 .op-safety-panel {
-  border-color: var(--op-strong);
   background: var(--op-surface);
   display: grid;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
 }
 .op-safety-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 8px;
 }
 .op-safety-head h2 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
 }
 .op-safety-head h2 svg {
   color: var(--op-success);
@@ -3152,7 +3219,7 @@ fieldset.op-confirm {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 11px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
@@ -3166,7 +3233,7 @@ fieldset.op-confirm {
 .op-safety-pill.info {
   background: var(--op-hover);
   border: 1px solid var(--op-strong);
-  color: var(--op-blue);
+  color: var(--op-muted);
 }
 .op-safety-status {
   display: block;
@@ -3175,7 +3242,7 @@ fieldset.op-confirm {
 }
 .op-safety-body {
   display: grid;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
 }
 .op-safety-kpis {
@@ -3185,12 +3252,13 @@ fieldset.op-confirm {
   margin: 0;
 }
 .op-safety-kpis > div {
-  padding: 14px 16px;
+  padding: 10px 12px;
   border-radius: 11px;
   border: 1px solid var(--op-line);
   background: var(--op-canvas);
   display: grid;
-  gap: 5px;
+  gap: 3px;
+  align-content: start;
   min-width: 0;
 }
 .op-safety-kpis dt {
@@ -3199,23 +3267,23 @@ fieldset.op-confirm {
   gap: 6px;
   font-size: 12px;
   font-weight: 560;
-  color: var(--op-blue);
+  color: var(--op-muted);
 }
 .op-safety-kpis dd {
   margin: 0;
   font-size: 22px;
-  font-weight: 650;
-  color: var(--op-ink);
+  font-weight: 600;
+  color: var(--op-text);
   font-variant-numeric: tabular-nums;
 }
 .op-safety-kpis small {
   font-size: 12px;
-  color: var(--op-blue);
+  color: var(--op-muted);
   overflow-wrap: anywhere;
 }
 .op-safety-invariants,
 .op-safety-mcp-box {
-  padding: 16px;
+  padding: 12px;
   border-radius: 12px;
   border: 1px solid var(--op-line);
   background: var(--op-canvas);
@@ -3243,7 +3311,7 @@ fieldset.op-confirm {
   border-radius: 6px;
   background: var(--op-surface);
   border: 1px solid var(--op-line);
-  color: var(--op-blue);
+  color: var(--op-muted);
   overflow-wrap: anywhere;
   max-width: 100%;
 }
@@ -3268,7 +3336,7 @@ fieldset.op-confirm {
   flex-shrink: 0;
 }
 .op-safety-details {
-  padding: 14px 16px;
+  padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--op-line);
   background: var(--op-canvas);
@@ -3283,7 +3351,7 @@ fieldset.op-confirm {
 .op-safety-note {
   margin: 8px 0 0;
   font-size: 12px;
-  color: var(--op-blue);
+  color: var(--op-muted);
 }
 .op-safety-connector-list,
 .op-safety-webhook-list {
@@ -3322,7 +3390,7 @@ fieldset.op-confirm {
   padding: 2px 7px;
   border-radius: 6px;
   background: var(--op-hover);
-  color: var(--op-blue);
+  color: var(--op-muted);
 }
 .op-safety-state {
   font-size: 11px;
@@ -3389,18 +3457,18 @@ fieldset.op-confirm {
   padding: 8px 14px;
   border-radius: 8px;
   border: 1px solid var(--op-strong);
-  background: var(--op-blue-soft);
+  background: var(--op-surface);
   color: var(--op-ink);
   font-size: 13px;
   font-weight: 600;
 }
 .op-safety-copy-btn:hover {
-  background: var(--op-blue-soft);
+  background: var(--op-hover);
 }
 .op-safety-mcp-box pre {
   margin: 0;
   max-width: 100%;
-  overflow-x: auto;
+  min-width: 0;
 }
 @media (max-width: 820px) {
   .op-safety-kpis {
@@ -3415,7 +3483,10 @@ fieldset.op-confirm {
 }
 @media (max-width: 520px) {
   .op-safety-kpis {
-    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .op-safety-kpis > div {
+    padding: 9px;
   }
   .op-safety-copy-btn {
     width: 100%;
@@ -4628,12 +4699,15 @@ html[data-theme='light'] .op-theme svg:first-child {
   font-variant-numeric: tabular-nums;
   color: var(--op-ink);
 }
-.op-providers {
+.op-asset .op-providers {
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 }
-.op-providers .op-tag {
+.op-asset .op-providers .op-tag {
   padding: 3px 7px;
-  border-radius: 99px;
+  border-radius: 8px;
+  text-wrap: balance;
   border-color: var(--op-line);
   background: var(--op-chrome);
   color: var(--op-ink);

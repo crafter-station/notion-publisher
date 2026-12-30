@@ -102,28 +102,20 @@ export function SafetyAuditPanel() {
       data-safety-audit="true"
     >
       <div className="op-safety-head">
-        <div>
-          <div className="eyebrow">SEGURIDAD LOCAL / PUERTAS DRY-RUN</div>
-          <h2>
-            <ShieldCheck size={20} aria-hidden="true" />
-            Auditoría de seguridad y puertas Dry-Run
-          </h2>
-          <p>
-            Estado verificado del entorno local. Nunca se leen ni se muestran
-            valores de secretos; únicamente nombres de variables requeridas y su
-            presencia booleana.
-          </p>
-        </div>
+        <h2>
+          <ShieldCheck size={17} aria-hidden="true" />
+          Auditoría de seguridad
+        </h2>
         <div className="op-safety-pills">
           <span
             className="op-safety-pill locked"
             data-live-gate-pill={audit?.globalLiveGate ?? 'off'}
           >
             <Lock size={13} aria-hidden="true" />
-            Puerta global: OFF · Dry-Run bloqueado
+            Publicación real desactivada
           </span>
           <span className="op-safety-pill info">
-            Publicación real: deshabilitada
+            Simulación local
           </span>
         </div>
       </div>
@@ -163,17 +155,17 @@ export function SafetyAuditPanel() {
               <dt>
                 <Server size={13} aria-hidden="true" /> Servidor MCP
               </dt>
-              <dd>{audit.mcp.toolCount} herramientas</dd>
+              <dd>{audit.mcp.toolCount}</dd>
               <small>
-                {audit.mcp.endpoint} · solo lectura por defecto
+                Herramientas · {audit.mcp.endpoint}
               </small>
             </div>
             <div>
               <dt>
-                <Webhook size={13} aria-hidden="true" /> Webhooks Dry-Run
+                <Webhook size={13} aria-hidden="true" /> Webhooks
               </dt>
               <dd>{audit.webhookDryRunGuarantee.length}</dd>
-              <small>Rutas protegidas por resolveLiveGate</small>
+              <small>Rutas en modo de simulación</small>
             </div>
           </dl>
 
@@ -182,7 +174,7 @@ export function SafetyAuditPanel() {
             data-safety-notion-invariants="true"
           >
             <div className="op-safety-subhead">
-              <h3>Invariantes de Notion Publisher DB</h3>
+              <h3>Protecciones de Notion Publisher DB</h3>
               <code className="op-safety-code">
                 {audit.notionInvariants.collection}
               </code>
@@ -190,7 +182,7 @@ export function SafetyAuditPanel() {
             <div className="op-safety-chips">
               <span className="op-safety-chip">
                 <Lock size={12} aria-hidden="true" />
-                Solo presentación (sin escrituras)
+                Solo lectura
               </span>
               <span className="op-safety-chip">
                 <Lock size={12} aria-hidden="true" />
@@ -213,9 +205,8 @@ export function SafetyAuditPanel() {
             data-safety-connectors="true"
           >
             <summary>
-              Ver los {audit.connectors.total} conectores y nombres de variables
-              de entorno ({audit.connectors.configured} listos,{' '}
-              {audit.connectors.unconfigured} pendientes)
+              Conectores y credenciales · {audit.connectors.configured} listos ·{' '}
+              {audit.connectors.unconfigured} pendientes
             </summary>
             <p className="op-safety-note">
               Solo se muestran nombres de variables y estado booleano de
@@ -268,8 +259,7 @@ export function SafetyAuditPanel() {
 
           <details className="op-safety-details" data-safety-webhooks="true">
             <summary>
-              Ver las {audit.webhookDryRunGuarantee.length} rutas /webhooks/*
-              gobernadas por resolveLiveGate
+              Webhooks · {audit.webhookDryRunGuarantee.length} rutas protegidas
             </summary>
             <ul className="op-safety-webhook-list">
               {audit.webhookDryRunGuarantee.map((route) => (
@@ -286,9 +276,7 @@ export function SafetyAuditPanel() {
               <div>
                 <h3>Configuración JSON para cliente MCP</h3>
                 <p className="op-safety-note">
-                  Compatible con Cursor, Claude y Grok Bot sobre Streamable HTTP
-                  ({audit.mcp.toolCount} herramientas, solo marcadores sin
-                  secretos).
+                  Configuración de Streamable HTTP con marcadores en lugar de credenciales.
                 </p>
               </div>
               <button

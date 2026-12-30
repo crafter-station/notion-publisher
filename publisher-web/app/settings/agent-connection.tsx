@@ -28,11 +28,10 @@ export function AgentConnection() {
   }
 
   return (
-    <section className="settings-card">
+    <section className="settings-card op-agent-connection">
       <h2>Conecta tu agente</h2>
       <p>
-        El MCP remoto utiliza la misma API y los mismos permisos que el editor.
-        Elige el transporte que admita tu cliente.
+        Elige una conexión compatible con tu cliente. El servidor MCP usa los permisos del editor.
       </p>
       <label>
         Tipo de conexión
@@ -71,7 +70,7 @@ export function AgentConnection() {
         </p>
       )}
       <pre aria-label="Instrucciones de conexión">{instructions}</pre>
-      <button type="button" disabled={!origin} onClick={() => void copy()}>
+      <button className="op-button" type="button" disabled={!origin} onClick={() => void copy()}>
         Copiar instrucciones
       </button>
       <output aria-live="polite">{copied}</output>

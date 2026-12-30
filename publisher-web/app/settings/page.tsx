@@ -1,7 +1,6 @@
 'use client';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { AgentConnection } from './agent-connection';
 import { SafetyAuditPanel } from './safety-audit-panel';
 type Token = {
@@ -127,14 +126,12 @@ export default function Settings() {
   }
   const needsSignIn = error === SIGN_IN_REQUIRED;
   return (
-    <div className="settings-page">
+    <div className="settings-page op-studio">
+      <header className="op-heading">
+        <h1>Ajustes</h1>
+        <p>Gestiona la seguridad, el acceso de tus agentes y los permisos del equipo.</p>
+      </header>
       {needsSignIn && <LocalSignIn />}
-      <Link href="/" className="back-link">
-        ← Volver al editor
-      </Link>
-      <div className="eyebrow">OPEN PUBLISHER</div>
-      <h1>Tu equipo. Tus herramientas.</h1>
-      <p>Controla quién participa y qué pueden hacer tus agentes.</p>
       {!needsSignIn && error && <output className="settings-error">{error}</output>}
       {!needsSignIn && <SafetyAuditPanel />}
       <section className="settings-card" id="agents">

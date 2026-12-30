@@ -643,8 +643,8 @@ export default function Home() {
                 compact
                 showComposerLink={false}
                 testId="composer-drafts"
-                title="No drafts yet"
-                description="Load a local 6-channel dry-run demo campaign or start writing in the editor."
+                title="Aún no hay borradores"
+                description="Carga una campaña de prueba para seis canales o empieza a escribir en el editor."
                 onSeeded={handleDemoLoaded}
               />
             )}

@@ -83,7 +83,7 @@ export function EmptyStateCard({
   icon,
   onSeeded,
   composerHref = '/',
-  composerLabel = 'Open Composer',
+  composerLabel = 'Abrir el editor',
   showComposerLink = true,
   secondaryAction,
   compact = false,
@@ -104,15 +104,15 @@ export function EmptyStateCard({
       setSeededId(data.ids.draftId);
       setNotice(
         data.alreadySeeded
-          ? `${data.demoTag} Demo campaign is already loaded locally (0 external calls).`
-          : `${data.demoTag} Loaded 6-channel demo campaign, staggered Lima slots, snippet, preset & pending A3 (0 external calls).`,
+          ? `${data.demoTag} La campaña de prueba ya está cargada.`
+          : `${data.demoTag} Campaña de prueba cargada con seis canales, horarios de Lima y una aprobación A3 pendiente.`,
       );
       onSeeded?.(data);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Could not load the dry-run demo campaign.',
+          : 'No se pudo cargar la campaña de prueba.',
       );
     } finally {
       setBusy(false);
@@ -126,10 +126,10 @@ export function EmptyStateCard({
     try {
       await triggerDemoClear();
       setSeededId(null);
-      setNotice('[DRY-RUN DEMO] Demo records removed cleanly.');
+      setNotice('[DRY-RUN DEMO] Datos de prueba eliminados.');
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Could not clear demo records.',
+        err instanceof Error ? err.message : 'No se pudieron borrar los datos de prueba.',
       );
     } finally {
       setBusy(false);
@@ -149,7 +149,7 @@ export function EmptyStateCard({
         <div className="op-empty-card-copy">
           <span className="op-empty-pill">
             <ShieldCheck size={12} aria-hidden="true" />
-            Local Dry-Run Only
+            Simulación local
           </span>
           <h3>{title}</h3>
           <p>{description}</p>
@@ -165,7 +165,7 @@ export function EmptyStateCard({
           onClick={() => void handleSeed()}
         >
           <Sparkles size={14} aria-hidden="true" />
-          {busy ? 'Loading Dry-Run Demo…' : 'Load Dry-Run Demo Campaign'}
+          {busy ? 'Cargando ejemplo…' : 'Cargar campaña de prueba'}
         </button>
 
         {showComposerLink && (
@@ -174,7 +174,7 @@ export function EmptyStateCard({
             className="op-button"
           >
             <PenLine size={14} aria-hidden="true" />
-            {seededId ? 'Open Demo in Composer' : composerLabel}
+            {seededId ? 'Abrir ejemplo en el editor' : composerLabel}
           </Link>
         )}
 
@@ -186,7 +186,7 @@ export function EmptyStateCard({
             onClick={() => void handleClear()}
           >
             <Trash2 size={14} aria-hidden="true" />
-            Clear Demo
+            Borrar ejemplo
           </button>
         )}
 

@@ -125,6 +125,7 @@ export default function Sources() {
   const [bridgeError, setBridgeError] = useState('');
   const [selectedBridgeId, setSelectedBridgeId] = useState('');
   const [loadingLocalDraft, setLoadingLocalDraft] = useState(false);
+  const [localDraftId, setLocalDraftId] = useState('');
   const [localDraftError, setLocalDraftError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -153,13 +154,14 @@ export default function Sources() {
             'No se pudo crear el borrador local en modo dry-run.',
         );
       }
-      window.location.assign('/?draft=' + encodeURIComponent(result.id));
+      setLocalDraftId(result.id);
     } catch (e) {
       setLocalDraftError(
         e instanceof Error
           ? e.message
           : 'No se pudo crear el borrador local.',
       );
+    } finally {
       setLoadingLocalDraft(false);
     }
   }
@@ -257,39 +259,27 @@ export default function Sources() {
   );
   const routes = [...new Set(channelCatalog.flatMap((c) => [...c.routes]))];
   const needsSignIn = [bridgeError, error].includes(SIGN_IN_REQUIRED);
+  if (needsSignIn) {
+    return (
+      <div className="settings-page ecosystem-page op-studio">
+        <header className="op-heading">
+          <h1>Fuentes</h1>
+        </header>
+        <LocalSignIn />
+      </div>
+    );
+  }
   return (
-    <div className="settings-page ecosystem-page">
-      {needsSignIn && <LocalSignIn />}
-      <Link className="back-link" href="/">
-        ← Volver al editor
-      </Link>
-      <div className="eyebrow">OPEN PUBLISHER / CANALES Y CONEXIONES</div>
-      <h1>
-        Un CMS. Múltiples proveedores.
-        <br />
-        <em>Todos tus canales.</em>
-      </h1>
-      <p>
-        Organiza en Notion, elige quién entrega y adapta tu contenido a cada
-        destino.
-      </p>
-      <nav className="layer-map" aria-label="Capas de Open Publisher">
-        <a href="#notion-bridge">
-          <small>01 / CONTENIDO</small>
-          <strong>Puente Notion DB</strong>
-          <span>Solo lectura y diff dry-run</span>
-        </a>
-        <a href="#providers">
-          <small>02 / ORQUESTACIÓN</small>
-          <strong>Proveedores</strong>
-          <span>Conexiones y rutas</span>
-        </a>
-        <a href="#channels">
-          <small>03 / DISTRIBUCIÓN</small>
-          <strong>{channelCatalog.length} canales</strong>
-          <span>4 categorías de publicación</span>
-        </a>
-      </nav>
+    <div className="settings-page ecosystem-page op-studio">
+      <header className="op-heading op-between">
+        <h1>Fuentes</h1>
+        <nav className="op-source-links" aria-label="Secciones de fuentes">
+          <a href="#notion-bridge">Puente de Notion</a>
+          <a href="#channels">{channelCatalog.length} canales</a>
+          <a href="#cms">Notion CMS</a>
+          <a href="#providers">Proveedores</a>
+        </nav>
+      </header>
       <section
         id="notion-bridge"
         className="op-notion-bridge"
@@ -301,27 +291,20 @@ export default function Sources() {
       >
         <div className="op-bridge-head">
           <div>
-            <div className="eyebrow">
-              PUENTE DE COMPATIBILIDAD / NOTION PUBLISHER DB
-            </div>
             <h2>
-              <Database size={20} aria-hidden="true" />
-              Puente Notion Publisher DB (Solo lectura y vista previa)
+              <Database size={17} aria-hidden="true" />
+              Puente de Notion Publisher DB
             </h2>
-            <p className="op-bridge-subtitle">
-              Inspecciona el mapeo no destructivo sobre la base existente de
-              Notion antes de cualquier confirmación real.
-            </p>
           </div>
           <div className="op-bridge-badges">
             <span className="op-bridge-pill safe">
               <ShieldCheck size={14} aria-hidden="true" />
-              Sin cambios de esquema ni escrituras a Notion
+              Solo lectura
             </span>
             <span className="op-bridge-pill mode">
               {bridge?.mode === 'live_read_only'
-                ? 'Modo lectura en vivo (solo lectura)'
-                : 'Modo fixture local (dry-run)'}
+                ? 'Notion conectado'
+                : 'Ejemplo local · dry-run'}
             </span>
           </div>
         </div>
@@ -365,7 +348,7 @@ export default function Sources() {
             Cargando vista previa del puente de Notion…
           </output>
         )}
-        {!needsSignIn && bridgeError && (
+        {bridgeError && (
           <output className="settings-error">{bridgeError}</output>
         )}
         {bridge?.liveError && (
@@ -379,12 +362,17 @@ export default function Sources() {
                 <span>
                   {bridge.mode === 'live_read_only'
                     ? 'Registro de Notion (solo lectura)'
-                    : 'Fixture local de vista previa (dry-run)'}
+                    : 'Registro de ejemplo'}
                 </span>
                 <select
                   aria-label="Registro del puente Notion Publisher DB"
                   value={activeBridgeRow.id}
-                  onChange={(e) => setSelectedBridgeId(e.target.value)}
+                  disabled={loadingLocalDraft}
+                  onChange={(e) => {
+                    setSelectedBridgeId(e.target.value);
+                    setLocalDraftId('');
+                    setLocalDraftError('');
+                  }}
                 >
                   {bridge.items.map((item) => (
                     <option key={item.id} value={item.id}>
@@ -396,21 +384,32 @@ export default function Sources() {
               </label>
 
               <div className="op-bridge-cta">
-                <button
-                  type="button"
-                  className="op-bridge-primary-btn"
-                  disabled={loadingLocalDraft}
-                  onClick={() => void loadAsLocalDraft(activeBridgeRow)}
-                >
-                  <FilePlus2 size={15} aria-hidden="true" />
-                  {loadingLocalDraft
-                    ? 'Cargando borrador local…'
-                    : 'Cargar como borrador local (dry-run)'}
-                </button>
-                <small>
-                  Crea un borrador local en el editor manteniendo X Post
-                  separado. No escribe nada en Notion.
-                </small>
+                {localDraftId ? (
+                  <>
+                    <output>Borrador local creado</output>
+                    <Link
+                      className="op-bridge-primary-btn"
+                      href={'/?draft=' + encodeURIComponent(localDraftId)}
+                    >
+                      Abrir borrador en el editor
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <small>Conserva X Post por separado y deja Notion intacto.</small>
+                    <button
+                      type="button"
+                      className="op-bridge-primary-btn"
+                      disabled={loadingLocalDraft}
+                      onClick={() => void loadAsLocalDraft(activeBridgeRow)}
+                    >
+                      <FilePlus2 size={15} aria-hidden="true" />
+                      {loadingLocalDraft
+                        ? 'Creando borrador…'
+                        : 'Cargar como borrador local (dry-run)'}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -468,7 +467,7 @@ export default function Sources() {
               >
                 <header>
                   <strong>X Post</strong>
-                  <span>Separado · Mapea solo a X</span>
+                  <span>Solo para X</span>
                 </header>
                 <p>{activeBridgeRow.xPost || 'Sin contenido en X Post.'}</p>
               </article>
@@ -478,7 +477,7 @@ export default function Sources() {
               >
                 <header>
                   <strong>Twitter Post</strong>
-                  <span>Separado · Nunca se fusiona con X Post</span>
+                  <span>Independiente de X Post</span>
                 </header>
                 <p>
                   {activeBridgeRow.twitterPost ||
@@ -489,7 +488,7 @@ export default function Sources() {
 
             <div className="op-bridge-diff-section">
               <div className="op-bridge-diff-head">
-                <h3>Vista previa de diff (publisherDiff · solo lectura)</h3>
+                <h3>Vista previa de cambios</h3>
                 <span className="op-bridge-diff-meta">
                   {activeBridgeRow.diff.diff.length} campos auditados · 0
                   escrituras · confirmación humana requerida
@@ -525,10 +524,10 @@ export default function Sources() {
                             {entry.policy}
                           </small>
                         </td>
-                        <td className="op-bridge-cell-val">
+                        <td className="op-bridge-cell-val" data-label="Antes">
                           {formatBridgeValue(entry.before)}
                         </td>
-                        <td className="op-bridge-cell-val">
+                        <td className="op-bridge-cell-val" data-label="Después">
                           {formatBridgeValue(entry.after)}
                         </td>
                         <td className="op-bridge-cell-note">{entry.note}</td>
@@ -726,8 +725,8 @@ export default function Sources() {
             compact
             testId="sources-cms"
             icon={<Database size={18} />}
-            title="Notion CMS is strictly read & preview-only"
-            description="Fetch read-only Notion records above or load a local 6-channel dry-run demo campaign directly into your workspace without writing to Notion."
+            title="Notion CMS está en modo de solo lectura"
+            description="Consulta los registros de Notion o carga una campaña local de seis canales sin modificar la base."
           />
         )}
         {data && data.items.length === 0 && (
@@ -735,11 +734,11 @@ export default function Sources() {
             compact
             testId="sources-cms-empty"
             icon={<Database size={18} />}
-            title="No Notion records returned"
-            description="Load a local dry-run demo campaign to test the full multi-channel workflow locally while Notion remains untouched."
+            title="No se encontraron registros en Notion"
+            description="Prueba el flujo de varios canales con una campaña local sin modificar Notion."
           />
         )}
-        {!needsSignIn && error && <output className="settings-error">{error}</output>}
+        {error && <output className="settings-error">{error}</output>}
         {data && (
           <>
             <p className="connection-ok">
@@ -829,7 +828,7 @@ export default function Sources() {
           verifica todas sus operaciones.
         </p>
         {connectionsLoading && <output>Consultando proveedores…</output>}
-        {!needsSignIn && connectionError && (
+        {connectionError && (
           <output className="settings-error">{connectionError}</output>
         )}
         <div className="provider-grid">

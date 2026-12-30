@@ -130,6 +130,11 @@ type RoutingResponse = {
   defaults: Record<string, string[]>;
 };
 type ProbeStatus = 'ready-dry-run' | 'env-missing' | 'configured-gated';
+const probeLabels: Record<ProbeStatus, string> = {
+  'ready-dry-run': 'Listo para simular',
+  'env-missing': 'Faltan variables',
+  'configured-gated': 'Envío bloqueado',
+};
 type ProbeItem = {
   connectorId: string;
   layer: string;
@@ -227,7 +232,7 @@ export default function Connectors() {
           return next;
         });
         setProbeNotice(
-          `Dry-run probe completed for ${provider(connectorId)} (${report.items[0]?.status ?? 'unknown'}). No external writes performed.`,
+          `Comprobación local de ${provider(connectorId)} completada sin escrituras externas.`,
         );
       } else {
         setProbeReport(report);
@@ -237,7 +242,7 @@ export default function Connectors() {
         }
         setProbeMap(mapped);
         setProbeNotice(
-          `Dry-run probe completed across ${report.summary.total} connectors at ${report.probedAt}. Live gate locked to dry-run.`,
+          `Se comprobaron ${report.summary.total} conectores en modo de simulación.`,
         );
       }
     } catch (e) {
@@ -296,7 +301,7 @@ export default function Connectors() {
     'Lanzamiento local · Open Publisher',
   );
   const [postizText, setPostizText] = useState(
-    'Vista previa local del payload borrador para Postiz (sin envíos reales).',
+    'Vista previa local del borrador para Postiz (sin envíos reales).',
   );
   const [postizExtra, setPostizExtra] = useState('web, typescript');
   const [postizScheduleLima, setPostizScheduleLima] =
@@ -530,9 +535,9 @@ export default function Connectors() {
         <div className="op-between op-readiness-head">
           <div className="op-row">
             <ShieldCheck size={18} />
-            <strong>Per-Account Health &amp; Credential Readiness</strong>
+            <strong>Estado de cuentas y credenciales</strong>
             <span className="op-probe-gate" data-live-gate="dry-run">
-              Live-gate: dry-run
+              Solo simulación
             </span>
           </div>
           <button
@@ -543,7 +548,7 @@ export default function Connectors() {
             onClick={() => void runDryRunProbe()}
           >
             <RefreshCw size={14} className={probeBusy ? 'op-spin' : ''} />
-            {probeBusy ? 'Probing…' : 'Run Dry-Run Probe'}
+            {probeBusy ? 'Comprobando…' : 'Comprobar conexiones'}
           </button>
         </div>
 
@@ -554,23 +559,23 @@ export default function Connectors() {
                 className="op-probe-pill ready-dry-run"
                 data-probe-summary="ready-dry-run"
               >
-                {probeReport.summary['ready-dry-run']} · ready-dry-run
+                {probeReport.summary['ready-dry-run']} · listos para simular
               </span>
               <span
                 className="op-probe-pill configured-gated"
                 data-probe-summary="configured-gated"
               >
-                {probeReport.summary['configured-gated']} · configured-gated
+                {probeReport.summary['configured-gated']} · con envío bloqueado
               </span>
               <span
                 className="op-probe-pill env-missing"
                 data-probe-summary="env-missing"
               >
-                {probeReport.summary['env-missing']} · env-missing
+                {probeReport.summary['env-missing']} · sin configurar
               </span>
             </>
           ) : (
-            <small>Running read-only readiness probe…</small>
+            <small>Comprobando conexiones en modo de solo lectura…</small>
           )}
           {health ? (
             Object.entries(health.summary).map(([key, n]) => (
@@ -608,7 +613,7 @@ export default function Connectors() {
                       className={'op-probe-pill ' + item.status}
                       data-probe-status={item.status}
                     >
-                      {item.status}
+                      {probeLabels[item.status]}
                     </span>
                   </div>
                   {accounts.length > 1 && (
@@ -629,13 +634,13 @@ export default function Connectors() {
                   )}
                   <div className="op-row op-readiness-meta">
                     <span className="op-probe-gate" data-live-gate={item.liveGate}>
-                      {item.liveGate}
+                      Solo simulación
                     </span>
                     <small data-fallback-route="true">
-                      Fallback:{' '}
+                      Respaldo:{' '}
                       {item.fallbackRoute.primaryAlternative
                         ? provider(item.fallbackRoute.primaryAlternative)
-                        : 'Manual dry-run'}
+                        : 'Simulación manual'}
                     </small>
                   </div>
                   <div className="op-env-pill-row" data-missing-env="true">
@@ -647,7 +652,7 @@ export default function Connectors() {
                       ))
                     ) : (
                       <span className="op-env-pill ok">
-                        All required env vars present
+                        Variables completas
                       </span>
                     )}
                   </div>
@@ -804,10 +809,10 @@ export default function Connectors() {
             <div>
               <h2>
                 <FileCode2 size={17} />
-                Clean-Room Postiz Dry-Run Payload Inspector
+                Vista previa local de la solicitud a Postiz
               </h2>
               <p>
-                Compila y valida localmente el payload borrador de{' '}
+                Compila y valida localmente el borrador de{' '}
                 <code>/api/public/v1/posts</code> para cualquiera de las{' '}
                 {postizIntegrations.length} variantes de Postiz, convierte
                 horarios de America/Lima a ISO UTC y genera un comando curl seguro
@@ -953,7 +958,7 @@ export default function Connectors() {
             <div className="op-postiz-output">
               <div className="op-row op-between">
                 <strong>
-                  Payload compilado{' '}
+                  Solicitud preparada{' '}
                   {postizServerResult ? '(API /api/v1/postiz/dry-run)' : '(local)'}
                 </strong>
                 <div className="op-row">
@@ -995,8 +1000,8 @@ export default function Connectors() {
 
               <div className="op-row op-between op-curl-head">
                 <strong>
-                  Safe curl preview (<code>&lt;POSTIZ_API_KEY&gt;</code>{' '}
-                  placeholder · HTTP POST not sent)
+                  Vista previa de curl (<code>&lt;POSTIZ_API_KEY&gt;</code>{' '}
+                  de ejemplo · sin enviar la solicitud POST)
                 </strong>
                 <button
                   type="button"
@@ -1004,7 +1009,7 @@ export default function Connectors() {
                   onClick={() => void copyCurlPreview()}
                 >
                   {curlCopied ? <Check size={13} /> : <Copy size={13} />}
-                  {curlCopied ? 'Copied' : 'Copy curl'}
+                  {curlCopied ? 'Copiado' : 'Copiar curl'}
                 </button>
               </div>
               <pre data-postiz-curl="true" className="op-postiz-curl">
@@ -1040,7 +1045,7 @@ export default function Connectors() {
                         <button
                           type="button"
                           className="op-probe-mini-btn"
-                          aria-label={`Probe ${provider(c.id)}`}
+                          aria-label={`Comprobar ${provider(c.id)}`}
                           disabled={probingId === c.id || probeBusy}
                           onClick={() => void runDryRunProbe(c.id)}
                         >
@@ -1048,7 +1053,7 @@ export default function Connectors() {
                             size={12}
                             className={probingId === c.id ? 'op-spin' : ''}
                           />
-                          Probe
+                          Comprobar
                         </button>
                       </div>
                       <div className="op-row">
@@ -1057,11 +1062,11 @@ export default function Connectors() {
                             className={'op-probe-pill ' + probe.status}
                             data-probe-status={probe.status}
                           >
-                            {probe.status}
+                            {probeLabels[probe.status]}
                           </span>
                         )}
                         <span className="op-probe-gate" data-live-gate="dry-run">
-                          dry-run
+                          Solo simulación
                         </span>
                         <Badge value={c.capabilityMode} />
                         <small>
@@ -1090,27 +1095,27 @@ export default function Connectors() {
                               ))
                             ) : (
                               <span className="op-env-pill ok">
-                                Required env vars present
+                                Variables completas
                               </span>
                             )}
                           </div>
                           <small data-fallback-route="true">
-                            <strong>Fallback:</strong>{' '}
+                            <strong>Respaldo:</strong>{' '}
                             {fallbackList.length > 0
                               ? fallbackList
                                   .slice(0, 3)
                                   .map((alt) => provider(alt))
                                   .join(' · ')
-                              : 'Manual dry-run only'}
+                              : 'Solo simulación manual'}
                           </small>
                           {probe.postizDiscovery && (
                             <small className="op-postiz-probe-note">
-                              <strong>Postiz GET check:</strong>{' '}
+                              <strong>Consulta GET de Postiz:</strong>{' '}
                               {probe.postizDiscovery.performed
                                 ? probe.postizDiscovery.reachable
-                                  ? `OK (${probe.postizDiscovery.accountCount} integrations)`
+                                  ? `OK (${probe.postizDiscovery.accountCount} integraciones)`
                                   : `HTTP ${probe.postizDiscovery.statusCode ?? 502}`
-                                : 'Skipped until POSTIZ_API_KEY + POSTIZ_BASE_URL are set'}
+                                : 'Requiere POSTIZ_API_KEY y POSTIZ_BASE_URL'}
                             </small>
                           )}
                         </div>
@@ -1136,11 +1141,11 @@ export default function Connectors() {
                         {probe && (
                           <div className="op-rate-guidance">
                             <small>
-                              <strong>Rate limit:</strong>{' '}
+                              <strong>Límite de solicitudes:</strong>{' '}
                               {probe.rateLimitGuidance.limitSummary}
                             </small>
                             <small>
-                              <strong>Retry ({probe.rateLimitGuidance.backoffStrategy}, max {probe.rateLimitGuidance.maxRetries}):</strong>{' '}
+                              <strong>Reintentos ({probe.rateLimitGuidance.backoffStrategy}, máximo {probe.rateLimitGuidance.maxRetries}):</strong>{' '}
                               {probe.rateLimitGuidance.retryPolicy}
                             </small>
                           </div>
