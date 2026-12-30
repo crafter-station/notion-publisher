@@ -182,3 +182,36 @@
   - Audit mobile 390x844 ergonomics across Composer (drawer/sidebar toggle, sticky bottom Save/Simulate bar), Calendar Month `+N more` popover on narrow viewports, and Queue/Media cards.
   - Visual polish pass on realistic preview cards for Threads, LinkedIn, Bluesky, Dev.to, and Reddit (dark + light) and Composer Split Preview density.
   - Switch back to Codex 6.3 (`gpt-6.3-astra`) once quota resets at 03:53 America/Lima (continue with `antigravity` / `gemini-4-neon` before then).
+
+
+## Run 7 (2026-12-30 01:52 - 02:26 America/Lima)
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Model used**: `antigravity` (`gemini-4-neon`) via Orca CLI (`orca agent launch` + `orca agent send`, structured session) for Slices N2-12, N2-13, and N2-14 (Codex 6.3 resets at 03:53 America/Lima).
+- **Commits pushed**:
+  - `ab80c1a` - `feat(slice-n2-12): improve mobile studio ergonomics and native multi-channel feed previews`
+  - `7fc10bb` - `feat(slice-n2-13): fix light CTA contrast, mobile calendar dots, preview channel bar, and reviews copy preview`
+  - `6c57a8a` - `feat(slice-n2-14): add 1-click Next free slot (Lima) scheduler and light-mode secondary routes contrast polish`
+
+### Verification
+- `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors)
+- `npm run lint`: PASS (`oxlint`, 0 warnings, 0 errors across 273 files)
+- `npm run build`: PASS (`vinext build`)
+- `npm run test:dry-run`: **21/21 PASS**
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop 1440x900 + mobile 390x844, Dark + Light including `27-preview-cards-light-desktop.png`, `28-queue-light-desktop.png`, `29-connectors-light-desktop.png`, 0 console/page/HTTP errors)
+- `npm run test:e2e-journey`: **PASS** (Journeys A + B + C including mobile 390x844 Composer fold & sticky bar, mobile Calendar dot indicators & `+N more` bottom-sheet, `/reviews` inline `Preview copy`, and Composer 1-click `Next free slot` America/Lima scheduler; 0 console/page/HTTP errors)
+- **Visual & slop audit**: Verified zero em dashes, zero generic purple gradients, and zero generic pulse animations across all 3 commits; visually inspected Run 7 screenshots in both Dark and Light modes (`11-editor-mobile.png`, `23-editor-light-mobile.png`, `07-preview-cards-desktop.png`, `27-preview-cards-light-desktop.png`, `25-calendar-light-mobile.png`, `05-reviews-a3-desktop.png`, `28-queue-light-desktop.png`, `29-connectors-light-desktop.png`, `22-editor-light-desktop.png`).
+- **Screenshots saved on box**: `/workspace/open-publisher-night2/run7/`
+
+### What now works
+- **Mobile Studio Ergonomics (390x844, Dark + Light)**: Composer textarea is immediately visible above the fold on 390x844 with a compact single-row mobile header (`Drafts` sheet toggle + `+ New` + autosave pill), collapsed 1-row `Dry-Run guide`, and a 44px sticky bottom action bar (`Preview`, `Simulate`, `Save draft`). Calendar Month cells render non-clipping colored dot indicators + `+N` badges on `<=640px` and open a viewport-clamped bottom-sheet on tap. Queue and Media verified with zero horizontal overflow.
+- **Native Multi-Channel Feed Previews (Dark + Light)**: X/Twitter, LinkedIn, Threads, Bluesky, Dev.to/Hashnode/Medium/Ghost, and Reddit render with authentic native feed chrome, avatars, verified/handle rows, thread connector spines, circular `tabular-nums` character counters, and muted native icon bars. Preview mode now uses a single unified channel selector instead of duplicated pill rows.
+- **1-Click "Next free slot" (America/Lima) Scheduler**: Composer Orchestration panel includes a `Next free slot` button (`data-next-free-slot="true"`) that computes the next unoccupied America/Lima evergreen window slot (checking `/api/v1/evergreen-windows` and `/api/v1/queue` with graceful default Lima fallbacks), populates the datetime picker, and displays a confirmation chip.
+- **Reviews Inline Copy Preview**: Pending A3 rows on `/reviews` include an expandable `Preview copy` toggle to inspect exact per-channel copy before approving once.
+- **Light-Mode WCAG AA Contrast**: Fixed washed-out primary CTA buttons in Light mode and tightened Light-mode contrast for badges, status pills, tables, and JSON/code blocks across `/queue`, `/connectors`, `/reviews`, `/sources`, `/media`, and `/settings`.
+
+### Remaining / Next Slice (Run 8)
+- **Slice N2-15 (Composer Power-User Polish, Keyboard & Draft Workflows, Final Typefully Parity Audit)**:
+  - Audit `Cmd+K` Quick Jump palette actions (instant draft search/switch, theme toggle, focus mode, route jumps, demo seed, new draft) and ensure keyboard-only workflows feel snappy end-to-end.
+  - Audit remaining secondary routes in Light mode on mobile 390x844 (`/connectors`, `/sources`, `/reviews`, `/analytics`, `/settings`) and polish any rough spacing or long-token wrapping.
+  - Check Calendar Week & Agenda views for drag/reschedule ergonomics and dry-run empty/error states.
+  - Keep using `antigravity` (`gemini-4-neon`) until 03:53 America/Lima, then switch back to Codex 6.3 (`gpt-6.3-astra`).
