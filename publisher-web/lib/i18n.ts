@@ -63,6 +63,8 @@ const spanish = {
   'Load demo campaign': 'Cargar campaña de prueba',
   'View safety audit': 'Ver auditoría de seguridad',
   'Clear demo data': 'Borrar datos de prueba',
+  'Toggle Light / Dark theme': 'Cambiar tema claro / oscuro',
+  'Toggle Focus mode': 'Alternar modo enfoque',
   'Dry-Run guide': 'Guía de simulación',
   Import: 'Importar',
   'Adapt copy': 'Adaptar texto',

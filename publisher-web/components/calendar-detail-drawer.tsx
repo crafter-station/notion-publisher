@@ -12,7 +12,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { getUpcomingBestTimeSlotsLima } from '../lib/best-time-slots';
+import {
+  findNextFreeLimaSlot,
+  getUpcomingBestTimeSlotsLima,
+} from '../lib/best-time-slots';
+import type { SchedulingWindow } from '../lib/evergreen-windows';
 import {
   formatLimaStamp,
   LIMA_TIMEZONE_LABEL,
@@ -48,6 +52,8 @@ type Props = {
   initialItemId?: string | null;
   slotScheduledAt: string;
   catalog: Connector[];
+  windows?: SchedulingWindow[] | null;
+  occupiedTimestamps?: readonly string[];
   onClose: () => void;
   onMutated: (nextScheduledAt?: string) => void;
 };
@@ -57,6 +63,8 @@ export function CalendarDetailDrawer({
   initialItemId,
   slotScheduledAt,
   catalog,
+  windows,
+  occupiedTimestamps,
   onClose,
   onMutated,
 }: Props) {
@@ -410,6 +418,43 @@ export function CalendarDetailDrawer({
                   }
                 >
                   +1 h
+                </button>
+                <button
+                  type="button"
+                  data-quick-reschedule="plus_1d"
+                  disabled={busy}
+                  onClick={() =>
+                    rescheduleTo(
+                      quickLimaReschedule('plus_1d', effectiveScheduledAt),
+                    )
+                  }
+                >
+                  +1 day
+                </button>
+                <button
+                  type="button"
+                  className="op-next-free-btn"
+                  data-quick-reschedule="next_free_lima"
+                  disabled={busy}
+                  onClick={() => {
+                    const fromIso =
+                      effectiveScheduledAt &&
+                      Date.parse(effectiveScheduledAt) > Date.now()
+                        ? effectiveScheduledAt
+                        : new Date().toISOString();
+                    const nextSlot = findNextFreeLimaSlot(
+                      activeItem.channelId,
+                      {
+                        windows: windows ?? undefined,
+                        occupiedTimestamps: occupiedTimestamps ?? [],
+                        fromIso,
+                      },
+                    );
+                    rescheduleTo(nextSlot.utcIso);
+                  }}
+                >
+                  <Sparkles size={12} aria-hidden="true" />
+                  Next free slot (Lima)
                 </button>
                 <button
                   type="button"

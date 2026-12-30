@@ -268,7 +268,7 @@ export function computeStaggeredSchedule(
 
 /** Quick one-click reschedule helper aligned to America/Lima (UTC-5). */
 export function quickLimaReschedule(
-  preset: 'plus_1h' | 'tomorrow_0900' | 'tomorrow_1830',
+  preset: 'plus_1h' | 'plus_1d' | 'tomorrow_0900' | 'tomorrow_1830',
   currentScheduledAt?: string | null,
   now: Date = new Date(),
 ): string {
@@ -281,6 +281,21 @@ export function quickLimaReschedule(
         ? Date.parse(currentScheduledAt)
         : nowMs;
     return new Date(baseMs + 60 * 60_000).toISOString();
+  }
+  if (preset === 'plus_1d') {
+    const hasValidCurrent =
+      Boolean(currentScheduledAt) &&
+      Number.isFinite(Date.parse(currentScheduledAt!));
+    const baseParts = hasValidCurrent
+      ? getLimaParts(currentScheduledAt!)
+      : getLimaParts(now);
+    const shiftedDate = addLimaDays(baseParts.dateKey, 1);
+    const shiftedIso = limaDateTimeToUtcIso(shiftedDate, baseParts.timeLabel);
+    if (Date.parse(shiftedIso) > nowMs) {
+      return shiftedIso;
+    }
+    const tomorrowLima = addLimaDays(getLimaParts(now).dateKey, 1);
+    return limaDateTimeToUtcIso(tomorrowLima, baseParts.timeLabel);
   }
   const todayLima = getLimaParts(now).dateKey;
   const tomorrowLima = addLimaDays(todayLima, 1);

@@ -20,6 +20,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { QuickJumpPalette } from './quick-jump-palette';
+import { toggleAppTheme } from '../lib/theme';
 
 const pages = [
   ['/', 'Composer', PenLine],
@@ -32,18 +33,6 @@ const pages = [
   ['/reviews', 'Reviews', ClipboardCheck],
   ['/settings', 'Settings', Settings],
 ] as const;
-
-function toggleTheme() {
-  const root = document.documentElement;
-  const theme = root.dataset.theme === 'light' ? 'dark' : 'light';
-  root.dataset.theme = theme;
-  root.classList.toggle('dark', theme === 'dark');
-  try {
-    localStorage.setItem('op-theme', theme);
-  } catch {
-    // The theme still works when storage is unavailable.
-  }
-}
 
 const localeListeners = new Set<() => void>();
 let memoryLocale: Locale | null = null;
@@ -173,7 +162,7 @@ function AppNav({
             type="button"
             aria-label={t('Toggle theme')}
             className="op-theme"
-            onClick={toggleTheme}
+            onClick={toggleAppTheme}
           >
             <Sun size={16} aria-hidden="true" />
             <Moon size={16} aria-hidden="true" />

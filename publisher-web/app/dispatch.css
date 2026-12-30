@@ -7865,10 +7865,11 @@ html[data-theme='light'] .op-studio fieldset:is(.op-triage, .op-a3-filters, .op-
   border: 1px solid #E2E2E7;
 }
 html[data-theme='light'] .op-studio fieldset:is(.op-triage, .op-a3-filters, .op-range) button[aria-pressed='true'] {
-  background: #FFFFFF;
-  border-color: #C8C8D0;
-  color: #111113;
-  box-shadow: 0 1px 2px rgb(17 17 19 / 6%);
+  background: #E8F2FC;
+  border-color: #7BB4EC;
+  color: #0958A8;
+  font-weight: 620;
+  box-shadow: 0 1px 2px rgb(11 107 203 / 10%);
 }
 html[data-theme='light'] .op-filter-count {
   background: #EFEFF2;
@@ -7925,4 +7926,668 @@ html[data-theme='light'] .op-next-free-chip {
   background: #E9F7EF;
   border-color: #A7DFBE;
   color: #116631;
+}
+
+/* ==========================================================================
+   Slice N2-15: Cmd+K Quick Jump Polish, Calendar Week/Agenda Ergonomics &
+   390x844 Light-Mode Secondary Routes Mobile Audit
+   ========================================================================== */
+
+/* 1. Cmd+K Quick Jump Palette polish (Dark & Light modes + keyboard highlight) */
+.op-quick-jump-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.op-quick-jump-item-left svg {
+  flex-shrink: 0;
+  color: var(--op-quiet);
+}
+.op-quick-jump-item.active,
+.op-quick-jump-item:hover {
+  background: var(--op-blue-soft);
+  border-color: color-mix(in srgb, var(--op-blue) 48%, var(--op-strong));
+  color: var(--op-ink);
+}
+.op-quick-jump-item.active .op-quick-jump-item-left svg,
+.op-quick-jump-item:hover .op-quick-jump-item-left svg {
+  color: var(--op-blue);
+}
+.op-quick-jump-item:focus-visible,
+.op-quick-jump-tab:focus-visible,
+.op-quick-jump-close:focus-visible {
+  outline: 2px solid var(--op-blue);
+  outline-offset: 2px;
+}
+
+html[data-theme='light'] .op-quick-jump-dialog {
+  background: #FFFFFF;
+  border-color: #C8C8D0;
+  color: #18181B;
+}
+html[data-theme='light'] .op-quick-jump-header,
+html[data-theme='light'] .op-quick-jump-search,
+html[data-theme='light'] .op-quick-jump-footer {
+  border-color: #E4E4E7;
+}
+html[data-theme='light'] .op-quick-jump-tabs {
+  background: #EFEFF2;
+  border-color: #D4D4D8;
+}
+html[data-theme='light'] .op-quick-jump-tab {
+  color: #3F3F46;
+}
+html[data-theme='light'] .op-quick-jump-tab.active {
+  background: #FFFFFF;
+  color: #111113;
+  box-shadow: 0 1px 2px rgb(17 17 19 / 8%);
+}
+html[data-theme='light'] .op-quick-jump-group-label {
+  color: #0958A8;
+}
+html[data-theme='light'] .op-quick-jump-item {
+  color: #18181B;
+}
+html[data-theme='light'] .op-quick-jump-item.active,
+html[data-theme='light'] .op-quick-jump-item:hover {
+  background: #E8F2FC;
+  border-color: #7BB4EC;
+  color: #111113;
+}
+html[data-theme='light'] .op-quick-jump-item.active .op-quick-jump-item-left svg,
+html[data-theme='light'] .op-quick-jump-item:hover .op-quick-jump-item-left svg {
+  color: #0958A8;
+}
+html[data-theme='light'] .op-quick-jump-item small,
+html[data-theme='light'] .op-quick-jump-footer {
+  color: #464650;
+}
+html[data-theme='light'] .op-quick-jump-item kbd,
+html[data-theme='light'] .op-quick-jump-footer kbd,
+html[data-theme='light'] .op-shortcut-row kbd {
+  background: #F4F5F7;
+  border-color: #C8C8D0;
+  color: #18181B;
+}
+html[data-theme='light'] .op-shortcut-row {
+  background: #FAFAFB;
+  border-color: #E4E4E7;
+  color: #18181B;
+}
+html[data-theme='light'] .op-quick-jump-footer {
+  background: #F6F7F9;
+}
+
+/* 2. Calendar Week & Agenda ergonomics + empty filter state */
+.op-cal-reschedule-notice {
+  display: block;
+  margin: 10px 18px 0;
+  font-variant-numeric: tabular-nums;
+}
+.op-cal-empty-wrap {
+  padding: 12px 18px 18px;
+  border-top: 1px solid var(--op-line);
+}
+.op-day.today {
+  box-shadow: inset 0 2px 0 0 var(--op-blue);
+}
+.op-grid.week .op-day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 260px;
+  padding: 8px 6px;
+}
+.op-grid.week .op-day > button.op-week-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: var(--op-hover);
+  text-decoration: none;
+}
+.op-week-day-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+.op-week-day-dow {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--op-quiet);
+}
+.op-week-day-label strong {
+  font-size: 12px;
+  font-weight: 640;
+  color: var(--op-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.op-week-day-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.op-week-today-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--op-blue);
+  color: var(--op-on-action);
+  font-size: 10px;
+  font-weight: 640;
+  line-height: 1.4;
+}
+.op-week-day-count {
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--op-line);
+  background: var(--op-surface);
+  color: var(--op-quiet);
+  font-size: 10px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.op-week-empty-hint {
+  display: block;
+  padding: 6px 4px;
+  font-size: 11.5px;
+  color: var(--op-muted);
+}
+.op-week-entry {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.op-week-entry button.op-event {
+  margin-top: 0;
+}
+.op-cal-entry-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.op .op-week-entry-actions button {
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 560;
+  line-height: 1.3;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.op-agenda-day.today {
+  border-color: color-mix(in srgb, var(--op-blue) 55%, var(--op-line));
+}
+.op-agenda-day-head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.op-agenda-day-meta {
+  color: var(--op-quiet);
+  font-variant-numeric: tabular-nums;
+}
+.op-agenda-card {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--op-line);
+  border-left: 3px solid var(--op-blue);
+  border-radius: 10px;
+  background: var(--op-surface);
+  overflow: hidden;
+  min-width: 0;
+}
+.op-agenda-card.blocked_by_gate,
+.op-agenda-card.partial_stub {
+  border-left-color: var(--op-amber);
+}
+.op-agenda-card.dry_run_verified {
+  border-left-color: var(--op-success);
+}
+.op-agenda-card.paused {
+  border-left-color: var(--op-muted);
+}
+.op-agenda-card.selected {
+  border-color: var(--op-blue);
+}
+.op .op-agenda-card > button.op-agenda-item {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.op-agenda-card.selected > button.op-agenda-item {
+  background: var(--op-blue-soft);
+}
+.op-agenda-actions {
+  padding: 7px 12px;
+  border-top: 1px solid var(--op-line);
+  background: var(--op-chrome);
+  justify-content: flex-end;
+  gap: 6px;
+}
+.op .op-agenda-actions button {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .op-grid.week {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .op-grid.week > b {
+    display: none;
+  }
+  .op-grid.week .op-day {
+    min-height: 0;
+    border-right: 0;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .op .op-week-entry-actions button {
+    min-height: 32px;
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+  .op .op-agenda-card > button.op-agenda-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .op-agenda-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .op-agenda-badges {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .op-agenda-actions {
+    justify-content: flex-start;
+    padding: 8px 10px;
+  }
+  .op .op-agenda-actions button {
+    min-height: 34px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .op-cal-reschedule-notice {
+    margin: 8px 12px 0;
+  }
+  .op-cal-empty-wrap {
+    padding: 10px 12px 14px;
+  }
+}
+
+/* 3. Secondary routes WCAG AA Light-mode contrast polish
+   (/connectors, /sources, /reviews, /analytics, /settings) */
+html[data-theme='light'] .op-probe-gate,
+html[data-theme='light'] .op-probe-pill.ready-dry-run,
+html[data-theme='light'] .op-safety-pill.locked,
+html[data-theme='light'] .op-safety-state.ok,
+html[data-theme='light'] .op-safety-env.present,
+html[data-theme='light'] .op-bridge-pill.safe,
+html[data-theme='light'] .op-telemetry {
+  background: #E9F7EF;
+  border-color: #A7DFBE;
+  color: #116631;
+}
+html[data-theme='light'] .op-probe-pill.configured-gated,
+html[data-theme='light'] .op-bridge-pill.mode {
+  background: #E8F2FC;
+  border-color: #B4D4F5;
+  color: #0958A8;
+}
+html[data-theme='light'] .op-probe-pill.env-missing,
+html[data-theme='light'] .op .op-env-pill.missing,
+html[data-theme='light'] .op code.op-env-pill.missing,
+html[data-theme='light'] .op-safety-state.pending,
+html[data-theme='light'] .op-bridge-flag.warn {
+  background: #FEF3E6;
+  border-color: #F3CA9B;
+  color: #8F4507;
+}
+html[data-theme='light'] .op-safety-pill.info,
+html[data-theme='light'] .op-safety-layer,
+html[data-theme='light'] .op-bridge-policy,
+html[data-theme='light'] .op-bridge-flag.ok,
+html[data-theme='light'] .route-tags span {
+  background: #F3F4F6;
+  border: 1px solid #D4D4D8;
+  color: #3F3F46;
+}
+html[data-theme='light'] .op-safety-kpis > div,
+html[data-theme='light'] .op-safety-invariants,
+html[data-theme='light'] .op-safety-mcp-box,
+html[data-theme='light'] .op-safety-details,
+html[data-theme='light'] .op-readiness-card,
+html[data-theme='light'] .op-connector-readiness,
+html[data-theme='light'] .op-bridge-collection-bar,
+html[data-theme='light'] .op-bridge-snippet,
+html[data-theme='light'] .op-bridge-table-wrap,
+html[data-theme='light'] .op-review-copy-preview,
+html[data-theme='light'] .op-layer-tile {
+  background: #FAFAFB;
+  border-color: #DFDFE5;
+}
+html[data-theme='light'] .op-safety-kpis dd {
+  color: #18181B;
+}
+html[data-theme='light'] .op-safety-kpis dt,
+html[data-theme='light'] .op-safety-kpis small,
+html[data-theme='light'] .op-safety-note,
+html[data-theme='light'] .op-bridge-collection-label,
+html[data-theme='light'] .op-bridge-diff-meta,
+html[data-theme='light'] .op-bridge-policy-code,
+html[data-theme='light'] .op-bridge-meta-grid dt,
+html[data-theme='light'] .op-score-legend,
+html[data-theme='light'] .op-funnel-meta {
+  color: #464650;
+}
+html[data-theme='light'] .op-safety-code,
+html[data-theme='light'] .op-bridge-collection-code,
+html[data-theme='light'] .op-safety-env.missing {
+  background: #F4F5F7;
+  border-color: #D4D4D8;
+  color: #18181B;
+}
+html[data-theme='light'] .op-safety-chip,
+html[data-theme='light'] .op-bridge-snippet header span {
+  background: #FFFFFF;
+  border-color: #D4D4D8;
+  color: #3F3F46;
+}
+html[data-theme='light'] .op-bridge-invariant {
+  color: #3F3F46;
+}
+html[data-theme='light'] .op-bridge-table thead th {
+  background: #F3F4F6;
+  color: #3F3F46;
+}
+html[data-theme='light'] .op-bridge-cell-note {
+  color: #464650;
+}
+html[data-theme='light'] .op-source-links a {
+  background: #FFFFFF;
+  border: 1px solid #C8C8D0;
+  color: #18181B;
+}
+html[data-theme='light'] .op-source-links a:hover {
+  background: #E8F2FC;
+  border-color: #7BB4EC;
+  color: #0958A8;
+}
+html[data-theme='light'] .category-tabs button {
+  background: #FFFFFF;
+  border-color: #C8C8D0;
+  color: #3F3F46;
+}
+html[data-theme='light'] .category-tabs button[aria-pressed='true'] {
+  background: #E8F2FC;
+  border-color: #7BB4EC;
+  color: #0958A8;
+}
+html[data-theme='light'] .review-filters button {
+  background: #FFFFFF;
+  border-color: #C8C8D0;
+  color: #18181B;
+}
+html[data-theme='light'] .review-filters button[aria-pressed='true'] {
+  background: #0B6BCB;
+  border-color: #0B6BCB;
+  color: #FFFFFF;
+}
+html[data-theme='light'] .op-wizard-step-btn {
+  background: #F4F5F7;
+  border-color: #D4D4D8;
+  color: #3F3F46;
+}
+html[data-theme='light'] .op-wizard-step-btn[aria-current='step'] {
+  background: #E8F2FC;
+  border-color: #7BB4EC;
+  color: #0958A8;
+}
+html[data-theme='light'] .op .op-wizard-provider-card {
+  background: #FAFAFB;
+  border-color: #D4D4D8;
+  color: #18181B;
+}
+html[data-theme='light'] .op .op-wizard-provider-card.active {
+  background: #E8F2FC;
+  border-color: #0B6BCB;
+}
+html[data-theme='light'] .op-bar-track {
+  background: #E4E4E7;
+}
+html[data-theme='light'] .op-bar-seg.muted {
+  background: #71717A;
+}
+
+/* 4. 390x844 mobile zero-overflow & clean layout hardening across secondary routes */
+@media (max-width: 960px) {
+  .op-readiness-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  /* /connectors */
+  .op-wizard-head > .op-row {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .op-wizard-head > .op-row > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .op-readiness-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .op-providers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .op-wizard-steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .op .op-wizard-step-btn {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .op-wizard-footer > button,
+  .op-wizard-footer > a {
+    width: 100%;
+    justify-content: center;
+  }
+  .op-routing-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .op-routing-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .op-routing-item > .op-row {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .op-postiz-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .op-postiz-output,
+  .op-postiz-output pre,
+  .op-wizard-template,
+  .op-connector-card code {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .op-matrix > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .op-matrix > div:first-child {
+    display: none;
+  }
+
+  /* /sources */
+  .ecosystem-page,
+  .settings-page {
+    padding: 18px 14px 48px;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  .op-source-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+  .op-source-links a {
+    font-size: 12.5px;
+    padding: 5px 10px;
+    border-radius: 8px;
+  }
+  .op-bridge-head,
+  .op-bridge-diff-head,
+  .op-bridge-collection-bar {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .op-bridge-collection-code,
+  .op-bridge-meta-grid dd,
+  .op-bridge-meta-grid dd a,
+  .channel-card,
+  .channel-card p,
+  .settings-card,
+  .settings-card p,
+  .settings-card pre,
+  .settings-card code {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  /* /reviews */
+  .op-a3-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .op-a3-kpi > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    align-content: start;
+  }
+  .op-a3-kpi dd {
+    white-space: nowrap;
+    font-size: 22px;
+  }
+  .op-decision,
+  .op-run-a3-item {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 10px;
+  }
+  .op-decision-actions {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .op-decision-actions .op-confirm {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .op-decision-actions .op-confirm input {
+    width: 100%;
+    min-width: 0;
+  }
+  .op-role-matrix {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .op-team-row {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .op-team-row strong {
+    overflow-wrap: anywhere;
+  }
+  .review-list li {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  /* /analytics */
+  .op-analytics-toolbar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .op-analytics-toolbar .op-range {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .op-analytics-toolbar .op-range button {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .op-analytics-toolbar > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .op-analytics-card-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .op-layer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* /settings */
+  .op-safety-head,
+  .op-safety-subhead,
+  .op-safety-connector-row,
+  .op-safety-webhook-list li {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .op-safety-mcp-box pre,
+  .op-agent-connection pre,
+  .settings-card pre {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .settings-card form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .settings-card form button {
+    width: 100%;
+    justify-content: center;
+  }
 }

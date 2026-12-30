@@ -1219,6 +1219,145 @@ try {
     'Deleted draft must remain removed after reload',
   );
 
+  console.log('[Journey C] 7. Cmd+K Quick Jump draft search, theme toggle, Focus mode, and Shortcuts tab');
+  await page.keyboard.press('Control+k');
+  const quickJump = page.locator('[data-quick-jump-dialog="true"]');
+  await quickJump.waitFor();
+  await quickJump.locator('[data-quick-jump-group="drafts"]').waitFor();
+  assert(
+    (await quickJump.locator('[data-quick-jump-draft]').count()) >= 1,
+    'Cmd+K Quick Jump must fetch and list recent drafts',
+  );
+  const quickJumpSearch = quickJump.getByLabel('Filter drafts, sections and actions');
+  await quickJumpSearch.fill(draftTitle);
+  const matchedDraftBtn = quickJump.locator(`[data-quick-jump-draft="${savedDraftId}"]`);
+  await matchedDraftBtn.waitFor();
+  await matchedDraftBtn.click();
+  await quickJump.waitFor({ state: 'detached' });
+  await page.waitForFunction(
+    (expected) => document.querySelector('input.draft-title')?.value === expected,
+    draftTitle,
+  );
+  assert.equal(
+    new URL(page.url()).searchParams.get('draft'),
+    savedDraftId,
+    'Selecting a draft in Cmd+K must switch Composer directly to that draft',
+  );
+
+  // Toggle Light / Dark theme from Cmd+K and verify sync with localStorage + documentElement
+  await page.keyboard.press('Control+k');
+  await quickJump.waitFor();
+  await quickJump.locator('[data-quick-jump-action="toggle-theme"]').click();
+  await quickJump.waitFor({ state: 'detached' });
+  await page.waitForFunction(
+    () =>
+      document.documentElement.dataset.theme === 'light' &&
+      localStorage.getItem('op-theme') === 'light',
+  );
+  await page.keyboard.press('Control+k');
+  await quickJump.waitFor();
+  await quickJump.locator('[data-quick-jump-action="toggle-theme"]').click();
+  await quickJump.waitFor({ state: 'detached' });
+  await page.waitForFunction(
+    () =>
+      document.documentElement.dataset.theme === 'dark' &&
+      localStorage.getItem('op-theme') === 'dark',
+  );
+
+  // Verify Tab switches to Shortcuts sheet with <kbd> pills
+  await page.keyboard.press('Control+k');
+  await quickJump.waitFor();
+  await page.keyboard.press('Tab');
+  await quickJump.locator('[data-shortcuts-sheet="true"]').waitFor();
+  assert.equal(
+    await quickJump.getAttribute('data-quick-jump-view'),
+    'shortcuts',
+    'Pressing Tab inside Cmd+K must switch to the Shortcuts tab',
+  );
+  assert(
+    (await quickJump.locator('[data-shortcuts-sheet="true"] kbd').count()) >= 10,
+    'Shortcuts tab must list working shortcuts with <kbd> pills',
+  );
+  await page.keyboard.press('Escape');
+  await quickJump.waitFor({ state: 'detached' });
+
+  // Verify Toggle Focus mode instant action inside Cmd+K
+  await page.keyboard.press('Control+k');
+  await quickJump.waitFor();
+  await quickJump.locator('[data-quick-jump-action="toggle-focus"]').click();
+  await quickJump.waitFor({ state: 'detached' });
+  await page.locator('.publisher[data-focus-mode="true"]').waitFor();
+  await page.keyboard.press('Control+Shift+F');
+  await page.locator('[data-focus-mode-bar="true"]').waitFor({ state: 'detached' });
+
+  console.log('[Journey C] 8. Calendar Week & Agenda ergonomics, 1-click reschedule, and filtered empty state');
+  await page.goto(base + '/calendar', { waitUntil: 'networkidle' });
+  await page.locator('.op-month').waitFor();
+  await button('Week').click();
+  const weekGrid = page.locator('[data-calendar-view="week"]');
+  await weekGrid.waitFor();
+  assert.equal(
+    await weekGrid.locator('[data-calendar-day]').count(),
+    7,
+    'Calendar Week view must display 7 days',
+  );
+  assert.equal(
+    await weekGrid.locator('.op-week-day-head').count(),
+    7,
+    'Calendar Week view must render clear Lima day headers for all 7 days',
+  );
+
+  // Switch to Agenda view, verify chronological Lima grouping and 1-click +1 day reschedule
+  await button('Agenda').click();
+  const agendaView = page.locator('[data-calendar-view="agenda"]');
+  await agendaView.waitFor();
+  assert(
+    (await agendaView.locator('[data-agenda-day]').count()) >= 1,
+    'Calendar Agenda view must group scheduled slots by Lima day',
+  );
+  const firstAgendaPlus1d = agendaView.locator('[data-entry-reschedule="plus_1d"]').first();
+  await firstAgendaPlus1d.waitFor();
+  const agendaReschedulePromise = page.waitForResponse(
+    (res) =>
+      /\/api\/v1\/queue\/[^/?]+$/.test(new URL(res.url()).pathname) &&
+      res.request().method() === 'PATCH',
+  );
+  await firstAgendaPlus1d.click();
+  assert.equal((await agendaReschedulePromise).status(), 200);
+  await page.locator('[data-calendar-reschedule-notice="true"]').waitFor();
+
+  // Verify empty-filter state + 1-click Clear filters CTA
+  const channelFilterSelect = page.getByLabel('Filter by channel');
+  const emptyChannelValue = await channelFilterSelect.evaluate((select) => {
+    const options = Array.from(select.options).map((o) => o.value).filter(Boolean);
+    return options.find((val) => !['X', 'LinkedIn', 'Threads', 'Instagram', 'Bluesky', 'Devto'].includes(val)) || options[options.length - 1] || '';
+  });
+  assert(emptyChannelValue, 'Calendar must expose an unused channel option to test empty-filter state');
+  await channelFilterSelect.selectOption(emptyChannelValue);
+  const emptyFilteredCard = page.locator('[data-empty-state="calendar-filtered"]');
+  await emptyFilteredCard.waitFor();
+  const clearFiltersCta = emptyFilteredCard.locator('[data-calendar-clear-filters="true"]');
+  await clearFiltersCta.waitFor();
+  await clearFiltersCta.click();
+  await emptyFilteredCard.waitFor({ state: 'detached' });
+  await agendaView.locator('[data-agenda-day]').first().waitFor();
+
+  // Verify mobile 390x844 Week & Agenda views have zero horizontal overflow
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    0,
+    'Mobile 390x844 Calendar Agenda view must have 0 horizontal overflow',
+  );
+  await button('Week').click();
+  await weekGrid.waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    0,
+    'Mobile 390x844 Calendar Week view must have 0 horizontal overflow',
+  );
+  await page.setViewportSize(DESKTOP);
+
   // Clean up custom preset and synthetic busy-day runs created during Journey C
   await page.request.delete(base + `/api/v1/presets/${encodeURIComponent(createdPreset.id)}`, {
     headers: { origin: base },

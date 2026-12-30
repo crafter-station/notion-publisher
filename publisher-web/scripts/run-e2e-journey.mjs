@@ -216,7 +216,7 @@ async function main() {
     return;
   }
   console.log(
-    '[e2e-journey] PASS - Full Creator Workflow, Notion Fixture Import, and Secondary Flows (Queue, Media, Sets, Presets, Settings, Calendar "+N more") passed with 0 errors.',
+    '[e2e-journey] PASS - Full Creator Workflow, Notion Fixture Import, Cmd+K Quick Jump, Calendar Week/Agenda/Filters, and Secondary Flows passed with 0 errors.',
   );
 }
 

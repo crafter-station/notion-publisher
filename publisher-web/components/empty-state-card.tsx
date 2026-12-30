@@ -73,6 +73,8 @@ type EmptyStateCardProps = {
   composerHref?: string;
   composerLabel?: string;
   showComposerLink?: boolean;
+  hideDemoSeed?: boolean;
+  primaryAction?: ReactNode;
   secondaryAction?: ReactNode;
   compact?: boolean;
   testId?: string;
@@ -86,6 +88,8 @@ export function EmptyStateCard({
   composerHref = '/',
   composerLabel = 'Open Composer',
   showComposerLink = true,
+  hideDemoSeed = false,
+  primaryAction,
   secondaryAction,
   compact = false,
   testId,
@@ -159,16 +163,20 @@ export function EmptyStateCard({
       </div>
 
       <div className="op-empty-card-actions">
-        <button
-          type="button"
-          className="op-button op-primary"
-          data-load-demo-btn="true"
-          disabled={busy}
-          onClick={() => void handleSeed()}
-        >
-          <Sparkles size={14} aria-hidden="true" />
-          {busy ? 'Loading demo…' : t('Load demo campaign')}
-        </button>
+        {primaryAction}
+
+        {!hideDemoSeed && (
+          <button
+            type="button"
+            className="op-button op-primary"
+            data-load-demo-btn="true"
+            disabled={busy}
+            onClick={() => void handleSeed()}
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            {busy ? 'Loading demo…' : t('Load demo campaign')}
+          </button>
+        )}
 
         {showComposerLink && (
           <Link

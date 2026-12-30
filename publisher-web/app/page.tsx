@@ -41,6 +41,11 @@ import {
   EmptyStateCard,
   type DemoSeedResult,
 } from '../components/empty-state-card';
+import {
+  OPEN_PUBLISHER_NEW_DRAFT_EVENT,
+  OPEN_PUBLISHER_SELECT_DRAFT_EVENT,
+  OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT,
+} from '../components/quick-jump-palette';
 type DraftSummary = { id: string; title: string; body: string };
 type DraftResponse = {
   id: string;
@@ -468,6 +473,51 @@ export default function Home() {
   const exitFocusNow = useEffectEvent(() => {
     if (focusMode) setFocusMode(false);
   });
+  const selectDraftFromPalette = useEffectEvent((draftId: string) => {
+    if (!draftId || !/^[a-zA-Z0-9-]{1,100}$/.test(draftId)) return;
+    if (mode !== 'write') setMode('write');
+    void load(draftId);
+  });
+  const toggleFocusFromPalette = useEffectEvent(() => {
+    if (mode !== 'write') {
+      setMode('write');
+      setFocusMode(true);
+      return;
+    }
+    setFocusMode((current) => !current);
+  });
+  const newDraftFromPalette = useEffectEvent(() => {
+    if (mode !== 'write') setMode('write');
+    if (!saving) newDraft();
+  });
+  useEffect(() => {
+    function onSelectDraft(event: Event) {
+      const detail = (event as CustomEvent<{ draftId?: string }>).detail;
+      if (detail?.draftId) {
+        selectDraftFromPalette(detail.draftId);
+      }
+    }
+    function onToggleFocus() {
+      toggleFocusFromPalette();
+    }
+    function onNewDraft() {
+      newDraftFromPalette();
+    }
+    window.addEventListener(OPEN_PUBLISHER_SELECT_DRAFT_EVENT, onSelectDraft);
+    window.addEventListener(OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT, onToggleFocus);
+    window.addEventListener(OPEN_PUBLISHER_NEW_DRAFT_EVENT, onNewDraft);
+    return () => {
+      window.removeEventListener(
+        OPEN_PUBLISHER_SELECT_DRAFT_EVENT,
+        onSelectDraft,
+      );
+      window.removeEventListener(
+        OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT,
+        onToggleFocus,
+      );
+      window.removeEventListener(OPEN_PUBLISHER_NEW_DRAFT_EVENT, onNewDraft);
+    };
+  }, []);
   useEffect(() => {
     if (!mobileDraftsOpen) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -586,11 +636,25 @@ export default function Home() {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     const id = searchParams.get('draft');
+    const wantsFocus = searchParams.get('focus') === '1';
+    const wantsNew = searchParams.get('new') === '1';
     const rawAttachMedia = searchParams.get('attachMedia');
     const attachMediaId =
       rawAttachMedia && /^[a-zA-Z0-9_-]{1,100}$/.test(rawAttachMedia)
         ? rawAttachMedia
         : null;
+    if (wantsFocus || (wantsNew && !id)) {
+      if (wantsFocus) searchParams.delete('focus');
+      if (wantsNew && !id) searchParams.delete('new');
+      const nextSearch = searchParams.toString();
+      window.history.replaceState(null, '', nextSearch ? '/?' + nextSearch : '/');
+      queueMicrotask(() => {
+        setMode('write');
+        if (wantsFocus) setFocusMode(true);
+        if (wantsNew && !id) setView('write');
+      });
+      if (wantsNew && !id) return;
+    }
     if (!id || !/^[a-zA-Z0-9-]{1,100}$/.test(id)) return;
     let active = true;
     void Promise.resolve()

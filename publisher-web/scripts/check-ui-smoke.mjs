@@ -797,6 +797,13 @@ try {
     ['/sources', '16-sources-mobile'],
     ['/settings', '17-settings-mobile'],
   ]);
+  const mobileLightCaptures = new Map([
+    ['/connectors', '30-connectors-light-mobile'],
+    ['/sources', '31-sources-light-mobile'],
+    ['/reviews', '32-reviews-light-mobile'],
+    ['/analytics', '33-analytics-light-mobile'],
+    ['/settings', '34-settings-light-mobile'],
+  ]);
   for (const path of [
     '/',
     '/queue',
@@ -921,6 +928,13 @@ try {
       await setTheme('dark');
       await checkWindowSuggestion();
     }
+    const mobileLightShot = mobileLightCaptures.get(path);
+    if (mobileLightShot) {
+      await setTheme('light');
+      await assertResponsiveLayout(`${path} (light mobile)`);
+      await shoot(mobileLightShot);
+      await setTheme('dark');
+    }
   }
   await visit('/?draft=' + run.draftId);
   await page.getByLabel('Variant group for new file').fill('cover');
@@ -956,7 +970,7 @@ try {
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
   assert.deepEqual(errors, []);
-  console.log('9 routes, 2 viewports, 25 screenshots (dark + light), 0 errors.', folder);
+  console.log('9 routes, 2 viewports, 30 screenshots (dark + light), 0 errors.', folder);
 } finally {
   await browser.close();
 }

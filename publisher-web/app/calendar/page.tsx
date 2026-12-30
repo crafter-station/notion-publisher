@@ -3,24 +3,32 @@ import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
+  CalendarClock,
   CalendarDays,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  FilterX,
   Globe,
   ListTodo,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import {
   addLimaDays,
   formatLimaDayLabel,
+  formatLimaStamp,
   getLimaParts,
   LIMA_TIMEZONE_LABEL,
   limaDateTimeToUtcIso,
   limaWeekStart,
+  quickLimaReschedule,
 } from '../../lib/schedule-stagger';
-import { suggestBestTimeSlotsForWindow } from '../../lib/best-time-slots';
+import {
+  findNextFreeLimaSlot,
+  suggestBestTimeSlotsForWindow,
+} from '../../lib/best-time-slots';
 import { resolveWindow, type SchedulingWindow } from '../../lib/evergreen-windows';
 import { CalendarDetailDrawer } from '../../components/calendar-detail-drawer';
 import { EvergreenWindowsPanel } from '../../components/evergreen-windows-panel';
@@ -89,6 +97,28 @@ function formatLimaShortDay(dateKey: string): string {
   }).format(new Date(iso));
 }
 
+function resolveQuickEntryScheduleIso(
+  entry: CalendarEntry,
+  mode: 'plus_1d' | 'next_free',
+  windows: SchedulingWindow[] | null,
+  occupiedTimestamps: readonly string[],
+): string {
+  if (mode === 'plus_1d') {
+    return quickLimaReschedule('plus_1d', entry.scheduledAt);
+  }
+  const primaryChannel = entry.items[0]?.channelId ?? 'X';
+  const nowMs = Date.now();
+  const fromIso =
+    Date.parse(entry.scheduledAt) > nowMs
+      ? entry.scheduledAt
+      : new Date(nowMs).toISOString();
+  return findNextFreeLimaSlot(primaryChannel, {
+    windows: windows ?? undefined,
+    occupiedTimestamps,
+    fromIso,
+  }).utcIso;
+}
+
 export default function Calendar() {
   // The server clock may be on a different day from the browser.
   const hydrated = useSyncExternalStore(
@@ -154,6 +184,8 @@ function LocalCalendar() {
   const [time, setTime] = useState('09:00');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reschedulingKey, setReschedulingKey] = useState<string | null>(null);
+  const [rescheduleNotice, setRescheduleNotice] = useState('');
 
   const allScheduledRuns = queue.data.filter(
     (r) =>
@@ -164,12 +196,16 @@ function LocalCalendar() {
   // Build per-slot entries grouped by (run, effectiveScheduledAt) so same-time
   // batches stay compact while staggered items appear at their own Lima slots.
   const countsByDate: Record<string, number> = {};
+  const occupiedTimestamps: string[] = [];
   const entries: CalendarEntry[] = [];
   for (const run of allScheduledRuns) {
     const bySlot = new Map<string, Item[]>();
     for (const item of run.items) {
       const effectiveAt = item.scheduledAt ?? run.scheduledAt;
       if (!effectiveAt) continue;
+      if (item.status !== 'canceled') {
+        occupiedTimestamps.push(effectiveAt);
+      }
       if (item.channelId === destination && item.status !== 'canceled') {
         const day = getLimaParts(effectiveAt).dateKey;
         countsByDate[day] = (countsByDate[day] ?? 0) + 1;
@@ -236,6 +272,54 @@ function LocalCalendar() {
 
   const hasActiveFilters =
     Boolean(channelFilter) || Boolean(connectorFilter) || a3Filter !== 'all';
+
+  function clearFilters() {
+    setChannelFilter('');
+    setConnectorFilter('');
+    setA3Filter('all');
+  }
+
+  async function quickRescheduleEntry(
+    entry: CalendarEntry,
+    mode: 'plus_1d' | 'next_free',
+  ) {
+    if (reschedulingKey) return;
+    setReschedulingKey(entry.key);
+    setError('');
+    setRescheduleNotice('');
+    try {
+      const nextIso = resolveQuickEntryScheduleIso(
+        entry,
+        mode,
+        windows,
+        occupiedTimestamps,
+      );
+      const useItemScope =
+        entry.run.items.length > 1 &&
+        entry.items.length === 1 &&
+        Boolean(entry.items[0]?.id);
+      const payload = useItemScope
+        ? { itemId: entry.items[0].id, scheduledAt: nextIso }
+        : { scheduledAt: nextIso };
+      await request('queue/' + entry.run.id, 'PATCH', payload);
+      setFocusKey(getLimaParts(nextIso).dateKey);
+      if (selected?.runId === entry.run.id) {
+        setSelected((current) =>
+          current ? { ...current, scheduledAt: nextIso } : current,
+        );
+      }
+      setRescheduleNotice(
+        `Rescheduled "${entry.run.draftTitle || 'Untitled'}" to ${formatLimaStamp(nextIso)} (${LIMA_TIMEZONE_LABEL}).`,
+      );
+      queue.reload();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'Could not reschedule this entry.',
+      );
+    } finally {
+      setReschedulingKey(null);
+    }
+  }
 
   function move(delta: number) {
     if (view === 'month') {
@@ -453,14 +537,7 @@ function LocalCalendar() {
             </button>
           </div>
           {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setChannelFilter('');
-                setConnectorFilter('');
-                setA3Filter('all');
-              }}
-            >
+            <button type="button" onClick={clearFilters}>
               Clear filters
             </button>
           )}
@@ -504,7 +581,39 @@ function LocalCalendar() {
             </div>
           </div>
 
-          {view === 'agenda' ? (
+          {rescheduleNotice && (
+            <output
+              className="op-notice op-cal-reschedule-notice"
+              data-calendar-reschedule-notice="true"
+            >
+              {rescheduleNotice}
+            </output>
+          )}
+
+          {hasActiveFilters && entries.length === 0 ? (
+            <div className="op-cal-empty-wrap">
+              <EmptyStateCard
+                compact
+                hideDemoSeed
+                showComposerLink={false}
+                testId="calendar-filtered"
+                icon={<FilterX size={18} />}
+                title="No scheduled runs match these filters"
+                description="Clear the channel, connector, or A3 filters to view your scheduled America/Lima slots."
+                primaryAction={
+                  <button
+                    type="button"
+                    className="op-button op-primary"
+                    data-calendar-clear-filters="true"
+                    onClick={clearFilters}
+                  >
+                    <FilterX size={14} aria-hidden="true" />
+                    Clear filters
+                  </button>
+                }
+              />
+            </div>
+          ) : view === 'agenda' ? (
             <div className="op-agenda" data-calendar-view="agenda">
               {agendaGroups.length === 0 ? (
                 <EmptyStateCard
@@ -512,104 +621,147 @@ function LocalCalendar() {
                   testId="calendar-agenda"
                   icon={<ListTodo size={18} />}
                   title="No simulations on the agenda"
-                  description="Load a sample campaign with Lima times or clear the filters."
+                  description="Load a six-channel sample campaign with Lima times or schedule a draft in Composer."
                   onSeeded={() => {
                     queue.reload();
                     drafts.reload();
                   }}
-                  secondaryAction={
-                    hasActiveFilters ? (
-                      <button
-                        type="button"
-                        className="op-button"
-                        onClick={() => {
-                          setChannelFilter('');
-                          setConnectorFilter('');
-                          setA3Filter('all');
-                        }}
-                      >
-                        Clear filters
-                      </button>
-                    ) : undefined
-                  }
                 />
               ) : (
-                agendaGroups.map((group) => (
-                  <section
-                    key={group.dateKey}
-                    className={
-                      'op-agenda-day ' +
-                      (group.dateKey === focusKey ? 'chosen' : '')
-                    }
-                  >
-                    <header className="op-between">
-                      <h3>{formatLimaDayLabel(group.dateKey)}</h3>
-                      <small>
-                        {group.dateKey === todayKey
-                          ? 'Today · America/Lima'
-                          : group.dateKey}
-                      </small>
-                    </header>
-                    <div className="op-agenda-list">
-                      {group.items.map((entry) => {
-                        const isSelected =
-                          selected?.runId === entry.run.id &&
-                          selected?.scheduledAt === entry.scheduledAt;
-                        return (
-                          <button
-                            key={entry.key}
-                            type="button"
-                            className={
-                              'op-agenda-item ' +
-                              entry.run.status +
-                              (isSelected ? ' selected' : '')
-                            }
-                            title={entry.run.draftTitle}
-                            onClick={() => openEntry(entry)}
-                          >
-                            <div className="op-agenda-time">
-                              <Clock3 size={13} />
-                              <strong>{entry.limaTime}</strong>
-                              <small>-05:00</small>
-                            </div>
-                            <div className="op-agenda-main">
-                              <strong>
-                                {entry.run.draftTitle || 'Untitled'}
-                              </strong>
-                              <div className="op-row">
-                                {entry.items.map((item, idx) => (
-                                  <span
-                                    key={item.id ?? `${item.channelId}-${idx}`}
-                                    className="op-tag"
-                                  >
-                                    <Logo id={item.channelId} />
-                                    {channel(item.channelId)} ·{' '}
-                                    {provider(item.connectorId)}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                            <div className="op-row op-agenda-badges">
-                              <span className="op-tag approved_once">
-                                <ShieldCheck size={12} /> Dry-Run
-                              </span>
-                              <Badge
-                                prefix="A3 · "
-                                value={
-                                  entry.items.every(
-                                    (i) => i.a3Status === 'approved_once',
-                                  )
-                                    ? 'approved_once'
-                                    : 'pending'
+                agendaGroups.map((group) => {
+                  const isToday = group.dateKey === todayKey;
+                  return (
+                    <section
+                      key={group.dateKey}
+                      data-agenda-day={group.dateKey}
+                      className={
+                        'op-agenda-day ' +
+                        (group.dateKey === focusKey ? 'chosen ' : '') +
+                        (isToday ? 'today' : '')
+                      }
+                    >
+                      <header className="op-between op-agenda-day-head">
+                        <div className="op-row">
+                          <h3>{formatLimaDayLabel(group.dateKey)}</h3>
+                          {isToday && (
+                            <span className="op-tag route">Today</span>
+                          )}
+                        </div>
+                        <small className="op-agenda-day-meta">
+                          {group.items.length}{' '}
+                          {group.items.length === 1 ? 'slot' : 'slots'} ·{' '}
+                          {group.dateKey}
+                        </small>
+                      </header>
+                      <div className="op-agenda-list">
+                        {group.items.map((entry) => {
+                          const isSelected =
+                            selected?.runId === entry.run.id &&
+                            selected?.scheduledAt === entry.scheduledAt;
+                          const isBusyEntry = reschedulingKey === entry.key;
+                          const cardStatus = entry.run.paused
+                            ? 'paused'
+                            : entry.run.status;
+                          return (
+                            <article
+                              key={entry.key}
+                              className={
+                                'op-agenda-card ' +
+                                cardStatus +
+                                (isSelected ? ' selected' : '')
+                              }
+                            >
+                              <button
+                                type="button"
+                                className={
+                                  'op-agenda-item ' +
+                                  cardStatus +
+                                  (isSelected ? ' selected' : '')
                                 }
-                              />
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ))
+                                title={entry.run.draftTitle}
+                                onClick={() => openEntry(entry)}
+                              >
+                                <div className="op-agenda-time">
+                                  <Clock3 size={13} />
+                                  <strong>{entry.limaTime}</strong>
+                                  <small>-05:00</small>
+                                </div>
+                                <div className="op-agenda-main">
+                                  <strong>
+                                    {entry.run.draftTitle || 'Untitled'}
+                                  </strong>
+                                  <div className="op-row">
+                                    {entry.items.map((item, idx) => (
+                                      <span
+                                        key={
+                                          item.id ?? `${item.channelId}-${idx}`
+                                        }
+                                        className="op-tag"
+                                      >
+                                        <Logo id={item.channelId} />
+                                        {channel(item.channelId)} ·{' '}
+                                        {provider(item.connectorId)}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div className="op-row op-agenda-badges">
+                                  <span className="op-tag approved_once">
+                                    <ShieldCheck size={12} /> Dry-Run
+                                  </span>
+                                  <Badge
+                                    prefix="A3 · "
+                                    value={
+                                      entry.items.every(
+                                        (i) => i.a3Status === 'approved_once',
+                                      )
+                                        ? 'approved_once'
+                                        : 'pending'
+                                    }
+                                  />
+                                </div>
+                              </button>
+                              <div className="op-cal-entry-actions op-agenda-actions">
+                                <button
+                                  type="button"
+                                  onClick={() => openEntry(entry)}
+                                >
+                                  Inspect
+                                </button>
+                                <button
+                                  type="button"
+                                  data-entry-reschedule="plus_1d"
+                                  disabled={reschedulingKey !== null}
+                                  onClick={() =>
+                                    void quickRescheduleEntry(entry, 'plus_1d')
+                                  }
+                                >
+                                  <CalendarClock size={12} aria-hidden="true" />
+                                  {isBusyEntry ? 'Moving…' : '+1 day'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="op-next-free-btn"
+                                  data-entry-reschedule="next_free"
+                                  disabled={reschedulingKey !== null}
+                                  onClick={() =>
+                                    void quickRescheduleEntry(
+                                      entry,
+                                      'next_free',
+                                    )
+                                  }
+                                >
+                                  <Sparkles size={12} aria-hidden="true" />
+                                  Next free slot
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })
               )}
             </div>
           ) : (
@@ -627,6 +779,7 @@ function LocalCalendar() {
                 const outOfMonth =
                   view === 'month' &&
                   dateKey.slice(0, 7) !== focusKey.slice(0, 7);
+                const isToday = dateKey === todayKey;
                 const dayNum = Number(dateKey.slice(8, 10));
                 const hiddenCount =
                   view === 'month'
@@ -640,21 +793,25 @@ function LocalCalendar() {
                   view === 'month' &&
                   dayEntries.length > 0 &&
                   expandedDay === dateKey;
+                const weekDayName = WEEKDAYS[dayIndex % 7];
                 return (
                   <div
                     key={dateKey}
                     data-calendar-day={dateKey}
+                    data-calendar-today={isToday ? 'true' : undefined}
                     className={
                       'op-day ' +
                       (outOfMonth ? 'out ' : '') +
+                      (isToday ? 'today ' : '') +
                       (dateKey === focusKey ? 'chosen ' : '') +
                       (isExpanded ? 'expanded' : '')
                     }
                   >
                     <button
                       type="button"
+                      className={view === 'week' ? 'op-week-day-head' : undefined}
                       aria-label={dateKey}
-                      aria-current={dateKey === todayKey ? 'date' : undefined}
+                      aria-current={isToday ? 'date' : undefined}
                       onClick={() => {
                         setFocusKey(dateKey);
                         setSelected(null);
@@ -673,9 +830,28 @@ function LocalCalendar() {
                         setExpandedDay(null);
                       }}
                     >
-                      {view === 'week'
-                        ? formatLimaShortDay(dateKey)
-                        : dayNum}
+                      {view === 'week' ? (
+                        <>
+                          <span className="op-week-day-label">
+                            <span className="op-week-day-dow">
+                              {weekDayName}
+                            </span>
+                            <strong>{formatLimaShortDay(dateKey)}</strong>
+                          </span>
+                          <span className="op-week-day-badges">
+                            {isToday && (
+                              <span className="op-week-today-pill">Today</span>
+                            )}
+                            {dayEntries.length > 0 && (
+                              <span className="op-week-day-count">
+                                {dayEntries.length}
+                              </span>
+                            )}
+                          </span>
+                        </>
+                      ) : (
+                        dayNum
+                      )}
                     </button>
                     {view === 'month' && dayEntries.length > 0 && (
                       <button
@@ -705,29 +881,46 @@ function LocalCalendar() {
                         </span>
                       </button>
                     )}
-                    {view === 'month'
-                      ? visibleEntries.map((entry) => renderMonthChip(entry))
-                      : dayEntries.map((entry) => {
-                          const isSelected =
-                            selected?.runId === entry.run.id &&
-                            selected?.scheduledAt === entry.scheduledAt;
-                          return (
+                    {view === 'month' ? (
+                      visibleEntries.map((entry) => renderMonthChip(entry))
+                    ) : dayEntries.length === 0 ? (
+                      <span className="op-week-empty-hint">No slots</span>
+                    ) : (
+                      dayEntries.map((entry) => {
+                        const isSelected =
+                          selected?.runId === entry.run.id &&
+                          selected?.scheduledAt === entry.scheduledAt;
+                        const isBusyEntry = reschedulingKey === entry.key;
+                        const entryStatus = entry.run.paused
+                          ? 'paused'
+                          : entry.run.status;
+                        return (
+                          <article
+                            key={entry.key}
+                            className={
+                              'op-week-entry ' +
+                              entryStatus +
+                              (isSelected ? ' selected' : '')
+                            }
+                          >
                             <button
-                              key={entry.key}
                               type="button"
                               className={
                                 'op-event ' +
-                                (entry.run.paused ? 'paused' : entry.run.status) +
+                                entryStatus +
                                 (isSelected ? ' selected' : '')
                               }
                               title={entry.run.draftTitle}
                               onClick={() => openEntry(entry)}
                             >
                               <strong>
-                                {entry.limaTime} · {entry.run.draftTitle}
+                                {entry.limaTime} ·{' '}
+                                {entry.run.draftTitle || 'Untitled'}
                               </strong>
                               {entry.items.map((item, idx) => (
-                                <span key={item.id ?? `${item.channelId}-${idx}`}>
+                                <span
+                                  key={item.id ?? `${item.channelId}-${idx}`}
+                                >
                                   <i
                                     title={'A3 ' + item.a3Status}
                                     className={item.a3Status}
@@ -737,8 +930,35 @@ function LocalCalendar() {
                                 </span>
                               ))}
                             </button>
-                          );
-                        })}
+                            <div className="op-cal-entry-actions op-week-entry-actions">
+                              <button
+                                type="button"
+                                data-entry-reschedule="plus_1d"
+                                disabled={reschedulingKey !== null}
+                                title="Move this slot +1 day in America/Lima"
+                                onClick={() =>
+                                  void quickRescheduleEntry(entry, 'plus_1d')
+                                }
+                              >
+                                {isBusyEntry ? '…' : '+1d'}
+                              </button>
+                              <button
+                                type="button"
+                                className="op-next-free-btn"
+                                data-entry-reschedule="next_free"
+                                disabled={reschedulingKey !== null}
+                                title="Move to next free slot in America/Lima"
+                                onClick={() =>
+                                  void quickRescheduleEntry(entry, 'next_free')
+                                }
+                              >
+                                Next free
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })
+                    )}
                     {hiddenCount > 0 && (
                       <button
                         type="button"
@@ -809,6 +1029,8 @@ function LocalCalendar() {
               initialItemId={selected.itemId}
               slotScheduledAt={selected.scheduledAt}
               catalog={catalog.data}
+              windows={windows}
+              occupiedTimestamps={occupiedTimestamps}
               onClose={() => setSelected(null)}
               onMutated={(nextScheduledAt) => {
                 if (nextScheduledAt) {
@@ -954,7 +1176,7 @@ function LocalCalendar() {
         </details>
       )}
 
-      {!queue.busy && allScheduledRuns.length === 0 && (
+      {!queue.busy && allScheduledRuns.length === 0 && view !== 'agenda' && (
         <EmptyStateCard
           testId="calendar"
           icon={<CalendarDays size={22} />}

@@ -10,21 +10,47 @@ import {
   ClipboardCheck,
   Command,
   Database,
+  FilePlus2,
+  FileText,
   Images,
   Keyboard,
   Layers3,
+  Maximize2,
+  Moon,
   PenLine,
   Plug,
   Search,
   Settings,
   ShieldCheck,
   Sparkles,
+  Sun,
   Trash2,
   X,
 } from 'lucide-react';
+import { getAppTheme, toggleAppTheme, type AppTheme } from '../lib/theme';
 import { triggerDemoClear, triggerDemoSeed } from './empty-state-card';
 
+export const OPEN_PUBLISHER_SELECT_DRAFT_EVENT = 'open-publisher:select-draft';
+export const OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT = 'open-publisher:toggle-focus';
+export const OPEN_PUBLISHER_NEW_DRAFT_EVENT = 'open-publisher:new-draft';
+
 type PaletteTab = 'commands' | 'shortcuts';
+
+type DraftSearchEntry = {
+  id: string;
+  title: string;
+  body?: string;
+  status?: string;
+  updated_at?: string;
+};
+
+type ActionId =
+  | 'new-draft'
+  | 'toggle-focus'
+  | 'toggle-theme'
+  | 'load-demo'
+  | 'safety-audit'
+  | 'clear-demo';
 
 type PaletteItem = {
   id: string;
@@ -33,9 +59,23 @@ type PaletteItem = {
   hint: string;
   keywords: string;
   href?: string;
-  actionId?: 'load-demo' | 'safety-audit' | 'clear-demo';
+  actionId?: ActionId;
   icon: typeof PenLine;
 };
+
+type NavigableItem =
+  | {
+      kind: 'draft';
+      id: string;
+      draftId: string;
+      label: string;
+      hint: string;
+    }
+  | {
+      kind: 'static';
+      id: string;
+      item: PaletteItem;
+    };
 
 type ShortcutItem = {
   id: string;
@@ -50,39 +90,49 @@ const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
     description: 'Open Quick Jump & Shortcuts',
   },
   {
-    id: 'shortcut-save',
-    keys: ['⌘S', 'Ctrl+S'],
-    description: 'Save draft',
-  },
-  {
-    id: 'shortcut-new-draft',
-    keys: ['⌘N', 'Ctrl+N'],
-    description: 'New draft',
-  },
-  {
-    id: 'shortcut-focus-mode',
-    keys: ['⌘⇧F', 'Ctrl+Shift+F'],
-    description: 'Toggle Focus mode',
-  },
-  {
-    id: 'shortcut-thread-split',
-    keys: ['⌘⇧↵', 'Ctrl+Shift+Enter'],
-    description: 'Add / split thread post',
-  },
-  {
-    id: 'shortcut-thread-reorder',
-    keys: ['Alt+↑', 'Alt+↓'],
-    description: 'Reorder active thread post',
-  },
-  {
     id: 'shortcut-sheet',
     keys: ['?'],
     description: 'Open keyboard shortcuts sheet',
   },
   {
+    id: 'shortcut-save',
+    keys: ['⌘S', 'Ctrl+S'],
+    description: 'Save draft (Composer)',
+  },
+  {
+    id: 'shortcut-new-draft',
+    keys: ['⌘N', 'Ctrl+N'],
+    description: 'New draft (Composer)',
+  },
+  {
+    id: 'shortcut-focus-mode',
+    keys: ['⌘⇧F', 'Ctrl+Shift+F'],
+    description: 'Toggle Focus mode (Composer)',
+  },
+  {
+    id: 'shortcut-thread-split',
+    keys: ['⌘⇧↵', 'Ctrl+Shift+Enter'],
+    description: 'Add or split thread post (Composer)',
+  },
+  {
+    id: 'shortcut-thread-reorder',
+    keys: ['Alt+↑', 'Alt+↓'],
+    description: 'Reorder active thread post (Composer)',
+  },
+  {
+    id: 'shortcut-palette-nav',
+    keys: ['↑', '↓', 'Enter'],
+    description: 'Navigate and select Quick Jump items',
+  },
+  {
+    id: 'shortcut-palette-tab',
+    keys: ['Tab'],
+    description: 'Switch between Commands and Shortcuts tabs',
+  },
+  {
     id: 'shortcut-close',
     keys: ['Esc'],
-    description: 'Close palette or drawer',
+    description: 'Close palette, drawer, or exit Focus mode',
   },
 ];
 
@@ -169,6 +219,33 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     icon: Settings,
   },
   {
+    id: 'action-new-draft',
+    group: 'actions',
+    label: 'New draft',
+    hint: '⌘N',
+    keywords: 'new draft create compose blank borrador nuevo',
+    actionId: 'new-draft',
+    icon: FilePlus2,
+  },
+  {
+    id: 'action-toggle-focus',
+    group: 'actions',
+    label: 'Toggle Focus mode',
+    hint: '⌘⇧F',
+    keywords: 'focus distraction free zen mode composer enfoque',
+    actionId: 'toggle-focus',
+    icon: Maximize2,
+  },
+  {
+    id: 'action-toggle-theme',
+    group: 'actions',
+    label: 'Toggle Light / Dark theme',
+    hint: 'Light / Dark',
+    keywords: 'theme appearance light dark mode color claro oscuro',
+    actionId: 'toggle-theme',
+    icon: Sun,
+  },
+  {
     id: 'action-load-demo',
     group: 'actions',
     label: 'Load demo campaign',
@@ -196,6 +273,12 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     icon: Trash2,
   },
 ];
+
+const DRAFT_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draft',
+  in_review: 'In review',
+  approved: 'Approved',
+};
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -279,10 +362,48 @@ function QuickJumpModal({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [drafts, setDrafts] = useState<DraftSearchEntry[]>([]);
+  const [theme, setTheme] = useState<AppTheme>(() => getAppTheme());
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const shortcutsTabRef = useRef<HTMLButtonElement | null>(null);
 
-  const filtered = useMemo(() => {
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    void fetch('/api/v1/drafts', {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { items?: DraftSearchEntry[] };
+        if (active && Array.isArray(data.items)) {
+          setDrafts(data.items);
+        }
+      })
+      .catch(() => {
+        // Graceful fallback when unauthenticated or offline.
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  const matchedDrafts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return drafts.slice(0, 5);
+    return drafts
+      .filter((draft) =>
+        `${draft.title || 'Untitled'} ${draft.body ?? ''} ${draft.status ?? ''}`
+          .toLowerCase()
+          .includes(q),
+      )
+      .slice(0, 8);
+  }, [drafts, query]);
+
+  const filteredStatic = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [...PALETTE_ITEMS];
     return PALETTE_ITEMS.filter((item) =>
@@ -290,8 +411,46 @@ function QuickJumpModal({
     );
   }, [query, t]);
 
+  const routeItems = useMemo(
+    () => filteredStatic.filter((item) => item.group === 'routes'),
+    [filteredStatic],
+  );
+  const actionItems = useMemo(
+    () => filteredStatic.filter((item) => item.group === 'actions'),
+    [filteredStatic],
+  );
+  const allActionItems = useMemo(
+    () => PALETTE_ITEMS.filter((item) => item.group === 'actions'),
+    [],
+  );
+
+  const navigableItems = useMemo<NavigableItem[]>(() => {
+    const list: NavigableItem[] = [];
+    for (const draft of matchedDrafts) {
+      const statusLabel = draft.status
+        ? (DRAFT_STATUS_LABELS[draft.status] ?? draft.status)
+        : 'Draft';
+      list.push({
+        kind: 'draft',
+        id: `draft-${draft.id}`,
+        draftId: draft.id,
+        label: draft.title?.trim() || 'Untitled',
+        hint: statusLabel,
+      });
+    }
+    for (const item of routeItems) {
+      list.push({ kind: 'static', id: item.id, item });
+    }
+    for (const item of actionItems) {
+      list.push({ kind: 'static', id: item.id, item });
+    }
+    return list;
+  }, [matchedDrafts, routeItems, actionItems]);
+
   const safeActiveIndex =
-    filtered.length === 0 ? 0 : Math.min(activeIndex, filtered.length - 1);
+    navigableItems.length === 0
+      ? 0
+      : Math.min(activeIndex, navigableItems.length - 1);
 
   useEffect(() => {
     const previousFocus =
@@ -314,8 +473,33 @@ function QuickJumpModal({
   useEffect(() => {
     if (tab === 'commands') {
       inputRef.current?.focus();
+    } else {
+      shortcutsTabRef.current?.focus();
     }
   }, [tab]);
+
+  useEffect(() => {
+    if (tab !== 'commands') return;
+    const activeNode = dialogRef.current?.querySelector(
+      '.op-quick-jump-item.active',
+    );
+    if (activeNode instanceof HTMLElement) {
+      activeNode.scrollIntoView({ block: 'nearest' });
+    }
+  }, [safeActiveIndex, tab]);
+
+  function selectDraft(draftId: string) {
+    onClose();
+    if (pathname === '/') {
+      window.dispatchEvent(
+        new CustomEvent(OPEN_PUBLISHER_SELECT_DRAFT_EVENT, {
+          detail: { draftId },
+        }),
+      );
+      return;
+    }
+    router.push('/?draft=' + encodeURIComponent(draftId));
+  }
 
   async function executeItem(item: PaletteItem) {
     if (busyAction) return;
@@ -325,6 +509,33 @@ function QuickJumpModal({
     if (item.href) {
       onClose();
       router.push(item.href);
+      return;
+    }
+
+    if (item.actionId === 'toggle-theme') {
+      const next = toggleAppTheme();
+      setTheme(next);
+      onClose();
+      return;
+    }
+
+    if (item.actionId === 'toggle-focus') {
+      onClose();
+      if (pathname === '/') {
+        window.dispatchEvent(new CustomEvent(OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT));
+        return;
+      }
+      router.push('/?focus=1');
+      return;
+    }
+
+    if (item.actionId === 'new-draft') {
+      onClose();
+      if (pathname === '/') {
+        window.dispatchEvent(new CustomEvent(OPEN_PUBLISHER_NEW_DRAFT_EVENT));
+        return;
+      }
+      router.push('/?new=1');
       return;
     }
 
@@ -368,28 +579,70 @@ function QuickJumpModal({
     }
   }
 
-  function handleInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+  function executeNavigable(entry: NavigableItem) {
+    if (entry.kind === 'draft') {
+      selectDraft(entry.draftId);
+      return;
+    }
+    void executeItem(entry.item);
+  }
+
+  function handleDialogKeyDown(event: React.KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      setTab((current) => (current === 'commands' ? 'shortcuts' : 'commands'));
+      return;
+    }
+    if (tab !== 'commands') return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      if (filtered.length > 0) {
-        setActiveIndex((prev) => (prev + 1) % filtered.length);
+      if (navigableItems.length > 0) {
+        setActiveIndex((prev) => (prev + 1) % navigableItems.length);
       }
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      if (filtered.length > 0) {
+      if (navigableItems.length > 0) {
         setActiveIndex(
-          (prev) => (prev - 1 + filtered.length) % filtered.length,
+          (prev) => (prev - 1 + navigableItems.length) % navigableItems.length,
         );
       }
-    } else if (event.key === 'Enter' && filtered[safeActiveIndex]) {
-      event.preventDefault();
-      void executeItem(filtered[safeActiveIndex]);
+    } else if (event.key === 'Enter') {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target?.closest('.op-quick-jump-tabs') ||
+        target?.closest('.op-quick-jump-close')
+      ) {
+        return;
+      }
+      if (navigableItems[safeActiveIndex]) {
+        event.preventDefault();
+        executeNavigable(navigableItems[safeActiveIndex]);
+      }
     }
   }
 
-  const routeItems = filtered.filter((item) => item.group === 'routes');
-  const actionItems = filtered.filter((item) => item.group === 'actions');
-  const allActionItems = PALETTE_ITEMS.filter((item) => item.group === 'actions');
+  function renderActionHint(item: PaletteItem): string {
+    if (item.actionId === 'toggle-theme') {
+      return theme === 'light' ? 'Switch to Dark' : 'Switch to Light';
+    }
+    return item.hint;
+  }
+
+  function renderActionIcon(item: PaletteItem) {
+    if (item.actionId === 'toggle-theme') {
+      return theme === 'light' ? (
+        <Moon size={15} aria-hidden="true" />
+      ) : (
+        <Sun size={15} aria-hidden="true" />
+      );
+    }
+    const Icon = item.icon;
+    return <Icon size={15} aria-hidden="true" />;
+  }
+
+  const draftOffset = 0;
+  const routeOffset = matchedDrafts.length;
+  const actionOffset = matchedDrafts.length + routeItems.length;
 
   return (
     <div className="op-quick-jump-backdrop">
@@ -401,6 +654,7 @@ function QuickJumpModal({
         onClick={onClose}
       />
       <dialog
+        ref={dialogRef}
         open
         // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Explicit role="dialog" ensures AT and DOM checks see role="dialog" on <dialog>.
         role="dialog"
@@ -409,6 +663,7 @@ function QuickJumpModal({
         className="op-quick-jump-dialog"
         data-quick-jump-dialog="true"
         data-quick-jump-view={tab}
+        onKeyDown={handleDialogKeyDown}
       >
         <div className="op-quick-jump-header">
           <div className="op-quick-jump-title-row">
@@ -462,14 +717,13 @@ function QuickJumpModal({
             <input
               ref={inputRef}
               type="search"
-              aria-label="Filter sections and actions"
-              placeholder="Find a section or local action…"
+              aria-label="Filter drafts, sections and actions"
+              placeholder="Search drafts, sections, or actions…"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setActiveIndex(0);
               }}
-              onKeyDown={handleInputKeyDown}
             />
           </label>
         )}
@@ -495,13 +749,52 @@ function QuickJumpModal({
         >
           {tab === 'commands' ? (
             <>
+              {matchedDrafts.length > 0 && (
+                <div
+                  className="op-quick-jump-group"
+                  data-quick-jump-group="drafts"
+                >
+                  <div className="op-quick-jump-group-label">
+                    {t('Drafts')} ({matchedDrafts.length})
+                  </div>
+                  {matchedDrafts.map((draft, idx) => {
+                    const index = draftOffset + idx;
+                    const draftTitle = draft.title?.trim() || 'Untitled';
+                    const statusLabel = draft.status
+                      ? (DRAFT_STATUS_LABELS[draft.status] ?? draft.status)
+                      : 'Draft';
+                    return (
+                      <button
+                        key={draft.id}
+                        type="button"
+                        className={`op-quick-jump-item${index === safeActiveIndex ? ' active' : ''}`}
+                        data-quick-jump-draft={draft.id}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => selectDraft(draft.id)}
+                      >
+                        <span className="op-quick-jump-item-left">
+                          <FileText size={15} aria-hidden="true" />
+                          <span className="op-quick-jump-item-label">
+                            {draftTitle}
+                          </span>
+                        </span>
+                        <small>{statusLabel}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {routeItems.length > 0 && (
-                <div className="op-quick-jump-group">
+                <div
+                  className="op-quick-jump-group"
+                  data-quick-jump-group="routes"
+                >
                   <div className="op-quick-jump-group-label">
                     {t('Sections')} ({routeItems.length})
                   </div>
-                  {routeItems.map((item) => {
-                    const index = filtered.indexOf(item);
+                  {routeItems.map((item, idx) => {
+                    const index = routeOffset + idx;
                     const Icon = item.icon;
                     const isCurrent = item.href === pathname;
                     return (
@@ -516,7 +809,9 @@ function QuickJumpModal({
                       >
                         <span className="op-quick-jump-item-left">
                           <Icon size={15} aria-hidden="true" />
-                          <span>{t(item.label)}</span>
+                          <span className="op-quick-jump-item-label">
+                            {t(item.label)}
+                          </span>
                           {isCurrent && (
                             <span className="op-quick-jump-current">Current</span>
                           )}
@@ -529,12 +824,17 @@ function QuickJumpModal({
               )}
 
               {actionItems.length > 0 && (
-                <div className="op-quick-jump-group">
+                <div
+                  className="op-quick-jump-group"
+                  data-quick-jump-group="actions"
+                >
                   <div className="op-quick-jump-group-label">Local actions</div>
-                  {actionItems.map((item) => {
-                    const index = filtered.indexOf(item);
-                    const Icon = item.icon;
+                  {actionItems.map((item, idx) => {
+                    const index = actionOffset + idx;
                     const isBusy = busyAction === item.actionId;
+                    const isKbdHint =
+                      item.actionId === 'new-draft' ||
+                      item.actionId === 'toggle-focus';
                     return (
                       <button
                         key={item.id}
@@ -546,19 +846,25 @@ function QuickJumpModal({
                         onClick={() => void executeItem(item)}
                       >
                         <span className="op-quick-jump-item-left">
-                          <Icon size={15} aria-hidden="true" />
-                          <span>{isBusy ? 'Working…' : t(item.label)}</span>
+                          {renderActionIcon(item)}
+                          <span className="op-quick-jump-item-label">
+                            {isBusy ? 'Working…' : t(item.label)}
+                          </span>
                         </span>
-                        <small>{item.hint}</small>
+                        {isKbdHint ? (
+                          <kbd>{item.hint}</kbd>
+                        ) : (
+                          <small>{renderActionHint(item)}</small>
+                        )}
                       </button>
                     );
                   })}
                 </div>
               )}
 
-              {filtered.length === 0 && (
+              {navigableItems.length === 0 && (
                 <p className="op-quick-jump-empty">
-                  No matching sections or actions.
+                  No matching drafts, sections, or actions.
                 </p>
               )}
             </>
@@ -601,7 +907,6 @@ function QuickJumpModal({
                   Quick dry-run actions
                 </div>
                 {allActionItems.map((item) => {
-                  const Icon = item.icon;
                   const isBusy = busyAction === item.actionId;
                   return (
                     <button
@@ -613,10 +918,12 @@ function QuickJumpModal({
                       onClick={() => void executeItem(item)}
                     >
                       <span className="op-quick-jump-item-left">
-                        <Icon size={15} aria-hidden="true" />
-                        <span>{isBusy ? 'Working…' : t(item.label)}</span>
+                        {renderActionIcon(item)}
+                        <span className="op-quick-jump-item-label">
+                          {isBusy ? 'Working…' : t(item.label)}
+                        </span>
                       </span>
-                      <small>{item.hint}</small>
+                      <small>{renderActionHint(item)}</small>
                     </button>
                   );
                 })}
@@ -640,6 +947,9 @@ function QuickJumpModal({
               <kbd>?</kbd> Shortcuts sheet
             </span>
           )}
+          <span>
+            <kbd>Tab</kbd> Switch tab
+          </span>
           <span>
             <kbd>Esc</kbd> Close
           </span>
