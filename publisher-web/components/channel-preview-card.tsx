@@ -1615,7 +1615,7 @@ export function ChannelPreviewCard({
             )}
           </div>
           {ddImage && /^https?:\/\//.test(ddImage) ? (
-            <img className="dd-cover" src={ddImage} alt="Post cover" />
+            <div className="dd-cover" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(ddImage)})` }} />
           ) : (
             <div className="dd-cover dd-cover-empty" aria-hidden="true" />
           )}

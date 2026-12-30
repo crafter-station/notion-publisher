@@ -11691,6 +11691,8 @@ html[data-theme='light'] .op-pv-visual.instagram {
 }
 .dd-cover {
   display: block;
+  background-size: cover;
+  background-position: center;
   height: 160px;
   width: calc(100% - 8px);
   margin: 8px 4px 4px;
