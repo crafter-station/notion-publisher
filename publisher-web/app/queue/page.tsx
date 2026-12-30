@@ -23,6 +23,7 @@ import {
   RunCard,
   Badge,
   ItemRow,
+  isKeysMissingDryRun,
   provider,
   states,
   channel,
@@ -872,7 +873,16 @@ export default function Queue() {
                       v{run.draftRevision} · {formatLimaStamp(run.createdAt)}{' '}
                       Lima
                     </strong>
-                    <Badge value={run.status} />
+                    {isKeysMissingDryRun(run) ? (
+                      <span
+                        className="op-tag dry_run_ready"
+                        data-run-display-status="simulated_keys_missing"
+                      >
+                        Simulated · keys missing
+                      </span>
+                    ) : (
+                      <Badge value={run.status} />
+                    )}
                   </header>
                   {run.items.map((item, index) => (
                     <ItemRow

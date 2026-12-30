@@ -158,6 +158,26 @@ export function Badge({
     </span>
   );
 }
+// Run 15: a dry-run simulation whose only gate is missing provider keys is not a
+// real block. The payload preview was still built, so show it as simulated.
+export function isKeysMissingDryRun(run: { status: string; items: { status: string }[] }) {
+  return (
+    run.status === 'blocked_by_gate' &&
+    run.items.length > 0 &&
+    run.items.some((i) => i.status === 'missing_config') &&
+    run.items.every((i) => ['missing_config', 'dry_run_ready'].includes(i.status))
+  );
+}
+
+export function missingKeyNames(connectorIds: string[], catalog: Connector[]) {
+  const names = new Set<string>();
+  for (const id of connectorIds) {
+    const c = catalog.find((entry) => entry.id === id);
+    if (c && !c.configured) for (const key of c.configKeys) names.add(key);
+  }
+  return [...names];
+}
+
 export function Logo({ id }: { id: string }) {
   const c = channelCatalog.find((c) => c.id === id);
   return c?.logo ? (
@@ -377,17 +397,32 @@ export function ItemRow({
       <div className="op-row">
         <Logo id={i.channelId} />
         <strong>{channel(i.channelId)}</strong>
-        <span>{i.accountLabel || 'No account assigned'}</span>
+        <span data-account-label={i.accountLabel ? 'set' : 'none'}>
+          {i.accountLabel ||
+            (i.connectorId.startsWith('native_')
+              ? 'Account from env'
+              : 'No account assigned')}
+        </span>
         {i.scheduledAt && (
           <span className="op-tag queued">
             <Clock3 size={12} /> {formatLimaStamp(i.scheduledAt)} Lima
           </span>
         )}
-        <Badge
-          value={
-            d?.duplicateBlocked ? i.status : mode(i.connectorId) || i.status
-          }
-        />
+        {i.status === 'missing_config' && !d?.duplicateBlocked && !mode(i.connectorId) ? (
+          <span
+            className="op-tag dry_run_ready"
+            data-item-status="missing_config"
+            data-dry-run-keys-missing="true"
+          >
+            Simulated · keys missing
+          </span>
+        ) : (
+          <Badge
+            value={
+              d?.duplicateBlocked ? i.status : mode(i.connectorId) || i.status
+            }
+          />
+        )}
       </div>
       <div className="op-row">
         <span className="op-tag route">{provider(i.connectorId)}</span>
@@ -408,6 +443,17 @@ export function ItemRow({
           </span>
         ))}
       </div>
+      {i.status === 'missing_config' && !d?.duplicateBlocked && (
+        <small className="op-keys-missing-hint" data-keys-missing-hint="true">
+          Dry-run only: the payload preview was built and nothing was sent.
+          {(() => {
+            const keys = missingKeyNames([i.connectorId], catalog);
+            return keys.length
+              ? ' To go live later, set ' + keys.join(' + ') + ' in the local environment.'
+              : ' Provider keys are not set in the local environment.';
+          })()}
+        </small>
+      )}
       <div className="op-row">
         {d ? (
           <>
@@ -729,7 +775,17 @@ export function RunCard({
               {t('Edit in Composer')}
             </Link>
           )}
-          <Badge value={isPaused ? 'paused' : run.status} />
+          {!isPaused && isKeysMissingDryRun(run) ? (
+            <span
+              className="op-tag dry_run_ready"
+              data-run-display-status="simulated_keys_missing"
+              title="Dry-run simulation completed. Provider keys are missing, so nothing can go live."
+            >
+              Simulated · keys missing
+            </span>
+          ) : (
+            <Badge value={isPaused ? 'paused' : run.status} />
+          )}
         </div>
       </header>
       {run.items.map((i, n) => (

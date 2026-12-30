@@ -1475,26 +1475,56 @@ try {
     return null;
   }, sourceDate);
   if (targetDropDay) {
-    const dndReschedulePromise = page.waitForResponse(
-      (res) =>
-        /\/api\/v1\/queue\/[^/?]+$/.test(new URL(res.url()).pathname) &&
-        res.request().method() === 'PATCH',
+    // Deterministic HTML5 drag: dispatch the drag lifecycle with one shared
+    // DataTransfer. Headless Chromium does not reliably start a native drag
+    // from synthetic mouse moves, which caused intermittent missing PATCH requests.
+    const dragChip = monthGrid
+      .locator('[data-draggable-run][draggable="true"][data-run-date="' + sourceDate + '"]')
+      .last();
+    await dragChip.waitFor();
+    const draggedRunId = await dragChip.getAttribute('data-draggable-run');
+    assert(draggedRunId, 'Draggable calendar chip must expose data-draggable-run');
+    const dropCell = monthGrid.locator('[data-calendar-drop-day="' + targetDropDay + '"]');
+    await dropCell.waitFor();
+    const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+    await dragChip.dispatchEvent('dragstart', { dataTransfer });
+    await dropCell.dispatchEvent('dragenter', { dataTransfer });
+    await dropCell.dispatchEvent('dragover', { dataTransfer });
+    await dropCell.dispatchEvent('drop', { dataTransfer });
+    await dragChip.dispatchEvent('dragend', { dataTransfer }).catch(() => {});
+    await dataTransfer.dispose();
+    // Wait until the moved run renders on the target day (no blind sleeps).
+    const movedChip = monthGrid.locator(
+      '[data-calendar-drop-day="' + targetDropDay + '"] [data-draggable-run="' + draggedRunId + '"][data-run-date="' + targetDropDay + '"]',
     );
-    // Native HTML5 drag via stepped mouse moves (Playwright dragTo can press on the wrong cell here).
-    const srcBox = await dndChip.boundingBox();
-    const dstBox = await monthGrid
-      .locator(`[data-calendar-drop-day="${targetDropDay}"]`)
-      .boundingBox();
-    assert(srcBox && dstBox, 'Calendar drag needs visible source and target boxes');
-    const sx = srcBox.x + srcBox.width / 2;
-    const sy = srcBox.y + srcBox.height / 2;
-    await page.mouse.move(sx, sy);
-    await page.mouse.down();
-    await page.mouse.move(sx + 12, sy, { steps: 4 });
-    await page.mouse.move(dstBox.x + 18, dstBox.y + 18, { steps: 12 });
-    await page.mouse.up();
-    assert.equal((await dndReschedulePromise).status(), 200);
+    // A busy target day collapses extra chips behind "+N more"; expand it so the moved chip is rendered.
+    const targetMore = monthGrid.locator('[data-calendar-more="' + targetDropDay + '"]');
+    await Promise.race([
+      movedChip.first().waitFor({ state: 'attached' }),
+      targetMore.waitFor(),
+    ]).catch(() => {});
+    if ((await movedChip.count()) === 0 && (await targetMore.count()) > 0) {
+      if ((await targetMore.getAttribute('aria-expanded')) !== 'true') await targetMore.click();
+      await page.locator('[data-calendar-day-popover="' + targetDropDay + '"]').waitFor();
+    }
+    const movedAnywhere = page.locator(
+      '[data-draggable-run="' + draggedRunId + '"][data-run-date="' + targetDropDay + '"]',
+    );
+    await movedAnywhere.first().waitFor();
+    assert.equal(
+      await page
+        .locator('[data-draggable-run="' + draggedRunId + '"][data-run-date="' + sourceDate + '"]')
+        .count(),
+      0,
+      'Dragged run must leave its source day ' + sourceDate,
+    );
+    if ((await targetMore.count()) > 0 && (await targetMore.getAttribute('aria-expanded')) === 'true') {
+      await targetMore.click();
+      await page.locator('[data-calendar-day-popover="' + targetDropDay + '"]').waitFor({ state: 'detached' });
+    }
     await page.locator('[data-calendar-reschedule-notice="true"]').waitFor();
+  } else {
+    assert.fail('Calendar drag needs a drop day in the same week row as ' + sourceDate);
   }
 
   // Verify Composer media tray hides native browser file input chrome

@@ -25,6 +25,7 @@ const CHECKS = [
   'check-native-adapters.mjs',
   'check-native-linkedin-threads.mjs',
   'check-native-composer-options.mjs',
+  'check-queue-dry-run-status-copy.mjs',
   'check-notion-bridge.mjs',
   'check-postiz-and-notion-bridge.mjs',
   'check-snippets-utm-plug.mjs',

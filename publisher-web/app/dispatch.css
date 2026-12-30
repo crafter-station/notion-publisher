@@ -9772,3 +9772,10 @@ html[data-theme='light'] .op-sources-provider-meta .op-env-pill.ok {
 .op-panel .op-schedule-row {
   grid-template-columns: minmax(0, 1fr);
 }
+.op .op-keys-missing-hint {
+  display: block;
+  flex-basis: 100%;
+  color: var(--op-quiet);
+  font-size: 12px;
+  line-height: 1.45;
+}
