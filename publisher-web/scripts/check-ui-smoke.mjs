@@ -242,6 +242,12 @@ try {
   ));
   await page.locator('#post-0').fill('[embed video]');
   assert.equal(await firstPost.evaluate((field) => field.clientHeight), initialHeight);
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await page.locator('.op-panel .op-warn').first().waitFor();
   await page
     .locator('#post-0')
@@ -249,6 +255,12 @@ try {
       'Busca la luz que rebota en las fachadas. Guia practica: https://crafterstation.com/fotografia.',
     );
   // Verify Slice 13 reusable snippets, deterministic UTM builder & first-comment auto-plug
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   const snippetSelect = page.getByLabel('Reusable snippets');
   await snippetSelect.waitFor();
   await snippetSelect.selectOption('builtin-hashtags-builders');
@@ -337,6 +349,12 @@ try {
   });
   await setTheme('dark');
   await button('Write').click();
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await button('Multi-channel batch').click();
   // Verify Slice 9 campaign presets selector and local copy adapter preview
   const presetSelect = page.getByLabel('Campaign presets');

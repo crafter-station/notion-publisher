@@ -56,7 +56,13 @@ try {
   const connectorSelect = page.locator('.op-check select').first();
 
   async function pickConnector(id) {
-    await connectorSelect.waitFor();
+    {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
+  await connectorSelect.waitFor();
     await connectorSelect.selectOption(id);
     assert.equal(await connectorSelect.inputValue(), id, 'Connector select must switch to ' + id);
   }
@@ -80,6 +86,12 @@ try {
   console.log('[native-composer-options] 2. LinkedIn default route hides native options');
   await page.locator('.more-channels > summary').click();
   await page.locator('#destination-channel').selectOption('LinkedIn');
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await connectorSelect.waitFor();
   const liDefault = await connectorSelect.inputValue();
   assert.notEqual(liDefault, 'native_linkedin', 'LinkedIn default route must stay non-native');
@@ -112,6 +124,12 @@ try {
   console.log('[native-composer-options] 4. native_threads shows user ID and reply control');
   await page.locator('.more-channels > summary').click();
   await page.locator('#destination-channel').selectOption('Threads');
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await connectorSelect.waitFor();
   const thDefault = await connectorSelect.inputValue();
   assert.notEqual(thDefault, 'native_threads', 'Threads default route must stay Typefully');
@@ -128,6 +146,12 @@ try {
 
   console.log('[native-composer-options] 5. Batch mode shows both native option groups');
   await saveDraft();
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await page.getByRole('button', { name: 'Multi-channel batch', exact: true }).click();
   const choices = page.locator('.op-panel .op-choices').first();
   for (const name of ['LinkedIn', 'Threads']) {
@@ -173,6 +197,12 @@ try {
   assert.equal(stored.threads_reply_control, 'mentioned_only');
 
   console.log('[native-composer-options] 7. Dry-run batch simulation carries the options into native payloads');
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await page.getByRole('button', { name: 'Multi-channel batch', exact: true }).click();
   const reloadChoices = page.locator('.op-panel .op-choices').first();
   for (const name of ['LinkedIn', 'Threads']) {

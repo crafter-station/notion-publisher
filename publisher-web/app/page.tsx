@@ -2416,6 +2416,48 @@ export default function Home() {
               </output>
             </section>
             <aside className="inspector">
+              {view === 'write' && (
+                <div className="inspector-preview" data-inspector-preview="true">
+                  <div className="inspector-preview-head">
+                    <ChannelLogo id={channel} size={14} />
+                    <span>{channelName} preview</span>
+                  </div>
+  <ChannelPreviewCard
+    channelId={channel}
+    connectorId={
+      isPostizCopy
+        ? 'postiz'
+        : connectorRoutes(connectorCatalog, channel)[0]?.id
+    }
+    title={title}
+    body={copy}
+    settings={channelSettings}
+    media={
+      mediaIds.length
+        ? previewMedia
+            .filter((m) => mediaIds.includes(m.id))
+            .map((m) => ({
+              ...m,
+              variantGroup:
+                variantGroups[m.id] ?? m.variantGroup,
+            }))
+        : []
+    }
+  />
+  {channel === 'Reddit' && !isPostizCopy && (
+    <RedditPreview
+      title={title}
+      body={copy}
+      settings={channelSettings}
+      linked={!!notion}
+      inherited={!custom}
+      signedIn={signedIn === true}
+    />
+  )}
+                </div>
+              )}
+              <details className="inspector-tools" data-inspector-tools="true">
+                <summary>Tools</summary>
               <h2>
                 <Settings2 size={18} /> Copy for {channelName}
               </h2>
@@ -2580,6 +2622,7 @@ export default function Home() {
                 <Smartphone size={18} />
                 Your studio works on mobile, too.
               </div>
+              </details>
             </aside>
           </div>
           <footer className="desk-footer">

@@ -225,6 +225,12 @@ try {
   );
 
   console.log('[Journey A] 5. Pick channels (X + LinkedIn) & verify per-channel preview');
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await button('Multi-channel batch').click();
   const batchChoices = page.locator('.op-panel .op-choices').first();
   const xCheckbox = batchChoices.getByLabel('X / Twitter', { exact: true });
@@ -311,6 +317,12 @@ try {
   );
 
   console.log('[Journey A] 7. Schedule in America/Lima slot & run dry-run batch simulation');
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await button('Multi-channel batch').click();
   const reloadBatchChoices = page.locator('.op-panel .op-choices').first();
   const reloadX = reloadBatchChoices.getByLabel('X / Twitter', { exact: true });
@@ -743,6 +755,12 @@ try {
   );
 
   // Create and apply a custom Campaign Preset, verify persistence across reload
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await button('Multi-channel batch').click();
   const secondaryBatchChoices = page.locator('.op-panel .op-choices').first();
   const secX = secondaryBatchChoices.getByLabel('X / Twitter', { exact: true });
@@ -765,6 +783,12 @@ try {
   assert.equal(createdPreset.liveAllowed, false);
 
   await page.reload({ waitUntil: 'networkidle' });
+  {
+    const tools = page.locator('[data-inspector-tools="true"]');
+    if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
+      await tools.locator(':scope > summary').click();
+    }
+  }
   await button('Multi-channel batch').click();
   const presetSelect = page.getByLabel('Campaign presets');
   await presetSelect.waitFor();

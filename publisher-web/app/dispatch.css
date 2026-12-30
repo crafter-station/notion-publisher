@@ -10620,3 +10620,69 @@ html[data-theme='light'] .op-pv-visual.instagram {
   max-width: none;
   border: 1px solid var(--op-line);
 }
+
+/* Run 19: calm inspector with the preview first and tools behind one closed accordion */
+.publisher .inspector-preview {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0 14px;
+}
+.publisher .inspector-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--op-quiet);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.publisher .inspector-preview .op-pv-card,
+.publisher .inspector-preview article {
+  max-width: 100%;
+}
+.publisher .inspector-tools {
+  border-top: 1px solid var(--op-line);
+  margin-top: 4px;
+}
+.publisher .inspector-tools > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 2px;
+  color: var(--op-quiet);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  list-style: none;
+}
+.publisher .inspector-tools > summary::-webkit-details-marker {
+  display: none;
+}
+.publisher .inspector-tools > summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
+}
+.publisher .inspector-tools[open] > summary::before {
+  transform: rotate(45deg);
+}
+.publisher .inspector-tools > summary:hover {
+  color: var(--op-ink);
+}
+.publisher .inspector-tools > summary:focus-visible {
+  outline: 2px solid var(--op-blue);
+  outline-offset: 2px;
+}
+.publisher .inspector-tools > h2 {
+  margin-top: 6px;
+  font-size: 14px;
+}
+@media (max-width: 1150px) {
+  .publisher .inspector {
+    display: block;
+  }
+}
