@@ -143,15 +143,29 @@ export function ContentTypeFields({
   contentType,
   settings,
   onChange,
+  mediaCount = 0,
 }: {
   contentType: ContentTypeId;
   settings: Record<string, string>;
   onChange: (key: string, value: string) => void;
+  mediaCount?: number;
 }) {
   const family = contentTypeById(contentType);
   if (!family.fields.length) return null;
+  const modeLayout = family.id === 'music' || family.id === 'stream' || family.id === 'launch';
+  const mediaLabel: Record<string, string> = {
+    music: 'Cover',
+    stream: 'Thumbnail',
+    launch: 'Media gallery',
+  };
   return (
-    <details className="content-type-fields" data-content-type-fields={family.id}>
+    <details
+      key={family.id}
+      className={'content-type-fields' + (modeLayout ? ' is-mode-layout' : '')}
+      data-content-type-fields={family.id}
+      data-mode-layout={modeLayout ? family.id : undefined}
+      open={modeLayout ? true : undefined}
+    >
       <summary>
         {family.label} fields
         <small>
@@ -173,6 +187,16 @@ export function ContentTypeFields({
           </label>
         ))}
       </div>
+      {modeLayout && (
+        <div className="mode-media-slot" data-mode-media={family.id}>
+          <span className="mode-media-label">{mediaLabel[family.id]}</span>
+          <span className="mode-media-count">
+            {mediaCount === 0
+              ? 'No media attached. Use Attach media below.'
+              : mediaCount + (mediaCount === 1 ? ' file attached' : ' files attached')}
+          </span>
+        </div>
+      )}
     </details>
   );
 }

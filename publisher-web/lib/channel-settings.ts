@@ -112,6 +112,11 @@ const previewFields: Record<string, number> = {
   music_upc: 20,
   music_release_date: 10,
   podcast_episode: 10,
+  launch_links: 1000,
+  stream_thumbnail_url: 500,
+  music_track: 200,
+  music_platform_links: 1000,
+  music_cover_url: 500,
 };
 export function parseChannelSettings(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value))

@@ -12150,3 +12150,35 @@ select.channel-menu-native {
   align-items: center;
   font-size: 13px;
 }
+
+/* Per-mode composer layout for Music, Stream and Product launch.
+   Reuses the existing field metrics: 3 columns, gap 8px, inputs min-height 30px, radius 8px. */
+.publisher .content-type-fields.is-mode-layout {
+  margin: 8px 0 12px;
+  padding: 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 12px;
+}
+.publisher .content-type-fields.is-mode-layout > summary {
+  color: var(--op-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.publisher .mode-media-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px dashed var(--op-line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.publisher .mode-media-label {
+  font-weight: 600;
+  color: var(--op-ink);
+}
+.publisher .mode-media-count {
+  color: var(--op-quiet);
+}

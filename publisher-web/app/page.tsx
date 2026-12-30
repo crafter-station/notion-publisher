@@ -1986,6 +1986,7 @@ export default function Home() {
                   />
                   <ContentTypeFields
                     contentType={contentType}
+                    mediaCount={mediaIds.length}
                     settings={channelSettings}
                     onChange={(key, value) =>
                       setChannelSettings((prev) => ({ ...prev, [key]: value }))
