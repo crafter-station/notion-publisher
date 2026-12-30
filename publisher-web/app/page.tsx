@@ -4,6 +4,9 @@ import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
 import { MoreChannels } from '../components/more-channels';
 import { CoverageMeter } from '../components/coverage-meter';
+import { ContentTypeFields, ContentTypePicker, FanOutPanel } from '../components/composer-content-tools';
+import { contentTypeById, type ContentTypeId } from '../lib/content-types';
+import { channelCoverageState, coverageLabels } from '../lib/coverage';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
@@ -145,6 +148,7 @@ export default function Home() {
   const [title, setTitle] = useState(''),
     [base, setBase] = useState(''),
     [channel, setChannel] = useState('X');
+  const [contentType, setContentType] = useState<ContentTypeId>('social');
   const [versions, setVersions] = useState<Record<string, string>>({}),
     [sidebar, setSidebar] = useState(true),
     [focusMode, setFocusMode] = useState(false),
@@ -331,6 +335,8 @@ export default function Home() {
         setBase(data.body);
         setVersions(data.versions);
         setChannelSettings(data.channelSettings || {});
+        setContentType(contentTypeById(data.channelSettings?.content_type ?? 'social').id as ContentTypeId);
+        setChannel(contentTypeById(data.channelSettings?.content_type ?? 'social').previewChannel);
         setMediaIds(data.mediaIds || []);
         setVariantGroups({});
         setPublicationSet(data.publicationSet || null);
@@ -446,6 +452,7 @@ export default function Home() {
     setBase('');
     setVersions({});
     setChannelSettings({});
+    setContentType('social');
     setMediaIds([]);
     setVariantGroups({});
     setPublicationSet(null);
@@ -654,6 +661,8 @@ export default function Home() {
       setBase(data.body);
       setVersions(data.versions);
       setChannelSettings(data.channelSettings || {});
+        setContentType(contentTypeById(data.channelSettings?.content_type ?? 'social').id as ContentTypeId);
+        setChannel(contentTypeById(data.channelSettings?.content_type ?? 'social').previewChannel);
       setMediaIds(data.mediaIds || []);
       setVariantGroups({});
         setPublicationSet(data.publicationSet || null);
@@ -726,6 +735,8 @@ export default function Home() {
         setBase(data.body);
         setVersions(data.versions);
         setChannelSettings(data.channelSettings || {});
+        setContentType(contentTypeById(data.channelSettings?.content_type ?? 'social').id as ContentTypeId);
+        setChannel(contentTypeById(data.channelSettings?.content_type ?? 'social').previewChannel);
         setMediaIds(nextMediaIds);
         setVariantGroups({});
         setPublicationSet(data.publicationSet || null);
@@ -788,6 +799,8 @@ export default function Home() {
         setBase('');
         setVersions({});
         setChannelSettings({});
+        setContentType('social');
+    setContentType('social');
         setMediaIds([]);
         setVariantGroups({});
         setPublicationSet(null);
@@ -1820,6 +1833,7 @@ export default function Home() {
                       aria-pressed={channel === id}
                       onClick={() => setChannel(id)}
                       data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}
+                      data-other-type={contentTypeById(contentType).channels.includes(id) ? undefined : 'true'}
                     >
                       <ChannelLogo id={id} size={14} />
                       <span>{id === 'Devto' ? 'Dev.to' : id}</span>
@@ -1862,6 +1876,9 @@ export default function Home() {
                               {versions[c.id] !== undefined
                                 ? ' · Custom copy'
                                 : ''}
+                              {contentTypeById(contentType).channels.includes(c.id)
+                                ? ''
+                                : ' · Other type'}
                             </option>
                           ))}
                       </optgroup>
@@ -1874,6 +1891,14 @@ export default function Home() {
                     <small>
                       {destination.category} · Routes:{' '}
                       {destination.routes.join(' / ')}
+                      {channelCoverageState(destination) !== 'covered' && (
+                        <>
+                          {' · '}
+                          <span className="gap-label" data-gap-label={channelCoverageState(destination)}>
+                            {coverageLabels[channelCoverageState(destination)]}
+                          </span>
+                        </>
+                      )}
                     </small>
                     <small>
                       Write your copy here. Publishing fields and native previews for this channel are still in development.
@@ -1919,6 +1944,22 @@ export default function Home() {
                       <span>Drop images or video to attach in dry-run</span>
                     </output>
                   )}
+                  <ContentTypePicker
+                    value={contentType}
+                    onChange={(id) => {
+                      setContentType(id);
+                      const family = contentTypeById(id);
+                      setChannelSettings((prev) => ({ ...prev, content_type: id }));
+                      if (channel !== family.previewChannel) setChannel(family.previewChannel);
+                    }}
+                  />
+                  <ContentTypeFields
+                    contentType={contentType}
+                    settings={channelSettings}
+                    onChange={(key, value) =>
+                      setChannelSettings((prev) => ({ ...prev, [key]: value }))
+                    }
+                  />
                   <input
                     className="draft-title"
                     aria-label="Internal title"
@@ -1926,6 +1967,14 @@ export default function Home() {
                     readOnly={loading}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
+                  />
+                  <FanOutPanel
+                    title={title}
+                    body={base}
+                    contentType={contentType}
+                    onAccept={(channelId, variant) =>
+                      setVersions((prev) => ({ ...prev, [channelId]: variant }))
+                    }
                   />
                   <label
                     htmlFor={supportsThread ? 'post-0' : 'copy'}

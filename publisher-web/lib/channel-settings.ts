@@ -94,6 +94,7 @@ const previewFields: Record<string, number> = {
   event_start: 40,
   event_end: 40,
   event_location: 500,
+  content_type: 16,
 };
 export function parseChannelSettings(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value))

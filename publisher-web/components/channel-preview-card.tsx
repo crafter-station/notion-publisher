@@ -1701,6 +1701,14 @@ export function ChannelPreviewCard({
         {routePill}
       </div>
       {title && <h3 className="op-pv-article-title">{title}</h3>}
+      {(channelId === 'LumaEventPage' || channelId === 'Eventbrite') &&
+        (settings.event_start?.trim() || settings.event_end?.trim() || settings.event_location?.trim()) && (
+          <p className="op-pv-event-meta" data-preview-event-meta="true">
+            {[settings.event_start?.trim(), settings.event_end?.trim()].filter(Boolean).join(' to ')}
+            {(settings.event_start?.trim() || settings.event_end?.trim()) && settings.event_location?.trim() ? ' · ' : ''}
+            {settings.event_location?.trim()}
+          </p>
+        )}
       <p className="op-pv-text">
         {body || `Waiting for content for ${channelDisplayName(channelId)}.`}
       </p>

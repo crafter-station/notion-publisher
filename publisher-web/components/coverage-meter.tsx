@@ -10,6 +10,7 @@ export function CoverageMeter({ compact = false }: { compact?: boolean }) {
       href="/onboarding"
       className={'coverage-meter' + (compact ? ' is-compact' : '')}
       data-coverage-meter="true"
+      aria-label={`Channel coverage: ${summary.covered}/${summary.total}`}
       data-coverage-covered={summary.covered}
       data-coverage-total={summary.total}
       title={
@@ -22,7 +23,7 @@ export function CoverageMeter({ compact = false }: { compact?: boolean }) {
       }
     >
       <span className="coverage-meter-label">
-        Channel coverage:{' '}
+         {!compact && <span className="coverage-meter-prefix">Channel coverage:</span>}{' '}
         <strong>
           {summary.covered}/{summary.total}
         </strong>

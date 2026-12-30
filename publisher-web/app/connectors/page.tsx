@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { CoverageMeter } from '../../components/coverage-meter';
+import { channelCoverageState, coverageLabels } from '../../lib/coverage';
 import { postizIntegrations } from '../../lib/postiz-integrations';
 import {
   inspectPostizDryRun,
@@ -1892,6 +1893,11 @@ export default function Connectors() {
                   <strong>
                     <Logo id={c.id} />
                     {c.name}
+                    {channelCoverageState(c) !== 'covered' && (
+                      <em className="gap-label" data-gap-label={channelCoverageState(c)}>
+                        {coverageLabels[channelCoverageState(c)]}
+                      </em>
+                    )}
                   </strong>
                   <span>
                     {primary ? provider(primary.id) : 'No available route'}
