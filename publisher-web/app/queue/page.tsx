@@ -793,12 +793,14 @@ export default function Queue() {
         <EmptyStateCard
           testId="queue"
           title={
-            queue.data.length === 0
+            queue.data.length === 0 &&
+            !(status || connector || channelFilter || publicationSetId || search || duplicates || pending)
               ? 'Your queue is empty'
               : 'No simulations match your filters'
           }
           description={
-            queue.data.length === 0
+            queue.data.length === 0 &&
+            !(status || connector || channelFilter || publicationSetId || search || duplicates || pending)
               ? 'Load a six-channel sample campaign with Lima times or create a draft in Composer.'
               : 'Clear the filters or load a sample campaign to review simulations.'
           }
