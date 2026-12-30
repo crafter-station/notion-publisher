@@ -1,6 +1,7 @@
 import { sites } from '@openai/sites-vite-plugin';
 import tailwindcss from '@tailwindcss/postcss';
 import vinext from 'vinext';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import hostingConfig from './.openai/hosting.json' with { type: 'json' };
 
@@ -46,6 +47,15 @@ export default defineConfig(async () => {
 
   return {
     css: { postcss: { plugins: [tailwindcss()] } },
+    resolve: {
+      alias: {
+        // pkce-challenge 5.0.1 has no "workerd"/"default" export condition, so the
+        // Cloudflare rsc dependency optimizer cannot resolve it on a cold cache.
+        'pkce-challenge': fileURLToPath(
+          new URL('./node_modules/pkce-challenge/dist/index.node.js', import.meta.url),
+        ),
+      },
+    },
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,
