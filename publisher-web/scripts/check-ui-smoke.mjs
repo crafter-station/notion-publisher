@@ -574,7 +574,7 @@ try {
   await button('Today').click();
   await button('Month').click();
   await visit('/connectors');
-  assert.equal(await page.locator('.op-providers article').count(), 29);
+  assert.equal(await page.locator('.op-providers article').count(), 31);
   // Verify 3-step guided dry-run setup wizard on /connectors
   const wizard = page.locator('[data-setup-wizard="true"]');
   await wizard.waitFor();
@@ -790,7 +790,7 @@ try {
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   assert.equal(
     await safetyPanel.locator('[data-connector-audit]').count(),
-    29,
+    31,
   );
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   await shoot('10-settings-safety-audit-desktop');

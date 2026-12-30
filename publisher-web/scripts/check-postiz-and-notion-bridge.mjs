@@ -183,7 +183,7 @@ const health = await api('accounts/health');
 assert.equal(health.items.length, 31);
 assert.equal(
   Object.values(health.summary).reduce((a, b) => a + b, 0),
-  29,
+  31,
 );
 assert(health.items.every((c) => !c.liveAllowed));
 {
@@ -194,7 +194,7 @@ assert(health.items.every((c) => !c.liveAllowed));
     'MySkool health must report dry_run when configured',
   );
 }
-assert.equal(health.summary.stub_only, 2);
+assert.equal(health.summary.stub_only, 4); // once stub plus daily.dev and Quora dry-run only
 for (const [id, pattern] of [
   ['postly', /5 MB/],
   ['typefully', /10 MB/],

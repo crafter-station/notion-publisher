@@ -97,6 +97,7 @@ try {
   assert.equal(ph.payloadPreview.byoMcp.request.method, 'tools/call');
   assert.equal(ph.payloadPreview.byoMcp.request.params.name, 'start_launch');
   assert.equal(ph.payloadPreview.byoMcp.request.params.arguments.channel, 'ProductHunt');
+  assert.equal(ph.payloadPreview.byoMcp.server.id, id, 'newest mapping for the channel wins');
   assert.equal(ph.payloadPreview.byoMcp.authHeader.valueFromEnv, 'OPEN_PUBLISHER_MCP_TEST_AUTH');
   const x = sim.out.items.find((i) => i.channelId === 'X');
   assert(!x?.payloadPreview?.byoMcp, 'unmapped channel must not include an MCP call');

@@ -1016,7 +1016,7 @@ try {
   await safetyPanel.locator('[data-safety-notion-invariants="true"]').waitFor();
   await safetyPanel.locator('[data-mcp-snippet="true"] pre').waitFor();
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
-  assert.equal(await safetyPanel.locator('[data-connector-audit]').count(), 29);
+  assert.equal(await safetyPanel.locator('[data-connector-audit]').count(), 31);
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
 
   const connSelect = page.getByLabel('Connection type');

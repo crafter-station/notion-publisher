@@ -4,7 +4,6 @@ import {
 } from '../caption-validator';
 import { resolveFirstComment } from '../channel-settings';
 import { threadPosts } from '../thread-content';
-import { env } from 'cloudflare:workers';
 import { quoraAnswerText } from '../quora-answer';
 import type { MediaItem } from '../media-preflight';
 
@@ -628,11 +627,6 @@ export function nativePreview(
       //   POST /profile/posts and POST /squads/{id}/posts
       // Link post: { url, commentary? }. Written post: { title, content?, imageUrl? }.
       // The request is only described. Nothing is sent.
-      const bindings = env as unknown as Record<string, unknown>;
-      const squad =
-        typeof bindings.DAILY_DEV_SQUAD_ID === 'string'
-          ? bindings.DAILY_DEV_SQUAD_ID.trim()
-          : '';
       const bodyUrl = text.match(/https?:\/\/[^\s)]+/)?.[0] ?? '';
       const link = settings.dailydev_url?.trim() || bodyUrl;
       const image = settings.dailydev_image_url?.trim() ?? '';
@@ -653,14 +647,15 @@ export function nativePreview(
             ...(text.trim() ? { content: text } : {}),
             ...(image ? { imageUrl: image } : {}),
           };
-      const endpoint = squad
-        ? '/squads/' + encodeURIComponent(squad) + '/posts'
-        : '/profile/posts';
+      // The squad is chosen at send time from DAILY_DEV_SQUAD_ID; without it the post goes to the profile.
+      const endpoint = '/profile/posts';
       return result('https://api.daily.dev/public/v1' + endpoint, {
         method: 'POST',
         route: 'native_dry_run',
         label: 'Native · dry-run',
-        target: squad ? 'squad' : 'profile',
+        target: 'profile',
+        squad_endpoint: 'POST /squads/{{DAILY_DEV_SQUAD_ID}}/posts',
+        squad_env: 'DAILY_DEV_SQUAD_ID',
         available_endpoints: ['POST /profile/posts', 'POST /squads/{id}/posts'],
         headers: {
           authorization: 'Bearer {{DAILY_DEV_TOKEN}}',

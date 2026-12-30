@@ -231,7 +231,7 @@ export async function loadMcpMappings(
   try {
     await ensureTable(db);
     const rows = await db
-      .prepare('SELECT * FROM byo_mcp_servers WHERE workspace_id=? ORDER BY created_at')
+      .prepare('SELECT * FROM byo_mcp_servers WHERE workspace_id=? ORDER BY created_at DESC, rowid DESC')
       .bind(workspaceId)
       .all<Row>();
     for (const row of rows.results ?? []) {
