@@ -2,7 +2,7 @@
 
 # Open Publisher
 
-**Open Publisher — multi-provider publishing workspace** — publish **events**, **products**, **social**, and **music/podcast** from Notion pages + automations.
+**Open Publisher: the umbrella that publishes to the most channels through providers.** Write once from **Notion** or **RSS/JSON feeds**, route through **providers**, and reach **channels** across **events**, **products**, **social**, **games**, and **music/podcast**. Local, agent-first app and CLI. Dry-run by default.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178C6?logo=typescript&logoColor=white)](./package.json)
 [![Node](https://img.shields.io/badge/Node-%3E%3D18-339933?logo=nodedotjs&logoColor=white)](./package.json)
@@ -28,6 +28,33 @@ Hosted at [`crafter-station/notion-publisher`](https://github.com/crafter-statio
 Matrices · channels · discovery → **[CAPABILITIES.md](./CAPABILITIES.md)** · progress → **[docs/PROGRESS.md](./docs/PROGRESS.md)**
 
 </div>
+
+---
+
+## What Open Publisher is
+
+Open Publisher is a local, agent-first publishing workspace with a web app (`publisher-web/`) and a CLI (`publisher-cli/`). It aims to reach more destinations than any single scheduling tool by orchestrating providers instead of integrating every network by hand.
+
+### Three layers
+
+| Layer | Meaning | Members |
+| --- | --- | --- |
+| **Sources** | Where content comes from | Notion (the database), RSS/JSON feeds |
+| **Providers** | Publishing routes that publish on our behalf | Postly, Typefully, Postiz, Composio, MySkool (route to Skool), Restream (multistream route to live channels), Gumroad, Luma, GitHub, ONCE, native adapters, manual handoff |
+| **Channels** | Destinations where content appears | X, LinkedIn, YouTube, Skool, Product Hunt, and the rest of the catalog (58 destinations, see `publisher-web/lib/channels.ts`) |
+
+- A provider is not a channel. MySkool is a provider that routes to the Skool channel. GitHub Releases is a channel.
+- Capability-based routing maps a channel plus a format to a provider (`publisher-web/lib/provider-capabilities.ts`). When no provider is verified for a format, the destination shows a manual handoff.
+- Multi-account per provider: the planned model lets one workspace connect several accounts of the same provider, each with its own label, environment variable name and connected channels, aggregated into one channel map. See the roadmap.
+- Details: [`docs/open-publisher/LAYERS.md`](./docs/open-publisher/LAYERS.md).
+
+### Principles
+
+- **Local agent-first.** The app detects local agent CLIs (Claude Code, Codex CLI, Gemini CLI) and uses the subscription you already pay for. Login state is read from each CLI status command; credentials are never read. Bring your own API key stays under Advanced.
+- **Dry-run gate.** Publishing stays dry-run unless the live gate and tokens are enabled on the host. Dry-run never fabricates external publish IDs.
+- **Open-core.** The core workspace, catalog, routing and dry-run engine are the open base; hosted and team features can build on top.
+
+> Note: older sections below use "Sources / Distributors" for what this model calls providers. The layer definitions above are the current ones.
 
 ---
 
@@ -67,11 +94,11 @@ Typefully never sends `publish_at`. Typefully / Postiz: **code on main**; host s
 Favicons: [`docs/assets/logos/`](./docs/assets/logos/).
 
 **The product value is the destination layer:** one workspace orchestrates multiple
-providers to reach 48 mapped channels. A provider is not a channel, and mapped
+providers to reach 58 mapped channels. A provider is not a channel, and mapped
 coverage does not prove a connected account or permission to publish.
 
 **Web UI:** [`publisher-web/`](./publisher-web) has a dark channel catalog with all
-48 destinations, category/provider filters, provider account reads and a separate
+58 destinations, category/provider filters, provider account reads and a separate
 Notion connection/record diagnostics view. The same catalog is exposed through
 `GET /api/v1/channels` and the HTTP MCP tool `publisher_list_channels`.
 
@@ -771,6 +798,15 @@ cp .env.example .env   # NOTION_TOKEN, GUMROAD_TOKEN, POSTLY_*
 npm run build
 npm run dev            # http://localhost:3000
 npm run capabilities:check
+```
+
+Web app and CLI (local, dry-run only):
+
+```bash
+cd publisher-web
+npm ci
+npm run dev                                   # web app
+node ../publisher-cli/publisher.mjs --help    # CLI: health, channels, draft create, simulate, fanout, schedule
 ```
 
 ```bash
