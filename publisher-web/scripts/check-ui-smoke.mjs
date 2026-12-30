@@ -140,7 +140,17 @@ try {
   assert.equal(await quickstart.locator('[data-quickstart-step]').count(), 4);
   const title = 'Fotografía urbana · ' + Date.now().toString(36).toUpperCase();
   await page.getByLabel('Título interno').fill(title);
+  const firstPost = page.locator('#post-0');
+  await firstPost.fill('Line one\nLine two\nLine three\nLine four');
+  const initialHeight = await firstPost.evaluate((field) => field.clientHeight);
+  assert(initialHeight >= 124);
+  await firstPost.fill('Long post\n'.repeat(10));
+  assert(await firstPost.evaluate(
+    (field, height) => field.clientHeight > height && field.scrollHeight <= field.clientHeight,
+    initialHeight,
+  ));
   await page.locator('#post-0').fill('[embed video]');
+  assert.equal(await firstPost.evaluate((field) => field.clientHeight), initialHeight);
   await page.locator('.op-panel .op-warn').first().waitFor();
   await page
     .locator('#post-0')
@@ -323,7 +333,16 @@ try {
   await asset.waitFor();
   await visit('/calendar');
   await page.locator('.op-tz-badge').waitFor();
+  const windowsPanel = page.locator('details').filter({ has: page.locator('.op-evergreen') });
+  assert.equal(await windowsPanel.evaluate((panel) => panel.open), false);
+  for (const selector of ['.op-month', 'form.op-form']) {
+    const box = await page.locator(selector).boundingBox();
+    assert(box && box.y >= 0 && box.y < desktop.height, selector + ' must start above the fold');
+  }
   await checkWindowSuggestion();
+  await windowsPanel.locator('summary').click();
+  await page.locator('.op-evergreen-grid').waitFor();
+  await windowsPanel.locator('summary').click();
   const event = page.getByTitle(title, { exact: true });
   if (!(await event.count())) await button('Siguiente').click();
   await event.click();
@@ -355,6 +374,13 @@ try {
   await page.locator('[data-fallback-route="true"]').first().waitFor();
   await page.locator('[data-live-gate="dry-run"]').first().waitFor();
   await page.locator('.op-routing-editor').waitFor();
+  assert.deepEqual(
+    (await page.locator('.op-readiness-title').allTextContents()).map((title) => title.trim()),
+    ['Typefully', 'Postly', 'Composio', 'APIs nativas'],
+  );
+  const advanced = page.locator('summary').filter({ hasText: 'Compatibilidad Postiz' });
+  assert.equal(await page.locator('[data-postiz-inspector="true"]').isVisible(), false);
+  await advanced.click();
   await page.locator('[data-postiz-inspector="true"]').waitFor();
   await page.getByLabel('Integración Postiz').selectOption('hashnode');
   assert(
@@ -380,6 +406,7 @@ try {
   );
   await page.getByLabel('Integración Postiz').selectOption('x');
   await page.locator('.op-health .op-tag').first().waitFor();
+  await advanced.click();
   await shoot('04-connectors-desktop');
   await button('Canales · 50').click();
   assert.equal(await page.locator('.op-matrix>div').count(), 51);

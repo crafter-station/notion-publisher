@@ -1096,6 +1096,12 @@ export default function Home() {
                           </div>
                           <textarea
                             id={`post-${index}`}
+                            rows={1}
+                            ref={(field) => {
+                              if (!field || CSS.supports('field-sizing', 'content')) return;
+                              field.style.height = 'auto';
+                              field.style.height = `${field.scrollHeight}px`;
+                            }}
                             placeholder={
                               index
                                 ? 'Continúa el hilo…'

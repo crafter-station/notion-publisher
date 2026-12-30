@@ -87,13 +87,11 @@ const healthLabels: Record<string, string> = {
   read_only: 'Solo lectura',
   stub_only: 'Sin envío',
 };
-const SPOTLIGHT_CONNECTORS = [
-  'postiz',
-  'typefully',
-  'postly',
-  'native_x',
-  'restream',
-  'skool',
+const primaryProviders = [
+  { name: 'Typefully', id: 'typefully' },
+  { name: 'Postly', id: 'postly' },
+  { name: 'Composio', id: 'composio' },
+  { name: 'APIs nativas', id: 'native' },
 ] as const;
 
 const SAMPLE_MEDIA: Record<string, MediaItem[]> = {
@@ -499,9 +497,7 @@ export default function Connectors() {
         .includes(query.toLowerCase().trim()),
   );
 
-  const spotlightItems = SPOTLIGHT_CONNECTORS.map((id) => probeMap[id]).filter(
-    (item): item is ProbeItem => Boolean(item),
-  );
+  const [selectedAccounts, setSelectedAccounts] = useState<Record<string, string>>({});
 
   const needsSignIn = [catalog.error, probeError, routingError].includes(SIGN_IN_REQUIRED);
   return (
@@ -511,11 +507,7 @@ export default function Connectors() {
         <div>
           <span className="op-kicker">Distribución</span>
           <h1>Conectores y cobertura</h1>
-          <p>
-            Consulta los límites por canal, ejecuta sondas dry-run de salud y
-            credenciales, configura prioridades de enrutamiento e inspecciona
-            payloads Postiz sin envíos reales.
-          </p>
+          <p>Revisa las credenciales y elige la ruta de cada canal sin publicar.</p>
         </div>
         <div className="op-row">
           {['Conectores', 'Canales'].map((v, i) => (
@@ -591,65 +583,77 @@ export default function Connectors() {
           )}
         </div>
 
-        {spotlightItems.length > 0 && (
-          <div
-            className="op-readiness-grid"
-            data-readiness-spotlight="true"
-          >
-            {spotlightItems.map((item) => (
-              <div
-                key={item.connectorId}
-                className="op-readiness-card"
-                data-readiness-card={item.connectorId}
-              >
-                <div className="op-between">
-                  <strong className="op-readiness-title">
-                    <Activity size={14} />
-                    {provider(item.connectorId)}
-                  </strong>
-                  <span
-                    className={'op-probe-pill ' + item.status}
-                    data-probe-status={item.status}
-                  >
-                    {item.status}
-                  </span>
-                </div>
-                <div className="op-row op-readiness-meta">
-                  <span className="op-probe-gate" data-live-gate={item.liveGate}>
-                    {item.liveGate}
-                  </span>
-                  <small data-fallback-route="true">
-                    Fallback:{' '}
-                    {item.fallbackRoute.primaryAlternative
-                      ? provider(item.fallbackRoute.primaryAlternative)
-                      : 'Manual dry-run'}
-                  </small>
-                </div>
-                <div className="op-env-pill-row" data-missing-env="true">
-                  {item.missingEnvVars.length > 0 ? (
-                    item.missingEnvVars.map((envName) => (
-                      <code key={envName} className="op-env-pill missing">
-                        {envName}
-                      </code>
-                    ))
-                  ) : (
-                    <span className="op-env-pill ok">
-                      All required env vars present
+        {probeReport && (
+          <div className="op-readiness-grid" data-readiness-spotlight="true">
+            {primaryProviders.map(({ name, id }) => {
+              const accounts = Object.values(probeMap).filter(
+                (entry) => entry.connectorId === id || entry.connectorId.startsWith(id + '_'),
+              );
+              const item =
+                accounts.find((entry) => entry.connectorId === selectedAccounts[id]) ??
+                accounts[0];
+              if (!item) return null;
+              return (
+                <div
+                  key={id}
+                  className="op-readiness-card"
+                  data-readiness-card={item.connectorId}
+                >
+                  <div className="op-between">
+                    <strong className="op-readiness-title">
+                      <Activity size={14} />
+                      {name}
+                    </strong>
+                    <span
+                      className={'op-probe-pill ' + item.status}
+                      data-probe-status={item.status}
+                    >
+                      {item.status}
                     </span>
+                  </div>
+                  {accounts.length > 1 && (
+                    <select
+                      aria-label={`Conector de ${name}`}
+                      value={item.connectorId}
+                      onChange={(event) => setSelectedAccounts({
+                        ...selectedAccounts,
+                        [id]: event.target.value,
+                      })}
+                    >
+                      {accounts.map(({ connectorId }) => (
+                        <option key={connectorId} value={connectorId}>
+                          {provider(connectorId)}
+                        </option>
+                      ))}
+                    </select>
                   )}
+                  <div className="op-row op-readiness-meta">
+                    <span className="op-probe-gate" data-live-gate={item.liveGate}>
+                      {item.liveGate}
+                    </span>
+                    <small data-fallback-route="true">
+                      Fallback:{' '}
+                      {item.fallbackRoute.primaryAlternative
+                        ? provider(item.fallbackRoute.primaryAlternative)
+                        : 'Manual dry-run'}
+                    </small>
+                  </div>
+                  <div className="op-env-pill-row" data-missing-env="true">
+                    {item.missingEnvVars.length > 0 ? (
+                      item.missingEnvVars.map((envName) => (
+                        <code key={envName} className="op-env-pill missing">
+                          {envName}
+                        </code>
+                      ))
+                    ) : (
+                      <span className="op-env-pill ok">
+                        All required env vars present
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {item.postizDiscovery && (
-                  <small className="op-postiz-probe-note">
-                    GET {item.postizDiscovery.endpoint}:{' '}
-                    {item.postizDiscovery.performed
-                      ? item.postizDiscovery.reachable
-                        ? `${item.postizDiscovery.accountCount} integrations read`
-                        : `HTTP ${item.postizDiscovery.statusCode ?? 502}`
-                      : 'skipped (env missing)'}
-                  </small>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -660,224 +664,6 @@ export default function Connectors() {
         )}
         {!needsSignIn && probeError && <p role="alert">{probeError}</p>}
         {health && <small>{health.warnings.join(' ')}</small>}
-      </section>
-
-      <section
-        className="op-card op-postiz-inspector"
-        data-postiz-inspector="true"
-      >
-        <div className="op-between">
-          <div>
-            <h2>
-              <FileCode2 size={17} />
-              Clean-Room Postiz Dry-Run Payload Inspector
-            </h2>
-            <p>
-              Compila y valida localmente el payload borrador de{' '}
-              <code>/api/public/v1/posts</code> para cualquiera de las{' '}
-              {postizIntegrations.length} variantes de Postiz, convierte
-              horarios de America/Lima a ISO UTC y genera un comando curl seguro
-              sin enviar peticiones HTTP POST.
-            </p>
-          </div>
-          <div className="op-row">
-            <span className="op-tag dry_run">Solo borrador · type: draft</span>
-            <span className="op-tag read_only">AGPL aislado</span>
-          </div>
-        </div>
-
-        <div className="op-postiz-boundary">
-          <ShieldAlert size={15} />
-          <small>
-            Frontera AGPL limpia: Open Publisher solo implementa el contrato
-            público de la API REST de Postiz (lectura GET{' '}
-            <code>/api/public/v1/integrations</code> y compilador local de
-            borradores). Nunca copia código fuente AGPL, nunca envía HTTP POST y
-            siempre usa el placeholder <code>&lt;POSTIZ_API_KEY&gt;</code>.
-          </small>
-        </div>
-
-        <div className="op-postiz-grid">
-          <div className="op-postiz-controls">
-            <label>
-              Integración Postiz ({postizIntegrations.length})
-              <select
-                aria-label="Integración Postiz"
-                value={postizVariantId}
-                onChange={(e) => {
-                  setPostizVariantId(e.target.value);
-                  setPostizServerResult(null);
-                }}
-              >
-                {postizIntegrations.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name} · {item.id} ({channel(item.channelId)})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              ID de cuenta Postiz (integrationId)
-              <input
-                aria-label="ID de cuenta Postiz"
-                value={postizAccountId}
-                onChange={(e) => {
-                  setPostizAccountId(e.target.value);
-                  setPostizServerResult(null);
-                }}
-                maxLength={120}
-              />
-            </label>
-            <label>
-              Horario America/Lima (UTC-5)
-              <input
-                type="datetime-local"
-                aria-label="Horario America/Lima Postiz"
-                value={postizScheduleLima}
-                onChange={(e) => {
-                  setPostizScheduleLima(e.target.value);
-                  setPostizServerResult(null);
-                }}
-              />
-            </label>
-            <label>
-              Media de prueba (validación local)
-              <select
-                aria-label="Media de prueba Postiz"
-                value={postizMediaPreset}
-                onChange={(e) => {
-                  setPostizMediaPreset(
-                    e.target.value as 'none' | 'photo' | 'video',
-                  );
-                  setPostizServerResult(null);
-                }}
-              >
-                <option value="none">Sin adjuntos (solo texto)</option>
-                <option value="photo">Foto de ejemplo (image/jpeg)</option>
-                <option value="video">Vídeo de ejemplo (video/mp4)</option>
-              </select>
-            </label>
-            <label>
-              Título de prueba
-              <input
-                aria-label="Título para inspector Postiz"
-                value={postizTitle}
-                onChange={(e) => {
-                  setPostizTitle(e.target.value);
-                  setPostizServerResult(null);
-                }}
-                maxLength={140}
-              />
-            </label>
-            <label>
-              Texto de prueba
-              <textarea
-                aria-label="Texto para inspector Postiz"
-                rows={3}
-                value={postizText}
-                onChange={(e) => {
-                  setPostizText(e.target.value);
-                  setPostizServerResult(null);
-                }}
-              />
-            </label>
-            {['Devto', 'Medium', 'Listmonk'].includes(
-              selectedPostizIntegration.channelId,
-            ) && (
-              <label>
-                {selectedPostizIntegration.channelId === 'Devto'
-                  ? 'Etiquetas Dev.to (coma)'
-                  : selectedPostizIntegration.channelId === 'Medium'
-                    ? 'Subtítulo Medium'
-                    : 'Texto de vista previa Listmonk'}
-                <input
-                  aria-label="Metadato adicional Postiz"
-                  value={postizExtra}
-                  onChange={(e) => {
-                    setPostizExtra(e.target.value);
-                    setPostizServerResult(null);
-                  }}
-                  maxLength={200}
-                />
-              </label>
-            )}
-            <button
-              type="button"
-              className="op-primary"
-              data-postiz-compile="true"
-              disabled={postizBusy}
-              onClick={() => void compilePostizViaApi()}
-            >
-              <Terminal size={14} />
-              {postizBusy
-                ? 'Validando en servidor…'
-                : 'Compile & Validate via API'}
-            </button>
-            {postizApiError && <p role="alert">{postizApiError}</p>}
-          </div>
-
-          <div className="op-postiz-output">
-            <div className="op-row op-between">
-              <strong>
-                Payload compilado{' '}
-                {postizServerResult ? '(API /api/v1/postiz/dry-run)' : '(local)'}
-              </strong>
-              <div className="op-row">
-                <span className="op-tag route">
-                  __type:{' '}
-                  {activePostizResult?.postizType ??
-                    (selectedPostizIntegration.id === 'wrapcast'
-                      ? 'warpcast'
-                      : selectedPostizIntegration.id)}
-                </span>
-                {activePostizResult && (
-                  <span
-                    className="op-tag read_only"
-                    data-postiz-utc={activePostizResult.schedule.utcIso}
-                  >
-                    <Clock3 size={12} />
-                    UTC: {activePostizResult.schedule.utcIso}
-                  </span>
-                )}
-                {activePostizResult &&
-                activePostizResult.validation.issues.length === 0 ? (
-                  <span className="op-tag approved_once">
-                    Sin incidencias locales
-                  </span>
-                ) : (
-                  activePostizResult?.validation.issues.map((issue) => (
-                    <span key={issue} className="op-tag pending">
-                      {issue}
-                    </span>
-                  ))
-                )}
-              </div>
-            </div>
-            <pre data-postiz-payload="true">
-              {activePostizResult
-                ? JSON.stringify(activePostizResult.payload, null, 2)
-                : '{}'}
-            </pre>
-
-            <div className="op-row op-between op-curl-head">
-              <strong>
-                Safe curl preview (<code>&lt;POSTIZ_API_KEY&gt;</code>{' '}
-                placeholder · HTTP POST not sent)
-              </strong>
-              <button
-                type="button"
-                className="op-safety-copy-btn"
-                onClick={() => void copyCurlPreview()}
-              >
-                {curlCopied ? <Check size={13} /> : <Copy size={13} />}
-                {curlCopied ? 'Copied' : 'Copy curl'}
-              </button>
-            </div>
-            <pre data-postiz-curl="true" className="op-postiz-curl">
-              {activePostizResult?.curlPreview ?? ''}
-            </pre>
-          </div>
-        </div>
       </section>
 
       <section className="op-card op-routing-editor">
@@ -1005,6 +791,229 @@ export default function Connectors() {
         {routingNotice && <output className="op-notice">{routingNotice}</output>}
         {!needsSignIn && routingError && <p role="alert">{routingError}</p>}
       </section>
+
+      <details className="op-disclosure">
+        <summary>
+          <strong>Compatibilidad Postiz (avanzado · solo borrador AGPL aislado)</strong>
+        </summary>
+        <section
+          className="op-card op-postiz-inspector"
+          data-postiz-inspector="true"
+        >
+          <div className="op-between">
+            <div>
+              <h2>
+                <FileCode2 size={17} />
+                Clean-Room Postiz Dry-Run Payload Inspector
+              </h2>
+              <p>
+                Compila y valida localmente el payload borrador de{' '}
+                <code>/api/public/v1/posts</code> para cualquiera de las{' '}
+                {postizIntegrations.length} variantes de Postiz, convierte
+                horarios de America/Lima a ISO UTC y genera un comando curl seguro
+                sin enviar peticiones HTTP POST.
+              </p>
+            </div>
+            <div className="op-row">
+              <span className="op-tag dry_run">Solo borrador · type: draft</span>
+              <span className="op-tag read_only">AGPL aislado</span>
+            </div>
+          </div>
+
+          <div className="op-postiz-boundary">
+            <ShieldAlert size={15} />
+            <small>
+              Frontera AGPL limpia: Open Publisher solo implementa el contrato
+              público de la API REST de Postiz (lectura GET{' '}
+              <code>/api/public/v1/integrations</code> y compilador local de
+              borradores). Nunca copia código fuente AGPL, nunca envía HTTP POST y
+              siempre usa el placeholder <code>&lt;POSTIZ_API_KEY&gt;</code>.
+            </small>
+          </div>
+
+          <div className="op-postiz-grid">
+            <div className="op-postiz-controls">
+              <label>
+                Integración Postiz ({postizIntegrations.length})
+                <select
+                  aria-label="Integración Postiz"
+                  value={postizVariantId}
+                  onChange={(e) => {
+                    setPostizVariantId(e.target.value);
+                    setPostizServerResult(null);
+                  }}
+                >
+                  {postizIntegrations.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} · {item.id} ({channel(item.channelId)})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                ID de cuenta Postiz (integrationId)
+                <input
+                  aria-label="ID de cuenta Postiz"
+                  value={postizAccountId}
+                  onChange={(e) => {
+                    setPostizAccountId(e.target.value);
+                    setPostizServerResult(null);
+                  }}
+                  maxLength={120}
+                />
+              </label>
+              <label>
+                Horario America/Lima (UTC-5)
+                <input
+                  type="datetime-local"
+                  aria-label="Horario America/Lima Postiz"
+                  value={postizScheduleLima}
+                  onChange={(e) => {
+                    setPostizScheduleLima(e.target.value);
+                    setPostizServerResult(null);
+                  }}
+                />
+              </label>
+              <label>
+                Media de prueba (validación local)
+                <select
+                  aria-label="Media de prueba Postiz"
+                  value={postizMediaPreset}
+                  onChange={(e) => {
+                    setPostizMediaPreset(
+                      e.target.value as 'none' | 'photo' | 'video',
+                    );
+                    setPostizServerResult(null);
+                  }}
+                >
+                  <option value="none">Sin adjuntos (solo texto)</option>
+                  <option value="photo">Foto de ejemplo (image/jpeg)</option>
+                  <option value="video">Vídeo de ejemplo (video/mp4)</option>
+                </select>
+              </label>
+              <label>
+                Título de prueba
+                <input
+                  aria-label="Título para inspector Postiz"
+                  value={postizTitle}
+                  onChange={(e) => {
+                    setPostizTitle(e.target.value);
+                    setPostizServerResult(null);
+                  }}
+                  maxLength={140}
+                />
+              </label>
+              <label>
+                Texto de prueba
+                <textarea
+                  aria-label="Texto para inspector Postiz"
+                  rows={3}
+                  value={postizText}
+                  onChange={(e) => {
+                    setPostizText(e.target.value);
+                    setPostizServerResult(null);
+                  }}
+                />
+              </label>
+              {['Devto', 'Medium', 'Listmonk'].includes(
+                selectedPostizIntegration.channelId,
+              ) && (
+                <label>
+                  {selectedPostizIntegration.channelId === 'Devto'
+                    ? 'Etiquetas Dev.to (coma)'
+                    : selectedPostizIntegration.channelId === 'Medium'
+                      ? 'Subtítulo Medium'
+                      : 'Texto de vista previa Listmonk'}
+                  <input
+                    aria-label="Metadato adicional Postiz"
+                    value={postizExtra}
+                    onChange={(e) => {
+                      setPostizExtra(e.target.value);
+                      setPostizServerResult(null);
+                    }}
+                    maxLength={200}
+                  />
+                </label>
+              )}
+              <button
+                type="button"
+                className="op-primary"
+                data-postiz-compile="true"
+                disabled={postizBusy}
+                onClick={() => void compilePostizViaApi()}
+              >
+                <Terminal size={14} />
+                {postizBusy
+                  ? 'Validando en servidor…'
+                  : 'Compile & Validate via API'}
+              </button>
+              {postizApiError && <p role="alert">{postizApiError}</p>}
+            </div>
+
+            <div className="op-postiz-output">
+              <div className="op-row op-between">
+                <strong>
+                  Payload compilado{' '}
+                  {postizServerResult ? '(API /api/v1/postiz/dry-run)' : '(local)'}
+                </strong>
+                <div className="op-row">
+                  <span className="op-tag route">
+                    __type:{' '}
+                    {activePostizResult?.postizType ??
+                      (selectedPostizIntegration.id === 'wrapcast'
+                        ? 'warpcast'
+                        : selectedPostizIntegration.id)}
+                  </span>
+                  {activePostizResult && (
+                    <span
+                      className="op-tag read_only"
+                      data-postiz-utc={activePostizResult.schedule.utcIso}
+                    >
+                      <Clock3 size={12} />
+                      UTC: {activePostizResult.schedule.utcIso}
+                    </span>
+                  )}
+                  {activePostizResult &&
+                  activePostizResult.validation.issues.length === 0 ? (
+                    <span className="op-tag approved_once">
+                      Sin incidencias locales
+                    </span>
+                  ) : (
+                    activePostizResult?.validation.issues.map((issue) => (
+                      <span key={issue} className="op-tag pending">
+                        {issue}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+              <pre data-postiz-payload="true">
+                {activePostizResult
+                  ? JSON.stringify(activePostizResult.payload, null, 2)
+                  : '{}'}
+              </pre>
+
+              <div className="op-row op-between op-curl-head">
+                <strong>
+                  Safe curl preview (<code>&lt;POSTIZ_API_KEY&gt;</code>{' '}
+                  placeholder · HTTP POST not sent)
+                </strong>
+                <button
+                  type="button"
+                  className="op-safety-copy-btn"
+                  onClick={() => void copyCurlPreview()}
+                >
+                  {curlCopied ? <Check size={13} /> : <Copy size={13} />}
+                  {curlCopied ? 'Copied' : 'Copy curl'}
+                </button>
+              </div>
+              <pre data-postiz-curl="true" className="op-postiz-curl">
+                {activePostizResult?.curlPreview ?? ''}
+              </pre>
+            </div>
+          </div>
+        </section>
+      </details>
 
       {!needsSignIn && catalog.error && <p role="alert">{catalog.error}</p>}
       {view === 'Conectores' ? (

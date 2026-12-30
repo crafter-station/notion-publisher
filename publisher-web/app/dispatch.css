@@ -503,6 +503,11 @@
   min-width: 0;
   max-width: 100%;
 }
+.op-schedule-time {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+}
 .op-form label {
   display: grid;
   gap: 6px;
@@ -512,6 +517,7 @@
 }
 .op-form input,
 .op-form select {
+  min-width: 0;
   width: 100%;
 }
 .op-form button.op-draft {
@@ -3309,18 +3315,64 @@ fieldset.op-a3-filters {
 }
 .op-readiness-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   min-width: 0;
 }
 .op-readiness-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 7px;
   padding: 12px;
   border-radius: 12px;
   border: 1px solid var(--op-line);
   background: var(--op-canvas);
   min-width: 0;
+}
+.op-readiness-card select {
+  width: 100%;
+  min-width: 0;
+}
+.op-disclosure {
+  margin: 18px 0 24px;
+  min-width: 0;
+}
+.op-disclosure > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 15px 18px;
+  border: 1px solid var(--op-line);
+  border-radius: 12px;
+  background: var(--op-surface);
+  cursor: pointer;
+  font-size: 14px;
+}
+.op-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.op-disclosure > summary:hover {
+  border-color: var(--op-strong);
+}
+.op-disclosure > summary span {
+  margin-left: auto;
+  color: var(--op-blue);
+}
+.op-disclosure > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.op-disclosure[open] > summary {
+  margin-bottom: 12px;
+}
+.op-disclosure[open] > summary::after {
+  transform: rotate(225deg);
 }
 .op-readiness-title {
   display: inline-flex;
@@ -4573,7 +4625,11 @@ html[data-theme='light'] .op-theme svg:first-child {
 }
 .publisher .thread-post textarea {
   margin: 8px 0;
-  min-height: 112px;
+  min-height: 124px;
+  max-height: 640px;
+  field-sizing: content;
+  resize: none;
+  overflow-y: auto;
   font-size: 16px;
   font-weight: 400;
   line-height: 1.6;

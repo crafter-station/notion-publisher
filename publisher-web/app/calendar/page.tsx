@@ -415,21 +415,6 @@ function LocalCalendar() {
         </div>
       </section>
 
-      {!needsSignIn && <EvergreenWindowsPanel windows={windows} setWindows={setWindows} />}
-
-      {!queue.busy && allScheduledRuns.length === 0 && (
-        <EmptyStateCard
-          testId="calendar"
-          icon={<CalendarDays size={22} />}
-          title="No scheduled dry-run slots yet"
-          description="Load a local 6-channel dry-run demo campaign with staggered America/Lima (09:00, 13:00, 18:30) slots, or open the Composer to schedule your own draft."
-          onSeeded={() => {
-            queue.reload();
-            drafts.reload();
-          }}
-        />
-      )}
-
       <div className="op-calendar">
         <section className="op-card op-month">
           <div className="op-between">
@@ -678,26 +663,28 @@ function LocalCalendar() {
               <small>
                 <Globe size={12} /> {LIMA_TIMEZONE_LABEL}
               </small>
-              <label>
-                Fecha
-                <input
-                  type="date"
-                  required
-                  value={focusKey}
-                  onChange={(e) => {
-                    if (e.target.value) setFocusKey(e.target.value);
-                  }}
-                />
-              </label>
-              <label>
-                Hora (Lima)
-                <input
-                  type="time"
-                  value={time}
-                  required
-                  onChange={(e) => setTime(e.target.value)}
-                />
-              </label>
+              <div className="op-schedule-time">
+                <label>
+                  Fecha
+                  <input
+                    type="date"
+                    required
+                    value={focusKey}
+                    onChange={(e) => {
+                      if (e.target.value) setFocusKey(e.target.value);
+                    }}
+                  />
+                </label>
+                <label>
+                  Hora (Lima)
+                  <input
+                    type="time"
+                    value={time}
+                    required
+                    onChange={(e) => setTime(e.target.value)}
+                  />
+                </label>
+              </div>
               <label>
                 Borrador
                 <select
@@ -781,6 +768,30 @@ function LocalCalendar() {
           )}
         </aside>
       </div>
+
+      {!needsSignIn && (
+        <details className="op-disclosure">
+          <summary>
+            <strong>Ventanas horarias (America/Lima) y Cola Evergreen</strong>
+            {windows && <small>{windows.length} canales configurados</small>}
+            <span>Configurar ventanas</span>
+          </summary>
+          <EvergreenWindowsPanel windows={windows} setWindows={setWindows} />
+        </details>
+      )}
+
+      {!queue.busy && allScheduledRuns.length === 0 && (
+        <EmptyStateCard
+          testId="calendar"
+          icon={<CalendarDays size={22} />}
+          title="No scheduled dry-run slots yet"
+          description="Load a local 6-channel dry-run demo campaign with staggered America/Lima (09:00, 13:00, 18:30) slots, or open the Composer to schedule your own draft."
+          onSeeded={() => {
+            queue.reload();
+            drafts.reload();
+          }}
+        />
+      )}
 
       {!needsSignIn && (error || queue.error || drafts.error || catalog.error) && (
         <p role="alert">
