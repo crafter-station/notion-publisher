@@ -31,6 +31,7 @@ type Media = {
 type Attempt = { variantGroup?: string; file: File; key: string; id?: string };
 export function MediaManager({
   draftId,
+  onEnsureDraft,
   groups,
   onGroup,
   revision,
@@ -43,6 +44,7 @@ export function MediaManager({
   onClearDroppedFile,
 }: {
   draftId: string | null;
+  onEnsureDraft?: () => Promise<string | null>;
   groups: Record<string, string>;
   onGroup: (id: string, value: string) => void;
   revision?: number;
@@ -86,8 +88,9 @@ export function MediaManager({
     }
     return () => controller.abort();
   }, [mediaIds, revision]);
-  async function upload(next: Attempt) {
-    if (!draftId || busy || disabled) return;
+  async function upload(next: Attempt, explicitDraftId?: string) {
+    const targetDraftId = explicitDraftId ?? draftId;
+    if (!targetDraftId || busy || (disabled && !explicitDraftId)) return;
     setAttempt(next);
     setBusy(true);
     setMessage('');
@@ -118,7 +121,7 @@ export function MediaManager({
           '/api/v1/media',
           'POST',
           JSON.stringify({
-            draftId,
+            draftId: targetDraftId,
             idempotencyKey: next.key,
             variantGroup: next.variantGroup,
             fileName: next.file.name,
@@ -170,11 +173,7 @@ export function MediaManager({
       if (!controller.signal.aborted) setBusy(false);
     }
   }
-  function queueFileForUpload(file: File) {
-    if (!draftId) {
-      setMessage('Save the draft first to attach files in dry-run.');
-      return;
-    }
+  async function queueFileForUpload(file: File) {
     if (disabled || busy || !!attempt) {
       setMessage('Finish or resume the active upload before adding another file.');
       return;
@@ -195,14 +194,25 @@ export function MediaManager({
       );
       return;
     }
-    void upload({
-      file,
-      variantGroup: group.trim() || undefined,
-      key: 'editor:' + crypto.randomUUID(),
-    });
+    let targetDraftId = draftId;
+    if (!targetDraftId && onEnsureDraft) {
+      targetDraftId = await onEnsureDraft();
+    }
+    if (!targetDraftId) {
+      setMessage('Save the draft first to attach files in dry-run.');
+      return;
+    }
+    void upload(
+      {
+        file,
+        variantGroup: group.trim() || undefined,
+        key: 'editor:' + crypto.randomUUID(),
+      },
+      targetDraftId,
+    );
   }
   const consumeDroppedFile = useEffectEvent((entry: { file: File; seq: number }) => {
-    queueFileForUpload(entry.file);
+    void queueFileForUpload(entry.file);
     onClearDroppedFile?.();
   });
   useEffect(() => {
@@ -255,7 +265,7 @@ export function MediaManager({
           dragDepthRef.current = 0;
           setLocalDragActive(false);
           const file = event.dataTransfer.files[0];
-          if (file) queueFileForUpload(file);
+          if (file) void queueFileForUpload(file);
         }}
       >
       <div className="media-heading">
@@ -271,12 +281,12 @@ export function MediaManager({
           <span>
             {isDragActive
               ? 'Drop images or video to attach in dry-run'
-              : !draftId
+              : !draftId && !onEnsureDraft
                 ? 'Save the draft to attach files in dry-run.'
                 : 'Drop images or video to attach in dry-run'}
           </span>
         </div>
-        {draftId && (
+        {(draftId || onEnsureDraft) && (
           <label className="media-picker op-media-attach-btn">
             <Paperclip size={14} aria-hidden="true" />
             Attach media
@@ -289,13 +299,13 @@ export function MediaManager({
                 const file = event.target.files?.[0];
                 event.target.value = '';
                 if (!file) return;
-                queueFileForUpload(file);
+                void queueFileForUpload(file);
               }}
             />
           </label>
         )}
       </div>
-      {draftId && (
+      {(draftId || onEnsureDraft) && (
         <div className="op-media-group-row">
           <label className="media-group">
             Variant group for new file

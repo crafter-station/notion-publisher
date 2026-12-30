@@ -9,12 +9,68 @@ import {
   notionContent,
   notionSnapshot,
 } from '../../../../../lib/notion-content';
+import { listLocalNotionBridgeFixtures } from '../../../../../lib/notion-bridge-preview';
 import { readNotionPage } from '../../../../../lib/server/notion';
 export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   return handle(async () => {
     const ctx = await context(request, true);
     const input = await readInput(request);
+    const requestedFixtureId =
+      typeof input?.fixtureId === 'string'
+        ? input.fixtureId.trim()
+        : typeof input?.pageId === 'string' && input.pageId.startsWith('fixture-')
+          ? input.pageId.trim()
+          : null;
+
+    if (requestedFixtureId) {
+      const fixture = listLocalNotionBridgeFixtures().find(
+        (row) => row.id === requestedFixtureId,
+      );
+      if (!fixture) {
+        throw new ApiError(
+          400,
+          'invalid_page',
+          'Select a valid Notion record or dry-run fixture.',
+        );
+      }
+      const content = parseDraft(fixture.draftPayload);
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      // Local fixture import stays strictly dry-run: zero live Notion reads/writes
+      // and no live notion_links row.
+      await ctx.db
+        .prepare(
+          'INSERT INTO drafts (id,workspace_id,title,body,versions,channel_settings,publication_set,status,revision,created_by,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?,?)',
+        )
+        .bind(
+          id,
+          ctx.workspaceId,
+          content.title,
+          content.body,
+          content.versions,
+          content.channelSettings || '{}',
+          'null',
+          'draft',
+          ctx.userId,
+          ctx.userId,
+          now,
+          now,
+        )
+        .run();
+      return respond(
+        {
+          id,
+          imported: true,
+          source: 'local_fixture',
+          fixtureId: fixture.id,
+          dryRun: true,
+          notionWritten: false,
+        },
+        201,
+      );
+    }
+
     if (
       typeof input?.pageId !== 'string' ||
       !/^(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(
@@ -24,7 +80,7 @@ export async function POST(request: Request) {
       throw new ApiError(
         400,
         'invalid_page',
-        'Selecciona un registro válido de Notion.',
+        'Select a valid Notion record.',
       );
     const pageId = input.pageId.replaceAll('-', '').toLowerCase();
     const existing = await ctx.db

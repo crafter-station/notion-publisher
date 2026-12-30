@@ -137,14 +137,14 @@ export default function Sources() {
     setLoadingLocalDraft(true);
     setLocalDraftError('');
     try {
-      const response = await fetch('/api/v1/drafts', {
+      const response = await fetch('/api/v1/notion/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: row.draftPayload.title,
-          body: row.draftPayload.body,
-          versions: row.draftPayload.versions,
-        }),
+        body: JSON.stringify(
+          row.source === 'local_fixture'
+            ? { fixtureId: row.id }
+            : { pageId: row.id },
+        ),
       });
       const result = (await response.json()) as {
         id?: string;
@@ -153,17 +153,17 @@ export default function Sources() {
       if (!response.ok || !result.id) {
         throw new Error(
           result.error?.message ||
-            'Could not create a local dry-run draft.',
+            'Could not import this Notion record into a dry-run draft.',
         );
       }
       setLocalDraftId(result.id);
+      window.location.assign('/?draft=' + encodeURIComponent(result.id));
     } catch (e) {
       setLocalDraftError(
         e instanceof Error
           ? e.message
           : 'Could not create the local draft.',
       );
-    } finally {
       setLoadingLocalDraft(false);
     }
   }
@@ -402,12 +402,13 @@ export default function Sources() {
                     <button
                       type="button"
                       className="op-bridge-primary-btn"
+                      data-import-notion-fixture="true"
                       disabled={loadingLocalDraft}
                       onClick={() => void loadAsLocalDraft(activeBridgeRow)}
                     >
                       <FilePlus2 size={15} aria-hidden="true" />
                       {loadingLocalDraft
-                        ? 'Creating draft…'
+                        ? 'Importing draft…'
                         : t('Load as local draft (dry-run)')}
                     </button>
                   </>

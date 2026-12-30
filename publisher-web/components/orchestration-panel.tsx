@@ -41,6 +41,7 @@ import {
   computeStaggeredSchedule,
   LIMA_TIMEZONE_LABEL,
   limaInputFromIso,
+  limaLocalInputToUtcIso,
   type StaggerMode,
 } from '../lib/schedule-stagger';
 import {
@@ -630,9 +631,18 @@ export function OrchestrationPanel({
 
   async function simulate() {
     if (!record || disabled || busy) return;
-    const nowMs = new Date().getTime();
-    if (schedule && new Date(schedule).getTime() <= nowMs)
-      return fail('Choose a future date or leave the date blank.');
+    let scheduledIso: string | null = null;
+    if (schedule) {
+      try {
+        scheduledIso = limaLocalInputToUtcIso(schedule);
+      } catch {
+        return fail('Choose a valid date and time in America/Lima.');
+      }
+      const nowMs = new Date().getTime();
+      if (Date.parse(scheduledIso) <= nowMs) {
+        return fail('Choose a future date or leave the date blank.');
+      }
+    }
     lock(true);
     fail('');
     set(null);
@@ -661,8 +671,8 @@ export function OrchestrationPanel({
             preferredConnectors: Object.fromEntries(
               channels.map((id) => [id, connectorFor(id)]),
             ),
-            scheduledAt: schedule ? new Date(schedule).toISOString() : null,
-            ...(batch && schedule ? { staggerMode } : {}),
+            scheduledAt: scheduledIso,
+            ...(batch && scheduledIso ? { staggerMode } : {}),
           },
         ),
       );
@@ -1371,7 +1381,7 @@ export function OrchestrationPanel({
           })}
           <div className="op-schedule-row">
             <label>
-              Date and time (optional)
+              Date and time (America/Lima, optional)
               <input
                 type="datetime-local"
                 value={schedule}
@@ -1429,11 +1439,15 @@ export function OrchestrationPanel({
                 </select>
               </label>
               {(() => {
-                const parsed = new Date(schedule);
-                if (!Number.isFinite(parsed.getTime())) return null;
+                let parsedIso: string;
+                try {
+                  parsedIso = limaLocalInputToUtcIso(schedule);
+                } catch {
+                  return null;
+                }
                 const previewSlots = computeStaggeredSchedule(
                   channels,
-                  parsed,
+                  parsedIso,
                   staggerMode,
                 );
                 return (

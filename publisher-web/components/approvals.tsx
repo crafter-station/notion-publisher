@@ -8,9 +8,11 @@ import {
   request,
   Badge,
   channel,
+  provider,
   Logo,
   type Connector,
   type Draft,
+  type Run,
 } from './dispatch-ui';
 import {
   DEMO_CLEARED_EVENT,
@@ -34,6 +36,21 @@ type Approval = {
 type Decision = 'approved_once' | 'revoked';
 type FilterId = 'all' | 'pending' | 'approved' | 'history';
 type PendingAction = { id: string; status: Decision; note: string };
+type PendingRunApproval = {
+  key: string;
+  runId: string;
+  draftId: string;
+  draftRevision: number;
+  campaignLabel: string;
+  channelId: string;
+  connectorId: string;
+  accountLabel: string | null;
+};
+type PendingRunDecision = {
+  key: string;
+  item: PendingRunApproval;
+  note: string;
+};
 
 const FILTERS: { id: FilterId; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -62,9 +79,11 @@ export function Approvals() {
   const t = useTranslations();
   const ledger = useList<Approval>('approvals'),
     drafts = useList<Draft>('drafts'),
-    catalog = useList<Connector>('connectors');
+    catalog = useList<Connector>('connectors'),
+    queue = useList<Run>('queue');
   const { reload: reloadLedger } = ledger;
   const { reload: reloadDrafts } = drafts;
+  const { reload: reloadQueue } = queue;
   const [draftId, setDraftId] = useState('');
   const [destination, setDestination] = useState('X');
   const [account, setAccount] = useState('');
@@ -75,6 +94,8 @@ export function Approvals() {
   const [query, setQuery] = useState('');
   const [channelFilter, setChannelFilter] = useState('');
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [pendingRunDecision, setPendingRunDecision] =
+    useState<PendingRunDecision | null>(null);
 
   useEffect(() => {
     request<{ role: string }>('session')
@@ -91,6 +112,7 @@ export function Approvals() {
     const onDemoChanged = () => {
       reloadLedger();
       reloadDrafts();
+      reloadQueue();
     };
     window.addEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
     window.addEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
@@ -98,7 +120,7 @@ export function Approvals() {
       window.removeEventListener(DEMO_SEEDED_EVENT, onDemoChanged);
       window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
     };
-  }, [reloadLedger, reloadDrafts]);
+  }, [reloadLedger, reloadDrafts, reloadQueue]);
 
   const selected = drafts.data.find((draft) => draft.id === draftId);
   const canDecide = role === 'approver' || role === 'administrator';
@@ -109,8 +131,67 @@ export function Approvals() {
       .length,
     total: ledger.data.length,
   };
-  const channels = [...new Set(ledger.data.map((approval) => approval.channelId))].sort();
+  const activeLedgerScopes = new Set(
+    ledger.data
+      .filter((approval) => freshPending(approval) || freshApproved(approval))
+      .map((approval) =>
+        JSON.stringify([
+          approval.draftId,
+          approval.channelId,
+          approval.accountLabel ?? '',
+        ]),
+      ),
+  );
+  const pendingRunItemsMap = new Map<string, PendingRunApproval>();
+  for (const run of queue.data) {
+    if (run.status === 'canceled') continue;
+    for (const item of run.items) {
+      if (item.a3Status !== 'pending') continue;
+      const scope = JSON.stringify([
+        run.draftId,
+        item.channelId,
+        item.accountLabel ?? '',
+      ]);
+      if (activeLedgerScopes.has(scope) || pendingRunItemsMap.has(scope)) {
+        continue;
+      }
+      pendingRunItemsMap.set(scope, {
+        key: `${run.id}:${item.channelId}:${item.accountLabel ?? ''}`,
+        runId: run.id,
+        draftId: run.draftId,
+        draftRevision: run.draftRevision,
+        campaignLabel: run.draftTitle || 'Untitled',
+        channelId: item.channelId,
+        connectorId: item.connectorId,
+        accountLabel: item.accountLabel ?? null,
+      });
+    }
+  }
+  const allPendingRunItems = [...pendingRunItemsMap.values()];
+  const channels = [
+    ...new Set([
+      ...ledger.data.map((approval) => approval.channelId),
+      ...allPendingRunItems.map((item) => item.channelId),
+    ]),
+  ].sort();
   const needle = query.trim().toLowerCase();
+  const visibleRunItems =
+    filter === 'all' || filter === 'pending'
+      ? allPendingRunItems.filter((item) => {
+          if (channelFilter && item.channelId !== channelFilter) return false;
+          if (!needle) return true;
+          return [
+            item.campaignLabel,
+            item.accountLabel ?? '',
+            item.channelId,
+            channel(item.channelId),
+            provider(item.connectorId),
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(needle);
+        })
+      : [];
   const visible = ledger.data.filter((approval) => {
     if (!matchesFilter(approval, filter)) return false;
     if (channelFilter && approval.channelId !== channelFilter) return false;
@@ -150,10 +231,42 @@ export function Approvals() {
       );
       setPendingAction(null);
       ledger.reload();
+      queue.reload();
       if (!id) {
         setDraftId('');
         setAccount('');
       }
+    } catch (reason: unknown) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'Could not save approval.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decideRunItem(
+    item: PendingRunApproval,
+    status: 'pending' | 'approved_once',
+    note = '',
+  ) {
+    setBusy(true);
+    setError('');
+    try {
+      const trimmed = note.trim();
+      await request('approvals', 'POST', {
+        draftId: item.draftId,
+        channelId: item.channelId,
+        campaignLabel: item.campaignLabel,
+        accountLabel: item.accountLabel,
+        status,
+        ...(trimmed ? { note: trimmed } : {}),
+      });
+      setPendingRunDecision(null);
+      ledger.reload();
+      queue.reload();
     } catch (reason: unknown) {
       setError(
         reason instanceof Error
@@ -280,9 +393,113 @@ export function Approvals() {
           {error || ledger.error || catalog.error || drafts.error}
         </p>
       )}
+      {visibleRunItems.length > 0 && (
+        <div className="op-pending-runs-a3" data-pending-runs-a3="true">
+          <h3>Simulated runs awaiting A3</h3>
+          {visibleRunItems.map((item) => {
+            const deciding =
+              pendingRunDecision?.key === item.key ? pendingRunDecision : null;
+            return (
+              <div
+                className="op-run-a3-item"
+                key={item.key}
+                data-run-a3-item={item.draftId}
+                data-run-a3-channel={item.channelId}
+              >
+                <Logo id={item.channelId} />
+                <div className="op-decision-copy">
+                  <b>{item.campaignLabel}</b>
+                  <small>
+                    {channel(item.channelId)} · {provider(item.connectorId)} ·{' '}
+                    {item.accountLabel || 'No account assigned'}
+                  </small>
+                </div>
+                <div className="op-decision-actions">
+                  <span className="op-tag" data-revision-badge="true">
+                    v{item.draftRevision}
+                  </span>
+                  <Badge value="pending" />
+                  <Link
+                    className="op-button"
+                    href={'/?draft=' + encodeURIComponent(item.draftId)}
+                  >
+                    {t('Open in Composer')}
+                  </Link>
+                  {canDecide && deciding ? (
+                    <fieldset
+                      className="op-confirm"
+                      aria-label="Confirm approval"
+                    >
+                      <input
+                        aria-label="Reviewer note"
+                        maxLength={2000}
+                        placeholder="Reviewer note (optional)"
+                        value={deciding.note}
+                        onChange={(event) =>
+                          setPendingRunDecision({
+                            ...deciding,
+                            note: event.target.value,
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="op-primary"
+                        disabled={busy}
+                        onClick={() =>
+                          void decideRunItem(
+                            item,
+                            'approved_once',
+                            deciding.note,
+                          )
+                        }
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setPendingRunDecision(null)}
+                      >
+                        {t('Cancel')}
+                      </button>
+                    </fieldset>
+                  ) : (
+                    <>
+                      {canDecide ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            setPendingRunDecision({
+                              key: item.key,
+                              item,
+                              note: '',
+                            })
+                          }
+                        >
+                          {t('Approve once')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void decideRunItem(item, 'pending')}
+                        >
+                          {t('Request A3')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {ledger.busy ? (
         <p>Loading approvals…</p>
-      ) : !ledger.data.length ? (
+      ) : !ledger.data.length && !allPendingRunItems.length ? (
         <EmptyStateCard
           compact
           testId="reviews-a3"
@@ -291,9 +508,10 @@ export function Approvals() {
           onSeeded={() => {
             ledger.reload();
             drafts.reload();
+            queue.reload();
           }}
         />
-      ) : !visible.length ? (
+      ) : !visible.length && !visibleRunItems.length ? (
         <p>No approvals match this filter.</p>
       ) : (
         visible.map((approval) => {

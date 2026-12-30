@@ -15,7 +15,11 @@ import {
 import { useTranslations } from '../lib/i18n';
 import { channelCatalog } from '../lib/channels';
 import { channel, provider } from '../lib/channel-labels';
-import { formatLimaStamp } from '../lib/schedule-stagger';
+import {
+  formatLimaStamp,
+  limaInputFromIso,
+  limaLocalInputToUtcIso,
+} from '../lib/schedule-stagger';
 import type { validateChannelCaption } from '../lib/caption-validator';
 import type { selectMediaVariantsForChannel } from '../lib/media-preflight';
 import {
@@ -575,7 +579,7 @@ export function RunCard({
   const t = useTranslations();
   const [editing, edit] = useState(false),
     [value, set] = useState(
-      run.scheduledAt ? localInput(new Date(run.scheduledAt)) : '',
+      run.scheduledAt ? limaInputFromIso(run.scheduledAt) : '',
     ),
     [busy, lock] = useState(false),
     [error, fail] = useState('');
@@ -604,8 +608,8 @@ export function RunCard({
           <small>
             <Clock3 size={13} />
             {run.scheduledAt
-              ? stamp(run.scheduledAt)
-              : 'Unscheduled · ' + stamp(run.createdAt)}{' '}
+              ? formatLimaStamp(run.scheduledAt) + ' Lima'
+              : 'Unscheduled · ' + formatLimaStamp(run.createdAt) + ' Lima'}{' '}
             · v{run.draftRevision}
           </small>
         </div>
@@ -655,9 +659,16 @@ export function RunCard({
               className="op-row"
               onSubmit={(e) => {
                 e.preventDefault();
-                void change({
-                  scheduledAt: value ? new Date(value).toISOString() : null,
-                });
+                let scheduledAt: string | null = null;
+                if (value) {
+                  try {
+                    scheduledAt = limaLocalInputToUtcIso(value);
+                  } catch {
+                    fail('Choose a valid future date in America/Lima.');
+                    return;
+                  }
+                }
+                void change({ scheduledAt });
               }}
             >
               <input

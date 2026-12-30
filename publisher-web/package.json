@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test:dry-run": "node scripts/run-verification-suite.mjs",
     "test:ui-smoke": "node scripts/run-ui-smoke.mjs",
+    "test:e2e-journey": "node scripts/run-e2e-journey.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

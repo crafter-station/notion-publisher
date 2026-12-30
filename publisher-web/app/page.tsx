@@ -128,6 +128,7 @@ export default function Home() {
   const [record, setRecord] = useState<{ id: string; revision: number } | null>(
       null,
     ),
+    [draftSessionKey, setDraftSessionKey] = useState(0),
     [saved, setSaved] = useState(
       JSON.stringify({
         title: '',
@@ -329,7 +330,7 @@ export default function Home() {
       .catch(() => {});
   }, []);
   useEffect(() => {
-    if (!preview || !mediaIds.length) return;
+    if (!mediaIds.length) return;
     let active = true;
     void Promise.all(
       mediaIds.map(async (id) => {
@@ -357,7 +358,7 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, [preview, mediaIds]);
+  }, [mediaIds]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -419,15 +420,12 @@ export default function Home() {
     if (!record || !signedIn || role === 'approver' || saving || mode !== 'write' || snapshot === saved) return;
     if (failedSave.current?.id === record.id && failedSave.current.snapshot === snapshot) return;
     failedSave.current = null;
-    const previous = JSON.parse(saved) as Pick<DraftResponse, 'title' | 'body' | 'versions'>;
-    if (title === previous.title && base === previous.body &&
-        JSON.stringify(versions) === JSON.stringify(previous.versions)) return;
-    if (!base.trim() && !Object.values(versions).some(value => value.trim())) return;
+    if (!base.trim() && !Object.values(versions).some(value => value.trim()) && !mediaIds.length) return;
     const timer = window.setTimeout(() => saveNow(), 1400);
     return () => window.clearTimeout(timer);
-  }, [record, signedIn, role, saving, mode, snapshot, saved, title, base, versions]);
+  }, [record, signedIn, role, saving, mode, snapshot, saved, base, versions, mediaIds]);
 
-  async function save() {
+  async function save(): Promise<string | null> {
     failedSave.current = null;
     setSaving(true);
     setMessage('');
@@ -452,13 +450,26 @@ export default function Home() {
       setStatus(data.status);
       setSaved(sent);
       setVariantGroups(current => current === variantGroups ? {} : current);
+      if (typeof window !== 'undefined') {
+        const nextUrl = '/?draft=' + encodeURIComponent(data.id);
+        if (window.location.pathname + window.location.search !== nextUrl) {
+          window.history.replaceState(null, '', nextUrl);
+        }
+      }
       await refresh();
+      return data.id;
     } catch (e) {
       failedSave.current = { id: record?.id, snapshot: sent };
       setMessage(e instanceof Error ? e.message : 'Could not save this draft.');
+      return null;
     } finally {
       setSaving(false);
     }
+  }
+  async function ensureDraft(): Promise<string | null> {
+    if (record?.id) return record.id;
+    if (!signedIn || saving) return null;
+    return save();
   }
   async function load(id: string) {
     if (saving) return;
@@ -484,6 +495,7 @@ export default function Home() {
         setPublicationSet(data.publicationSet || null);
       setRecord({ id: data.id, revision: data.revision });
       setStatus(data.status);
+      setDraftSessionKey((key) => key + 1);
       setSaved(
         JSON.stringify({
           title: data.title,
@@ -494,6 +506,12 @@ export default function Home() {
             publicationSet: data.publicationSet || null,
         }),
       );
+      if (typeof window !== 'undefined') {
+        const nextUrl = '/?draft=' + encodeURIComponent(data.id);
+        if (window.location.pathname + window.location.search !== nextUrl) {
+          window.history.replaceState(null, '', nextUrl);
+        }
+      }
       setMessage('');
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Could not open this draft.');
@@ -506,8 +524,11 @@ export default function Home() {
     const id = new URLSearchParams(window.location.search).get('draft');
     if (!id || !/^[a-zA-Z0-9-]{1,100}$/.test(id)) return;
     let active = true;
-    void fetch('/api/v1/drafts/' + encodeURIComponent(id))
-      .then(async (response) => {
+    void Promise.resolve()
+      .then(async () => {
+        if (!active) return;
+        setLoading(true);
+        const response = await fetch('/api/v1/drafts/' + encodeURIComponent(id));
         const data = (await response.json()) as DraftResponse;
         if (!response.ok)
           throw new Error(data.error?.message || 'Could not open this draft.');
@@ -523,6 +544,7 @@ export default function Home() {
         setNotion(data.notion);
         setRecord({ id: data.id, revision: data.revision });
         setStatus(data.status);
+        setDraftSessionKey((key) => key + 1);
         setSaved(
           JSON.stringify({
             title: data.title,
@@ -536,6 +558,9 @@ export default function Home() {
       })
       .catch((error) => {
         if (active) setMessage(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -559,6 +584,7 @@ export default function Home() {
     setNotion(null);
     setSyncPlan(null);
     setStatus('draft');
+    setDraftSessionKey((key) => key + 1);
     setSaved(
       JSON.stringify({
         title: '',
@@ -569,6 +595,9 @@ export default function Home() {
         publicationSet: null,
       }),
     );
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.replaceState(null, '', '/');
+    }
     setMessage('');
     setView('write');
   }
@@ -585,6 +614,7 @@ export default function Home() {
     setNotion(null);
     setSyncPlan(null);
     setStatus('draft');
+    setDraftSessionKey((key) => key + 1);
     setSaved(
       JSON.stringify({
         title: '',
@@ -595,6 +625,9 @@ export default function Home() {
         publicationSet: null,
       }),
     );
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.replaceState(null, '', '/');
+    }
     setMessage('Duplicated into a new unsaved draft. Save to keep it.');
     setView('write');
   }
@@ -713,8 +746,29 @@ export default function Home() {
     if (keepFocus) focusThreadPost(to, selection);
   }
   function updatePosts(next: string[]) {
-    // Thread edits always create a channel version: shared copy stays intact.
-    setVersions({ ...versions, [versionKey]: threadText(next) });
+    // Thread edits always create a channel version; keep shared copy in sync
+    // only when shared copy is empty or mirrors this thread, never overwriting
+    // distinct shared copy (such as Notion-imported captions).
+    const nextThread = threadText(next);
+    setVersions({ ...versions, [versionKey]: nextThread });
+    if (!isPostizCopy) {
+      const previousParagraphs = posts
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join('\n\n');
+      if (
+        !base.trim() ||
+        base === previousParagraphs ||
+        base === threadText(posts)
+      ) {
+        setBase(
+          next
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .join('\n\n'),
+        );
+      }
+    }
   }
   return (
     <div
@@ -1461,8 +1515,11 @@ export default function Home() {
                     />
                   )}
                   <MediaManager
-                    key={record?.id || 'new'}
+                    key={draftSessionKey}
                     draftId={record?.id || null}
+                    onEnsureDraft={
+                      signedIn && role !== 'approver' ? ensureDraft : undefined
+                    }
                     revision={record?.revision}
                     groups={variantGroups}
                     onGroup={(id, value) => setVariantGroups(previous => ({ ...previous, [id]: value }))}
@@ -1702,7 +1759,7 @@ export default function Home() {
               </label>
               <hr />
               <OrchestrationPanel
-                key={[channel, record?.id, isPostizCopy].join(':')}
+                key={draftSessionKey}
                 record={record}
                 disabled={dirty || saving || loading || role === 'approver'}
                 canEdit={role !== 'approver' && !saving && !loading}
