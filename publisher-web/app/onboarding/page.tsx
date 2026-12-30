@@ -333,7 +333,7 @@ export default function Onboarding() {
         </ul>
         <p className="onboarding-footnote">
           Game publishing destinations are proposals only.{' '}
-          <a href="/channels" data-game-proposals-link="true">See game publishing proposals</a>
+          <Link href="/channels" data-game-proposals-link="true">See game publishing proposals</Link>
         </p>
       </section>
     </div>
