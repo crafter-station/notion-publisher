@@ -36,7 +36,7 @@ type QuickstartPrefs = {
 
 const DEFAULT_PREFS: QuickstartPrefs = {
   dismissed: false,
-  collapsed: false,
+  collapsed: true,
   checked: {},
 };
 

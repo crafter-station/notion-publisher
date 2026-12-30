@@ -25,7 +25,7 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
   onBusyChange: (busy:boolean) => void;
   canEdit: boolean;
 }) {
-  const [refresh, setRefresh] = useState(0);
+  const [refresh] = useState(0);
   const [sets, setSets] = useState<PublicationSetSnapshot[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -135,7 +135,7 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
           {sets.map(set => <option key={set.id} value={set.id}>{set.name} · {set.accounts.length} {set.accounts.length === 1 ? 'account' : 'accounts'}</option>)}
         </select>
       </label>
-      <button type="button" disabled={locked} onClick={() => setRefresh(previous => previous + 1)}>Refresh sets</button>
+      
       {canEdit && <button type="button" data-set-create-toggle="true" disabled={locked} aria-expanded={creating} onClick={() => setCreating(!creating)}>{creating ? 'Close' : '+ New set'}</button>}
       {value && <button type="button" disabled={locked} onClick={() => void verify()}>Check accounts</button>}
     </div>
