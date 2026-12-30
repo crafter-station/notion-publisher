@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { api, draftInput } from './dispatch-fixture.mjs';
 
-const channelsSrc = readFileSync(new URL('../lib/channels.ts', import.meta.url), 'utf8');
-const catalogIds = [...channelsSrc.matchAll(/^\s*\[['"]([^'"]+)['"],/gm)].map((m) => {
-  const name = m[1];
-  return name.replace(/[^a-zA-Z0-9]/g, '');
-});
-// Read exact IDs via /api/v1/connectors union + verify 50
 const { items: connectorList } = await api('connectors');
 assert.equal(connectorList.length, 29, 'Expected 29 connectors');
 for (const c of connectorList) {
@@ -15,7 +8,7 @@ for (const c of connectorList) {
   assert(Array.isArray(c.configKeys) && c.configKeys.length > 0, 'Connector ' + c.id + ' missing configKeys');
 }
 
-const allChannelIds = [...new Set(connectorList.flatMap((c) => c.channels))].sort();
+const allChannelIds = [...new Set(connectorList.flatMap((c) => c.channels))].sort((a, b) => a.localeCompare(b));
 assert(allChannelIds.length >= 50, 'Expected >= 50 unique channels across connectors, got ' + allChannelIds.length);
 
 const draft = await api('drafts', 'POST', {

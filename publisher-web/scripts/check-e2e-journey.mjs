@@ -166,7 +166,14 @@ try {
   }
   await page.locator('button.save-button').first().click();
   await waitForSaved();
-  await handle(0).dragTo(page.locator('[data-thread-post="2"] .thread-post-heading'));
+  const postDropTarget = page.locator('[data-thread-post="2"] .thread-post-heading');
+  const postDt = await page.evaluateHandle(() => new DataTransfer());
+  await handle(0).dispatchEvent('dragstart', { dataTransfer: postDt });
+  await postDropTarget.dispatchEvent('dragenter', { dataTransfer: postDt });
+  await postDropTarget.dispatchEvent('dragover', { dataTransfer: postDt });
+  await postDropTarget.dispatchEvent('drop', { dataTransfer: postDt });
+  await handle(0).dispatchEvent('dragend', { dataTransfer: postDt }).catch(() => {});
+  await postDt.dispose();
   await assertOrder(post2Text, post3Text, post1Text);
   await waitForSaved();
   await page.reload();

@@ -1947,7 +1947,10 @@ export default function Home() {
                             setDropPostIndex(index);
                           }}
                           onDragOver={(event) => {
-                            if (dragPostIndex === null || dragPostIndex === index) return;
+                            const hasPostDrag =
+                              dragPostIndex !== null ||
+                              event.dataTransfer.types.includes('text/x-open-publisher-post');
+                            if (!hasPostDrag || dragPostIndex === index) return;
                             event.preventDefault();
                             event.dataTransfer.dropEffect = 'move';
                             if (dropPostIndex !== index) setDropPostIndex(index);
@@ -1959,10 +1962,12 @@ export default function Home() {
                             }
                           }}
                           onDrop={(event) => {
-                            if (dragPostIndex === null) return;
+                            const transferred = event.dataTransfer.getData('text/x-open-publisher-post');
+                            const parsed = transferred !== '' ? Number(transferred) : Number.NaN;
+                            const from = dragPostIndex ?? (Number.isInteger(parsed) ? parsed : null);
+                            if (from === null) return;
                             event.preventDefault();
                             event.stopPropagation();
-                            const from = dragPostIndex;
                             setDragPostIndex(null);
                             setDropPostIndex(null);
                             if (from !== index) moveThreadPost(from, index, true);
