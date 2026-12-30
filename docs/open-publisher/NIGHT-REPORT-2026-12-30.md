@@ -215,3 +215,35 @@
   - Audit remaining secondary routes in Light mode on mobile 390x844 (`/connectors`, `/sources`, `/reviews`, `/analytics`, `/settings`) and polish any rough spacing or long-token wrapping.
   - Check Calendar Week & Agenda views for drag/reschedule ergonomics and dry-run empty/error states.
   - Keep using `antigravity` (`gemini-4-neon`) until 03:53 America/Lima, then switch back to Codex 6.3 (`gpt-6.3-astra`).
+
+
+## Run 8 (2026-12-30 02:23 - 02:56 America/Lima)
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Model used**: `antigravity` (`gemini-4-neon`) via Orca CLI (`orca agent launch`, structured chat sessions) for Slices N2-15 and N2-16 (Codex 6.3 resets at 03:53 America/Lima).
+- **Commits pushed**:
+  - `375d475` - `feat(slice-n2-15): polish Cmd+K quick jump, calendar week/agenda ergonomics, and 390px light-mode routes`
+  - `b8424f9` - `feat(slice-n2-16): add Typefully top-bar Schedule/Simulate CTAs, rich draft cards, and tighter composer density`
+
+### Verification
+- `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors)
+- `npm run lint`: PASS (`oxlint`, 0 warnings, 0 errors)
+- `npm run build`: PASS (`vinext build`)
+- `npm run test:dry-run`: **21/21 PASS** (19.14s)
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop 1440x900 + mobile 390x844, 30 screenshots Dark + Light including new mobile Light captures `30-connectors-light-mobile.png` through `34-settings-light-mobile.png`, 0 console/page/HTTP errors)
+- `npm run test:e2e-journey`: **PASS** (Journeys A + B + C including new Journey C #7 Cmd+K draft search/theme/focus/shortcuts and #8 Calendar Week & Agenda ergonomics, 1-click `+1 day` reschedule, and filtered empty state + `Clear filters`, 0 console/page/HTTP errors, 9 screenshots)
+- **Visual & slop audit**: Verified zero em dashes, zero generic purple gradients, and zero generic pulse animations across both commits; visually compared Dark and Light screenshots against `taste/typefully/reference-desktop.png` and `taste/typefully/design-tokens.json`.
+- **Screenshots saved on box**: `/workspace/open-publisher-night2/run8/`
+
+### What now works
+- **Cmd+K Quick Jump & Keyboard Workflows**: Instant draft search via `/api/v1/drafts` (top 5 recent drafts + instant filter & switch via `open-publisher:select-draft` or `/?draft=<id>`), synced Light/Dark theme toggle (`lib/theme.ts`), Focus mode toggle (`/?focus=1`), New draft (`/?new=1`), updated Shortcuts tab (`?` / `Tab`), and full keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Escape`).
+- **390x844 Light-Mode Mobile Parity**: All 5 secondary routes (`/connectors`, `/sources`, `/reviews`, `/analytics`, `/settings`) audited and verified at 390x844 in Light mode with zero horizontal overflow, clean wrapping for long tokens/URLs, and WCAG AA contrast.
+- **Calendar Week & Agenda Ergonomics + Empty States**: Responsive 7-day Week view (stacks cleanly at 390x844), chronological Lima-grouped Agenda view, 1-click `+1 day` and `Next free slot (Lima)` reschedule buttons in Agenda and Calendar detail drawer, and clean `EmptyStateCard` with 1-click `Clear filters` when filters return zero runs.
+- **Fresh-Eyes Typefully Critic Pass (Slice N2-16)**: Added Typefully-style top-right warm amber `Schedule` and sky-blue `Simulate` CTAs in the Composer studio header, upgraded the left `DRAFTS` rail to rich mini-cards (title, 1-line excerpt, status pill, channel count/dots), and tightened above-the-fold vertical rhythm so the writing canvas and media dropzone sit higher on 1440x900.
+
+### Remaining / Next Slice (Run 9)
+- **Slice N2-17 (Drag-and-Drop Calendar Reschedule, Media Dropzone & Preview Polish, and Postiz Fallback Audit)**:
+  - Add direct drag-and-drop rescheduling between days in Calendar Month/Week views (desktop) while keeping 1-click `+1 day` / `Next free slot` on mobile.
+  - Polish Composer inline media dropzone styling (remove native `Choose File No file chosen` visual clutter on desktop so it feels like a clean Typefully media tray).
+  - Audit Threads default route priority vs `check-postiz-and-notion-bridge.mjs` so non-Postiz dry-run simulations prefer Typefully/Postly/Native without breaking Postiz compatibility tests.
+  - Switch to Codex 6.3 (`gpt-6.3-astra`) for new slices after 03:53 America/Lima (continue with `antigravity` / `gemini-4-neon` before then).
+
