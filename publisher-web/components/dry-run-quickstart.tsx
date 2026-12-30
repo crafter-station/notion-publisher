@@ -56,7 +56,7 @@ function readPrefsSnapshot(): string {
   if (typeof window === 'undefined') return DEFAULT_SNAPSHOT;
   try {
     const dismissed = window.localStorage.getItem(DISMISSED_KEY) === '1';
-    const collapsed = window.localStorage.getItem(COLLAPSED_KEY) === '1';
+    const collapsedRaw = window.localStorage.getItem(COLLAPSED_KEY); const collapsed = collapsedRaw === null ? DEFAULT_PREFS.collapsed : collapsedRaw === '1';
     let checked: Partial<Record<QuickstartStepId, boolean>> = {};
     const raw = window.localStorage.getItem(CHECKED_KEY);
     if (raw) {
