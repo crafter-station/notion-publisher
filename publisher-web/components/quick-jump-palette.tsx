@@ -60,6 +60,11 @@ const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
     description: 'New draft',
   },
   {
+    id: 'shortcut-focus-mode',
+    keys: ['⌘⇧F', 'Ctrl+Shift+F'],
+    description: 'Toggle Focus mode',
+  },
+  {
     id: 'shortcut-thread-split',
     keys: ['⌘⇧↵', 'Ctrl+Shift+Enter'],
     description: 'Add / split thread post',

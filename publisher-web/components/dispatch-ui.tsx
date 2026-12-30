@@ -10,7 +10,9 @@ import {
   ChevronDown,
   FileJson,
   CalendarClock,
+  PenLine,
 } from 'lucide-react';
+import { useTranslations } from '../lib/i18n';
 import { channelCatalog } from '../lib/channels';
 import { channel, provider } from '../lib/channel-labels';
 import { formatLimaStamp } from '../lib/schedule-stagger';
@@ -570,6 +572,7 @@ export function RunCard({
   catalog: Connector[];
   reload: () => void;
 }) {
+  const t = useTranslations();
   const [editing, edit] = useState(false),
     [value, set] = useState(
       run.scheduledAt ? localInput(new Date(run.scheduledAt)) : '',
@@ -606,7 +609,19 @@ export function RunCard({
             · v{run.draftRevision}
           </small>
         </div>
-        <Badge value={run.status} />
+        <div className="op-row op-run-header-actions">
+          {run.draftId && (
+            <Link
+              className="op-button op-run-edit-link"
+              data-queue-edit-composer="true"
+              href={'/?draft=' + encodeURIComponent(run.draftId)}
+            >
+              <PenLine size={13} aria-hidden="true" />
+              {t('Edit in Composer')}
+            </Link>
+          )}
+          <Badge value={run.status} />
+        </div>
       </header>
       {run.items.map((i, n) => (
         <ItemRow key={n} item={i} catalog={catalog} />

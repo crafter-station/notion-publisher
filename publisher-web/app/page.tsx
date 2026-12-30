@@ -27,7 +27,7 @@ import { validateChannelCaption } from '../lib/caption-validator';
 import { channelCatalog } from '../lib/channels';
 import { threadChannels, threadPosts, threadText } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { Feather, GripVertical, PanelLeftClose, Settings2, Smartphone, Upload } from 'lucide-react';
+import { Check, Copy, CopyPlus, Feather, GripVertical, Maximize2, Minimize2, PanelLeftClose, Settings2, Smartphone, Upload } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -89,9 +89,12 @@ export default function Home() {
   const [mode, setMode] = useState<PublisherMode>('write');
   const [title, setTitle] = useState(''),
     [base, setBase] = useState(''),
-    [channel, setChannel] = useState('X'),
-    [versions, setVersions] = useState<Record<string, string>>({}),
-    [sidebar, setSidebar] = useState(true);
+    [channel, setChannel] = useState('X');
+  const [versions, setVersions] = useState<Record<string, string>>({}),
+    [sidebar, setSidebar] = useState(true),
+    [focusMode, setFocusMode] = useState(false),
+    [threadCopied, setThreadCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const [channelSettings, setChannelSettings] = useState<
     Record<string, string>
   >({});
@@ -370,6 +373,19 @@ export default function Home() {
   const newDraftNow = useEffectEvent(() => {
     if (!saving && mode === 'write') newDraft();
   });
+  const toggleFocusNow = useEffectEvent(() => {
+    if (mode === 'write') setFocusMode((current) => !current);
+  });
+  const exitFocusNow = useEffectEvent(() => {
+    if (focusMode) setFocusMode(false);
+  });
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
   useEffect(() => {
     if (mode !== 'write') return;
     function handleComposerShortcuts(event: KeyboardEvent) {
@@ -381,6 +397,19 @@ export default function Home() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n' && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) newDraftNow();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        if (!event.repeat) toggleFocusNow();
+        return;
+      }
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        exitFocusNow();
       }
     }
     window.addEventListener('keydown', handleComposerShortcuts);
@@ -543,6 +572,49 @@ export default function Home() {
     setMessage('');
     setView('write');
   }
+  function duplicateDraft() {
+    if (saving || loading || !record) return;
+    const clonedTitle = title.trim() ? `${title.trim()} (Copy)` : 'Untitled (Copy)';
+    setTitle(clonedTitle);
+    setVersions({ ...versions });
+    setChannelSettings({ ...channelSettings });
+    setMediaIds([...mediaIds]);
+    setVariantGroups({ ...variantGroups });
+    setPublicationSet(null);
+    setRecord(null);
+    setNotion(null);
+    setSyncPlan(null);
+    setStatus('draft');
+    setSaved(
+      JSON.stringify({
+        title: '',
+        body: '',
+        versions: {},
+        channelSettings: {},
+        mediaIds: [],
+        publicationSet: null,
+      }),
+    );
+    setMessage('Duplicated into a new unsaved draft. Save to keep it.');
+    setView('write');
+  }
+  async function copyThread() {
+    const textToCopy = supportsThread && posts.length > 1 ? posts.join('\n\n---\n\n') : copy;
+    if (!textToCopy.trim()) return;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setThreadCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setThreadCopied(false);
+        copyTimerRef.current = null;
+      }, 1800);
+    } catch {
+      setMessage('Could not copy to clipboard.');
+    }
+  }
   async function review(action: string) {
     if (!record || dirty || saving) return;
     setSaving(true);
@@ -645,7 +717,10 @@ export default function Home() {
     setVersions({ ...versions, [versionKey]: threadText(next) });
   }
   return (
-    <div className={`publisher ${sidebar ? '' : 'compact'}`}>
+    <div
+      className={`publisher${sidebar ? '' : ' compact'}${focusMode && mode === 'write' ? ' focus-mode' : ''}`}
+      data-focus-mode={focusMode && mode === 'write' ? 'true' : undefined}
+    >
       <aside className="rail">
         <ModeSwitcher
           mode={mode}
@@ -748,7 +823,7 @@ export default function Home() {
                   : t('Analyze')}
             </strong>
           </div>
-          <div>
+          <div className="topbar-actions">
             <small className="save-status" data-saved={!!record && !dirty && !saving} aria-live="polite">
               {loading
                 ? 'Opening draft…'
@@ -760,6 +835,24 @@ export default function Home() {
                       ? 'Unsaved'
                       : 'Saved'}
             </small>
+            {mode === 'write' && (
+              <button
+                type="button"
+                className="focus-toggle-button"
+                data-focus-toggle="true"
+                aria-pressed={focusMode}
+                title={focusMode ? 'Exit Focus mode (Esc)' : 'Toggle Focus mode (Cmd+Shift+F)'}
+                onClick={() => setFocusMode((current) => !current)}
+              >
+                {focusMode ? (
+                  <Minimize2 size={14} aria-hidden="true" />
+                ) : (
+                  <Maximize2 size={14} aria-hidden="true" />
+                )}
+                <span>{focusMode ? t('Exit focus') : t('Focus')}</span>
+                <kbd aria-hidden="true" data-shortcut="⌘⇧F" />
+              </button>
+            )}
             <button
               className="save-button"
               disabled={saving || !dirty || !signedIn}
@@ -823,26 +916,69 @@ export default function Home() {
           {signedIn && <PublicationSetPicker value={publicationSet} onChange={setPublicationSet} onBusyChange={busy => {setSaving(busy); setSetOperation(busy);}} disabled={saving} canEdit={role === 'administrator' || role === 'editor'} />}
           <div className="composer-shell" data-view={view}>
             <section className="composer">
+              {focusMode && (
+                <div className="focus-mode-bar" data-focus-mode-bar="true">
+                  <span>Focus mode · Distraction-free writing</span>
+                  <button
+                    type="button"
+                    className="focus-mode-exit-btn"
+                    onClick={() => setFocusMode(false)}
+                  >
+                    <Minimize2 size={13} aria-hidden="true" />
+                    <span>{t('Exit focus')}</span>
+                    <kbd aria-hidden="true" data-shortcut="Esc" />
+                  </button>
+                </div>
+              )}
               <div className="composer-toolbar">
                 <span>
                   <Feather size={17} /> {t('Draft')}
                 </span>
-                <div className="segmented">
+                <div className="composer-toolbar-actions">
                   <button
-                    aria-pressed={!preview}
-                    onClick={() => setView('write')}
+                    type="button"
+                    className="composer-action-btn"
+                    data-copy-thread="true"
+                    data-copied={threadCopied ? 'true' : undefined}
+                    disabled={!copy.trim()}
+                    onClick={() => void copyThread()}
                   >
-                    {t('Write')}
+                    {threadCopied ? (
+                      <Check size={14} aria-hidden="true" />
+                    ) : (
+                      <Copy size={14} aria-hidden="true" />
+                    )}
+                    <span>{threadCopied ? t('Copied') : t('Copy thread')}</span>
                   </button>
-                  <button
-                    aria-pressed={view === 'preview'}
-                    onClick={() => setView('preview')}
-                  >
-                    {t('Preview')}
-                  </button>
-                  <button className="split-toggle" aria-pressed={view === 'split'} onClick={() => setView('split')}>
-                    {t('Split preview')}
-                  </button>
+                  {record && (
+                    <button
+                      type="button"
+                      className="composer-action-btn"
+                      data-duplicate-draft="true"
+                      disabled={saving || loading}
+                      onClick={duplicateDraft}
+                    >
+                      <CopyPlus size={14} aria-hidden="true" />
+                      <span>{t('Duplicate')}</span>
+                    </button>
+                  )}
+                  <div className="segmented">
+                    <button
+                      aria-pressed={!preview}
+                      onClick={() => setView('write')}
+                    >
+                      {t('Write')}
+                    </button>
+                    <button
+                      aria-pressed={view === 'preview'}
+                      onClick={() => setView('preview')}
+                    >
+                      {t('Preview')}
+                    </button>
+                    <button className="split-toggle" aria-pressed={view === 'split'} onClick={() => setView('split')}>
+                      {t('Split preview')}
+                    </button>
+                  </div>
                 </div>
               </div>
               {notion && (

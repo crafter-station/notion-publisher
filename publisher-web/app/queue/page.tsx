@@ -146,7 +146,19 @@ export default function Queue() {
             (!pending || i.a3Status === 'pending'),
         )),
   );
-  const campaigns = view === 'campaigns' ? groupCampaigns(runs, connector) : [];
+  const allCampaigns = groupCampaigns(runs, connector);
+  const campaigns = view === 'campaigns' ? allCampaigns : [];
+  const duplicateRunCount = active.filter((r) =>
+    r.items.some(
+      (i) => (!connector || i.connectorId === connector) && i.duplicateWarning,
+    ),
+  ).length;
+  const pendingRunCount = active.filter((r) =>
+    r.items.some(
+      (i) =>
+        (!connector || i.connectorId === connector) && i.a3Status === 'pending',
+    ),
+  ).length;
   const stats = [
     ['Active simulations', active.length],
     [
@@ -488,6 +500,9 @@ export default function Queue() {
           >
             <List size={15} />
             Runs
+            <span className="op-filter-count" aria-hidden="true">
+              {runs.length}
+            </span>
           </button>
           <button
             type="button"
@@ -496,6 +511,9 @@ export default function Queue() {
           >
             <Layers size={15} />
             Campaigns
+            <span className="op-filter-count" aria-hidden="true">
+              {allCampaigns.length}
+            </span>
           </button>
         </fieldset>
         <label className="op-search">
@@ -553,6 +571,9 @@ export default function Queue() {
           onClick={() => showDuplicates(!duplicates)}
         >
           With duplicates
+          <span className="op-filter-count" aria-hidden="true">
+            {duplicateRunCount}
+          </span>
         </button>
         <button
           type="button"
@@ -560,8 +581,11 @@ export default function Queue() {
           onClick={() => showPending(!pending)}
         >
           Pending A3
+          <span className="op-filter-count" aria-hidden="true">
+            {pendingRunCount}
+          </span>
         </button>
-        <small>
+        <small className="op-triage-summary">
           {view === 'campaigns'
             ? `${campaigns.length} ${campaigns.length === 1 ? 'campaign' : 'campaigns'}`
             : `${runs.length} ${runs.length === 1 ? 'result' : 'results'}`}
