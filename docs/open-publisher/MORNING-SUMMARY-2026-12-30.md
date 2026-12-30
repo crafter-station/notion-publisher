@@ -3,7 +3,7 @@
 Branch: `feat/open-publisher-web` (PR #26 on `crafter-station/notion-publisher`)
 Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Cloudflare deploy, no merge to `main`)
 
-## What changed overnight (Runs 1 to 14)
+## What changed overnight (Runs 1 to 15)
 
 1. **Typefully-grade neutral studio UI & Light/Dark theme**
    - Replaced the legacy navy dashboard layout with a crisp neutral Dark (`#111113`) and Light (`#FFFFFF`) studio palette with WCAG AA contrast across all 9 routes.
@@ -44,6 +44,14 @@ Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Clo
    - Both groups stay hidden on the default routes (Composio for LinkedIn, Typefully for Threads), are saved with the draft, survive reload, and flow into the dry-run payloads (author, visibility, Threads user id in the endpoint, reply_control). Covered by the new check-native-composer-options.mjs test.
    - /connectors Guided Dry-Run Setup Wizard now shows a **Dry-run payload shape** block when the Native APIs adapter is LinkedIn Posts API or Threads Graph API.
    - Composer fix from the fresh-eyes pass: the **Date and time (America/Lima, optional)** label and input were squeezed to 0 px width in the right rail, so the label rendered one character per line. The schedule row now stacks the date field above the **Next free slot** and **Suggest best time (Lima)** buttons, at full rail width on desktop and mobile.
+
+8. **Queue status copy for missing keys & stable calendar E2E (Run 15)**
+   - Why native LinkedIn and Threads runs showed **Blocked**: when provider keys are missing, each item is stored as missing_config, and a run is stored as blocked_by_gate unless every item is dry_run_ready. This is shared by all dry-run providers (Typefully, Postly, native X), not specific to the native adapters. The stored statuses are unchanged.
+   - Display fix in /queue (Runs and Campaigns views): a run whose only gate is missing keys now shows **Simulated · keys missing** instead of **Blocked**, and each such item shows **Simulated · keys missing** instead of **Setup required**. A hint under the item says the payload preview was built, nothing was sent, and names the env vars to set later (for example LINKEDIN_ACCESS_TOKEN + LINKEDIN_AUTHOR_URN, THREADS_ACCESS_TOKEN + THREADS_USER_ID).
+   - Native items without an account label now say **Account from env** instead of **No account assigned**.
+   - Real blocks keep **Blocked**, for example a duplicate blocked by the "Block duplicates" policy.
+   - New test check-queue-dry-run-status-copy.mjs (dry-run suite is now 25/25).
+   - Calendar drag E2E (Journey C, step 9) is deterministic: the HTML5 drag lifecycle is dispatched with one shared DataTransfer instead of synthetic mouse moves, the test waits for the moved run to render on the target day (expanding "+N more" when the day is collapsed), and asserts it left the source day. A second cause was found: a busy target day hides extra chips behind "+N more". test:e2e-journey passed 3 times in a row.
 
 ## How to try it right now
 

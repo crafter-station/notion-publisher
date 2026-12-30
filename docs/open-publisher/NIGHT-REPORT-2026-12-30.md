@@ -423,3 +423,32 @@ Models: Codex 6.3 (`gpt-6.3-astra`) via Orca for the first part of Slice N2-21, 
 
 ### Screenshots
 - Refreshed on box in /workspace/open-publisher-night2/final/: 02-queue-dark.png, 02-queue-light.png (LinkedIn native payload with author URN and CONNECTIONS), 02-queue-threads-dark.png, 02-queue-threads-light.png (Threads native payload with user id and mentioned_only), 05-connectors-dark.png, 05-connectors-light.png (LinkedIn payload shape), 05-connectors-threads-dark.png, 05-connectors-threads-light.png (Threads payload shape), plus 01-composer-native-options-dark.png and 01-composer-native-options-light.png.
+
+## Run 15 (05:33 to 06:00 Lima, 2026-12-30)
+
+- **Mode**: Direct isolated worktree (/Users/nuevousuario/build/op-night2-run15, SWE Bot executor). No Orca agent, no Cloud Agents. The Orca worktree and its uncommitted AGENTS.md were not touched.
+
+### Commits
+- e4a4da5 - fix(run-15): show missing-key dry-run simulations as simulated in queue and make calendar drag E2E deterministic
+
+### 1. Native LinkedIn / Threads runs showing Blocked
+- **Cause**: items whose connector has no keys are stored as missing_config (gate reasons global_live_gate_off, missing_config, a3_pending). orchestrate() sets the run to blocked_by_gate unless every item is dry_run_ready. Run 14 DB check: typefully, postly, native_x and composio_linkedin items are also missing_config, so the Blocked run label is the shared missing-keys state, not a native-only defect. "No account assigned" appeared because native runs carry no account label.
+- **Fix (display only, stored statuses unchanged)**: components/dispatch-ui.tsx adds isKeysMissingDryRun(run) (run blocked_by_gate, at least one missing_config item, all items missing_config or dry_run_ready) and missingKeyNames(). Run cards and Campaigns view show "Simulated · keys missing"; missing_config items show "Simulated · keys missing" and a hint "Dry-run only: the payload preview was built and nothing was sent. To go live later, set <ENV NAMES> in the local environment." Native items without a label show "Account from env". Duplicate-blocked runs and items keep "Blocked".
+- **Test**: scripts/check-queue-dry-run-status-copy.mjs checks native LinkedIn + Threads and Typefully runs show the new copy with env names, and a duplicate-blocked run keeps Blocked.
+
+### 2. Calendar drag E2E (Journey C, step 9)
+- Replaced synthetic mouse-move HTML5 drag with dispatched dragstart / dragenter / dragover / drop / dragend events sharing one DataTransfer.
+- Found a second nondeterministic cause: when the target day already has 3 or more entries, the moved chip is collapsed behind "+N more" and not rendered. The test now expands that day before asserting.
+- The assertion waits for the moved run chip with the target data-run-date and checks it left the source day. No blind sleeps.
+- test:e2e-journey: 3 consecutive passes after the change, and 3 more consecutive passes on the final commit.
+
+### Verification (final commit)
+- npm run typecheck: PASS
+- npm run lint: PASS
+- npm run build: PASS
+- npm run test:dry-run: 25/25 PASS
+- npm run test:ui-smoke: PASS
+- npm run test:e2e-journey: PASS x3
+
+### Screenshots
+- /workspace/open-publisher-night2/final/02-queue-dark.png and 02-queue-light.png refreshed with the native LinkedIn + Threads run showing "Simulated · keys missing", "Account from env" and the env-var hints.
