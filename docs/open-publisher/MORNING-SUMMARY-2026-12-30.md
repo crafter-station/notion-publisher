@@ -3,7 +3,7 @@
 Branch: `feat/open-publisher-web` (PR #26 on `crafter-station/notion-publisher`)
 Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Cloudflare deploy, no merge to `main`)
 
-## What changed overnight (Runs 1 to 13)
+## What changed overnight (Runs 1 to 14)
 
 1. **Typefully-grade neutral studio UI & Light/Dark theme**
    - Replaced the legacy navy dashboard layout with a crisp neutral Dark (`#111113`) and Light (`#FFFFFF`) studio palette with WCAG AA contrast across all 9 routes.
@@ -32,11 +32,18 @@ Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Clo
      - `npm run test:ui-smoke`: PASS (9 routes, desktop 1440x900 + mobile 390x844, Dark + Light, 0 errors)
      - `npm run test:e2e-journey`: PASS (Journeys A + B + C, 0 errors)
      - Final 9-route visual pass: 0px horizontal overflow on every route in Dark/Light desktop and 390x844 mobile; 0 console/page/HTTP errors; 0 em dashes, 0 purple gradients, 0 generic pulse animations.
-   - Final screenshots saved on box at `/workspace/open-publisher-night2/final/` (22 PNGs covering all 9 routes in Dark + Light desktop plus mobile Composer, Connectors, and Sources).
+   - Final screenshots saved on box at `/workspace/open-publisher-night2/final/`. Run 14 refreshed /queue and /connectors (Dark + Light desktop) with the native LinkedIn and Threads payloads, plus Composer shots with the new native options (22 PNGs covering all 9 routes in Dark + Light desktop plus mobile Composer, Connectors, and Sources).
 6. **Native LinkedIn & Threads dry-run adapters (Run 13 / Slice N2-24)**
    - Added `native_linkedin` (LinkedIn Posts API `/rest/posts`, member `urn:li:person:...` and organization `urn:li:organization:...` URN validation, 3,000-char commentary limit, single image/video and up to 20-image carousel rules, first-comment request preview, env vars `LINKEDIN_ACCESS_TOKEN` + `LINKEDIN_AUTHOR_URN`).
    - Added `native_threads` (Threads Graph API two-step container creation `/v1.0/{user_id}/threads` then publish `/v1.0/{user_id}/threads_publish`, multi-post thread replies via `reply_to_id`, 500-char per-post validation, single image/video and up to 20-item carousel containers, env vars `THREADS_ACCESS_TOKEN` + `THREADS_USER_ID`).
    - Exposed both adapters in the Dry-Run Payload Inspector, per-channel `ChannelPreviewCard` extraction, `/connectors` Guided Setup Wizard, `/sources` readiness bars, and `POST /api/v1/connectors/probe` (29 connectors total, 14 native previews; Threads default routing stays Typefully first with `native_threads` as an option; LinkedIn default stays `composio_linkedin` first with `native_linkedin` as an option).
+
+7. **Native LinkedIn & Threads options in the Composer (Run 14 / Slice N2-25)**
+   - When the LinkedIn connector is set to **LinkedIn Posts API** (native_linkedin), the Composer shows a **LinkedIn native options** group: optional **Author URN** (member or organization URN, with an inline error for invalid values) and **Visibility** (Public or Connections only).
+   - When the Threads connector is set to **Threads Graph API** (native_threads), the Composer shows a **Threads native options** group: optional **Threads user ID** (inline error for invalid characters) and **Who can reply** (Everyone, Profiles you follow, Profiles you mention).
+   - Both groups stay hidden on the default routes (Composio for LinkedIn, Typefully for Threads), are saved with the draft, survive reload, and flow into the dry-run payloads (author, visibility, Threads user id in the endpoint, reply_control). Covered by the new check-native-composer-options.mjs test.
+   - /connectors Guided Dry-Run Setup Wizard now shows a **Dry-run payload shape** block when the Native APIs adapter is LinkedIn Posts API or Threads Graph API.
+   - Composer fix from the fresh-eyes pass: the **Date and time (America/Lima, optional)** label and input were squeezed to 0 px width in the right rail, so the label rendered one character per line. The schedule row now stacks the date field above the **Next free slot** and **Suggest best time (Lima)** buttons, at full rail width on desktop and mobile.
 
 ## How to try it right now
 
@@ -45,8 +52,9 @@ Mode: Strict dry-run only (live publishing off, Notion writeback blocked, no Clo
 3. Try the Composer:
    - Write a multi-post thread (`Cmd+Shift+Enter` to split), drag posts by their grip handle or press `Alt+ArrowUp` / `Alt+ArrowDown`, and switch between `Write`, `Preview`, and `Split preview`.
    - Toggle Dark/Light mode and `EN / ES` in the top bar, or enter Focus mode with `Cmd+Shift+F`.
+   - Pick **LinkedIn** or **Threads**, then in the right rail change **Connector** to **LinkedIn Posts API** or **Threads Graph API** to see the new native options.
 4. Check `/calendar` (drag a scheduled chip to another day in the same week row, or switch to Week / Agenda) and `/queue` (try quick-status pills, bulk dry-run actions, Dry-Run Payload Inspector, and `Copy handoff Markdown` in Campaigns view).
-5. Check `/connectors` (3-step Guided Dry-Run Setup Wizard + per-provider readiness + Notion readiness strip) and `/sources` (Notion Publisher DB read-only bridge + per-provider readiness).
+5. Check `/connectors` (3-step Guided Dry-Run Setup Wizard + per-provider readiness + Notion readiness strip; pick **Native APIs** and then **LinkedIn Posts API** or **Threads Graph API** to see the dry-run payload shape) and `/sources` (Notion Publisher DB read-only bridge + per-provider readiness).
 
 ## What is still not done
 

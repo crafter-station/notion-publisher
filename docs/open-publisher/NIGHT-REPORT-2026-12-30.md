@@ -398,3 +398,28 @@ Models: Codex 6.3 (`gpt-6.3-astra`) via Orca for the first part of Slice N2-21, 
 - `npm run test:dry-run`: **23/23 PASS**
 - `npm run test:ui-smoke`: **PASS** (9 routes, desktop + mobile, 30 screenshots dark + light, 0 errors)
 - `npm run test:e2e-journey`: **PASS** (Journeys A + B + C, 0 console/page/HTTP errors)
+
+## Run 14 (05:15 to 05:40 Lima, 2026-12-30)
+
+- **Mode**: Direct isolated worktree (/Users/nuevousuario/build/op-night2-run14, SWE Bot executor). Codex 6.3 still at its usage limit and Antigravity (gemini-4-neon) not yet reset during this run, so no Orca agent was used. No Cloud Agents, no Orca claude agent. The Orca worktree and its uncommitted AGENTS.md were not touched.
+
+### Commits
+- dd36f34 - feat(slice-n2-25): add optional native LinkedIn and Threads controls to the Composer
+- 40f27d1 - feat(slice-n2-25): show native LinkedIn and Threads dry-run payload shapes in connectors wizard and fix Composer schedule field layout
+
+### Slice N2-25
+- **Composer native options**: components/orchestration-panel.tsx shows a LinkedIn native options fieldset only when the channel connector is native_linkedin (linkedin_author_urn input, linkedin_visibility select with PUBLIC / CONNECTIONS) and a Threads native options fieldset only when the connector is native_threads (threads_user_id input, threads_reply_control select with everyone / accounts_you_follow / mentioned_only). Defaults are not stored (choosing the default clears the key), values persist through the existing channelSettings save, and inline validation mirrors the adapter rules. Styled with the existing .op-form controls plus a hairline neutral fieldset in app/dispatch.css.
+- **Test**: new scripts/check-native-composer-options.mjs, registered in run-verification-suite.mjs. It checks hidden on default routes, visible on native routes, inline errors, batch mode with both groups, save + reload persistence through GET /api/v1/drafts/:id, and a dry-run batch simulation whose native_linkedin payload has author urn:li:organization:555 and visibility CONNECTIONS, and whose native_threads payload targets /v1.0/17841400000000009/ with reply_control mentioned_only. liveAllowed stays false.
+- **Connectors**: the Guided Dry-Run Setup Wizard step 1 shows a Dry-run payload shape block for native_linkedin and native_threads (representative request shapes, placeholders only, no credentials).
+- **Composer fresh-eyes fix**: .op-schedule-row used minmax(0, 1fr) auto; in the 310 px right rail the quick-action buttons took the full width and the date label collapsed to 0 px, rendering Date and time (America/Lima, optional) one character per line. The row now stacks into one column inside .op-panel. Measured after the fix: label width 278 px desktop, 318 px at 390 px, 0 px horizontal overflow.
+
+### Verification
+- npm run typecheck: PASS
+- npm run lint: PASS
+- npm run build: PASS
+- npm run test:dry-run: 24/24 PASS
+- npm run test:ui-smoke: PASS (9 routes, desktop + mobile, dark + light, 0 errors)
+- npm run test:e2e-journey: PASS on rerun. First attempt hit the known Journey C step 9 calendar drag waitForResponse timeout (drag reschedule PATCH not observed); the immediate rerun passed all journeys with 0 errors.
+
+### Screenshots
+- Refreshed on box in /workspace/open-publisher-night2/final/: 02-queue-dark.png, 02-queue-light.png (LinkedIn native payload with author URN and CONNECTIONS), 02-queue-threads-dark.png, 02-queue-threads-light.png (Threads native payload with user id and mentioned_only), 05-connectors-dark.png, 05-connectors-light.png (LinkedIn payload shape), 05-connectors-threads-dark.png, 05-connectors-threads-light.png (Threads payload shape), plus 01-composer-native-options-dark.png and 01-composer-native-options-light.png.
