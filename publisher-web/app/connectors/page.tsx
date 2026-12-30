@@ -1,6 +1,7 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
+import { ProviderLogo } from '../../components/brand-logo';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
@@ -15,7 +16,6 @@ import {
   SlidersHorizontal,
   FileCode2,
   ShieldAlert,
-  Activity,
   RefreshCw,
   Copy,
   Check,
@@ -940,7 +940,10 @@ export default function Connectors() {
                       setWizardEnvCopied(false);
                     }}
                   >
-                    <strong>{name}</strong>
+                    <strong className="op-provider-heading">
+                      <ProviderLogo id={id === 'native' ? 'native_x' : id} size={16} />
+                      {name}
+                    </strong>
                     <small>{meta.summary}</small>
                     <span
                       className="op-wizard-provider-status"
@@ -1333,7 +1336,7 @@ export default function Connectors() {
                 >
                   <div className="op-between">
                     <strong className="op-readiness-title">
-                      <Activity size={14} />
+                      <ProviderLogo id={item.connectorId} size={16} />
                       {name}
                     </strong>
                     <span

@@ -1,7 +1,7 @@
 'use client';
 import { SIGN_IN_REQUIRED } from './local-sign-in';
 import { useState, useEffect, useCallback } from 'react';
-import Image from 'next/image';
+import { ChannelLogo } from './brand-logo';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -17,7 +17,6 @@ import {
   Check,
 } from 'lucide-react';
 import { useTranslations } from '../lib/i18n';
-import { channelCatalog } from '../lib/channels';
 import { channel, provider } from '../lib/channel-labels';
 import {
   formatLimaStamp,
@@ -178,20 +177,8 @@ export function missingKeyNames(connectorIds: string[], catalog: Connector[]) {
   return [...names];
 }
 
-export function Logo({ id }: { id: string }) {
-  const c = channelCatalog.find((c) => c.id === id);
-  return c?.logo ? (
-    <Image
-      width={22}
-      height={22}
-      unoptimized
-      alt=""
-      className="op-logo"
-      src={'/channels/' + c.logo}
-    />
-  ) : (
-    <span className="op-logo">{id[0]}</span>
-  );
+export function Logo({ id, size = 18 }: { id: string; size?: number }) {
+  return <ChannelLogo id={id} size={size} className="op-logo" />;
 }
 export async function request<T>(
   path: string,

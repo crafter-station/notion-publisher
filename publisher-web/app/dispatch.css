@@ -9779,3 +9779,47 @@ html[data-theme='light'] .op-sources-provider-meta .op-env-pill.ok {
   font-size: 12px;
   line-height: 1.45;
 }
+
+/* Real brand SVG logos (channel + provider) with dark-mode contrast adaptation */
+.op-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+.op-brand-logo svg {
+  display: block;
+}
+.op-brand-logo.is-mono {
+  color: currentColor;
+}
+html[data-theme='dark'] .op-brand-logo.is-dark-mono,
+:root:not([data-theme='light']) .op-brand-logo.is-dark-mono {
+  color: #FAFAFA !important;
+}
+html[data-theme='light'] .op-brand-logo.is-dark-mono {
+  color: #111113 !important;
+}
+.op-logo.op-brand-logo {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+}
+.op-provider-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.quick-channels button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.draft-card-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--op-quiet);
+}

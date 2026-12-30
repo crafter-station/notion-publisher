@@ -1,6 +1,7 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
+import { ProviderLogo } from '../../components/brand-logo';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -352,7 +353,7 @@ export default function Sources() {
         <div className="op-bridge-head">
           <div>
             <h2>
-              <Database size={17} aria-hidden="true" />
+              <ProviderLogo id="notion" size={18} />
               Notion Publisher DB bridge
             </h2>
           </div>

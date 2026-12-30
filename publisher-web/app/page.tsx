@@ -1,6 +1,7 @@
 'use client';
 import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
+import { ChannelLogo } from '../components/brand-logo';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
@@ -1159,7 +1160,7 @@ export default function Home() {
                                   aria-hidden="true"
                                 >
                                   {activeChannels.slice(0, 4).map((ch) => (
-                                    <i key={ch} data-ch={ch.toLowerCase()} />
+                                    <ChannelLogo key={ch} id={ch} size={12} monochrome />
                                   ))}
                                 </span>
                                 <span>
@@ -1835,7 +1836,8 @@ export default function Home() {
                       onClick={() => setChannel(id)}
                       data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}
                     >
-                      {id === 'Devto' ? 'Dev.to' : id}
+                      <ChannelLogo id={id} size={14} />
+                      <span>{id === 'Devto' ? 'Dev.to' : id}</span>
                     </button>
                   ))}
                 </fieldset>
