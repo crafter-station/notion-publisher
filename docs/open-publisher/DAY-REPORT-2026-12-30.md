@@ -123,3 +123,53 @@ Commits: 9f00786 fix(logos): use real brand logos on Sources and for providers, 
 
 - day/run21/*-3000.png: composer-strip-meter, composer-launch-fields, composer-event-fields, composer-fan-out-proposals, composer-fan-out-decisions, composer-fan-out-after-reload, composer-gap-label-slack, connectors-gap-labels, onboarding-top, onboarding-tests, preview-Twitch, preview-Slack, preview-WhatsApp, preview-AmazonMusic, queue-logos, sources-logos, composer-more-channels-open.
 - day/run21/ earlier dev captures and png/png2 logo crops (before and after).
+
+## Run 22 (12:54 to 13:12 Lima)
+
+Commit: ae07049 feat: add Bring your own MCP connector, Game/Stream/Music fields, CLI fanout and schedule, and Composer quick fixes. Pushed to origin/feat/open-publisher-web.
+
+### Changes
+
+- Product Hunt preview route pill now reads "Route · Bring your own MCP · Product Hunt".
+- "+ more channels" opens as its own row under the channel strip, so it no longer covers the content-type row. While open, the "+ more channels" label is hidden; clicking outside or pressing Escape closes it.
+- Game (proposal), Stream and Music/Podcast fields, collapsed behind one summary line:
+  - Game: platforms, store links, trailer, genre, release date. Shown in the X preview.
+  - Stream: start time, stream title, category, platforms via Restream. Shown in the Twitch preview.
+  - Music/Podcast: release title, artist, ISRC and UPC (optional), release date, episode number. Shown in the Spotify preview.
+  - Saved with the draft in channel settings.
+- Bring your own MCP:
+  - /onboarding step 3 has a form: name, server URL, auth header NAME, and the NAME of the local env var that holds the value. The value is read on the server only and is never stored, returned or logged. A request that includes an auth value is rejected.
+  - "List tools" sends only initialize and tools/list. tools/call is never sent.
+  - Each server lists its tools and maps one publish tool per channel. Mappings are stored in a local table created on demand.
+  - A channel mapped to an MCP tool counts as covered in the coverage meter (Composer, /connectors, /onboarding).
+  - API: GET/POST /api/v1/byo-mcp, DELETE /api/v1/byo-mcp/[id], POST /api/v1/byo-mcp/[id]/tools, POST /api/v1/byo-mcp/[id]/mapping.
+  - New test scripts/check-byo-mcp-and-cli.mjs runs a local mock MCP server and fails if tools/call is sent.
+- publisher-cli: `fanout` (--draft or --body, --type) calls the new POST /api/v1/fan-out. `schedule` (--draft, --channels, --at ISO with offset) creates a dry-run scheduled run. Both support --json.
+
+### Gates on ae07049
+
+- typecheck, lint, build, test:ui-smoke, test:e2e-journey: exit 0
+- test:dry-run: exit 0, 28/28 passed
+
+### Manual checks on localhost:3000 (local-test checkout at ae07049, 13:08 Lima)
+
+- Product Hunt label: pill reads "Route · Bring your own MCP · Product Hunt". Pass.
+- More channels popover: panel bottom at 413 px, content-type row top at 468 px, no overlap. Pass.
+- Game: 5 fields filled, X preview shows platforms, genre, release date, store and trailer. After save and reload, type Game and the fields were restored. Pass.
+- Stream: 4 fields filled, Twitch preview shows stream title, start, category and platforms via Restream. Restored after reload. Pass.
+- Music/Podcast: 6 fields filled, Spotify preview shows release, artist, release date, ISRC, UPC and episode. Restored after reload. Pass.
+- Bring your own MCP: added a local mock MCP (127.0.0.1:3999) with header x-mock-auth and env name OPEN_PUBLISHER_MCP_MOCK_AUTH. "List tools" returned "Tools listed · 3 tools · read-only, no write tools called" (start_launch, schedule_launch, get_launch_context). Mapped Twitch to start_launch. Coverage went from 37/52 to 38/52, and the Composer meter also showed 38/52. After reload the server and mapping were still there. The mock recorded only initialize, notifications/initialized and tools/list. The mock server and its entry were removed afterwards, so coverage is back to 37/52. Pass.
+- CLI: `fanout --draft <id> --type launch --json` returned 8 proposals starting with ProductHunt. `schedule --draft <id> --channels X,LinkedIn --at 2027-01-10T15:00:00-05:00 --json` returned mode dry_run, status queued, liveAllowed false. An invalid --at exits with code 2. Pass.
+
+### Known gaps
+
+- Mapped MCP tools are stored and counted, but dispatch does not route through them yet.
+- Game fields also appear in the X preview when the draft has game fields and X is selected for another type.
+
+### Local
+
+- notion-publisher-local-test fast-forwarded to ae07049 plus the report commit. localhost:3000 restarted (new PID 22368). /, /onboarding, /connectors, /queue, /sources return 200.
+
+### Screenshots
+
+- day/run22/*-3000.png: composer-more-channels-open, preview-producthunt-route, composer-game-fields, composer-stream-fields, composer-music-fields, composer-game-after-reload, composer-stream-after-reload, composer-music-after-reload, onboarding-byo-mcp, onboarding-byo-mcp-after-reload.
