@@ -16,7 +16,7 @@ Run 28, brand model B (approved by Ignacio on 30 December 2026, 17:29 Lima). Dry
 | --- | --- | --- |
 | X, Threads, Bluesky, Mastodon | Typefully `default` (`TYPEFULLY_API_KEY`) | Typefully `distilledbrew` (`TYPEFULLY_API_KEY_DISTILLEDBREW`) |
 | LinkedIn, TikTok, YouTube, Instagram | Postly `TheVeller` (`POSTLY_API_KEY`) | Postly `DistilledBrew` (`POSTLY_API_KEY_DISTILLEDBREW`) |
-| Facebook | Unassigned (Ignacio decides) | not mapped |
+| Facebook | Postly `TheVeller` (`POSTLY_API_KEY`), confirmed by Ignacio on 2026-12-30 | not mapped |
 | Lemmy | not mapped | Postiz `DistilledBrew` (`POSTIZ_API_KEY_DISTILLEDBREW`) |
 | daily.dev | not mapped | Postly `DistilledBrew`, squad Crafter Station |
 

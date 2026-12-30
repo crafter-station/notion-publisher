@@ -12702,7 +12702,7 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
   line-height: 16px;
   color: var(--li-muted);
 }
-.brands-grid { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+.brands-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
 .brand-card li { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr) max-content; }
 .brand-card li > code { overflow: visible; }
 .op-pv .op-tag.route { flex-wrap: wrap; row-gap: 0; }

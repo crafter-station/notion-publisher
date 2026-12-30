@@ -1,4 +1,4 @@
-// Run 29: format matrix data, TheVeller Facebook unassigned. Dry-run only.
+// Run 29: format matrix data, TheVeller Facebook via Postly. Dry-run only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -15,6 +15,6 @@ const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin:
 const brands = (await (await fetch(base + '/api/v1/brands', { headers })).json()).brands;
 const veller = brands.find((b) => b.name === 'TheVeller');
 assert(veller, 'TheVeller seeded');
-assert(!veller.routes.some((r) => r.channel === 'Facebook'), 'TheVeller Facebook is not routed to Postly');
-assert((veller.unassigned ?? []).includes('Facebook'), 'TheVeller Facebook marked unassigned');
-console.log('Format matrix and unassigned TheVeller Facebook passed. Dry-run only.');
+const fb = veller.routes.find((r) => r.channel === 'Facebook');
+assert(fb && fb.provider === 'postly' && fb.envVarName === 'POSTLY_API_KEY', 'TheVeller Facebook routes to Postly TheVeller');
+console.log('Format matrix and TheVeller Facebook via Postly passed. Dry-run only.');
