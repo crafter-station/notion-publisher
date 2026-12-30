@@ -77,62 +77,77 @@ type NavigableItem =
       item: PaletteItem;
     };
 
+type ShortcutScope = 'Global' | 'Composer' | 'Quick Jump';
+
 type ShortcutItem = {
   id: string;
   keys: readonly string[];
   description: string;
+  scope: ShortcutScope;
 };
+
+const SHORTCUT_SCOPES: readonly ShortcutScope[] = ['Global', 'Composer', 'Quick Jump'];
 
 const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
   {
     id: 'shortcut-quick-jump',
     keys: ['⌘K', 'Ctrl+K'],
     description: 'Open Quick Jump & Shortcuts',
+    scope: 'Global',
   },
   {
     id: 'shortcut-sheet',
     keys: ['?'],
     description: 'Open keyboard shortcuts sheet',
+    scope: 'Global',
   },
   {
     id: 'shortcut-save',
     keys: ['⌘S', 'Ctrl+S'],
     description: 'Save draft (Composer)',
+    scope: 'Composer',
   },
   {
     id: 'shortcut-new-draft',
     keys: ['⌘N', 'Ctrl+N'],
     description: 'New draft (Composer)',
+    scope: 'Composer',
   },
   {
     id: 'shortcut-focus-mode',
     keys: ['⌘⇧F', 'Ctrl+Shift+F'],
     description: 'Toggle Focus mode (Composer)',
+    scope: 'Composer',
   },
   {
     id: 'shortcut-thread-split',
     keys: ['⌘⇧↵', 'Ctrl+Shift+Enter'],
     description: 'Add or split thread post (Composer)',
+    scope: 'Composer',
   },
   {
     id: 'shortcut-thread-reorder',
     keys: ['Alt+↑', 'Alt+↓'],
     description: 'Reorder active thread post (Composer)',
+    scope: 'Composer',
   },
   {
     id: 'shortcut-palette-nav',
     keys: ['↑', '↓', 'Enter'],
     description: 'Navigate and select Quick Jump items',
+    scope: 'Quick Jump',
   },
   {
     id: 'shortcut-palette-tab',
     keys: ['Tab'],
     description: 'Show shortcuts from the search field',
+    scope: 'Quick Jump',
   },
   {
     id: 'shortcut-close',
     keys: ['Esc'],
     description: 'Close palette, drawer, or exit Focus mode',
+    scope: 'Global',
   },
 ];
 
@@ -895,29 +910,34 @@ function QuickJumpModal({
                 <div className="op-quick-jump-group-label">
                   Keyboard shortcuts ({SHORTCUT_ITEMS.length})
                 </div>
-                <ul className="op-shortcuts-list">
-                  {SHORTCUT_ITEMS.map((shortcut) => (
-                    <li
-                      key={shortcut.id}
-                      className="op-shortcut-row"
-                      data-shortcut-row={shortcut.id}
-                    >
-                      <span>{shortcut.description}</span>
-                      <span className="op-shortcut-keys">
-                        {shortcut.keys.map((keyLabel, idx) => (
-                          <span key={keyLabel} className="op-shortcut-key-group">
-                            {idx > 0 && (
-                              <span className="op-shortcut-sep" aria-hidden="true">
-                                /
+                {SHORTCUT_SCOPES.map((scope) => (
+                  <div key={scope} className="op-shortcut-scope" data-shortcut-scope={scope}>
+                    <div className="op-shortcut-scope-label">{scope}</div>
+                    <ul className="op-shortcuts-list">
+                      {SHORTCUT_ITEMS.filter((shortcut) => shortcut.scope === scope).map((shortcut) => (
+                        <li
+                          key={shortcut.id}
+                          className="op-shortcut-row"
+                          data-shortcut-row={shortcut.id}
+                        >
+                          <span>{shortcut.description.replace(/ \(Composer\)$/, '')}</span>
+                          <span className="op-shortcut-keys">
+                            {shortcut.keys.map((keyLabel, idx) => (
+                              <span key={keyLabel} className="op-shortcut-key-group">
+                                {idx > 0 && (
+                                  <span className="op-shortcut-sep" aria-hidden="true">
+                                    /
+                                  </span>
+                                )}
+                                <kbd>{keyLabel}</kbd>
                               </span>
-                            )}
-                            <kbd>{keyLabel}</kbd>
+                            ))}
                           </span>
-                        ))}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
 
               <div className="op-quick-jump-group op-shortcuts-actions">

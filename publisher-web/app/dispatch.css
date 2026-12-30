@@ -11827,3 +11827,20 @@ html[data-theme='light'] .dd-actions,
   color: var(--op-quiet);
   font-size: 12px;
 }
+
+/* Cmd+K shortcuts sheet: group rows by scope. Row metrics unchanged (padding 8px 10px, gap 6px). */
+.op-shortcut-scope {
+  display: grid;
+  gap: 6px;
+}
+.op-shortcut-scope + .op-shortcut-scope {
+  margin-top: 10px;
+}
+.op-shortcut-scope-label {
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--op-muted);
+}

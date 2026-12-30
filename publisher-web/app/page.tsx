@@ -1449,8 +1449,16 @@ export default function Home() {
                 </div>
               </div>
               <div className="mobile-drafts-list">
-                {matches.length === 0 && (
-                  <small>{search ? 'No matching drafts' : 'No drafts yet'}</small>
+                {matches.length === 0 && search && <small>No matching drafts</small>}
+                {signedIn && drafts.length === 0 && !search && (
+                  <EmptyStateCard
+                    compact
+                    showComposerLink={false}
+                    testId="composer-drafts-mobile"
+                    title="No drafts yet"
+                    description="Load a sample campaign for six channels or start writing."
+                    onSeeded={handleDemoLoaded}
+                  />
                 )}
                 {matches.map((d) => {
                   const isConfirming = confirmDeleteDraftId === d.id;
