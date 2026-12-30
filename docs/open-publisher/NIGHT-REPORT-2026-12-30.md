@@ -247,3 +247,31 @@
   - Audit Threads default route priority vs `check-postiz-and-notion-bridge.mjs` so non-Postiz dry-run simulations prefer Typefully/Postly/Native without breaking Postiz compatibility tests.
   - Switch to Codex 6.3 (`gpt-6.3-astra`) for new slices after 03:53 America/Lima (continue with `antigravity` / `gemini-4-neon` before then).
 
+
+
+## Run 9 (2026-12-30 02:55 - 03:33 America/Lima)
+- **Branch / PR**: `feat/open-publisher-web` (PR #26, open, strict dry-run, zero live publishing, zero Notion writeback, zero Cloudflare deploy)
+- **Model / Execution**: Attempted Orca `antigravity` (`gemini-4-neon`) first as instructed, but Antigravity returned HTTP 429 (`RESOURCE_EXHAUSTED: Individual quota reached`, resets ~05:34 America/Lima) and Codex 6.3 (`gpt-6.3-astra`) resets at 03:53 America/Lima. Executed Slice N2-17 directly in the Orca worktree and verified all 6 gates locally.
+- **Commits pushed**:
+  - `a7983e1` - `feat(slice-n2-17): add calendar drag-and-drop reschedule, Typefully media tray, and Threads routing priority`
+
+### Verification
+- `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors)
+- `npm run lint`: PASS (`oxlint`, 0 warnings, 0 errors)
+- `npm run build`: PASS (`vinext build`)
+- `npm run test:dry-run`: **21/21 PASS** (17.93s, including updated `check-postiz-and-notion-bridge.mjs` verifying Threads defaults to `typefully` rather than `postiz`)
+- `npm run test:ui-smoke`: **PASS** (9 routes, desktop 1440x900 + mobile 390x844, 30 screenshots Dark + Light, 0 console/page/HTTP errors)
+- `npm run test:e2e-journey`: **PASS** (Journeys A + B + C #1-#9 including new #9 desktop Calendar drag-and-drop reschedule, keyboard `Shift+ArrowRight` reschedule, and hidden native file input check behind the Typefully media tray; 0 console/page/HTTP errors, 9 screenshots)
+- **Visual & slop audit**: Verified zero em dashes, zero generic purple gradients, and zero generic pulse animations; visually verified Dark and Light screenshots (`01-editor-desktop.png`, `22-editor-light-desktop.png`, `03-calendar-desktop.png`).
+- **Screenshots saved on box**: `/workspace/open-publisher-night2/run9/`
+
+### What now works
+- **Calendar Desktop Drag-and-Drop & Keyboard Reschedule**: Month and Week run chips are draggable (`draggable`, `data-draggable-run`) onto any future America/Lima day cell (`data-calendar-drop-day`, `data-drop-active`), preserving the Lima clock time via `PATCH /api/v1/queue/:id` and announcing the new slot. Focused chips also support keyboard-only rescheduling via `Shift+ArrowLeft` (-1 day) and `Shift+ArrowRight` (+1 day), while mobile/Agenda keep 1-click `+1 day` and `Next free slot (Lima)`.
+- **Typefully-Style Composer Media Tray**: Visually hid the native `<input type="file">` behind an accessible `sr-only` rule (overriding `.op input` `min-height: 44px`) with `:focus-within` focus ring on both the Composer `Attach media` button and `/media` upload CTA, removing native browser "Choose File / No file chosen" clutter in Dark and Light modes while preserving Playwright and screen-reader accessibility.
+- **Threads Default Routing Priority**: Updated `candidatesFor` in `lib/server/orchestrator.ts` and `lib/channels.ts` so `Threads` defaults to `typefully` -> `postly` -> `postiz` (compatibility fallback), matching Ignacio's active provider stack. Updated `scripts/check-postiz-and-notion-bridge.mjs` to assert Threads routes to `typefully` by default while keeping Postiz compatibility tests (`Farcaster` / `warpcast` and 34-variant dry-run compiler) green.
+
+### Remaining / Next Slice (Run 10, after 03:53 America/Lima with Codex 6.3)
+- **Slice N2-18 (Fresh-Eyes Polish & Secondary Flow Hardening)**:
+  - Switch to Codex 6.3 (`gpt-6.3-astra`, resets 03:53 America/Lima) via Orca CLI.
+  - Audit `/connectors` guided setup wizard ergonomics (copyable env-var snippets, clear primary vs Postiz compatibility separation) and `/queue` batch actions + dry-run payload inspector readability in Dark & Light modes.
+  - Audit `/calendar` Week view drag-and-drop & mobile touch ergonomics and add any missing visual polish against Typefully's reference.
