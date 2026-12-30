@@ -4,7 +4,7 @@ import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Database, FilePlus2, Lock, ShieldCheck } from 'lucide-react';
+import { ChevronDown, Database, FilePlus2, Lock, ShieldCheck } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { connectionProviders } from '../../lib/connection-providers';
 import type {
@@ -365,6 +365,13 @@ export default function Sources() {
                   {bridge.mode === 'live_read_only'
                     ? 'Notion record (read-only)'
                     : 'Sample record'}
+                </span>
+                <span className="op-bridge-selected" aria-hidden="true">
+                  <span>
+                    {activeBridgeRow.title}
+                    {activeBridgeRow.status && <small>{activeBridgeRow.status}</small>}
+                  </span>
+                  <ChevronDown size={16} />
                 </span>
                 <select
                   aria-label="Notion Publisher DB bridge record"

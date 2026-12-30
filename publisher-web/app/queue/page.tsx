@@ -5,6 +5,8 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
+  Check,
+  Copy,
   ChevronDown,
   Layers,
   List,
@@ -80,6 +82,28 @@ function triggerDownload(filename: string, content: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+async function copyMarkdown(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {
+    // Clipboard access can be unavailable in embedded browsers.
+  }
+
+  try {
+    if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+      throw new Error();
+    }
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+      }),
+    ]);
+  } catch {
+    throw new Error('Could not copy the report. Download Markdown instead.');
+  }
+}
+
 type ImportResponse = {
   format: 'json' | 'csv';
   importedCount: number;
@@ -117,6 +141,12 @@ export default function Queue() {
   const [importNotice, setImportNotice] = useState('');
   const [handoffBusy, setHandoffBusy] = useState(false);
   const [handoffError, setHandoffError] = useState('');
+  const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copiedDraftId) return;
+    const timer = window.setTimeout(() => setCopiedDraftId(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copiedDraftId]);
   const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNotice, setBulkNotice] = useState('');
@@ -297,9 +327,14 @@ export default function Queue() {
     );
   }
 
-  async function exportHandoff(format: 'markdown' | 'json', draftId?: string) {
+  async function exportHandoff(
+    format: 'markdown' | 'json',
+    draftId?: string,
+    action: 'download' | 'copy' = 'download',
+  ) {
     if (handoffBusy) return;
     setHandoffBusy(true);
+    if (action === 'copy') setCopiedDraftId(null);
     setHandoffError('');
     try {
       const params = new URLSearchParams({ format });
@@ -312,6 +347,11 @@ export default function Queue() {
       });
       if (!res.ok) {
         throw new Error('Could not export the report. Try again.');
+      }
+      if (action === 'copy' && draftId) {
+        await copyMarkdown(await res.text());
+        setCopiedDraftId(draftId);
+        return;
       }
       const markdown = format === 'markdown';
       const stamp = new Date().toISOString().slice(0, 10);
@@ -846,6 +886,20 @@ export default function Queue() {
             </details>
             <footer className="op-row">
               <small>Campaign report</small>
+              <button
+                type="button"
+                className="op-copy-handoff"
+                disabled={handoffBusy}
+                aria-label={`Copy handoff Markdown for ${campaign.draftTitle || 'Untitled'}`}
+                aria-live="polite"
+                onClick={() => void exportHandoff('markdown', campaign.draftId, 'copy')}
+              >
+                {copiedDraftId === campaign.draftId ? (
+                  <><Check size={14} /> Copied</>
+                ) : (
+                  <><Copy size={14} /> Copy handoff Markdown</>
+                )}
+              </button>
               <button
                 type="button"
                 disabled={handoffBusy}

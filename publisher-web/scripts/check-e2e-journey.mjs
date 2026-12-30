@@ -157,6 +157,33 @@ try {
     );
   }
 
+  const handle = (index) => page.locator(`[data-thread-post="${index}"] .thread-drag-handle`);
+  async function assertOrder(...expected) {
+    const actual = await page.locator('[data-thread-post] textarea').evaluateAll(
+      (fields) => fields.map((field) => field.value),
+    );
+    assert.deepEqual(actual, expected);
+  }
+  await page.locator('button.save-button').first().click();
+  await waitForSaved();
+  await handle(0).dragTo(page.locator('[data-thread-post="2"] .thread-post-heading'));
+  await assertOrder(post2Text, post3Text, post1Text);
+  await waitForSaved();
+  await page.reload();
+  await page.locator('#post-2').waitFor();
+  await assertOrder(post2Text, post3Text, post1Text);
+  await page.setViewportSize({ ...DESKTOP, height: 1200 });
+  await shoot('e2e-13-thread-drag-reorder.png');
+  await page.setViewportSize(DESKTOP);
+  await handle(2).focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await assertOrder(post2Text, post1Text, post3Text);
+  await page.keyboard.press('Alt+ArrowDown');
+  await assertOrder(post2Text, post3Text, post1Text);
+  await page.keyboard.press('Alt+ArrowUp');
+  await page.keyboard.press('Alt+ArrowUp');
+  await assertOrder(post1Text, post2Text, post3Text);
+
   console.log('[Journey A] 4. Attach PNG media via Composer inline dropzone/input');
   const mediaFileName = `e2e-cover-${stamp.toLowerCase()}.png`;
   const mediaCreateRespPromise = page.waitForResponse(
@@ -409,6 +436,22 @@ try {
   assert(queueCardText.includes('X / Twitter'), 'Queue card must show X / Twitter');
   assert(queueCardText.includes('LinkedIn'), 'Queue card must show LinkedIn');
   assert(queueCardText.includes('Queued'), 'Queue card must show Queued dry-run status');
+
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  await button('Campaigns').click();
+  const copyHandoff = button(`Copy handoff Markdown for ${draftTitle}`);
+  const handoffResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/queue/export' &&
+      url.searchParams.get('format') === 'markdown' &&
+      url.searchParams.get('draftId') === savedDraftId;
+  });
+  await copyHandoff.click();
+  await copyHandoff.filter({ hasText: 'Copied' }).waitFor();
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  assert(clipboard.includes(draftTitle), 'Copied handoff must include the campaign title');
+  assert.equal(clipboard, await (await handoffResponse).text());
+  await button('Runs').click();
 
   console.log('[Journey A] 9. Click Edit in Composer, update Post 1, save & reload');
   await queueCard.locator('[data-queue-edit-composer="true"]').click();
@@ -1408,16 +1451,28 @@ try {
   await page.locator('[data-calendar-reschedule-notice="true"]').waitFor();
 
   // Drag-and-drop between days in Month view
-  const dndChip = monthGrid.locator('[data-draggable-run]').last();
+  const dndChip = monthGrid.locator('[data-draggable-run][draggable="true"]').last();
   await dndChip.waitFor();
+  await dndChip.evaluate((chip) => chip.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const sourceDate = await dndChip.getAttribute('data-run-date');
   assert(sourceDate, 'Draggable calendar chip must expose data-run-date');
+  // Prefer the next day, but stay in the same week row: a cross-row native drag
+  // is unreliable in headless Chromium. Fall back to the previous day in the row.
   const targetDropDay = await monthGrid.evaluate((grid, fromDate) => {
-    const days = Array.from(grid.querySelectorAll('[data-calendar-drop-day]'))
-      .map((el) => el.getAttribute('data-calendar-drop-day'))
-      .filter(Boolean);
-    const idx = days.indexOf(fromDate);
-    return idx >= 0 && idx + 1 < days.length ? days[idx + 1] : null;
+    const cells = Array.from(grid.querySelectorAll('[data-calendar-drop-day]'));
+    const source = cells.find(
+      (el) => el.getAttribute('data-calendar-drop-day') === fromDate,
+    );
+    if (!source) return null;
+    const rowTop = source.getBoundingClientRect().top;
+    const sameRow = (el) =>
+      Boolean(el) && Math.abs(el.getBoundingClientRect().top - rowTop) < 2;
+    const idx = cells.indexOf(source);
+    const next = cells[idx + 1];
+    if (sameRow(next)) return next.getAttribute('data-calendar-drop-day');
+    const prev = idx > 0 ? cells[idx - 1] : null;
+    if (sameRow(prev)) return prev.getAttribute('data-calendar-drop-day');
+    return null;
   }, sourceDate);
   if (targetDropDay) {
     const dndReschedulePromise = page.waitForResponse(
@@ -1425,10 +1480,19 @@ try {
         /\/api\/v1\/queue\/[^/?]+$/.test(new URL(res.url()).pathname) &&
         res.request().method() === 'PATCH',
     );
-    await dndChip.dragTo(
-      monthGrid.locator(`[data-calendar-drop-day="${targetDropDay}"]`),
-      { targetPosition: { x: 18, y: 18 } },
-    );
+    // Native HTML5 drag via stepped mouse moves (Playwright dragTo can press on the wrong cell here).
+    const srcBox = await dndChip.boundingBox();
+    const dstBox = await monthGrid
+      .locator(`[data-calendar-drop-day="${targetDropDay}"]`)
+      .boundingBox();
+    assert(srcBox && dstBox, 'Calendar drag needs visible source and target boxes');
+    const sx = srcBox.x + srcBox.width / 2;
+    const sy = srcBox.y + srcBox.height / 2;
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(sx + 12, sy, { steps: 4 });
+    await page.mouse.move(dstBox.x + 18, dstBox.y + 18, { steps: 12 });
+    await page.mouse.up();
     assert.equal((await dndReschedulePromise).status(), 200);
     await page.locator('[data-calendar-reschedule-notice="true"]').waitFor();
   }
@@ -1573,7 +1637,7 @@ try {
     `Unexpected console, page, or HTTP errors during E2E journey:\n${errors.join('\n')}`,
   );
   console.log(
-    '[e2e-journey] All Journey A + Journey B + Journey C assertions passed (0 console/page/HTTP errors, 12 screenshots saved).',
+    '[e2e-journey] All Journey A + Journey B + Journey C assertions passed (0 console/page/HTTP errors, 13 screenshots saved).',
   );
 } finally {
   await browser.close();

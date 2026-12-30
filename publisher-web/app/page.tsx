@@ -1992,13 +1992,28 @@ export default function Home() {
                           <div className="thread-post-heading">
                             <div className="thread-post-title">
                               {posts.length > 1 && (
-                                <span
+                                <button
                                   className="thread-drag-handle"
-                                  aria-hidden="true"
-                                  title="Drag to reorder post"
+                                  type="button"
+                                  disabled={loading}
+                                  draggable={!loading}
+                                  onClick={() => focusThreadPost(index)}
+                                  aria-label={`Reorder post ${index + 1} with Alt and arrow keys`}
+                                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                                  title="Drag or use Alt+Up/Down to reorder post"
+                                  onKeyDown={(event) => {
+                                    if (loading || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                                    event.preventDefault();
+                                    const to = index + (event.key === 'ArrowUp' ? -1 : 1);
+                                    moveThreadPost(index, to);
+                                    document.querySelector<HTMLElement>(
+                                      `[data-thread-post="${to}"] .thread-drag-handle`,
+                                    )?.focus();
+                                  }}
                                 >
                                   <GripVertical size={14} />
-                                </span>
+                                </button>
                               )}
                               <label htmlFor={`post-${index}`}>
                                 Post {index + 1}
