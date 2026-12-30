@@ -284,8 +284,8 @@ export function Approvals() {
         <EmptyStateCard
           compact
           testId="reviews-a3"
-          title="No active A3 approvals"
-          description="Load the local dry-run demo campaign to inspect a pending one-time A3 approval, or compose a new draft."
+          title="Sin aprobaciones A3 activas"
+          description="Carga una campaña de prueba para revisar una solicitud A3 o crea un borrador."
           onSeeded={() => {
             ledger.reload();
             drafts.reload();
@@ -300,17 +300,13 @@ export function Approvals() {
           const open = approval.status === 'pending' || approval.status === 'approved_once';
           return (
             <div className="op-decision" key={approval.id}>
+              <Logo id={approval.channelId} />
               <div className="op-decision-copy">
-                <div className="op-row">
-                  <Logo id={approval.channelId} />
-                  <div>
-                    <b>{approval.campaignLabel}</b>
-                    <small>
-                      {channel(approval.channelId)} ·{' '}
-                      {approval.accountLabel || 'Sin cuenta asignada'}
-                    </small>
-                  </div>
-                </div>
+                <b>{approval.campaignLabel}</b>
+                <small>
+                  {channel(approval.channelId)} ·{' '}
+                  {approval.accountLabel || 'Sin cuenta asignada'}
+                </small>
                 {approval.note.trim() ? (
                   <p className="op-reviewer-note">
                     Nota del revisor: {approval.note}

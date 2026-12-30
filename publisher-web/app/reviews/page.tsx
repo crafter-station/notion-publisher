@@ -39,21 +39,24 @@ export default function Reviews() {
       window.removeEventListener(DEMO_CLEARED_EVENT, onDemoChanged);
     };
   }, []);
-  const needsSignIn = current?.error === SIGN_IN_REQUIRED;
-  return <div className="settings-page review-page">
-    {needsSignIn && <LocalSignIn />}
-    <Link className="back-link" href="/">← Volver al editor</Link>
-    <div className="eyebrow">OPEN PUBLISHER / EQUIPO</div>
-    <h1>Revisiones del equipo</h1>
-    <p>Abre el contenido para revisar sus versiones por canal. La aprobación corresponde a una versión concreta y se invalida al editarla.</p>
-    {!needsSignIn && <Approvals/>}
-    {!needsSignIn && <TeamRolesPanel/>}
+  if (current?.error === SIGN_IN_REQUIRED) return <div className="op op-page op-studio"><LocalSignIn /></div>;
+  return <div className="op op-page op-studio review-page">
+    <header className="op-between op-heading">
+      <div>
+        <span className="op-kicker">Equipo</span>
+        <h1>Revisiones del equipo</h1>
+        <p>Revisa cada canal por separado. Si editas una versión, su aprobación deja de ser válida.</p>
+      </div>
+      <Link className="op-button" href="/">Volver al editor</Link>
+    </header>
+    <Approvals/>
+    <TeamRolesPanel/>
     <nav className="review-filters" aria-label="Estado de revisión">
       {(Object.keys(labels) as ReviewStatus[]).map(value => <button key={value} aria-pressed={status === value} onClick={() => setStatus(value)}>{labels[value]}</button>)}
       <button onClick={() => setAttempt(value => value + 1)} disabled={!current}>Actualizar</button>
     </nav>
     {!current && <output>Cargando {labels[status].toLowerCase()}…</output>}
-    {!needsSignIn && current?.error && <output className="settings-error">{current.error}</output>}
+    {current?.error && <output className="settings-error">{current.error}</output>}
     {current && !current.error && <>
       <p>{current.items.length} registros · Hasta 100 resultados recientes por estado.</p>
       {current.items.length === 0 ? (
@@ -61,14 +64,14 @@ export default function Reviews() {
           testId="reviews"
           title={
             status === 'in_review'
-              ? 'No drafts pending review'
-              : 'No drafts in this review state'
+              ? 'No hay borradores pendientes de revisión'
+              : 'No hay borradores en este estado'
           }
-          description="Load the local dry-run demo campaign to seed an in-review multi-channel draft and pending A3 approval, or start in the Composer."
+          description="Carga una campaña local con una solicitud A3 pendiente o crea un borrador en el editor."
           onSeeded={() => setAttempt((value) => value + 1)}
         />
       ) : (
-        <ul className="review-list">{current.items.map(item => <li className="settings-card" key={item.id}>
+        <ul className="review-list">{current.items.map(item => <li className="op-card" key={item.id}>
           <div><h2><Link href={'/?draft=' + encodeURIComponent(item.id)}>{item.title || 'Sin título'}</Link></h2>
           <p>Versión {item.revision} · {labels[status]}</p>
           <p>Actualizado: <time dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString('es', {timeZone: 'America/Lima'})} (Lima)</time></p></div>

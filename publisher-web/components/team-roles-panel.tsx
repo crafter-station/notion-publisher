@@ -184,10 +184,7 @@ export function TeamRolesPanel() {
         </h2>
         {role ? <RoleBadge role={role} session /> : null}
       </div>
-      <p>
-        El rol activo define qué puedes hacer en este espacio. Crear, revisar o
-        aprobar no envía nada en vivo.
-      </p>
+      <p>Ningún rol activa el envío en vivo.</p>
       <div className="op-role-matrix" data-role-matrix="true">
         {CAPABILITIES.map((item) => (
           <article
@@ -200,9 +197,6 @@ export function TeamRolesPanel() {
           </article>
         ))}
       </div>
-      <small className="op-team-footnote">
-        Ningún rol activa un envío en vivo.
-      </small>
       {loading && <p>Cargando roles…</p>}
       {!loading && error ? <p role="alert">{error}</p> : null}
       {!loading && role && role !== 'administrator' && (

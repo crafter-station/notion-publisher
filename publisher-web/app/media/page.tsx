@@ -4,6 +4,7 @@ import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  ChevronDown,
   Copy,
   FileAudio,
   FileImage,
@@ -101,9 +102,9 @@ function AssetCard({
   return (
     <article className="op-card op-asset">
       <header className="op-row">
-        <Icon size={26} aria-hidden="true" />
+        <Icon size={42} aria-hidden="true" />
         <div>
-          <h2>{asset.fileName}</h2>
+          <h2 title={asset.fileName}>{asset.fileName}</h2>
           <small>
             {asset.declaredType} ·{' '}
             {asset.size < 1024
@@ -115,9 +116,18 @@ function AssetCard({
                   }) + ' MB'}
             {asset.metadataOnly && ' · Demo sin archivo'}
           </small>
+          <small className="op-asset-meta">
+            {asset.width && asset.height
+              ? `${asset.width}×${asset.height}`
+              : 'Sin medidas'}
+            {asset.aspectRatio && ` · ${asset.aspectRatio}`}
+            {asset.orientation && ` · ${ORIENTATION_LABEL[asset.orientation]}`}
+            {asset.durationSec != null &&
+              ` · ${formatDuration(asset.durationSec)}`}
+          </small>
         </div>
       </header>
-      <div className="op-row">
+      <div className="op-row op-providers">
         <span
           className={
             'op-tag ' +
@@ -139,48 +149,29 @@ function AssetCard({
           <span className="op-tag blocked_by_gate">Dev.to · Sin vídeo</span>
         )}
       </div>
-      <div className="op-row">
-        <span
-          className={
-            'op-tag ' + (asset.width && asset.height ? 'dry_run_ready' : 'pending')
-          }
-        >
-          {asset.width && asset.height
-            ? `${asset.width}×${asset.height}`
-            : 'Sin medidas'}
-        </span>
-        {asset.aspectRatio && asset.orientation && (
-          <span className="op-tag dry_run_ready">
-            {asset.aspectRatio} · {ORIENTATION_LABEL[asset.orientation]}
-          </span>
-        )}
-        {asset.durationSec != null && (
-          <span className="op-tag dry_run_ready">
-            {formatDuration(asset.durationSec)}
-          </span>
-        )}
-      </div>
-      {asset.dimensionHints.length > 0 && (
-        <div className="op-row">
+      <details className="op-compatibility">
+        <summary>
+          Compatibilidad por canal (
+          {new Set(asset.dimensionHints.map((hint) => hint.channel)).size})
+          <ChevronDown size={14} />
+        </summary>
+        <ul>
           {asset.dimensionHints.map((hint) => (
-            <span
-              key={hint.channel + hint.message}
-              className={
-                'op-tag ' + (hint.level === 'ready' ? 'dry_run_ready' : 'pending')
-              }
-            >
-              {hint.channel} · {hint.message}
-            </span>
+            <li key={hint.channel + hint.message} data-level={hint.level}>
+              <span>
+                <strong>{hint.channel}</strong> · {hint.message}
+              </span>
+            </li>
           ))}
-        </div>
-      )}
-      <p>
-        {asset.preflight.typefullyXVideoRequiresPro &&
-          'Publicar vídeo en X con Typefully requiere Pro. '}
-        TikTok admite un solo vídeo o solo fotos.
-      </p>
+        </ul>
+        <p>
+          {asset.preflight.typefullyXVideoRequiresPro &&
+            'Publicar vídeo en X con Typefully requiere Pro. '}
+          TikTok admite un solo vídeo o solo fotos.
+        </p>
+      </details>
       <footer>
-        <div className="op-row">
+        <div className="op-between">
           <button
             type="button"
             disabled={planning}
@@ -188,6 +179,16 @@ function AssetCard({
           >
             {planning ? 'Calculando…' : 'Plan de variantes (dry-run)'}
           </button>
+          {asset.canDelete && (
+            <button
+              type="button"
+              className="op-danger"
+              disabled={removing}
+              onClick={() => void remove()}
+            >
+              <Trash2 size={14} /> Quitar
+            </button>
+          )}
         </div>
         {plan && (
           <div className="op-row">
@@ -215,7 +216,9 @@ function AssetCard({
                     <code>{entry.localCommand}</code>
                     <button
                       type="button"
-                      onClick={() => void copyCommand(entry.channel, entry.localCommand)}
+                      onClick={() =>
+                        void copyCommand(entry.channel, entry.localCommand)
+                      }
                     >
                       <Copy size={14} />{' '}
                       {copied === entry.channel ? 'Copiado' : 'Copiar'}
@@ -226,7 +229,7 @@ function AssetCard({
             ))}
           </div>
         )}
-        <div className="op-between">
+        <div className="op-asset-usage">
           <small>
             {asset.attached
               ? 'Adjunto al borrador'
@@ -234,20 +237,10 @@ function AssetCard({
                 ? 'En simulación'
                 : 'Sin uso'}
           </small>
-          {asset.canDelete && (
-            <button
-              type="button"
-              className="op-danger"
-              disabled={removing}
-              onClick={() => void remove()}
-            >
-              <Trash2 size={14} /> Quitar
-            </button>
-          )}
+          <Link href={'/?draft=' + encodeURIComponent(asset.draftId)}>
+            {asset.draftTitle || 'Abrir borrador'}
+          </Link>
         </div>
-        <Link href={'/?draft=' + encodeURIComponent(asset.draftId)}>
-          {asset.draftTitle || 'Abrir borrador'}
-        </Link>
         {asset.channels.length > 0 && (
           <small>
             Canales en simulación · {asset.channels.map(channel).join(', ')}
@@ -288,10 +281,14 @@ export default function MediaLibrary() {
     ],
     ['Vídeos', data.filter((asset) => asset.kind === 'video').length],
   ];
-  const needsSignIn = error === SIGN_IN_REQUIRED;
+  if (error === SIGN_IN_REQUIRED)
+    return (
+      <div className="op op-page op-studio">
+        <LocalSignIn />
+      </div>
+    );
   return (
-    <div className="op op-page">
-      {needsSignIn && <LocalSignIn />}
+    <div className="op op-page op-studio">
       <header className="op-between op-heading">
         <div>
           <span className="op-kicker">Contenido</span>
@@ -333,7 +330,7 @@ export default function MediaLibrary() {
           <option value="video">Vídeos</option>
         </select>
       </div>
-      {needsSignIn ? null : error ? (
+      {error ? (
         <p role="alert">{error}</p>
       ) : busy ? (
         <output>Cargando medios…</output>

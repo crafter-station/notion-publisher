@@ -316,9 +316,14 @@ export default function Queue() {
   }
 
   const needsSignIn = [queue.error, catalog.error].includes(SIGN_IN_REQUIRED);
+  if (needsSignIn)
+    return (
+      <div className="op op-page op-studio">
+        <LocalSignIn />
+      </div>
+    );
   return (
-    <div className="op op-page op-queue">
-      {needsSignIn && <LocalSignIn />}
+    <div className="op op-page op-studio op-queue">
       <div className="op-between op-heading">
         <div>
           <span className="op-kicker">Planificación</span>
@@ -330,7 +335,7 @@ export default function Queue() {
             con posibles duplicados
           </p>
         </div>
-        <div className="op-row">
+        <div className="op-row op-queue-actions">
           <button
             type="button"
             aria-expanded={importOpen}
@@ -340,31 +345,36 @@ export default function Queue() {
             <Upload size={15} />
             Importar lote (JSON/CSV)
           </button>
-          <button
-            type="button"
-            disabled={!runs.length}
-            onClick={exportJson}
-          >
-            <Download size={15} />
-            Exportar cola (JSON)
-          </button>
-          <button
-            type="button"
-            disabled={!runs.length}
-            onClick={exportCsv}
-          >
-            <FileSpreadsheet size={15} />
-            Exportar cola (CSV)
-          </button>
-          <button
-            type="button"
-            data-export-markdown-handoff="true"
-            disabled={!runs.length || handoffBusy}
-            onClick={() => void exportHandoff('markdown')}
-          >
-            <FileText size={15} />
-            {handoffBusy ? 'Exportando…' : 'Exportar informe (Markdown)'}
-          </button>
+          <fieldset className="op-exports" aria-label="Exportar">
+            <button
+              type="button"
+              aria-label="Exportar cola (JSON)"
+              disabled={!runs.length}
+              onClick={exportJson}
+            >
+              <Download size={15} />
+              JSON
+            </button>
+            <button
+              type="button"
+              disabled={!runs.length}
+              aria-label="Exportar cola (CSV)"
+              onClick={exportCsv}
+            >
+              <FileSpreadsheet size={15} />
+              CSV
+            </button>
+            <button
+              type="button"
+              aria-label="Exportar informe (Markdown)"
+              data-export-markdown-handoff="true"
+              disabled={!runs.length || handoffBusy}
+              onClick={() => void exportHandoff('markdown')}
+            >
+              <FileText size={15} />
+              {handoffBusy ? 'Exportando…' : 'Markdown'}
+            </button>
+          </fieldset>
           <Link className="op-button" href="/calendar">
             <CalendarDays size={16} />
             Ver calendario
@@ -453,7 +463,9 @@ export default function Queue() {
               {importBusy ? 'Importando…' : 'Importar lote'}
             </button>
           </div>
-          {importNotice && <output className="op-notice">{importNotice}</output>}
+          {importNotice && (
+            <output className="op-notice">{importNotice}</output>
+          )}
           {importError && <p role="alert">{importError}</p>}
         </section>
       )}
@@ -466,25 +478,25 @@ export default function Queue() {
           </div>
         ))}
       </dl>
-      <fieldset className="op-row op-triage" aria-label="Vista de la cola">
-        <button
-          type="button"
-          aria-pressed={view === 'runs'}
-          onClick={() => setView('runs')}
-        >
-          <List size={15} />
-          Ejecuciones
-        </button>
-        <button
-          type="button"
-          aria-pressed={view === 'campaigns'}
-          onClick={() => setView('campaigns')}
-        >
-          <Layers size={15} />
-          Campañas
-        </button>
-      </fieldset>
       <div className="op-row op-tools">
+        <fieldset className="op-row op-triage" aria-label="Vista de la cola">
+          <button
+            type="button"
+            aria-pressed={view === 'runs'}
+            onClick={() => setView('runs')}
+          >
+            <List size={15} />
+            Ejecuciones
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === 'campaigns'}
+            onClick={() => setView('campaigns')}
+          >
+            <Layers size={15} />
+            Campañas
+          </button>
+        </fieldset>
         <label className="op-search">
           <Search size={17} />
           <input
@@ -554,7 +566,7 @@ export default function Queue() {
             : `${runs.length} ${runs.length === 1 ? 'resultado' : 'resultados'}`}
         </small>
       </div>
-      {!needsSignIn && (queue.error || catalog.error || handoffError) && (
+      {(queue.error || catalog.error || handoffError) && (
         <p role="alert">{queue.error || catalog.error || handoffError}</p>
       )}
       {queue.busy ? (
@@ -564,13 +576,13 @@ export default function Queue() {
           testId="queue"
           title={
             queue.data.length === 0
-              ? 'Your dry-run queue is empty'
-              : 'No simulations match the active filters'
+              ? 'Tu cola de simulaciones está vacía'
+              : 'Ninguna simulación coincide con los filtros'
           }
           description={
             queue.data.length === 0
-              ? 'Load a local 6-channel dry-run demo campaign with staggered America/Lima slots, or draft a new post in the Composer.'
-              : 'Reset your search/status filters or load the local dry-run demo campaign to inspect scheduled runs.'
+              ? 'Carga una campaña local de seis canales con horarios de Lima o crea un borrador en el editor.'
+              : 'Limpia los filtros o carga una campaña de prueba para revisar las simulaciones.'
           }
           onSeeded={() => queue.reload()}
           secondaryAction={
@@ -586,7 +598,7 @@ export default function Queue() {
                   showPending(false);
                 }}
               >
-                Clear filters
+                Limpiar filtros
               </button>
             ) : undefined
           }
