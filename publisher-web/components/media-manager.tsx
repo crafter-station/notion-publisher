@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { selectMediaVariantsForChannel } from '../lib/media-preflight';
 const comparisons = [
   ['Postly · 5 MB', 'Instagram', 'postly'],
-  ['Typefully sin Pro · 10 MB', 'Bluesky', 'typefully'],
-  ['Dev.to · solo imágenes', 'Devto', 'native_devto'],
-  ['Telegram · fotos 10 MB, vídeo 50 MB', 'Telegram', 'native_telegram'],
+  ['Typefully without Pro · 10 MB', 'Bluesky', 'typefully'],
+  ['Dev.to · images only', 'Devto', 'native_devto'],
+  ['Telegram · photos 10 MB, video 50 MB', 'Telegram', 'native_telegram'],
 ];
 type Media = {
   declaredType: string;
@@ -53,14 +53,14 @@ export function MediaManager({
       })
         .then(async (response) => {
           if (!response.ok)
-            throw new Error('No se pudo cargar la información del archivo.');
+            throw new Error('Could not load file details.');
           const data: Media = await response.json();
           setItems((previous) => ({ ...previous, [id]: data }));
         })
         .catch(() => {
           if (!controller.signal.aborted)
             setMessage(
-              'No se pudo consultar algún adjunto. Vuelve a abrir el borrador.',
+              'Could not load all attachments. Reopen the draft.',
             );
         });
     }
@@ -87,7 +87,7 @@ export function MediaManager({
         error?: { message?: string };
       };
       if (!response.ok)
-        throw new Error(data.error?.message || 'La carga no pudo completarse.');
+        throw new Error(data.error?.message || 'Upload failed.');
       return data as Media;
     }
     try {
@@ -111,10 +111,10 @@ export function MediaManager({
       }
       if (session.state === 'creating')
         throw new Error(
-          'La sesión sigue sin confirmar. Conserva este intento y vuelve a consultar; no inicies otra carga.',
+          'Session unconfirmed. Check this attempt again before starting another upload.',
         );
       if (!['uploading', 'completing', 'ready'].includes(session.state))
-        throw new Error('Esta carga no puede continuar.');
+        throw new Error('This upload cannot continue.');
       const count = Math.ceil(next.file.size / session.partBytes);
       if (session.state === 'uploading')
         for (let part = 1; part <= count; part++) {
@@ -137,14 +137,14 @@ export function MediaManager({
       setAttempt(null);
       setProgress(100);
       setMessage(
-        'Archivo cargado de forma privada. Guarda el borrador para conservar el adjunto.',
+        'File uploaded privately. Save the draft to keep the attachment.',
       );
     } catch (error) {
       if (!controller.signal.aborted)
         setMessage(
           error instanceof Error
             ? error.message
-            : 'No se pudo cargar el archivo.',
+            : 'Could not upload the file.',
         );
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -163,36 +163,35 @@ export function MediaManager({
       : [],
   );
   return (
-    <section className="media-manager" aria-label="Archivos del borrador">
+    <section className="media-manager" aria-label="Draft files">
       <div className="media-heading">
-        <h3>Imágenes, vídeo y audio</h3>
-        <span>Privados</span>
+        <h3>Images, video and audio</h3>
+        <span>Private</span>
       </div>
       <p>
-        Se guardan en tu espacio. Adjuntarlos no los envía a ninguna plataforma.
+        Files stay in your workspace. Attaching them does not send them to any platform.
       </p>
       {!draftId ? (
-        <p>Guarda el borrador para añadir archivos.</p>
+        <p>Save the draft to attach files.</p>
       ) : (
         <>
           <label className="media-group">
-            Grupo de variantes del nuevo archivo
+            Variant group for new file
             <input
               value={group}
               disabled={disabled || busy || !!attempt}
               maxLength={100}
-              placeholder="Ej. portada"
+              placeholder="e.g. cover"
               onChange={(e) => setGroup(e.target.value)}
             />
           </label>
           <small>
-            Usa el mismo grupo para distintos tamaños del mismo archivo. Déjalo
-            vacío para adjuntos independientes.
+            Group different sizes of the same file. Leave blank for separate attachments.
           </small>
           <label className="media-picker">
-            Añadir archivo
+            Add file
             <input
-              aria-label="Añadir imagen, vídeo o audio"
+              aria-label="Add image, video or audio"
               type="file"
               accept="image/*,video/*,audio/*"
               disabled={disabled || busy || !!attempt}
@@ -206,13 +205,13 @@ export function MediaManager({
                   !file.type.match(/^(image|video|audio)\//)
                 ) {
                   setMessage(
-                    'Elige una imagen, vídeo o audio de hasta 5 GiB con un tipo reconocido.',
+                    'Choose a supported image, video or audio file up to 5 GiB.',
                   );
                   return;
                 }
                 if (!/^[a-zA-Z0-9_-]{0,100}$/.test(group.trim()))
                   return setMessage(
-                    'Usa letras, números, guiones o guiones bajos en el grupo.',
+                    'Use letters, numbers, hyphens or underscores in the group name.',
                   );
                 void upload({
                   file,
@@ -227,7 +226,7 @@ export function MediaManager({
       {busy && (
         <div aria-live="polite">
           <span>
-            Subiendo {attempt?.file.name} · {progress}%
+            Uploading {attempt?.file.name} · {progress}%
           </span>
           <progress max={100} value={progress} />
         </div>
@@ -238,7 +237,7 @@ export function MediaManager({
           disabled={disabled}
           onClick={() => void upload(attempt)}
         >
-          Reanudar {attempt.file.name}
+          Resume {attempt.file.name}
         </button>
       )}
       {!!mediaIds.length && (
@@ -246,18 +245,18 @@ export function MediaManager({
           {mediaIds.map((id) => (
             <li key={id}>
               <div>
-                <strong>{items[id]?.fileName || 'Consultando archivo…'}</strong>
+                <strong>{items[id]?.fileName || 'Checking file…'}</strong>
                 <small>
                   {items[id]
                     ? `${(items[id].size / 1024 / 1024).toFixed(2)} MB · ${items[id].declaredType}`
-                    : 'Adjunto privado'}
+                    : 'Private attachment'}
                 </small>
                 {items[id] && (
                   <label className="media-group">
-                    Grupo de variantes
+                    Variant group
                     <input
-                      aria-label={'Grupo de ' + items[id].fileName}
-                      placeholder="Sin grupo"
+                      aria-label={'Group for ' + items[id].fileName}
+                      placeholder="No group"
                       maxLength={100}
                       disabled={disabled || busy}
                       value={groups[id] ?? items[id].variantGroup ?? ''}
@@ -269,15 +268,15 @@ export function MediaManager({
               <a
                 href={'/api/v1/media/' + encodeURIComponent(id) + '?download=1'}
               >
-                Descargar
+                Download
               </a>
               <button
                 type="button"
-                aria-label={'Quitar ' + (items[id]?.fileName || 'adjunto')}
+                aria-label={'Remove ' + (items[id]?.fileName || 'attachment')}
                 disabled={disabled || busy}
                 onClick={() => onRemove(id)}
               >
-                Quitar
+                Remove
               </button>
             </li>
           ))}
@@ -285,7 +284,7 @@ export function MediaManager({
       )}
       {files.length > 0 && files.length === mediaIds.length && (
         <table className="media-variants">
-          <caption>Variante seleccionada por conector</caption>
+          <caption>Selected variant by connector</caption>
           <tbody>
             {comparisons.map(([name, channel, connector]) => {
               const check = selectMediaVariantsForChannel(
@@ -298,7 +297,7 @@ export function MediaManager({
                   <th scope="row">{name}</th>
                   <td>
                     {check.status === 'blocked'
-                      ? 'Bloqueado por tamaño o formato'
+                      ? 'Blocked by size or format'
                       : check.selectedIds
                           .map(
                             (id) =>

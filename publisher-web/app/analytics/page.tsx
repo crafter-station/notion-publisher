@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -48,16 +49,16 @@ import {
 const RANGE_OPTIONS: readonly { value: AnalyticsRange; label: string }[] = [
   { value: '7d', label: '7d' },
   { value: '30d', label: '30d' },
-  { value: 'all', label: 'Todo' },
+  { value: 'all', label: 'All' },
 ];
 
 const LAYER_LABELS: Record<string, string> = {
   social: 'Social',
-  products: 'Productos',
-  events: 'Eventos',
-  music_podcast: 'Música y podcast',
+  products: 'Products',
+  events: 'Events',
+  music_podcast: 'Music and podcasts',
   video: 'Video',
-  community: 'Comunidad',
+  community: 'Community',
 };
 
 const TOOLTIP_STYLE = {
@@ -95,6 +96,7 @@ function triggerDownload(content: BlobPart, fileName: string, mime: string) {
 }
 
 export default function AnalyticsPage() {
+  const t = useTranslations();
   const [range, setRange] = useState<AnalyticsRange>('30d');
   const [refreshTick, setRefreshTick] = useState(0);
   const requestKey = `${range}::${refreshTick}`;
@@ -124,7 +126,7 @@ export default function AnalyticsPage() {
             error:
               err instanceof Error
                 ? err.message
-                : 'No se pudo cargar la analítica local.',
+                : 'Could not load local analytics.',
           }));
         }
       });
@@ -166,7 +168,7 @@ export default function AnalyticsPage() {
       setExportError(
         err instanceof Error
           ? err.message
-          : 'No se pudo exportar el reporte JSON.',
+          : 'Could not export the JSON report.',
       );
     } finally {
       setExporting(null);
@@ -183,7 +185,7 @@ export default function AnalyticsPage() {
         { cache: 'no-store' },
       );
       if (!res.ok) {
-        throw new Error('No se pudo generar el archivo CSV.');
+        throw new Error('Could not generate the CSV file.');
       }
       const csvText = await res.text();
       triggerDownload(
@@ -195,7 +197,7 @@ export default function AnalyticsPage() {
       setExportError(
         err instanceof Error
           ? err.message
-          : 'No se pudo exportar el reporte CSV.',
+          : 'Could not export the CSV report.',
       );
     } finally {
       setExporting(null);
@@ -238,14 +240,14 @@ export default function AnalyticsPage() {
       {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
         <div className="op-row">
-          <h1>Analítica</h1>
+          <h1>{t('Analytics')}</h1>
           <span className="op-telemetry">
             <ShieldCheck size={14} aria-hidden="true" />
-            Telemetría local · dry-run
+            Local metrics · Dry-Run
           </span>
         </div>
         <div className="op-analytics-toolbar">
-          <fieldset className="op-range" aria-label="Periodo">
+          <fieldset className="op-range" aria-label="Date range">
             {RANGE_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
@@ -261,10 +263,10 @@ export default function AnalyticsPage() {
             type="button"
             disabled={loading}
             onClick={() => setRefreshTick((n) => n + 1)}
-            aria-label="Actualizar analítica"
+            aria-label="Refresh analytics"
           >
             <RefreshCw size={14} />
-            Actualizar
+            {t('Refresh')}
           </button>
           <button
             type="button"
@@ -272,7 +274,7 @@ export default function AnalyticsPage() {
             onClick={() => void handleExportJson()}
           >
             <FileJson size={14} />
-            Exportar JSON
+            Export JSON
           </button>
           <button
             type="button"
@@ -280,7 +282,7 @@ export default function AnalyticsPage() {
             onClick={() => void handleExportCsv()}
           >
             <Download size={14} />
-            Exportar CSV
+            Export CSV
           </button>
         </div>
       </div>
@@ -289,79 +291,79 @@ export default function AnalyticsPage() {
 
       {loading && !report ? (
         <section className="op-card op-empty">
-          Cargando telemetría local de orquestación…
+          Loading local metrics…
         </section>
       ) : report ? (
         <>
-          <dl className="op-analytics-kpi" aria-label="Indicadores principales">
+          <dl className="op-analytics-kpi" aria-label="Key metrics">
             <div className="op-card">
               <dt>
                 <Layers3 size={14} />
-                Simulaciones
+                Simulations
               </dt>
               <dd>{report.summary.totalRuns}</dd>
               <small>
-                {report.summary.draftCount} borradores ·{' '}
-                {report.summary.presetCount} plantillas
+                {report.summary.draftCount} drafts ·{' '}
+                {report.summary.presetCount} presets
               </small>
             </div>
             <div className="op-card">
               <dt>
                 <Activity size={14} />
-                Ítems
+                Items
               </dt>
               <dd>{report.summary.totalItems}</dd>
               <small>
-                {report.summary.readyItems} listos ·{' '}
-                {report.summary.blockedItems} bloqueados ·{' '}
-                {report.summary.scheduledItems} programados
+                {report.summary.readyItems} ready ·{' '}
+                {report.summary.blockedItems} blocked ·{' '}
+                {report.summary.scheduledItems} scheduled
               </small>
             </div>
             <div className="op-card">
               <dt>
                 <Target size={14} />
-                Destinos únicos
+                Unique destinations
               </dt>
               <dd>{report.summary.uniqueTargets}</dd>
               <small>
                 {report.summary.customRoutingRules}{' '}
                 {report.summary.customRoutingRules === 1
-                  ? 'regla personalizada'
-                  : 'reglas personalizadas'}
+                  ? 'custom rule'
+                  : 'custom rules'}
               </small>
             </div>
             <div className="op-card">
               <dt>
                 <AlertTriangle size={14} />
-                Duplicados evitados
+                Duplicate warnings
               </dt>
               <dd>{report.summary.dedupWarnings}</dd>
-              <small>Alertas de colisión activa en cola</small>
+              <small>Active items sharing a draft, channel and account</small>
             </div>
             <div className="op-card">
               <dt>
                 <ClipboardCheck size={14} />
-                Aprobaciones A3
+                A3 approvals
               </dt>
               <dd>
                 {report.a3Funnel.approved}/{report.a3Funnel.total}
               </dd>
               <small>
-                {report.a3Funnel.pending} pendientes ·{' '}
-                {report.a3Funnel.expired} vencidas
+                {report.a3Funnel.pending} pending ·{' '}
+                {report.a3Funnel.expired} expired
               </small>
             </div>
             <div className="op-card">
               <dt>
                 <Plug size={14} />
-                Cobertura
+                Coverage
               </dt>
               <dd>
                 {report.coverage.configuredConnectors}/
                 {report.coverage.totalConnectors}
               </dd>
               <small>
-                {report.coverage.totalDestinations} destinos en catálogo
+                {report.coverage.totalDestinations} destinations in the catalog
               </small>
             </div>
           </dl>
@@ -370,8 +372,8 @@ export default function AnalyticsPage() {
             <EmptyStateCard
               testId="analytics"
               icon={<BarChart3 size={22} />}
-              title="No hay datos locales en este periodo"
-              description="Carga una campaña de prueba para seis canales y consulta el volumen diario, las validaciones y las aprobaciones A3."
+              title="No local data for this period"
+              description="Load a six-channel sample campaign to see daily volume, validation results and A3 approvals."
               onSeeded={() => setRefreshTick((n) => n + 1)}
             />
           ) : (
@@ -379,9 +381,9 @@ export default function AnalyticsPage() {
               <section className="op-card op-analytics-card op-analytics-card-full">
                 <div className="op-analytics-card-head">
                   <div>
-                    <h2>Volumen diario de orquestación</h2>
+                    <h2>Daily volume</h2>
                     <p>
-                      Simulaciones e ítems por día en{' '}
+                      Simulations and items per day in{' '}
                       {report.timezone} (UTC-5).
                     </p>
                   </div>
@@ -413,7 +415,7 @@ export default function AnalyticsPage() {
                       <Area
                         type="monotone"
                         dataKey="runs"
-                        name="Simulaciones"
+                        name="Simulations"
                         stroke="var(--op-blue)"
                         fill="var(--op-blue)"
                         fillOpacity={0.22}
@@ -423,7 +425,7 @@ export default function AnalyticsPage() {
                       <Area
                         type="monotone"
                         dataKey="ready"
-                        name="Ítems listos"
+                        name="Ready items"
                         stroke="var(--op-success)"
                         fill="var(--op-success)"
                         fillOpacity={0.2}
@@ -433,7 +435,7 @@ export default function AnalyticsPage() {
                       <Area
                         type="monotone"
                         dataKey="blocked"
-                        name="Ítems bloqueados"
+                        name="Blocked items"
                         stroke="var(--op-amber)"
                         fill="var(--op-amber)"
                         fillOpacity={0.18}
@@ -449,15 +451,14 @@ export default function AnalyticsPage() {
                 <section className="op-card op-analytics-card">
                   <div className="op-analytics-card-head">
                     <div>
-                      <h2>Preparación por canal</h2>
+                      <h2>Readiness by channel</h2>
                       <p>
-                        Principales canales ordenados por volumen de ítems
-                        (listos vs. bloqueados).
+                        Top channels by item volume, split into ready and blocked items.
                       </p>
                     </div>
                     <span className="op-tag">
                       {report.byChannel.length}{' '}
-                      {report.byChannel.length === 1 ? 'canal' : 'canales'}
+                      {report.byChannel.length === 1 ? 'channel' : 'channels'}
                     </span>
                   </div>
                   <div className="op-chart-box" data-analytics-chart="channels">
@@ -485,7 +486,7 @@ export default function AnalyticsPage() {
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
                         <Bar
                           dataKey="ready"
-                          name="Listos"
+                          name="Ready"
                           stackId="readiness"
                           fill="var(--op-success)"
                           radius={[0, 0, 0, 0]}
@@ -493,7 +494,7 @@ export default function AnalyticsPage() {
                         />
                         <Bar
                           dataKey="blocked"
-                          name="Bloqueados"
+                          name="Blocked"
                           stackId="readiness"
                           fill="var(--op-amber)"
                           radius={[4, 4, 0, 0]}
@@ -506,11 +507,11 @@ export default function AnalyticsPage() {
                     <table className="op-analytics-table">
                       <thead>
                         <tr>
-                          <th>Canal</th>
+                          <th>Channel</th>
                           <th className="num">Total</th>
-                          <th className="num">Listos</th>
-                          <th className="num">Bloq.</th>
-                          <th className="num">Prog.</th>
+                          <th className="num">Ready</th>
+                          <th className="num">Blocked</th>
+                          <th className="num">Sched.</th>
                           <th className="num">Dup.</th>
                         </tr>
                       </thead>
@@ -538,14 +539,13 @@ export default function AnalyticsPage() {
                 <section className="op-card op-analytics-card">
                   <div className="op-analytics-card-head">
                     <div>
-                      <h2>Distribución de conectores y respaldo</h2>
+                      <h2>Connector and fallback usage</h2>
                       <p>
-                        Uso real por conector en simulaciones y cuántas veces se
-                        activó una ruta de respaldo.
+                        How often simulations use each connector and its fallback routes.
                       </p>
                     </div>
                     <span className="op-tag">
-                      {report.byConnector.length} activos
+                      {report.byConnector.length} active
                     </span>
                   </div>
                   <div
@@ -576,14 +576,14 @@ export default function AnalyticsPage() {
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
                         <Bar
                           dataKey="total"
-                          name="Total ítems"
+                          name="Total items"
                           fill="var(--op-blue)"
                           radius={[4, 4, 0, 0]}
                           isAnimationActive={false}
                         />
                         <Bar
                           dataKey="fallbackUsed"
-                          name="Respaldo usado"
+                          name="Fallback used"
                           fill="var(--op-quiet)"
                           radius={[4, 4, 0, 0]}
                           isAnimationActive={false}
@@ -595,9 +595,9 @@ export default function AnalyticsPage() {
                     <table className="op-analytics-table">
                       <thead>
                         <tr>
-                          <th>Conector</th>
-                          <th className="num">Ítems</th>
-                          <th className="num">Respaldo</th>
+                          <th>Connector</th>
+                          <th className="num">Items</th>
+                          <th className="num">Fallback</th>
                           <th>Variables</th>
                         </tr>
                       </thead>
@@ -617,8 +617,8 @@ export default function AnalyticsPage() {
                                 }
                               >
                                 {row.configured
-                                  ? 'Configurado'
-                                  : 'Sin variables'}
+                                  ? 'Configured'
+                                  : 'Missing variables'}
                               </span>
                             </td>
                           </tr>
@@ -637,11 +637,10 @@ export default function AnalyticsPage() {
                 <div>
                   <h2>
                     <ClipboardCheck size={17} />
-                    Embudo de aprobaciones A3
+                    A3 approval funnel
                   </h2>
                   <p>
-                    Decisiones humanas de un solo uso registradas localmente en
-                    el espacio de trabajo.
+                    One-time human decisions recorded in this workspace.
                   </p>
                 </div>
                 <span className="op-tag">Total · {report.a3Funnel.total}</span>
@@ -650,25 +649,25 @@ export default function AnalyticsPage() {
                 {[
                   {
                     key: 'pending',
-                    label: 'Pendientes',
+                    label: 'Pending',
                     value: report.a3Funnel.pending,
                     tone: 'warn',
                   },
                   {
                     key: 'approved',
-                    label: 'Aprobadas / consumidas',
+                    label: 'Approved / used',
                     value: report.a3Funnel.approved,
                     tone: 'ready',
                   },
                   {
                     key: 'rejected',
-                    label: 'Revocadas / rechazadas',
+                    label: 'Revoked / rejected',
                     value: report.a3Funnel.rejected,
                     tone: 'blocked',
                   },
                   {
                     key: 'expired',
-                    label: 'Vencidas',
+                    label: 'Expired',
                     value: report.a3Funnel.expired,
                     tone: 'muted',
                   },
@@ -694,7 +693,7 @@ export default function AnalyticsPage() {
               </div>
               <div className="op-row">
                 <Link href="/reviews" className="op-button">
-                  Abrir Revisiones y A3
+                  Open Reviews
                 </Link>
               </div>
             </section>
@@ -704,19 +703,18 @@ export default function AnalyticsPage() {
                 <div>
                   <h2>
                     <CheckCircle2 size={17} />
-                    Validación de archivos y textos
+                    File and copy validation
                   </h2>
                   <p>
-                    Resultados de validación local guardados en el diagnóstico
-                    de cada ítem.
+                    Local validation results from each item’s diagnostics.
                   </p>
                 </div>
               </div>
 
               <div className="op-score-block">
                 <div className="op-funnel-meta">
-                  <strong>Revisión de archivos</strong>
-                  <span>{mediaTotal} evaluados</span>
+                  <strong>File checks</strong>
+                  <span>{mediaTotal} checked</span>
                 </div>
                 <div className="op-bar-track">
                   <span
@@ -739,16 +737,16 @@ export default function AnalyticsPage() {
                   />
                 </div>
                 <div className="op-score-legend">
-                  <span>Listos: {report.preflight.mediaReady}</span>
-                  <span>Advertencias: {report.preflight.mediaWarnings}</span>
-                  <span>Bloqueados: {report.preflight.mediaBlocked}</span>
+                  <span>Ready: {report.preflight.mediaReady}</span>
+                  <span>Warnings: {report.preflight.mediaWarnings}</span>
+                  <span>Blocked: {report.preflight.mediaBlocked}</span>
                 </div>
               </div>
 
               <div className="op-score-block">
                 <div className="op-funnel-meta">
-                  <strong>Revisión de textos</strong>
-                  <span>{captionTotal} evaluados</span>
+                  <strong>Copy checks</strong>
+                  <span>{captionTotal} checked</span>
                 </div>
                 <div className="op-bar-track">
                   <span
@@ -771,15 +769,15 @@ export default function AnalyticsPage() {
                   />
                 </div>
                 <div className="op-score-legend">
-                  <span>Válidos: {report.preflight.captionValid}</span>
-                  <span>Advertencias: {report.preflight.captionWarnings}</span>
-                  <span>Bloqueados: {report.preflight.captionBlocked}</span>
+                  <span>Valid: {report.preflight.captionValid}</span>
+                  <span>Warnings: {report.preflight.captionWarnings}</span>
+                  <span>Blocked: {report.preflight.captionBlocked}</span>
                 </div>
               </div>
 
               {report.byStatus.length > 0 && (
                 <div className="op-row">
-                  <small>Estados de ítems:</small>
+                  <small>Item statuses:</small>
                   {report.byStatus.map((row) => (
                     <Badge
                       key={row.status}
@@ -795,16 +793,14 @@ export default function AnalyticsPage() {
           <section className="op-card op-analytics-card">
             <div className="op-analytics-card-head">
               <div>
-                <h2>Cobertura del catálogo por capa</h2>
+                <h2>Catalog coverage by layer</h2>
                 <p>
-                  {report.coverage.configuredConnectors} de{' '}
-                  {report.coverage.totalConnectors} conectores con variables
-                  locales y {report.coverage.totalDestinations} destinos
-                  mapeados.
+                  {report.coverage.configuredConnectors} of{' '}
+                  {report.coverage.totalConnectors} connectors configured locally and {report.coverage.totalDestinations} mapped destinations.
                 </p>
               </div>
               <Link href="/connectors" className="op-button">
-                Ver conectores
+                View connectors
               </Link>
             </div>
             <div className="op-layer-grid">
@@ -813,9 +809,9 @@ export default function AnalyticsPage() {
                   <strong>{LAYER_LABELS[layer.layer] ?? layer.layer}</strong>
                   <small>
                     {layer.connectors}{' '}
-                    {layer.connectors === 1 ? 'conector' : 'conectores'} ·{' '}
+                    {layer.connectors === 1 ? 'connector' : 'connectors'} ·{' '}
                     {layer.destinations}{' '}
-                    {layer.destinations === 1 ? 'destino' : 'destinos'}
+                    {layer.destinations === 1 ? 'destination' : 'destinations'}
                   </small>
                 </div>
               ))}

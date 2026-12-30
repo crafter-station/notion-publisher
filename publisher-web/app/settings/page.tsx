@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
 import { AgentConnection } from './agent-connection';
@@ -27,11 +28,12 @@ async function api(path: string, method = 'GET', body?: unknown) {
   };
   if (!response.ok)
     throw new Error(
-      data.error?.message || 'No se pudo completar la operación.',
+      data.error?.message || 'Could not complete the operation.',
     );
   return data;
 }
 export default function Settings() {
+  const t = useTranslations();
   const [tokens, setTokens] = useState<Token[]>([]),
     [role, setRole] = useState(''),
     [members, setMembers] = useState<Member[]>([]),
@@ -68,7 +70,7 @@ export default function Settings() {
       setTokens((await api('tokens')).items);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : 'No se pudo crear la credencial.',
+        e instanceof Error ? e.message : 'Could not create the token.',
       );
     } finally {
       setBusy(false);
@@ -82,7 +84,7 @@ export default function Settings() {
       setSecret('');
       setTokens((await api('tokens')).items);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo revocar.');
+      setError(e instanceof Error ? e.message : 'Could not revoke the token.');
     } finally {
       setBusy(false);
     }
@@ -97,7 +99,7 @@ export default function Settings() {
       setInvitations(team.invitations);
       setEmail('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo autorizar.');
+      setError(e instanceof Error ? e.message : 'Could not grant access.');
     } finally {
       setBusy(false);
     }
@@ -105,7 +107,7 @@ export default function Settings() {
   async function removeMember(email: string) {
     if (
       !window.confirm(
-        `¿Retirar el acceso de ${email}? Sus credenciales dejarán de funcionar.`,
+        `Remove access for ${email}? Their tokens will stop working.`,
       )
     )
       return;
@@ -118,7 +120,7 @@ export default function Settings() {
       setInvitations(team.invitations);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : 'No se pudo retirar el acceso.',
+        e instanceof Error ? e.message : 'Could not remove access.',
       );
     } finally {
       setBusy(false);
@@ -128,17 +130,16 @@ export default function Settings() {
   return (
     <div className="settings-page op-studio">
       <header className="op-heading">
-        <h1>Ajustes</h1>
-        <p>Gestiona la seguridad, el acceso de tus agentes y los permisos del equipo.</p>
+        <h1>{t('Settings')}</h1>
+        <p>Manage security, agent access and team permissions.</p>
       </header>
       {needsSignIn && <LocalSignIn />}
       {!needsSignIn && error && <output className="settings-error">{error}</output>}
       {!needsSignIn && <SafetyAuditPanel />}
       <section className="settings-card" id="agents">
-        <h2>Acceso de agentes</h2>
+        <h2>Agent access</h2>
         <p>
-          Crea una credencial para terminal o MCP. Caduca en 90 días y conserva
-          los permisos de tu cuenta.
+          Create a terminal or MCP token with your account permissions. It expires in 90 days.
         </p>
         <form
           onSubmit={(e) => {
@@ -147,36 +148,36 @@ export default function Settings() {
           }}
         >
           <label>
-            Nombre
+            Name
             <input
               required
               maxLength={80}
-              placeholder="Hermes · investigación"
+              placeholder="Hermes · research"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
           <label>
-            Acceso
+            Access
             <select value={access} onChange={(e) => setAccess(e.target.value)}>
-              <option value="read">Solo lectura</option>
-              <option value="write">Lectura y escritura</option>
+              <option value="read">Read-only</option>
+              <option value="write">Read and write</option>
             </select>
           </label>
           <button className="save-button" disabled={busy || !role}>
-            Crear credencial
+            {t('Create token')}
           </button>
         </form>
         {secret && (
           <div className="secret-box">
-            <strong>Cópiala ahora; no volverá a mostrarse.</strong>
+            <strong>Copy this token now. You will only see it once.</strong>
             <textarea
               readOnly
-              aria-label="Nueva credencial"
+              aria-label="New token"
               value={secret}
               onFocus={(e) => e.target.select()}
             />
-            <button onClick={() => setSecret('')}>Ocultar credencial</button>
+            <button onClick={() => setSecret('')}>Hide token</button>
           </div>
         )}
         <div className="token-list">
@@ -185,34 +186,31 @@ export default function Settings() {
               <div>
                 <strong>{t.name}</strong>
                 <small>
-                  {t.access === 'read' ? 'Solo lectura' : 'Lectura y escritura'}{' '}
+                  {t.access === 'read' ? 'Read-only' : 'Read and write'}{' '}
                   ·{' '}
                   {t.revoked_at
-                    ? 'Revocada'
-                    : 'Caduca ' +
-                      new Date(t.expires_at).toLocaleDateString('es')}
+                    ? 'Revoked'
+                    : 'Expires ' +
+                      new Date(t.expires_at).toLocaleDateString('en')}
                 </small>
               </div>
               {!t.revoked_at && (
                 <button disabled={busy} onClick={() => void revoke(t.id)}>
-                  Revocar
+                  Revoke
                 </button>
               )}
             </div>
           ))}
         </div>
         <p className="settings-footnote">
-          Las credenciales no pueden gestionar miembros ni crear otras
-          credenciales.
+          Tokens cannot manage team members or create other tokens.
         </p>
       </section>
       {role === 'administrator' && (
         <section className="settings-card">
-          <h2>Equipo</h2>
+          <h2>Team</h2>
           <p>
-            Autoriza el correo con el que la persona iniciará sesión. Este paso
-            no envía emails; el acceso al sitio también debe estar permitido en
-            Sites.
+            Grant access to the email address your teammate uses to sign in. This sends no email. They also need access in Sites.
           </p>
           <form
             onSubmit={(e) => {
@@ -221,27 +219,27 @@ export default function Settings() {
             }}
           >
             <label>
-              Correo
+              Email
               <input
                 required
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="persona@equipo.com"
+                placeholder="teammate@example.com"
               />
             </label>
             <label>
-              Rol
+              Role
               <select
                 value={inviteRole}
                 onChange={(e) => setInviteRole(e.target.value)}
               >
                 <option value="editor">Editor</option>
-                <option value="approver">Aprobador</option>
+                <option value="approver">Approver</option>
               </select>
             </label>
             <button className="save-button" disabled={busy}>
-              Autorizar
+              Grant access
             </button>
           </form>
           <div className="token-list">
@@ -254,7 +252,7 @@ export default function Settings() {
                     disabled={busy}
                     onClick={() => void removeMember(m.email)}
                   >
-                    Retirar acceso
+                    Remove access
                   </button>
                 )}
               </div>
@@ -266,12 +264,12 @@ export default function Settings() {
               .map((i) => (
                 <div className="token-row" key={i.email}>
                   <strong>{i.email}</strong>
-                  <small>{i.role} · Pendiente de ingreso</small>
+                  <small>{i.role} · Awaiting sign-in</small>
                   <button
                     disabled={busy}
                     onClick={() => void removeMember(i.email)}
                   >
-                    Cancelar acceso
+                    Cancel invitation
                   </button>
                 </div>
               ))}

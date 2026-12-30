@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations, type Label } from '../lib/i18n';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -87,6 +88,7 @@ export function DryRunQuickstart({
   hasAdaptedDraft,
   onDemoLoaded,
 }: DryRunQuickstartProps) {
+  const t = useTranslations();
   const prefsSnapshot = useSyncExternalStore(
     subscribePrefs,
     readPrefsSnapshot,
@@ -147,13 +149,13 @@ export function DryRunQuickstart({
       setDemoLoaded(true);
       setNotice(
         result.alreadySeeded
-          ? `${result.demoTag} La campaña de prueba ya está cargada.`
-          : `${result.demoTag} Campaña de prueba cargada con seis canales, horarios de Lima y una aprobación A3 pendiente.`,
+          ? `${result.demoTag} Demo campaign already loaded.`
+          : `${result.demoTag} Demo loaded with six channels, Lima schedules, and one pending A3 review.`,
       );
       onDemoLoaded?.(result);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'No se pudo cargar la campaña de prueba.',
+        err instanceof Error ? err.message : 'Could not load the demo campaign.',
       );
     } finally {
       setBusy(false);
@@ -163,7 +165,7 @@ export function DryRunQuickstart({
   const steps: {
     id: QuickstartStepId;
     num: string;
-    label: string;
+    label: Label;
     title: string;
     detail: string;
     done: boolean;
@@ -172,45 +174,45 @@ export function DryRunQuickstart({
   }[] = [
     {
       id: 'seed',
-      label: 'Importar',
+      label: 'Import',
       num: '01',
-      title: 'Carga un ejemplo o importa desde Notion',
+      title: 'Load a demo or import from Notion',
       detail:
-        'Prueba una campaña local de seis canales o consulta registros de Notion.',
+        'Try a local campaign with six channels or browse Notion records.',
       done: Boolean(prefs.checked.seed || demoLoaded || hasDrafts),
       href: '/sources',
-      hrefLabel: 'Ver fuentes',
+      hrefLabel: 'View sources',
     },
     {
       id: 'adapt',
-      label: 'Adaptar texto',
+      label: 'Adapt copy',
       num: '02',
-      title: 'Adapta el texto y revisa los archivos',
+      title: 'Adapt copy and check files',
       detail:
-        'Ajusta el texto por canal y revisa los límites de cada archivo. X y Threads se mantienen separados.',
+        'Edit each channel and check file limits. X and Threads stay separate.',
       done: Boolean(prefs.checked.adapt || hasAdaptedDraft),
     },
     {
       id: 'orchestrate',
-      label: 'Simular',
+      label: 'Simulate',
       num: '03',
-      title: 'Simula los envíos y revisa la cola',
+      title: 'Simulate delivery and check the queue',
       detail:
-        'Prueba horarios escalonados de Lima y revisa cada envío en la cola.',
+        'Stagger posts in Lima time and review each one in the queue.',
       done: Boolean(prefs.checked.orchestrate || demoLoaded),
       href: '/queue',
-      hrefLabel: 'Ver cola',
+      hrefLabel: 'View queue',
     },
     {
       id: 'audit',
-      label: 'Seguridad',
+      label: 'Safety',
       num: '04',
-      title: 'Revisa la seguridad',
+      title: 'Review safety settings',
       detail:
-        'Comprueba que los envíos reales estén desactivados, las credenciales ocultas y Notion protegido.',
+        'Check that publishing is off, credentials are hidden, and Notion is protected.',
       done: Boolean(prefs.checked.audit),
       href: '/settings#safety-audit',
-      hrefLabel: 'Ver ajustes',
+      hrefLabel: 'View settings',
     },
   ];
 
@@ -225,7 +227,7 @@ export function DryRunQuickstart({
           onClick={() => updateDismissed(false)}
         >
           <Rocket size={13} aria-hidden="true" />
-          Mostrar guía de simulación ({completedCount}/4)
+          Show Dry-Run guide ({completedCount}/4)
         </button>
       </div>
     );
@@ -235,11 +237,11 @@ export function DryRunQuickstart({
     <section
       className="op-quickstart"
       data-quickstart-banner="true"
-      aria-label="Pasos de la simulación"
+      aria-label="Dry-Run steps"
     >
       <span className="op-quickstart-badge">
         <ShieldCheck size={14} aria-hidden="true" />
-        Guía de simulación · {completedCount}/4
+        {t('Dry-Run guide')} · {completedCount}/4
       </span>
       <ol className="op-quickstart-steps" hidden={prefs.collapsed}>
         {steps.map((step) => (
@@ -253,7 +255,7 @@ export function DryRunQuickstart({
               type="button"
               className="op-quickstart-check"
               aria-pressed={step.done}
-              aria-label={`Marcar o desmarcar el paso ${step.num}: ${step.title}`}
+              aria-label={`Toggle step ${step.num}: ${step.title}`}
               onClick={() => toggleStep(step.id)}
             >
               {step.done ? (
@@ -261,7 +263,7 @@ export function DryRunQuickstart({
               ) : (
                 <Circle size={16} aria-hidden="true" />
               )}
-              {step.label}
+              {t(step.label)}
             </button>
             {step.href && (
               <Link
@@ -284,7 +286,7 @@ export function DryRunQuickstart({
           onClick={() => void handleLoadDemo()}
         >
           <Sparkles size={13} aria-hidden="true" />
-          {busy ? 'Cargando…' : 'Cargar campaña de prueba'}
+          {busy ? 'Loading…' : t('Load demo campaign')}
         </button>
         <button
           type="button"
@@ -292,8 +294,8 @@ export function DryRunQuickstart({
           aria-expanded={!prefs.collapsed}
           aria-label={
             prefs.collapsed
-              ? 'Ampliar guía de simulación'
-              : 'Contraer guía de simulación'
+              ? 'Expand Dry-Run guide'
+              : 'Collapse Dry-Run guide'
           }
           onClick={() => updateCollapsed(!prefs.collapsed)}
         >
@@ -306,7 +308,7 @@ export function DryRunQuickstart({
         <button
           type="button"
           className="op-quickstart-icon-btn"
-          aria-label="Ocultar guía de simulación"
+          aria-label="Hide Dry-Run guide"
           onClick={() => updateDismissed(true)}
         >
           <X size={15} aria-hidden="true" />

@@ -11,7 +11,7 @@ export async function redditConnections(): Promise<ConnectionInventory> {
     provider: 'reddit',
     state: 'missing_configuration',
     checkedAt: new Date().toISOString(),
-    message: 'Conecta Reddit mediante Composio para verificar su lectura.',
+    message: 'Connect Reddit through Composio to verify read access.',
     accounts: [],
     groups: [],
   };
@@ -53,13 +53,13 @@ export async function redditConnections(): Promise<ConnectionInventory> {
       return {
         ...result,
         message:
-          'Selecciona una cuenta de Reddit en la configuración del servidor antes de verificarla.',
+          'Select a Reddit account in the server settings before verifying it.',
       };
     if (candidates.length !== 1 || candidates[0].status !== 'ACTIVE')
       return {
         ...result,
         message:
-          'Conecta o reconecta la cuenta de Reddit del usuario configurado en Composio.',
+          'Connect or reconnect the Reddit account for the configured Composio user.',
       };
     const account = candidates[0];
     if (typeof account.id !== 'string' || !account.id)
@@ -94,8 +94,8 @@ export async function redditConnections(): Promise<ConnectionInventory> {
       state: 'read_verified',
       message:
         data.is_suspended === true
-          ? 'Perfil de Reddit verificado, pero la cuenta está suspendida. Revisa su estado en Reddit.'
-          : 'Perfil autenticado de Reddit verificado mediante Composio. Publicación y permisos de cada subreddit pendientes de verificar.',
+          ? 'Reddit profile verified. The account is suspended. Check its status on Reddit.'
+          : 'Reddit profile verified through Composio. Check posting permissions for each subreddit.',
       accounts: [
         {
           id: account.id,
@@ -111,7 +111,7 @@ export async function redditConnections(): Promise<ConnectionInventory> {
       ...result,
       state: 'read_failed',
       message:
-        'No se pudo verificar la lectura de Reddit. Revisa la autorización de Composio y vuelve a intentarlo.',
+        'Could not verify Reddit read access. Check Composio authorization and try again.',
     };
   }
 }

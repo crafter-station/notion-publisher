@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -38,60 +39,60 @@ import {
 } from '../../components/dispatch-ui';
 
 const reasons: Record<string, string> = {
-  global_live_gate_off: 'Envío global desactivado',
-  missing_config: 'Faltan variables',
-  stub_only: 'Sin publicación disponible',
-  discover_only: 'Solo consulta',
-  dry_run_only: 'Solo simulación',
+  global_live_gate_off: 'Live publishing is off',
+  missing_config: 'Missing variables',
+  stub_only: 'Publishing unavailable',
+  discover_only: 'Discovery only',
+  dry_run_only: 'Dry-Run only',
 };
 const layers = [
   ['Social', 'social', 'video', 'community'],
-  ['Productos', 'products'],
-  ['Eventos', 'events'],
-  ['Música y podcast', 'music_podcast'],
+  ['Products', 'products'],
+  ['Events', 'events'],
+  ['Music & podcasts', 'music_podcast'],
 ];
 const notes: Record<string, string> = {
-  native_x: 'Hasta 280 caracteres. Identidad propia de X.',
-  native_telegram: 'Un vídeo de hasta 50 MB o una foto de hasta 10 MB.',
-  native_bluesky: 'Hasta 300 caracteres por publicación.',
-  native_mastodon: 'Hasta 500 caracteres. Visibilidad privada por defecto.',
-  native_devto: 'Markdown y entre 1 y 4 etiquetas. Solo imágenes.',
+  native_x: 'Up to 280 characters. Uses your X identity.',
+  native_telegram: 'One video up to 50 MB or one photo up to 10 MB.',
+  native_bluesky: 'Up to 300 characters per post.',
+  native_mastodon: 'Up to 500 characters. Private by default.',
+  native_devto: 'Markdown and 1 to 4 tags. Images only.',
   native_hashnode:
-    'GraphQL publishPost en borrador. Título, Markdown y hasta 5 etiquetas.',
+    'GraphQL publishPost draft with a title, Markdown and up to 5 tags.',
   native_medium:
-    'Borrador en /v1/users/.../posts (publishStatus: draft). Markdown y hasta 5 etiquetas.',
+    'Draft at /v1/users/.../posts (publishStatus: draft). Markdown and up to 5 tags.',
   native_ghost:
-    'Admin API en borrador (status: draft). Título, Markdown, portada y etiquetas.',
+    'Admin API draft (status: draft) with a title, Markdown, cover image and tags.',
   native_substack:
-    'Newsletter solo en borrador (draft: true) con asunto, subtítulo y Markdown.',
+    'Draft newsletter (draft: true) with a subject, subtitle and Markdown.',
   native_producthunt:
-    'Lanzamiento en borrador. Tagline ≤ 60 car., descripción ≤ 260 car. y hasta 3 temas.',
+    'Launch draft with a 60-character tagline, a 260-character description and up to 3 topics.',
   native_hackernews:
-    'Validador local Show HN / envío. Título ≤ 80 car., sin clickbait ni archivos.',
+    'Local Show HN and submission checks. Titles up to 80 characters. No clickbait or files.',
   resend_email:
-    'Boletín de Crafter. Se simula un correo por suscriptor sin cargar destinatarios.',
-  postly: '5 MB por archivo. Dev.to solo admite imágenes.',
+    'Simulate one Crafter newsletter per subscriber without loading recipients.',
+  postly: '5 MB per file. Dev.to accepts images only.',
   postiz:
-    'Adaptador HTTP limpio (solo GET /integrations + compilador local de borradores).',
+    'GET /integrations and local draft compilation only.',
   typefully:
-    '10 MB sin Pro para Bluesky y Mastodon. El vídeo en X requiere Pro.',
-  composio_linkedin: 'Las menciones aparecen como texto plano.',
-  skool: 'Solo permite consultar comunidades.',
-  restream: 'Simulación sin iniciar transmisiones.',
-  once: 'Distribución de audio aún sin implementar.',
+    '10 MB without Pro on Bluesky and Mastodon. X video requires Pro.',
+  composio_linkedin: 'Mentions appear as plain text.',
+  skool: 'Community lookup only.',
+  restream: 'Simulate without starting a stream.',
+  once: 'Audio distribution is not available yet.',
 };
 const healthLabels: Record<string, string> = {
-  connected: 'Con conexión',
-  disconnected: 'Sin conexión verificada',
-  missing_config: 'Falta configuración',
-  read_only: 'Solo lectura',
-  stub_only: 'Sin envío',
+  connected: 'Connected',
+  disconnected: 'Connection unverified',
+  missing_config: 'Setup required',
+  read_only: 'Read-only',
+  stub_only: 'Publishing unavailable',
 };
 const primaryProviders = [
   { name: 'Typefully', id: 'typefully' },
   { name: 'Postly', id: 'postly' },
   { name: 'Composio', id: 'composio' },
-  { name: 'APIs nativas', id: 'native' },
+  { name: 'Native APIs', id: 'native' },
 ] as const;
 
 const SAMPLE_MEDIA: Record<string, MediaItem[]> = {
@@ -131,9 +132,9 @@ type RoutingResponse = {
 };
 type ProbeStatus = 'ready-dry-run' | 'env-missing' | 'configured-gated';
 const probeLabels: Record<ProbeStatus, string> = {
-  'ready-dry-run': 'Listo para simular',
-  'env-missing': 'Faltan variables',
-  'configured-gated': 'Envío bloqueado',
+  'ready-dry-run': 'Ready for dry-run',
+  'env-missing': 'Missing variables',
+  'configured-gated': 'Publishing blocked',
 };
 type ProbeItem = {
   connectorId: string;
@@ -193,6 +194,7 @@ type ProbeReport = {
 };
 
 export default function Connectors() {
+  const t = useTranslations();
   const [health, setHealth] = useState<Health | null>(null);
   const [failure, setFailure] = useState('');
   const [probeReport, setProbeReport] = useState<ProbeReport | null>(null);
@@ -232,7 +234,7 @@ export default function Connectors() {
           return next;
         });
         setProbeNotice(
-          `Comprobación local de ${provider(connectorId)} completada sin escrituras externas.`,
+          `Checked ${provider(connectorId)} locally without external writes.`,
         );
       } else {
         setProbeReport(report);
@@ -242,7 +244,7 @@ export default function Connectors() {
         }
         setProbeMap(mapped);
         setProbeNotice(
-          `Se comprobaron ${report.summary.total} conectores en modo de simulación.`,
+          `Checked ${report.summary.total} connectors in dry-run mode.`,
         );
       }
     } catch (e) {
@@ -288,9 +290,9 @@ export default function Connectors() {
   }, []);
 
   const catalog = useList<Connector>('connectors');
-  const [category, choose] = useState('Todos');
+  const [category, choose] = useState('All');
   const [query, search] = useState('');
-  const [view, setView] = useState('Conectores');
+  const [view, setView] = useState('Connectors');
 
   // Interactive Clean-Room Postiz Dry-Run Payload Inspector state
   const [postizVariantId, setPostizVariantId] = useState<string>('x');
@@ -298,10 +300,10 @@ export default function Connectors() {
     'dry-run-local-account',
   );
   const [postizTitle, setPostizTitle] = useState(
-    'Lanzamiento local · Open Publisher',
+    'Local launch · Open Publisher',
   );
   const [postizText, setPostizText] = useState(
-    'Vista previa local del borrador para Postiz (sin envíos reales).',
+    'Local Postiz draft preview. Nothing will be published.',
   );
   const [postizExtra, setPostizExtra] = useState('web, typescript');
   const [postizScheduleLima, setPostizScheduleLima] =
@@ -405,7 +407,7 @@ export default function Connectors() {
 
   const configurableChannels = routing
     ? Object.keys(routing.defaults).sort((a, b) =>
-        channel(a).localeCompare(channel(b), 'es'),
+        channel(a).localeCompare(channel(b), 'en'),
       )
     : [];
   const savedRule = routing?.items.find((r) => r.channelId === routingChannel);
@@ -459,7 +461,7 @@ export default function Connectors() {
       catalog.reload();
       void runDryRunProbe();
       setRoutingNotice(
-        `Prioridad guardada para ${channel(routingChannel)}: ${provider(activeOrder[0])} es la ruta principal.`,
+        `Saved routing for ${channel(routingChannel)}: ${provider(activeOrder[0])} is the primary route.`,
       );
     } catch (e) {
       setRoutingError((e as Error).message);
@@ -484,7 +486,7 @@ export default function Connectors() {
       catalog.reload();
       void runDryRunProbe();
       setRoutingNotice(
-        `Se restauró el orden predeterminado para ${channel(routingChannel)}.`,
+        `Restored the default order for ${channel(routingChannel)}.`,
       );
     } catch (e) {
       setRoutingError((e as Error).message);
@@ -495,7 +497,7 @@ export default function Connectors() {
 
   const visible = channelCatalog.filter(
     (c) =>
-      (category === 'Todos' || category === c.category) &&
+      (category === 'All' || category === c.category) &&
       [c.name, ...routes(catalog.data, c.id).map((i) => provider(i.id))]
         .join(' ')
         .toLowerCase()
@@ -510,12 +512,12 @@ export default function Connectors() {
       {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
         <div>
-          <span className="op-kicker">Distribución</span>
-          <h1>Conectores y cobertura</h1>
-          <p>Revisa las credenciales y elige la ruta de cada canal sin publicar.</p>
+          <span className="op-kicker">Distribution</span>
+          <h1>{t('Connectors')}</h1>
+          <p>Check credentials and choose a route for each channel without publishing.</p>
         </div>
         <div className="op-row">
-          {['Conectores', 'Canales'].map((v, i) => (
+          {['Connectors', 'Channels'].map((v, i) => (
             <button
               type="button"
               key={v}
@@ -535,9 +537,9 @@ export default function Connectors() {
         <div className="op-between op-readiness-head">
           <div className="op-row">
             <ShieldCheck size={18} />
-            <strong>Estado de cuentas y credenciales</strong>
+            <strong>Accounts and credentials</strong>
             <span className="op-probe-gate" data-live-gate="dry-run">
-              Solo simulación
+              Dry-Run only
             </span>
           </div>
           <button
@@ -548,7 +550,7 @@ export default function Connectors() {
             onClick={() => void runDryRunProbe()}
           >
             <RefreshCw size={14} className={probeBusy ? 'op-spin' : ''} />
-            {probeBusy ? 'Comprobando…' : 'Comprobar conexiones'}
+            {probeBusy ? 'Checking…' : t('Check connections')}
           </button>
         </div>
 
@@ -559,23 +561,23 @@ export default function Connectors() {
                 className="op-probe-pill ready-dry-run"
                 data-probe-summary="ready-dry-run"
               >
-                {probeReport.summary['ready-dry-run']} · listos para simular
+                {probeReport.summary['ready-dry-run']} · ready for dry-run
               </span>
               <span
                 className="op-probe-pill configured-gated"
                 data-probe-summary="configured-gated"
               >
-                {probeReport.summary['configured-gated']} · con envío bloqueado
+                {probeReport.summary['configured-gated']} · publishing blocked
               </span>
               <span
                 className="op-probe-pill env-missing"
                 data-probe-summary="env-missing"
               >
-                {probeReport.summary['env-missing']} · sin configurar
+                {probeReport.summary['env-missing']} · setup required
               </span>
             </>
           ) : (
-            <small>Comprobando conexiones en modo de solo lectura…</small>
+            <small>Checking connections in read-only mode…</small>
           )}
           {health ? (
             Object.entries(health.summary).map(([key, n]) => (
@@ -584,7 +586,7 @@ export default function Connectors() {
               </span>
             ))
           ) : (
-            <small>{failure || 'Verificando conexiones…'}</small>
+            <small>{failure || 'Checking connections…'}</small>
           )}
         </div>
 
@@ -618,7 +620,7 @@ export default function Connectors() {
                   </div>
                   {accounts.length > 1 && (
                     <select
-                      aria-label={`Conector de ${name}`}
+                      aria-label={`Connector for ${name}`}
                       value={item.connectorId}
                       onChange={(event) => setSelectedAccounts({
                         ...selectedAccounts,
@@ -634,13 +636,13 @@ export default function Connectors() {
                   )}
                   <div className="op-row op-readiness-meta">
                     <span className="op-probe-gate" data-live-gate={item.liveGate}>
-                      Solo simulación
+                      Dry-Run only
                     </span>
                     <small data-fallback-route="true">
-                      Respaldo:{' '}
+                      Fallback:{' '}
                       {item.fallbackRoute.primaryAlternative
                         ? provider(item.fallbackRoute.primaryAlternative)
-                        : 'Simulación manual'}
+                        : 'Manual dry-run'}
                     </small>
                   </div>
                   <div className="op-env-pill-row" data-missing-env="true">
@@ -652,7 +654,7 @@ export default function Connectors() {
                       ))
                     ) : (
                       <span className="op-env-pill ok">
-                        Variables completas
+                        All variables set
                       </span>
                     )}
                   </div>
@@ -676,17 +678,15 @@ export default function Connectors() {
           <div>
             <h2>
               <SlidersHorizontal size={17} />
-              Reglas de enrutamiento por canal
+              Channel routing
             </h2>
             <p>
-              Define el conector principal y las alternativas de respaldo para
-              el espacio. Las preferencias explícitas por solicitud siguen
-              teniendo prioridad.
+              Choose a primary connector and fallbacks for this workspace. Individual requests can override this order.
             </p>
           </div>
           {routing && routing.items.length > 0 && (
             <div className="op-row">
-              <small>Personalizados:</small>
+              <small>Custom routes:</small>
               {routing.items.map((rule) => (
                 <button
                   type="button"
@@ -703,9 +703,9 @@ export default function Connectors() {
 
         <div className="op-row op-routing-controls">
           <label className="op-routing-select">
-            Canal a configurar
+            Channel
             <select
-              aria-label="Canal para regla de enrutamiento"
+              aria-label="Routing rule channel"
               value={routingChannel}
               disabled={!configurableChannels.length || routingBusy}
               onChange={(e) => selectRoutingChannel(e.target.value)}
@@ -717,7 +717,7 @@ export default function Connectors() {
                 return (
                   <option key={id} value={id}>
                     {channel(id)}
-                    {customized ? ' · Personalizada' : ''}
+                    {customized ? ' · Custom' : ''}
                   </option>
                 );
               })}
@@ -731,7 +731,7 @@ export default function Connectors() {
               onClick={() => void saveRoutingOrder()}
             >
               <Save size={14} />
-              Guardar orden
+              {t('Save order')}
             </button>
             <button
               type="button"
@@ -739,7 +739,7 @@ export default function Connectors() {
               onClick={() => void resetRoutingOrder()}
             >
               <RotateCcw size={14} />
-              Restaurar predeterminado
+              Restore defaults
             </button>
           </div>
         </div>
@@ -752,7 +752,7 @@ export default function Connectors() {
                 <li key={connectorId} className="op-routing-item">
                   <div className="op-row">
                     <span className={'op-tag ' + (index === 0 ? 'route' : '')}>
-                      {index === 0 ? '#1 Principal' : `#${index + 1} Respaldo`}
+                      {index === 0 ? '#1 Primary' : `#${index + 1} Fallback`}
                     </span>
                     <strong>{provider(connectorId)}</strong>
                     <code className="op-inline-code">{connectorId}</code>
@@ -765,12 +765,12 @@ export default function Connectors() {
                         disabled={routingBusy}
                         onClick={() => promotePrimary(index)}
                       >
-                        Hacer principal
+                        Make primary
                       </button>
                     )}
                     <button
                       type="button"
-                      aria-label={`Subir ${provider(connectorId)}`}
+                      aria-label={`Move up ${provider(connectorId)}`}
                       disabled={routingBusy || index === 0}
                       onClick={() => moveConnector(index, -1)}
                     >
@@ -778,7 +778,7 @@ export default function Connectors() {
                     </button>
                     <button
                       type="button"
-                      aria-label={`Bajar ${provider(connectorId)}`}
+                      aria-label={`Move down ${provider(connectorId)}`}
                       disabled={routingBusy || index === activeOrder.length - 1}
                       onClick={() => moveConnector(index, 1)}
                     >
@@ -790,7 +790,7 @@ export default function Connectors() {
             })}
           </ol>
         ) : (
-          <small>Cargando conectores disponibles…</small>
+          <small>Loading available connectors…</small>
         )}
 
         {routingNotice && <output className="op-notice">{routingNotice}</output>}
@@ -799,7 +799,7 @@ export default function Connectors() {
 
       <details className="op-disclosure">
         <summary>
-          <strong>Compatibilidad Postiz (avanzado · solo borrador AGPL aislado)</strong>
+          <strong>Postiz compatibility (advanced · drafts only · AGPL isolation)</strong>
         </summary>
         <section
           className="op-card op-postiz-inspector"
@@ -809,39 +809,34 @@ export default function Connectors() {
             <div>
               <h2>
                 <FileCode2 size={17} />
-                Vista previa local de la solicitud a Postiz
+                Local Postiz request preview
               </h2>
               <p>
-                Compila y valida localmente el borrador de{' '}
-                <code>/api/public/v1/posts</code> para cualquiera de las{' '}
-                {postizIntegrations.length} variantes de Postiz, convierte
-                horarios de America/Lima a ISO UTC y genera un comando curl seguro
-                sin enviar peticiones HTTP POST.
+                Build and check a draft locally for{' '}
+                <code>/api/public/v1/posts</code> across all{' '}
+                {postizIntegrations.length} Postiz integrations. Convert Lima time to UTC and preview a curl command without sending a POST request.
               </p>
             </div>
             <div className="op-row">
-              <span className="op-tag dry_run">Solo borrador · type: draft</span>
-              <span className="op-tag read_only">AGPL aislado</span>
+              <span className="op-tag dry_run">Draft only · type: draft</span>
+              <span className="op-tag read_only">AGPL isolation</span>
             </div>
           </div>
 
           <div className="op-postiz-boundary">
             <ShieldAlert size={15} />
             <small>
-              Frontera AGPL limpia: Open Publisher solo implementa el contrato
-              público de la API REST de Postiz (lectura GET{' '}
-              <code>/api/public/v1/integrations</code> y compilador local de
-              borradores). Nunca copia código fuente AGPL, nunca envía HTTP POST y
-              siempre usa el placeholder <code>&lt;POSTIZ_API_KEY&gt;</code>.
+              Open Publisher uses the public Postiz REST API to read integrations with GET{' '}
+              <code>/api/public/v1/integrations</code> and builds drafts locally. It includes no AGPL source code, sends no POST requests and uses the placeholder <code>&lt;POSTIZ_API_KEY&gt;</code>.
             </small>
           </div>
 
           <div className="op-postiz-grid">
             <div className="op-postiz-controls">
               <label>
-                Integración Postiz ({postizIntegrations.length})
+                Postiz integration ({postizIntegrations.length})
                 <select
-                  aria-label="Integración Postiz"
+                  aria-label="Postiz integration"
                   value={postizVariantId}
                   onChange={(e) => {
                     setPostizVariantId(e.target.value);
@@ -856,9 +851,9 @@ export default function Connectors() {
                 </select>
               </label>
               <label>
-                ID de cuenta Postiz (integrationId)
+                Postiz account ID (integrationId)
                 <input
-                  aria-label="ID de cuenta Postiz"
+                  aria-label="Postiz account ID"
                   value={postizAccountId}
                   onChange={(e) => {
                     setPostizAccountId(e.target.value);
@@ -868,10 +863,10 @@ export default function Connectors() {
                 />
               </label>
               <label>
-                Horario America/Lima (UTC-5)
+                Schedule in America/Lima (UTC-5)
                 <input
                   type="datetime-local"
-                  aria-label="Horario America/Lima Postiz"
+                  aria-label="Postiz schedule (America/Lima)"
                   value={postizScheduleLima}
                   onChange={(e) => {
                     setPostizScheduleLima(e.target.value);
@@ -880,9 +875,9 @@ export default function Connectors() {
                 />
               </label>
               <label>
-                Media de prueba (validación local)
+                Test media (local validation)
                 <select
-                  aria-label="Media de prueba Postiz"
+                  aria-label="Postiz test media"
                   value={postizMediaPreset}
                   onChange={(e) => {
                     setPostizMediaPreset(
@@ -891,15 +886,15 @@ export default function Connectors() {
                     setPostizServerResult(null);
                   }}
                 >
-                  <option value="none">Sin adjuntos (solo texto)</option>
-                  <option value="photo">Foto de ejemplo (image/jpeg)</option>
-                  <option value="video">Vídeo de ejemplo (video/mp4)</option>
+                  <option value="none">No attachments (text only)</option>
+                  <option value="photo">Sample photo (image/jpeg)</option>
+                  <option value="video">Sample video (video/mp4)</option>
                 </select>
               </label>
               <label>
-                Título de prueba
+                Sample title
                 <input
-                  aria-label="Título para inspector Postiz"
+                  aria-label="Postiz preview title"
                   value={postizTitle}
                   onChange={(e) => {
                     setPostizTitle(e.target.value);
@@ -909,9 +904,9 @@ export default function Connectors() {
                 />
               </label>
               <label>
-                Texto de prueba
+                Sample text
                 <textarea
-                  aria-label="Texto para inspector Postiz"
+                  aria-label="Postiz preview text"
                   rows={3}
                   value={postizText}
                   onChange={(e) => {
@@ -925,12 +920,12 @@ export default function Connectors() {
               ) && (
                 <label>
                   {selectedPostizIntegration.channelId === 'Devto'
-                    ? 'Etiquetas Dev.to (coma)'
+                    ? 'Dev.to tags (comma-separated)'
                     : selectedPostizIntegration.channelId === 'Medium'
-                      ? 'Subtítulo Medium'
-                      : 'Texto de vista previa Listmonk'}
+                      ? 'Medium subtitle'
+                      : 'Listmonk preview text'}
                   <input
-                    aria-label="Metadato adicional Postiz"
+                    aria-label="Additional Postiz metadata"
                     value={postizExtra}
                     onChange={(e) => {
                       setPostizExtra(e.target.value);
@@ -949,8 +944,8 @@ export default function Connectors() {
               >
                 <Terminal size={14} />
                 {postizBusy
-                  ? 'Validando en servidor…'
-                  : 'Compile & Validate via API'}
+                  ? 'Validating on server…'
+                  : 'Compile and validate via API'}
               </button>
               {postizApiError && <p role="alert">{postizApiError}</p>}
             </div>
@@ -958,7 +953,7 @@ export default function Connectors() {
             <div className="op-postiz-output">
               <div className="op-row op-between">
                 <strong>
-                  Solicitud preparada{' '}
+                  Request ready{' '}
                   {postizServerResult ? '(API /api/v1/postiz/dry-run)' : '(local)'}
                 </strong>
                 <div className="op-row">
@@ -981,7 +976,7 @@ export default function Connectors() {
                   {activePostizResult &&
                   activePostizResult.validation.issues.length === 0 ? (
                     <span className="op-tag approved_once">
-                      Sin incidencias locales
+                      No local issues
                     </span>
                   ) : (
                     activePostizResult?.validation.issues.map((issue) => (
@@ -1000,8 +995,8 @@ export default function Connectors() {
 
               <div className="op-row op-between op-curl-head">
                 <strong>
-                  Vista previa de curl (<code>&lt;POSTIZ_API_KEY&gt;</code>{' '}
-                  de ejemplo · sin enviar la solicitud POST)
+                  curl preview (<code>&lt;POSTIZ_API_KEY&gt;</code>{' '}
+                  placeholder · no POST request sent)
                 </strong>
                 <button
                   type="button"
@@ -1009,7 +1004,7 @@ export default function Connectors() {
                   onClick={() => void copyCurlPreview()}
                 >
                   {curlCopied ? <Check size={13} /> : <Copy size={13} />}
-                  {curlCopied ? 'Copiado' : 'Copiar curl'}
+                  {curlCopied ? 'Copied' : 'Copy curl'}
                 </button>
               </div>
               <pre data-postiz-curl="true" className="op-postiz-curl">
@@ -1021,7 +1016,7 @@ export default function Connectors() {
       </details>
 
       {!needsSignIn && catalog.error && <p role="alert">{catalog.error}</p>}
-      {view === 'Conectores' ? (
+      {view === 'Connectors' ? (
         layers.map(([title, ...keys]) => (
           <section key={title} className="op-group">
             <h2>{title}</h2>
@@ -1045,7 +1040,7 @@ export default function Connectors() {
                         <button
                           type="button"
                           className="op-probe-mini-btn"
-                          aria-label={`Comprobar ${provider(c.id)}`}
+                          aria-label={`Check ${provider(c.id)}`}
                           disabled={probingId === c.id || probeBusy}
                           onClick={() => void runDryRunProbe(c.id)}
                         >
@@ -1053,7 +1048,7 @@ export default function Connectors() {
                             size={12}
                             className={probingId === c.id ? 'op-spin' : ''}
                           />
-                          Comprobar
+                          Check
                         </button>
                       </div>
                       <div className="op-row">
@@ -1066,19 +1061,19 @@ export default function Connectors() {
                           </span>
                         )}
                         <span className="op-probe-gate" data-live-gate="dry-run">
-                          Solo simulación
+                          Dry-Run only
                         </span>
                         <Badge value={c.capabilityMode} />
                         <small>
                           {c.channels.length}{' '}
-                          {c.channels.length === 1 ? 'canal' : 'canales'}
+                          {c.channels.length === 1 ? 'channel' : 'channels'}
                         </small>
                       </div>
                       <p>
                         {notes[c.id] ??
-                          'Hasta ' +
+                          'Up to ' +
                             Object.values(c.mediaLimits)[0].maxBytes / 1048576 +
-                            ' MB por archivo en la simulación.'}
+                            ' MB per file in dry-run mode.'}
                       </p>
 
                       {probe && (
@@ -1095,27 +1090,27 @@ export default function Connectors() {
                               ))
                             ) : (
                               <span className="op-env-pill ok">
-                                Variables completas
+                                All variables set
                               </span>
                             )}
                           </div>
                           <small data-fallback-route="true">
-                            <strong>Respaldo:</strong>{' '}
+                            <strong>Fallback:</strong>{' '}
                             {fallbackList.length > 0
                               ? fallbackList
                                   .slice(0, 3)
                                   .map((alt) => provider(alt))
                                   .join(' · ')
-                              : 'Solo simulación manual'}
+                              : 'Manual dry-run only'}
                           </small>
                           {probe.postizDiscovery && (
                             <small className="op-postiz-probe-note">
-                              <strong>Consulta GET de Postiz:</strong>{' '}
+                              <strong>Postiz GET request:</strong>{' '}
                               {probe.postizDiscovery.performed
                                 ? probe.postizDiscovery.reachable
-                                  ? `OK (${probe.postizDiscovery.accountCount} integraciones)`
+                                  ? `OK (${probe.postizDiscovery.accountCount} integrations)`
                                   : `HTTP ${probe.postizDiscovery.statusCode ?? 502}`
-                                : 'Requiere POSTIZ_API_KEY y POSTIZ_BASE_URL'}
+                                : 'Requires POSTIZ_API_KEY and POSTIZ_BASE_URL'}
                             </small>
                           )}
                         </div>
@@ -1129,23 +1124,23 @@ export default function Connectors() {
                               ''
                           ] ??
                             (c.configured
-                              ? 'Configuración presente'
-                              : 'Falta configuración')}
+                              ? 'Configured'
+                              : 'Setup required')}
                         </summary>
                         <small>
                           {c.gateReasons
                             .map((r) => reasons[r] ?? r)
                             .join(' · ')}
-                          . La presencia de variables no confirma una conexión.
+                          . Configured variables do not confirm a connection.
                         </small>
                         {probe && (
                           <div className="op-rate-guidance">
                             <small>
-                              <strong>Límite de solicitudes:</strong>{' '}
+                              <strong>Rate limit:</strong>{' '}
                               {probe.rateLimitGuidance.limitSummary}
                             </small>
                             <small>
-                              <strong>Reintentos ({probe.rateLimitGuidance.backoffStrategy}, máximo {probe.rateLimitGuidance.maxRetries}):</strong>{' '}
+                              <strong>Retries ({probe.rateLimitGuidance.backoffStrategy}, maximum {probe.rateLimitGuidance.maxRetries}):</strong>{' '}
                               {probe.rateLimitGuidance.retryPolicy}
                             </small>
                           </div>
@@ -1165,33 +1160,33 @@ export default function Connectors() {
               <Search size={16} />
               <input
                 type="search"
-                aria-label="Buscar canal o conector"
-                placeholder="Buscar canal o conector"
+                aria-label="Search channels or connectors"
+                placeholder="Search channels or connectors"
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
             </label>
             <select
-              aria-label="Categoría"
+              aria-label="Category"
               value={category}
               onChange={(e) => choose(e.target.value)}
             >
-              {['Todos', ...new Set(channelCatalog.map((c) => c.category))].map(
+              {['All', ...new Set(channelCatalog.map((c) => c.category))].map(
                 (c) => (
                   <option key={c}>{c}</option>
                 ),
               )}
             </select>
             <small>
-              {visible.length} de {channelCatalog.length} canales
+              {visible.length} of {channelCatalog.length} channels
             </small>
           </div>
           <section className="op-card op-matrix">
             <div>
-              <b>Canal</b>
-              <b>Ruta principal</b>
-              <b>Alternativas</b>
-              <b>Cobertura</b>
+              <b>Channel</b>
+              <b>Primary route</b>
+              <b>Alternatives</b>
+              <b>Coverage</b>
             </div>
             {visible.map((c) => {
               const [primary, ...others] = routes(catalog.data, c.id);
@@ -1202,16 +1197,16 @@ export default function Connectors() {
                     {c.name}
                   </strong>
                   <span>
-                    {primary ? provider(primary.id) : 'Sin ruta ejecutable'}
+                    {primary ? provider(primary.id) : 'No available route'}
                   </span>
                   <span>
                     {others.map((o) => provider(o.id)).join(' · ') ||
-                      'Sin alternativa'}
+                      'No fallback'}
                   </span>
                   {primary ? (
                     <Badge value={primary.capabilityMode} />
                   ) : (
-                    <span className="op-tag">Solo catálogo</span>
+                    <span className="op-tag">Catalog only</span>
                   )}
                 </div>
               );

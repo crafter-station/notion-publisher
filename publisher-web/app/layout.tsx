@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import './dispatch.css';
-import { AppNav } from '../components/app-nav';
+import { StudioShell } from '../components/app-nav';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Open Publisher · Tu espacio de publicación',
-  description: 'Prepara, adapta y coordina contenido para cada canal.',
+  title: 'Open Publisher · Publishing studio',
+  description: 'Draft, preview, and schedule posts across your channels.',
 };
 
 export const viewport: Viewport = {
@@ -30,7 +30,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className="dark" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" className="dark" data-theme="dark" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -47,17 +47,11 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <a
-          href="#main-content"
-          className="op-skip-link"
-          data-skip-link="true"
-        >
-          Skip to main content
-        </a>
-        <AppNav />
-        <main id="main-content" tabIndex={-1} className="op-main-landmark">
-          {children}
-        </main>
+        <StudioShell>
+          <main id="main-content" tabIndex={-1} className="op-main-landmark">
+            {children}
+          </main>
+        </StudioShell>
       </body>
     </html>
   );

@@ -148,10 +148,10 @@ export function limaWeekStart(dateKey: string): string {
   return addLimaDays(dateKey, -offsetToMonday);
 }
 
-/** Format a human-readable Spanish date/time label strictly in America/Lima. */
+/** Format a human-readable date/time label strictly in America/Lima. */
 export function formatLimaStamp(input: string | Date): string {
   const ms = toEpochMs(input);
-  return new Intl.DateTimeFormat('es-PE', {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Lima',
     day: 'numeric',
     month: 'short',
@@ -162,10 +162,10 @@ export function formatLimaStamp(input: string | Date): string {
   }).format(new Date(ms));
 }
 
-/** Format a human-readable Spanish day heading strictly in America/Lima. */
+/** Format a human-readable day heading strictly in America/Lima. */
 export function formatLimaDayLabel(dateKey: string): string {
   const iso = limaDateTimeToUtcIso(dateKey, '12:00');
-  return new Intl.DateTimeFormat('es-PE', {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Lima',
     weekday: 'short',
     day: 'numeric',

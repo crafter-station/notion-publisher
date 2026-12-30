@@ -11,7 +11,7 @@ for(const id of ['X','LinkedIn','Instagram','YouTube','Reddit','Bluesky','Mastod
 assert.equal(channelCatalog.find(c=>c.name==='YouTube Music').id,'YouTubeMusic');
 assert.equal(channelCatalog.find(c=>c.name==='Product Hunt').id,'ProductHunt');
 assert.equal(channelCatalog.find(c=>c.name==='Hacker News').id,'HackerNews');
-assert.deepEqual(Object.fromEntries(['Social','Eventos','Productos','Música y podcast'].map(category=>[category,channelCatalog.filter(c=>c.category===category).length])),{'Social':37,'Eventos':2,'Productos':4,'Música y podcast':7});
+assert.deepEqual(Object.fromEntries(['Social','Events','Products','Music & podcasts'].map(category=>[category,channelCatalog.filter(c=>c.category===category).length])),{'Social':37,'Events':2,'Products':4,'Music & podcasts':7});
 console.log('Channel catalog passed: all 50 destinations have unique API-compatible IDs; existing version keys preserved.');
 
 const ids=new Set(channelCatalog.map(c=>c.id));

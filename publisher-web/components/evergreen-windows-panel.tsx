@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../lib/i18n';
 
 import { useEffect, useState } from 'react';
 import {
@@ -9,13 +10,13 @@ import {
 } from '../lib/evergreen-windows';
 import { request } from './dispatch-ui';
 
-const DAY_LABELS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'] as const;
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 const CADENCE_LABELS: Record<EvergreenCadence, string> = {
-  daily: 'Diaria',
-  weekly: 'Semanal',
-  biweekly: 'Quincenal',
-  monthly: 'Mensual',
+  daily: 'Daily',
+  weekly: 'Weekly',
+  biweekly: 'Every two weeks',
+  monthly: 'Monthly',
 };
 
 type RuleRow = {
@@ -51,7 +52,7 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 function messageOf(error: unknown) {
   return error instanceof Error
     ? error.message
-    : 'No se pudo completar la operación.';
+    : 'Could not complete the action.';
 }
 
 function WindowEditor({
@@ -109,10 +110,10 @@ function WindowEditor({
     <article className="op-window-card">
       <div className="op-between">
         <b>{window.channel}</b>
-        <small>{window.source === 'saved' ? 'Guardada' : 'Predeterminada'}</small>
+        <small>{window.source === 'saved' ? 'Saved' : 'Default'}</small>
       </div>
       <fieldset className="op-day-row">
-        <legend>Días</legend>
+        <legend>Days</legend>
         {DAY_LABELS.map((label, day) => (
           <button
             key={label}
@@ -127,7 +128,7 @@ function WindowEditor({
       </fieldset>
       <div className="op-hour-row">
         <label>
-          Desde
+          From
           <select
             value={startHour}
             onChange={(event) => setStartHour(Number(event.target.value))}
@@ -140,7 +141,7 @@ function WindowEditor({
           </select>
         </label>
         <label>
-          Hasta
+          To
           <select
             value={endHour}
             onChange={(event) => setEndHour(Number(event.target.value))}
@@ -153,7 +154,7 @@ function WindowEditor({
           </select>
         </label>
         <label>
-          Máx/día
+          Max/day
           <select
             value={maxPerDay}
             onChange={(event) => setMaxPerDay(Number(event.target.value))}
@@ -169,7 +170,7 @@ function WindowEditor({
       <p className="op-evergreen-note">{window.quietHoursNote}</p>
       {error && <p className="op-evergreen-error">{error}</p>}
       <button type="button" onClick={() => void save()} disabled={busy}>
-        Guardar
+        Save
       </button>
     </article>
   );
@@ -182,6 +183,7 @@ export function EvergreenWindowsPanel({
   windows: SchedulingWindow[] | null;
   setWindows: React.Dispatch<React.SetStateAction<SchedulingWindow[] | null>>;
 }) {
+  const t = useTranslations();
   const [rules, setRules] = useState<RuleRow[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -298,14 +300,13 @@ export function EvergreenWindowsPanel({
   return (
     <section className="op-card op-evergreen" aria-labelledby="evergreen-heading">
       <div className="op-evergreen-head">
-        <h2 id="evergreen-heading">Ventanas horarias (Lima) & Cola Evergreen</h2>
+        <h2 id="evergreen-heading">Scheduling windows (Lima) and evergreen queue</h2>
         <p>
-          Horarios por canal en America/Lima y una cola recurrente de dry-run.
-          X y Threads se mantienen separados.
+          Set channel hours in America/Lima and schedule recurring simulations. X and Threads use separate schedules.
         </p>
       </div>
       {loadError && <p className="op-evergreen-error">{loadError}</p>}
-      {windows === null && !loadError && <p>Cargando ventanas y reglas...</p>}
+      {windows === null && !loadError && <p>Loading windows and rules…</p>}
       {windows && (
         <div className="op-evergreen-grid">
           {windows.map((window) => (
@@ -331,9 +332,9 @@ export function EvergreenWindowsPanel({
           void createRule();
         }}
       >
-        <h3>Nueva regla evergreen</h3>
+        <h3>New evergreen rule</h3>
         <label>
-          Título
+          Title
           <input
             value={title}
             maxLength={160}
@@ -343,7 +344,7 @@ export function EvergreenWindowsPanel({
         </label>
         <div className="op-hour-row">
           <label>
-            Cadencia
+            Frequency
             <select
               value={cadence}
               onChange={(event) =>
@@ -358,7 +359,7 @@ export function EvergreenWindowsPanel({
             </select>
           </label>
           <label>
-            Repeticiones
+            Repeats
             <select
               value={maxRepeats}
               onChange={(event) => setMaxRepeats(Number(event.target.value))}
@@ -371,7 +372,7 @@ export function EvergreenWindowsPanel({
             </select>
           </label>
           <label>
-            Espera (días)
+            Cooldown (days)
             <select
               value={cooldownDays}
               onChange={(event) => setCooldownDays(Number(event.target.value))}
@@ -384,7 +385,7 @@ export function EvergreenWindowsPanel({
             </select>
           </label>
           <label>
-            Hora Lima
+            Lima time
             <select
               value={preferredHourLima}
               onChange={(event) =>
@@ -413,34 +414,34 @@ export function EvergreenWindowsPanel({
         </div>
         {formError && <p className="op-evergreen-error">{formError}</p>}
         <button type="submit" disabled={busy || channels.length === 0}>
-          Crear regla
+          {t('Create rule')}
         </button>
       </form>
 
       <div className="op-evergreen-rules">
-        {rules.length === 0 && <p>No hay reglas evergreen todavía.</p>}
+        {rules.length === 0 && <p>No evergreen rules yet.</p>}
         {rules.map((rule) => {
           const preview = previews[rule.id];
           return (
             <article key={rule.id} className="op-evergreen-rule">
               <div className="op-between">
                 <b>{rule.title}</b>
-                <small>{rule.active ? 'Activa' : 'Pausada'}</small>
+                <small>{rule.active ? 'Active' : 'Paused'}</small>
               </div>
               <p className="op-evergreen-note">
                 {CADENCE_LABELS[rule.cadence]} · {rule.channels.join(', ')} ·{' '}
-                {rule.maxRepeats} repeticiones · espera {rule.cooldownDays}d ·{' '}
+                {rule.maxRepeats} repeats · cooldown {rule.cooldownDays}d ·{' '}
                 {rule.preferredHourLima}:00 Lima
               </p>
               <div className="op-evergreen-actions">
                 <button type="button" onClick={() => void toggleActive(rule)}>
-                  {rule.active ? 'Pausar' : 'Activar'}
+                  {rule.active ? 'Pause' : 'Activate'}
                 </button>
                 <button type="button" onClick={() => void simulate(rule)}>
-                  Simular calendario
+                  Simulate schedule
                 </button>
                 <button type="button" onClick={() => void removeRule(rule)}>
-                  Eliminar
+                  Delete
                 </button>
               </div>
               {previewError[rule.id] && (
@@ -448,12 +449,12 @@ export function EvergreenWindowsPanel({
               )}
               {preview && (
                 <div className="op-slot-list">
-                  <p className="op-dry-badge">DRY-RUN ONLY · A3 requerido</p>
+                  <p className="op-dry-badge">DRY-RUN ONLY · A3 required</p>
                   {preview.slots.map((slot) => (
                     <div key={slot.dedupKey} className="op-slot">
                       <b>
                         {slot.channel} · {slot.limaDate} {slot.limaTime} Lima
-                        {slot.shiftedByWindow ? ' · ajustado' : ''}
+                        {slot.shiftedByWindow ? ' · adjusted' : ''}
                       </b>
                       <code>{slot.dedupKey}</code>
                       <small>{slot.isoUtc}</small>

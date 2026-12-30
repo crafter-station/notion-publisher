@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShieldCheck, Plus } from 'lucide-react';
@@ -35,10 +36,10 @@ type FilterId = 'all' | 'pending' | 'approved' | 'history';
 type PendingAction = { id: string; status: Decision; note: string };
 
 const FILTERS: { id: FilterId; label: string }[] = [
-  { id: 'all', label: 'Todas' },
-  { id: 'pending', label: 'Pendientes' },
-  { id: 'approved', label: 'Aprobadas' },
-  { id: 'history', label: 'Historial' },
+  { id: 'all', label: 'All' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'history', label: 'History' },
 ];
 
 function freshPending(approval: Approval) {
@@ -58,6 +59,7 @@ function matchesFilter(approval: Approval, filter: FilterId) {
 }
 
 export function Approvals() {
+  const t = useTranslations();
   const ledger = useList<Approval>('approvals'),
     drafts = useList<Draft>('drafts'),
     catalog = useList<Connector>('connectors');
@@ -81,7 +83,7 @@ export function Approvals() {
         setError(
           reason instanceof Error
             ? reason.message
-            : 'No se pudo leer la sesión.',
+            : 'Could not load the session.',
         ),
       );
   }, []);
@@ -142,7 +144,7 @@ export function Approvals() {
               draftId,
               draftRevision: selected?.revision,
               channelId: destination,
-              campaignLabel: selected?.title || 'Sin título',
+              campaignLabel: selected?.title || 'Untitled',
               accountLabel: account.trim() || null,
             },
       );
@@ -156,7 +158,7 @@ export function Approvals() {
       setError(
         reason instanceof Error
           ? reason.message
-          : 'No se pudo guardar la aprobación.',
+          : 'Could not save approval.',
       );
     } finally {
       setBusy(false);
@@ -172,23 +174,23 @@ export function Approvals() {
       <div className="op-between">
         <h2>
           <ShieldCheck size={20} />
-          Aprobaciones A3
+          A3 approvals
         </h2>
       </div>
       <p>
-        Una aprobación por versión, canal y cuenta. Aprobar no activa el envío.
+        Each approval applies to one version, channel and account. Approval does not enable publishing.
       </p>
       <dl className="op-kpi op-a3-kpi" data-a3-summary="true">
         <div className="op-card" data-a3-kpi="pending">
-          <dt>Pendientes</dt>
+          <dt>Pending</dt>
           <dd>{counts.pending}</dd>
         </div>
         <div className="op-card" data-a3-kpi="approved_once">
-          <dt>Aprobadas una vez</dt>
+          <dt>Approved once</dt>
           <dd>{counts.approved}</dd>
         </div>
         <div className="op-card" data-a3-kpi="stale">
-          <dt>Vencidas o desactualizadas</dt>
+          <dt>Expired or outdated</dt>
           <dd>{counts.stale}</dd>
         </div>
         <div className="op-card" data-a3-kpi="total">
@@ -197,7 +199,7 @@ export function Approvals() {
         </div>
       </dl>
       <div className="op-a3-tools">
-        <fieldset className="op-a3-filters" aria-label="Filtrar por estado">
+        <fieldset className="op-a3-filters" aria-label="Filter by status">
           {FILTERS.map((item) => (
             <button
               key={item.id}
@@ -211,17 +213,17 @@ export function Approvals() {
           ))}
         </fieldset>
         <input
-          aria-label="Buscar aprobaciones"
-          placeholder="Buscar campaña, cuenta o nota"
+          aria-label="Search approvals"
+          placeholder="Search campaigns, accounts or notes"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         <select
-          aria-label="Filtrar por canal"
+          aria-label="Filter by channel"
           value={channelFilter}
           onChange={(event) => setChannelFilter(event.target.value)}
         >
-          <option value="">Todos los canales</option>
+          <option value="">All channels</option>
           {channels.map((id) => (
             <option key={id} value={id}>
               {channel(id)}
@@ -237,20 +239,20 @@ export function Approvals() {
         }}
       >
         <select
-          aria-label="Borrador para A3"
+          aria-label="Draft for A3"
           required
           value={draftId}
           onChange={(event) => setDraftId(event.target.value)}
         >
-          <option value="">Elegir borrador</option>
+          <option value="">Select a draft</option>
           {drafts.data.map((draft) => (
             <option value={draft.id} key={draft.id}>
-              {draft.title || 'Sin título'} · v{draft.revision}
+              {draft.title || 'Untitled'} · v{draft.revision}
             </option>
           ))}
         </select>
         <select
-          aria-label="Canal para A3"
+          aria-label="Channel for A3"
           value={destination}
           onChange={(event) => setDestination(event.target.value)}
         >
@@ -263,14 +265,14 @@ export function Approvals() {
             ))}
         </select>
         <input
-          placeholder="Cuenta opcional"
-          aria-label="Cuenta para A3"
+          placeholder="Optional account"
+          aria-label="Account for A3"
           value={account}
           onChange={(event) => setAccount(event.target.value)}
         />
         <button className="op-primary" disabled={!selected || busy}>
           <Plus size={15} />
-          Solicitar A3
+          {t('Request A3')}
         </button>
       </form>
       {(error || ledger.error || catalog.error || drafts.error) && (
@@ -279,20 +281,20 @@ export function Approvals() {
         </p>
       )}
       {ledger.busy ? (
-        <p>Cargando aprobaciones…</p>
+        <p>Loading approvals…</p>
       ) : !ledger.data.length ? (
         <EmptyStateCard
           compact
           testId="reviews-a3"
-          title="Sin aprobaciones A3 activas"
-          description="Carga una campaña de prueba para revisar una solicitud A3 o crea un borrador."
+          title="No active A3 approvals"
+          description="Load a sample campaign to review an A3 request or create a draft."
           onSeeded={() => {
             ledger.reload();
             drafts.reload();
           }}
         />
       ) : !visible.length ? (
-        <p>No hay aprobaciones con este filtro.</p>
+        <p>No approvals match this filter.</p>
       ) : (
         visible.map((approval) => {
           const deciding =
@@ -305,23 +307,22 @@ export function Approvals() {
                 <b>{approval.campaignLabel}</b>
                 <small>
                   {channel(approval.channelId)} ·{' '}
-                  {approval.accountLabel || 'Sin cuenta asignada'}
+                  {approval.accountLabel || 'No account assigned'}
                 </small>
                 {approval.note.trim() ? (
                   <p className="op-reviewer-note">
-                    Nota del revisor: {approval.note}
+                    Reviewer note: {approval.note}
                   </p>
                 ) : null}
                 {approval.stale ? (
                   <p className="op-a3-explain">
-                    La versión del borrador cambió. Esta aprobación corresponde a
-                    v{approval.draftRevision} y el borrador ya va por v
+                    This approval applies to v{approval.draftRevision}. The current draft is v
                     {approval.currentRevision}.
                   </p>
                 ) : null}
                 {approval.expired ? (
                   <p className="op-a3-explain">
-                    Esta aprobación venció y ya no se puede usar.
+                    This approval has expired and can no longer be used.
                   </p>
                 ) : null}
               </div>
@@ -342,21 +343,21 @@ export function Approvals() {
                   className="op-button"
                   href={'/?draft=' + encodeURIComponent(approval.draftId)}
                 >
-                  Abrir en el editor
+                  {t('Open in Composer')}
                 </Link>
                 {canDecide && open && deciding ? (
                   <fieldset
                     className="op-confirm"
                     aria-label={
                       deciding.status === 'approved_once'
-                        ? 'Confirmar aprobación'
-                        : 'Confirmar revocación'
+                        ? 'Confirm approval'
+                        : 'Confirm revocation'
                     }
                   >
                     <input
-                      aria-label="Nota del revisor"
+                      aria-label="Reviewer note"
                       maxLength={2000}
-                      placeholder="Nota del revisor (opcional)"
+                      placeholder="Reviewer note (optional)"
                       value={deciding.note}
                       onChange={(event) =>
                         setPendingAction({
@@ -373,14 +374,14 @@ export function Approvals() {
                         void save(approval.id, deciding.status, deciding.note)
                       }
                     >
-                      Confirmar
+                      Confirm
                     </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => setPendingAction(null)}
                     >
-                      Cancelar
+                      {t('Cancel')}
                     </button>
                   </fieldset>
                 ) : null}
@@ -392,7 +393,7 @@ export function Approvals() {
                         disabled={busy}
                         onClick={() => openDecision(approval.id, 'approved_once')}
                       >
-                        Aprobar una vez
+                        {t('Approve once')}
                       </button>
                     ) : null}
                     <button
@@ -401,7 +402,7 @@ export function Approvals() {
                       disabled={busy}
                       onClick={() => openDecision(approval.id, 'revoked')}
                     >
-                      Revocar
+                      Revoke
                     </button>
                   </>
                 ) : null}

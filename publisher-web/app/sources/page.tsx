@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -14,17 +15,17 @@ import type { ConnectionInventory } from '../../lib/server/connections';
 import { EmptyStateCard } from '../../components/empty-state-card';
 
 const BRIDGE_POLICY_LABELS: Record<string, string> = {
-  read_only: 'Solo lectura',
-  preserve: 'Conservar',
-  delivery_record: 'Registro de entrega',
-  read_merge_write: 'Leer-mezclar-escribir',
-  clear_on_success: 'Limpiar al confirmar',
+  read_only: 'Read-only',
+  preserve: 'Preserve',
+  delivery_record: 'Delivery record',
+  read_merge_write: 'Read, merge, write',
+  clear_on_success: 'Clear on success',
 };
 
 function formatBridgeValue(value: unknown): string {
   if (value === null || value === undefined || value === '') return '-';
   if (typeof value === 'boolean')
-    return value ? 'Sí (marcado)' : 'No (desmarcado)';
+    return value ? 'Yes (checked)' : 'No (unchecked)';
   if (typeof value === 'string') return value;
   if (
     typeof value === 'object' &&
@@ -62,7 +63,7 @@ async function readInventory(cursor?: string) {
     error?: { message: string };
   };
   if (!response.ok)
-    throw new Error(result.error?.message || 'No se pudo consultar Notion.');
+    throw new Error(result.error?.message || 'Could not reach Notion.');
   return result;
 }
 async function readConnection(provider: string, signal: AbortSignal): Promise<ConnectionInventory> {
@@ -71,19 +72,20 @@ async function readConnection(provider: string, signal: AbortSignal): Promise<Co
       signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
     });
     const result = await response.json() as {items: ConnectionInventory[]; error?: {message: string}};
-    if (!response.ok) throw new Error(result.error?.message || 'No se pudieron consultar las cuentas.');
+    if (!response.ok) throw new Error(result.error?.message || 'Could not load accounts.');
     if (!Array.isArray(result.items) || result.items.length !== 1 || result.items[0].provider !== provider)
-      throw new Error('El proveedor devolvió una respuesta inesperada.');
+      throw new Error('Unexpected response from the provider.');
     return result.items[0];
   } catch (error) {
     return {
       provider, state: 'read_failed', checkedAt: new Date().toISOString(), accounts: [], groups: [],
       message: error instanceof Error && error.name !== 'TimeoutError'
-        ? error.message : 'La consulta tardó demasiado. Vuelve a cargar las conexiones.',
+        ? error.message : 'Request timed out. Reload connections to try again.',
     };
   }
 }
 export default function Sources() {
+  const t = useTranslations();
   const [importing, setImporting] = useState<string | null>(null);
   const [importError, setImportError] = useState('');
   async function openNotion(pageId: string) {
@@ -102,17 +104,17 @@ export default function Sources() {
       };
       if (!response.ok)
         throw new Error(
-          result.error?.message || 'No se pudo abrir el registro.',
+          result.error?.message || 'Could not open the record.',
         );
       window.location.assign('/?draft=' + encodeURIComponent(result.id));
     } catch (e) {
-      setImportError(e instanceof Error ? e.message : 'No se pudo abrir.');
+      setImportError(e instanceof Error ? e.message : 'Could not open the record.');
       setImporting(null);
     }
   }
-  const [category, setCategory] = useState('Todos');
+  const [category, setCategory] = useState('All');
   const [query, setQuery] = useState('');
-  const [route, setRoute] = useState('Todos');
+  const [route, setRoute] = useState('All');
   const [data, setData] = useState<Inventory | null>(null);
   const [error, setError] = useState('');
   const [connections, setConnections] = useState<ConnectionInventory[]>([]);
@@ -151,7 +153,7 @@ export default function Sources() {
       if (!response.ok || !result.id) {
         throw new Error(
           result.error?.message ||
-            'No se pudo crear el borrador local en modo dry-run.',
+            'Could not create a local dry-run draft.',
         );
       }
       setLocalDraftId(result.id);
@@ -159,7 +161,7 @@ export default function Sources() {
       setLocalDraftError(
         e instanceof Error
           ? e.message
-          : 'No se pudo crear el borrador local.',
+          : 'Could not create the local draft.',
       );
     } finally {
       setLoadingLocalDraft(false);
@@ -188,7 +190,7 @@ export default function Sources() {
           : result,
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo consultar Notion.');
+      setError(e instanceof Error ? e.message : 'Could not reach Notion.');
     } finally {
       pending.current = false;
       setBusy(false);
@@ -202,7 +204,7 @@ export default function Sources() {
         if (!active) return;
         setConnections((previous) => [...previous.filter((item) => item.provider !== provider), result]);
         if (result.state === 'read_failed')
-          setConnectionError('Algunas conexiones no se pudieron consultar. Los resultados disponibles se conservan.');
+          setConnectionError('Some connections could not be checked. Available results are shown below.');
       }),
     )).finally(() => { if (active) setConnectionsLoading(false); });
     return () => {
@@ -221,7 +223,7 @@ export default function Sources() {
         if (!response.ok) {
           throw new Error(
             result.error?.message ||
-              'No se pudo cargar la vista previa del puente de Notion.',
+              'Could not load the Notion bridge preview.',
           );
         }
         if (!active) return;
@@ -234,7 +236,7 @@ export default function Sources() {
         setBridgeError(
           e instanceof Error
             ? e.message
-            : 'No se pudo cargar la vista previa del puente de Notion.',
+            : 'Could not load the Notion bridge preview.',
         );
       })
       .finally(() => {
@@ -251,8 +253,8 @@ export default function Sources() {
     : null;
   const visible = channelCatalog.filter(
     (c) =>
-      (category === 'Todos' || c.category === category) &&
-      (route === 'Todos' || c.routes.some((r) => r === route)) &&
+      (category === 'All' || c.category === category) &&
+      (route === 'All' || c.routes.some((r) => r === route)) &&
       (c.name + ' ' + c.routes.join(' '))
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -263,7 +265,7 @@ export default function Sources() {
     return (
       <div className="settings-page ecosystem-page op-studio">
         <header className="op-heading">
-          <h1>Fuentes</h1>
+          <h1>{t('Sources')}</h1>
         </header>
         <LocalSignIn />
       </div>
@@ -272,12 +274,12 @@ export default function Sources() {
   return (
     <div className="settings-page ecosystem-page op-studio">
       <header className="op-heading op-between">
-        <h1>Fuentes</h1>
-        <nav className="op-source-links" aria-label="Secciones de fuentes">
-          <a href="#notion-bridge">Puente de Notion</a>
-          <a href="#channels">{channelCatalog.length} canales</a>
+        <h1>{t('Sources')}</h1>
+        <nav className="op-source-links" aria-label="Source sections">
+          <a href="#notion-bridge">Notion bridge</a>
+          <a href="#channels">{channelCatalog.length} channels</a>
           <a href="#cms">Notion CMS</a>
-          <a href="#providers">Proveedores</a>
+          <a href="#providers">Providers</a>
         </nav>
       </header>
       <section
@@ -293,24 +295,24 @@ export default function Sources() {
           <div>
             <h2>
               <Database size={17} aria-hidden="true" />
-              Puente de Notion Publisher DB
+              Notion Publisher DB bridge
             </h2>
           </div>
           <div className="op-bridge-badges">
             <span className="op-bridge-pill safe">
               <ShieldCheck size={14} aria-hidden="true" />
-              Solo lectura
+              Read-only
             </span>
             <span className="op-bridge-pill mode">
               {bridge?.mode === 'live_read_only'
-                ? 'Notion conectado'
-                : 'Ejemplo local · dry-run'}
+                ? 'Notion connected'
+                : 'Local sample · dry-run'}
             </span>
           </div>
         </div>
 
         <div className="op-bridge-collection-bar">
-          <span className="op-bridge-collection-label">Colección origen</span>
+          <span className="op-bridge-collection-label">Source collection</span>
           <code className="op-bridge-collection-code">
             {bridge?.collection ??
               'collection://23bda243-5b46-81f8-9470-000b99ae1182'}
@@ -319,33 +321,33 @@ export default function Sources() {
 
         <div
           className="op-bridge-invariants"
-          aria-label="Invariantes protegidos del puente Notion"
+          aria-label="Notion bridge safeguards"
         >
           <span className="op-bridge-invariant">
             <Lock size={12} aria-hidden="true" />
-            X Post separado e intacto
+            X Post stays separate and unchanged
           </span>
           <span className="op-bridge-invariant">
             <Lock size={12} aria-hidden="true" />
-            Twitter Post separado e intacto
+            Twitter Post stays separate and unchanged
           </span>
           <span className="op-bridge-invariant">
             <Lock size={12} aria-hidden="true" />
-            Postly Plan intacto
+            Postly Plan stays unchanged
           </span>
           <span className="op-bridge-invariant">
             <Lock size={12} aria-hidden="true" />
-            Por aprobar y Vence: solo lectura
+            Approval and due date are read-only
           </span>
           <span className="op-bridge-invariant">
             <Lock size={12} aria-hidden="true" />
-            Post ID: leer-mezclar-escribir
+            Post ID: read, merge, write
           </span>
         </div>
 
         {bridgeLoading && (
           <output className="op-bridge-status">
-            Cargando vista previa del puente de Notion…
+            Loading Notion bridge preview…
           </output>
         )}
         {bridgeError && (
@@ -361,11 +363,11 @@ export default function Sources() {
               <label className="op-bridge-select-label">
                 <span>
                   {bridge.mode === 'live_read_only'
-                    ? 'Registro de Notion (solo lectura)'
-                    : 'Registro de ejemplo'}
+                    ? 'Notion record (read-only)'
+                    : 'Sample record'}
                 </span>
                 <select
-                  aria-label="Registro del puente Notion Publisher DB"
+                  aria-label="Notion Publisher DB bridge record"
                   value={activeBridgeRow.id}
                   disabled={loadingLocalDraft}
                   onChange={(e) => {
@@ -386,17 +388,17 @@ export default function Sources() {
               <div className="op-bridge-cta">
                 {localDraftId ? (
                   <>
-                    <output>Borrador local creado</output>
+                    <output>Local draft created</output>
                     <Link
                       className="op-bridge-primary-btn"
                       href={'/?draft=' + encodeURIComponent(localDraftId)}
                     >
-                      Abrir borrador en el editor
+                      {t('Open in Composer')}
                     </Link>
                   </>
                 ) : (
                   <>
-                    <small>Conserva X Post por separado y deja Notion intacto.</small>
+                    <small>Keeps X Post separate and leaves Notion unchanged.</small>
                     <button
                       type="button"
                       className="op-bridge-primary-btn"
@@ -405,8 +407,8 @@ export default function Sources() {
                     >
                       <FilePlus2 size={15} aria-hidden="true" />
                       {loadingLocalDraft
-                        ? 'Creando borrador…'
-                        : 'Cargar como borrador local (dry-run)'}
+                        ? 'Creating draft…'
+                        : t('Load as local draft (dry-run)')}
                     </button>
                   </>
                 )}
@@ -419,7 +421,7 @@ export default function Sources() {
 
             <dl className="op-bridge-meta-grid">
               <div>
-                <dt>Por aprobar (solo lectura)</dt>
+                <dt>Pending approval (read-only)</dt>
                 <dd>
                   <span
                     className={
@@ -429,17 +431,17 @@ export default function Sources() {
                     }
                   >
                     {activeBridgeRow.porAprobar
-                      ? 'Marcado · Sí'
-                      : 'Desmarcado · No'}
+                      ? 'Checked · Yes'
+                      : 'Unchecked · No'}
                   </span>
                 </dd>
               </div>
               <div>
-                <dt>Vence (solo lectura)</dt>
-                <dd>{activeBridgeRow.vence ?? 'Sin fecha'}</dd>
+                <dt>Due date (read-only)</dt>
+                <dd>{activeBridgeRow.vence ?? 'No date'}</dd>
               </div>
               <div>
-                <dt>URL publicada</dt>
+                <dt>Published URL</dt>
                 <dd>
                   {activeBridgeRow.urlPublicada ? (
                     <a
@@ -450,12 +452,12 @@ export default function Sources() {
                       {activeBridgeRow.urlPublicada}
                     </a>
                   ) : (
-                    'Pendiente de entrega confirmada'
+                    'Awaiting delivery confirmation'
                   )}
                 </dd>
               </div>
               <div>
-                <dt>Postly Plan (intacto)</dt>
+                <dt>Postly Plan (unchanged)</dt>
                 <dd>{activeBridgeRow.postlyPlan || '-'}</dd>
               </div>
             </dl>
@@ -467,9 +469,9 @@ export default function Sources() {
               >
                 <header>
                   <strong>X Post</strong>
-                  <span>Solo para X</span>
+                  <span>X only</span>
                 </header>
-                <p>{activeBridgeRow.xPost || 'Sin contenido en X Post.'}</p>
+                <p>{activeBridgeRow.xPost || 'X Post is empty.'}</p>
               </article>
               <article
                 className="op-bridge-snippet"
@@ -477,21 +479,20 @@ export default function Sources() {
               >
                 <header>
                   <strong>Twitter Post</strong>
-                  <span>Independiente de X Post</span>
+                  <span>Separate from X Post</span>
                 </header>
                 <p>
                   {activeBridgeRow.twitterPost ||
-                    'Sin contenido en Twitter Post.'}
+                    'Twitter Post is empty.'}
                 </p>
               </article>
             </div>
 
             <div className="op-bridge-diff-section">
               <div className="op-bridge-diff-head">
-                <h3>Vista previa de cambios</h3>
+                <h3>Preview changes</h3>
                 <span className="op-bridge-diff-meta">
-                  {activeBridgeRow.diff.diff.length} campos auditados · 0
-                  escrituras · confirmación humana requerida
+                  {activeBridgeRow.diff.diff.length} fields checked · 0 writes · human confirmation required
                 </span>
               </div>
               <div className="op-bridge-table-wrap">
@@ -501,11 +502,11 @@ export default function Sources() {
                 >
                   <thead>
                     <tr>
-                      <th>Campo</th>
-                      <th>Política</th>
-                      <th>Antes</th>
-                      <th>Después</th>
-                      <th>Nota</th>
+                      <th>Field</th>
+                      <th>Policy</th>
+                      <th>Before</th>
+                      <th>After</th>
+                      <th>Note</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -524,10 +525,10 @@ export default function Sources() {
                             {entry.policy}
                           </small>
                         </td>
-                        <td className="op-bridge-cell-val" data-label="Antes">
+                        <td className="op-bridge-cell-val" data-label="Before">
                           {formatBridgeValue(entry.before)}
                         </td>
-                        <td className="op-bridge-cell-val" data-label="Después">
+                        <td className="op-bridge-cell-val" data-label="After">
                           {formatBridgeValue(entry.after)}
                         </td>
                         <td className="op-bridge-cell-note">{entry.note}</td>
@@ -543,35 +544,35 @@ export default function Sources() {
       <section id="channels" className="catalog-section">
         <div className="source-heading">
           <div>
-            <div className="eyebrow">DESTINOS</div>
-            <h2>¿Dónde quieres publicar?</h2>
+            <div className="eyebrow">DESTINATIONS</div>
+            <h2>Where do you want to publish?</h2>
           </div>
           <span>
-            {visible.length} de {channelCatalog.length} canales
+            {visible.length} of {channelCatalog.length} channels
           </span>
         </div>
         <div className="catalog-toolbar">
           <label>
-            <span className="sr-only">Buscar canal o proveedor</span>
+            <span className="sr-only">Search channels or providers</span>
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar canal o proveedor…"
+              placeholder="Search channels or providers…"
             />
           </label>
           <label>
-            <span className="sr-only">Filtrar proveedor</span>
+            <span className="sr-only">Filter by provider</span>
             <select value={route} onChange={(e) => setRoute(e.target.value)}>
-              <option value="Todos">Todos los proveedores</option>
+              <option value="All">All providers</option>
               {routes.map((r) => (
                 <option key={r}>{r}</option>
               ))}
             </select>
           </label>
         </div>
-        <div className="category-tabs" aria-label="Categorías">
-          {['Todos', 'Social', 'Eventos', 'Productos', 'Música y podcast'].map(
+        <div className="category-tabs" aria-label="Categories">
+          {['All', 'Social', 'Events', 'Products', 'Music & podcasts'].map(
             (c) => (
               <button
                 key={c}
@@ -582,7 +583,7 @@ export default function Sources() {
                 <span>
                   {
                     channelCatalog.filter(
-                      (item) => c === 'Todos' || item.category === c,
+                      (item) => c === 'All' || item.category === c,
                     ).length
                   }
                 </span>
@@ -646,17 +647,17 @@ export default function Sources() {
                   }
                 >
                   {accounts.length
-                    ? `${accounts.length} cuentas verificadas en lectura`
-                    : 'Ruta mapeada · cuenta por verificar'}
+                    ? `${accounts.length} accounts with verified read access`
+                    : 'Route mapped · account unverified'}
                 </p>
                 <details>
-                  <summary>Ver ruta y disponibilidad</summary>
+                  <summary>View route and availability</summary>
                   <p>
                     Notion → {c.routes.join(' / ')} → {c.name}
                   </p>
                   {c.postizIntegrations.length > 0 && (
                     <div>
-                      <strong>Modalidades de Postiz</strong>
+                      <strong>Postiz integrations</strong>
                       {c.postizIntegrations.map((integration) => (
                         <p key={integration.id}>
                           {integration.name} ·{' '}
@@ -670,8 +671,8 @@ export default function Sources() {
                                   account.connected,
                               ),
                           )
-                            ? 'Cuenta verificada en lectura'
-                            : 'Cuenta por verificar'}
+                            ? 'Read access verified'
+                            : 'Account unverified'}
                         </p>
                       ))}
                     </div>
@@ -681,17 +682,15 @@ export default function Sources() {
                   ))}
                   <p>
                     {c.routes.some((r) => r === 'Postiz')
-                      ? 'Postiz está pendiente de instalación y conexión. '
+                      ? 'Postiz needs to be installed and connected. '
                       : ''}
-                    {c.category === 'Música y podcast'
-                      ? 'La integración de distribución con ONCE está pendiente. '
+                    {c.category === 'Music & podcasts'
+                      ? 'The ONCE distribution integration is pending. '
                       : ''}
                     {c.name === 'Eventbrite'
-                      ? 'Falta la API key de Eventbrite. '
+                      ? 'Eventbrite API key missing. '
                       : ''}
-                    El catálogo describe cobertura. Los campos, permisos y
-                    publicación deben validarse para cada ruta antes de
-                    habilitar el envío.
+                    The catalog shows available routes. Check fields, permissions and publishing for each route before enabling delivery.
                   </p>
                 </details>
               </article>
@@ -700,14 +699,14 @@ export default function Sources() {
         </div>
         {!visible.length && (
           <output>
-            No hay canales con estos filtros. Prueba otro nombre o proveedor.
+            No matching channels. Try another name or provider.
           </output>
         )}
       </section>
       <section id="cms" className="settings-card">
         <div className="source-heading">
           <div>
-            <div className="eyebrow">01 / CONTENIDO</div>
+            <div className="eyebrow">01 / CONTENT</div>
             <h2>Notion CMS</h2>
           </div>
           <button
@@ -717,7 +716,7 @@ export default function Sources() {
               void load();
             }}
           >
-            {busy ? 'Consultando…' : 'Actualizar lectura'}
+            {busy ? 'Loading…' : t('Refresh')}
           </button>
         </div>
         {!data && !busy && !error && (
@@ -725,8 +724,8 @@ export default function Sources() {
             compact
             testId="sources-cms"
             icon={<Database size={18} />}
-            title="Notion CMS está en modo de solo lectura"
-            description="Consulta los registros de Notion o carga una campaña local de seis canales sin modificar la base."
+            title="Notion CMS is read-only"
+            description="Browse Notion records or load a local six-channel campaign without changing the database."
           />
         )}
         {data && data.items.length === 0 && (
@@ -734,33 +733,29 @@ export default function Sources() {
             compact
             testId="sources-cms-empty"
             icon={<Database size={18} />}
-            title="No se encontraron registros en Notion"
-            description="Prueba el flujo de varios canales con una campaña local sin modificar Notion."
+            title="No Notion records found"
+            description="Try a local campaign across multiple channels without changing Notion."
           />
         )}
         {error && <output className="settings-error">{error}</output>}
         {data && (
           <>
             <p className="connection-ok">
-              Conexión de lectura verificada · {data.properties.length} campos ·{' '}
-              {data.items.length} registros cargados
-              {data.nextCursor ? ' · Carga parcial' : ''}
+              Read access verified · {data.properties.length} fields ·{' '}
+              {data.items.length} records loaded
+              {data.nextCursor ? ' · Partial results' : ''}
             </p>
             <p>
-              Abre un registro como borrador vinculado para editar su texto. Sus
-              propiedades originales se conservan. Desde el editor puedes
-              comparar cambios y guardar explícitamente el texto en Notion.
+              Open a linked draft to edit the text and keep the original properties. Compare changes in Composer before choosing whether to save them to Notion.
             </p>
             <p className="settings-footnote">
-              Los estados siguientes pertenecen a publicaciones guardadas en
-              Notion. Un registro con error no significa que la conexión del CMS
-              esté fallando.
+              These statuses belong to posts saved in Notion. An error on a record can occur even when the CMS connection is healthy.
             </p>
             {importError && (
               <output className="settings-error">{importError}</output>
             )}
             <details>
-              <summary>Ver registros y diagnósticos de publicación</summary>
+              <summary>View records and publishing diagnostics</summary>
               <div className="source-records">
                 {data.items.map((item) => (
                   <article key={item.id}>
@@ -770,15 +765,15 @@ export default function Sources() {
                       </a>
                       <small>
                         {[...item.sources, ...item.channels].join(' · ') ||
-                          'Sin canales asignados'}
+                          'No channels assigned'}
                       </small>
                       <button
                         disabled={!!importing}
                         onClick={() => void openNotion(item.id)}
                       >
                         {importing === item.id
-                          ? 'Abriendo…'
-                          : 'Abrir borrador vinculado'}
+                          ? 'Opening…'
+                          : 'Open linked draft'}
                       </button>
                       {item.diagnostic && (
                         <p className="record-diagnostic">{item.diagnostic}</p>
@@ -789,7 +784,7 @@ export default function Sources() {
                         ? item.providerStatuses
                             .map((s) => `${s.provider}: ${s.status}`)
                             .join(' · ')
-                        : `Registro: ${item.status || 'Sin estado'}`}
+                        : `Record: ${item.status || 'No status'}`}
                     </span>
                   </article>
                 ))}
@@ -802,12 +797,12 @@ export default function Sources() {
                     void load(data.nextCursor!);
                   }}
                 >
-                  Cargar más registros
+                  Load more records
                 </button>
               )}
             </details>
             <details>
-              <summary>Ver campos de la plantilla</summary>
+              <summary>View template fields</summary>
               <dl className="source-schema">
                 {data.properties.map((p) => (
                   <div key={p.name}>
@@ -821,13 +816,12 @@ export default function Sources() {
         )}
       </section>
       <section id="providers">
-        <div className="eyebrow">02 / ORQUESTACIÓN</div>
-        <h2>Proveedores y cuentas</h2>
+        <div className="eyebrow">02 / ORCHESTRATION</div>
+        <h2>Providers and accounts</h2>
         <p>
-          Una ruta puede ofrecer varios canales. Verificar una cuenta no
-          verifica todas sus operaciones.
+          A route can cover multiple channels. Verifying an account does not confirm every operation.
         </p>
-        {connectionsLoading && <output>Consultando proveedores…</output>}
+        {connectionsLoading && <output>Checking providers…</output>}
         {connectionError && (
           <output className="settings-error">{connectionError}</output>
         )}
@@ -844,42 +838,41 @@ export default function Sources() {
                       luma: 'Luma',
                       github: 'GitHub',
                       skool: 'MySkool',
-                      typefully: 'Typefully vía Composio',
-                      reddit: 'Reddit vía Composio',
+                      typefully: 'Typefully via Composio',
+                      reddit: 'Reddit via Composio',
                     } as Record<string, string>
                   )[c.provider] || c.provider}
                 </strong>
                 <span>
                   {c.state === 'read_verified'
-                    ? `${c.accounts.length} cuentas · Lectura verificada`
+                    ? `${c.accounts.length} accounts · Read access verified`
                     : c.state === 'missing_configuration'
-                      ? 'Por configurar'
+                      ? 'Setup required'
                       : c.state === 'subscription_required'
-                        ? 'Suscripción requerida'
-                        : 'Error de lectura'}
+                        ? 'Subscription required'
+                        : 'Read failed'}
                 </span>
               </summary>
               {c.message !== SIGN_IN_REQUIRED && <p>{c.message}</p>}
               {c.coverage && (
-                <section aria-label="Cobertura de variantes Postiz">
-                  <h3>{c.coverage.active} de {c.coverage.total} variantes con cuenta activa</h3>
+                <section aria-label="Postiz integration coverage">
+                  <h3>{c.coverage.active} of {c.coverage.total} integrations with an active account</h3>
                   <p>
-                    Catálogo de referencia de Open Publisher. La lectura de cuentas
-                    no verifica las aplicaciones OAuth, los permisos ni la publicación.
+                    Open Publisher reference catalog. Reading accounts does not verify OAuth apps, permissions or publishing.
                   </p>
-                  {c.coverage.unverified > 0 && <p>No se pudo consultar el servidor; las variantes siguen sin verificar.</p>}
+                  {c.coverage.unverified > 0 && <p>Could not reach the server. Integrations are still unverified.</p>}
                   {c.coverage.unknownIdentifiers.length > 0 && (
-                    <output>El servidor devolvió identificadores fuera del catálogo: {c.coverage.unknownIdentifiers.join(', ')}. La cobertura requiere revisión.</output>
+                    <output>Unknown identifiers returned by the server: {c.coverage.unknownIdentifiers.join(', ')}. Review coverage.</output>
                   )}
                   <ul className="postiz-coverage-list">
                     {c.coverage.variants.map((variant) => (
                       <li key={variant.id}>
                         <span>{variant.name}</span>
                         <span>{variant.state === 'active'
-                          ? `${variant.activeAccounts} cuenta${variant.activeAccounts === 1 ? '' : 's'} activa${variant.activeAccounts === 1 ? '' : 's'}`
-                          : variant.state === 'reconnect' ? 'Requiere reconexión'
-                          : variant.state === 'missing' ? 'Sin cuenta conectada'
-                          : 'Sin verificar'}</span>
+                          ? `${variant.activeAccounts} active account${variant.activeAccounts === 1 ? '' : 's'}`
+                          : variant.state === 'reconnect' ? 'Reconnect required'
+                          : variant.state === 'missing' ? 'No connected account'
+                          : 'Unverified'}</span>
                       </li>
                     ))}
                   </ul>
@@ -888,13 +881,13 @@ export default function Sources() {
               {c.accounts.map((a) => (
                 <p key={a.id}>
                   {a.name} · {a.channel} ·{' '}
-                  {a.connected ? 'Conectada' : 'Requiere reconexión'}
-                  {a.hidden ? ' · Oculta' : ''}
+                  {a.connected ? 'Connected' : 'Reconnect required'}
+                  {a.hidden ? ' · Hidden' : ''}
                 </p>
               ))}
               {c.groups.map((g) => (
                 <p key={g.id}>
-                  Grupo {g.name} · {g.channelIds.length} destinos
+                  Group {g.name} · {g.channelIds.length} destinations
                 </p>
               ))}
             </details>
@@ -902,14 +895,14 @@ export default function Sources() {
           {[
             [
               'Composio',
-              'Transporta integraciones como Typefully, Reddit y Eventbrite. La conexión se verifica por toolkit.',
+              'Supports integrations such as Typefully, Reddit and Eventbrite. Connections are verified per toolkit.',
             ],
 
-            ['ONCE', 'Distribución musical mapeada; integración pendiente.'],
-            ['Buffer', 'Conector previsto. Cobertura todavía sin verificar.'],
+            ['ONCE', 'Music distribution mapped. Integration pending.'],
+            ['Buffer', 'Planned connector. Coverage unverified.'],
             [
               'Hootsuite',
-              'Conector previsto. Cobertura todavía sin verificar.',
+              'Planned connector. Coverage unverified.',
             ],
           ].map(([name, note]) => (
             <article className="settings-card" key={name}>

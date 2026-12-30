@@ -19,11 +19,11 @@ const getServerOrigin = () => 'http://localhost:3000';
 
 const LAYER_LABELS: Record<string, string> = {
   social: 'Social',
-  products: 'Productos',
-  events: 'Eventos',
+  products: 'Products',
+  events: 'Events',
   video: 'Video',
-  community: 'Comunidad',
-  music_podcast: 'Música y podcast',
+  community: 'Community',
+  music_podcast: 'Music & podcasts',
 };
 
 export function SafetyAuditPanel() {
@@ -44,7 +44,7 @@ export function SafetyAuditPanel() {
         if (!response.ok) {
           throw new Error(
             data.error?.message ||
-              'No se pudo cargar la auditoría de seguridad.',
+              'Could not load the safety audit.',
           );
         }
         if (active) {
@@ -57,7 +57,7 @@ export function SafetyAuditPanel() {
         setError(
           e instanceof Error
             ? e.message
-            : 'No se pudo cargar la auditoría de seguridad.',
+            : 'Could not load the safety audit.',
         );
       })
       .finally(() => {
@@ -104,7 +104,7 @@ export function SafetyAuditPanel() {
       <div className="op-safety-head">
         <h2>
           <ShieldCheck size={17} aria-hidden="true" />
-          Auditoría de seguridad
+          Safety audit
         </h2>
         <div className="op-safety-pills">
           <span
@@ -112,17 +112,17 @@ export function SafetyAuditPanel() {
             data-live-gate-pill={audit?.globalLiveGate ?? 'off'}
           >
             <Lock size={13} aria-hidden="true" />
-            Publicación real desactivada
+            Live publishing is off
           </span>
           <span className="op-safety-pill info">
-            Simulación local
+            Local dry-run
           </span>
         </div>
       </div>
 
       {loading && (
         <output className="op-safety-status">
-          Cargando auditoría de seguridad…
+          Loading safety audit…
         </output>
       )}
       {error && <output className="settings-error">{error}</output>}
@@ -132,32 +132,32 @@ export function SafetyAuditPanel() {
           <dl className="op-safety-kpis">
             <div>
               <dt>
-                <Plug size={13} aria-hidden="true" /> Conectores
+                <Plug size={13} aria-hidden="true" /> Connectors
               </dt>
               <dd>
                 {audit.connectors.configured} / {audit.connectors.total}
               </dd>
               <small>
-                {audit.connectors.configured} configurados ·{' '}
-                {audit.connectors.unconfigured} pendientes
+                {audit.connectors.configured} configured ·{' '}
+                {audit.connectors.unconfigured} pending
               </small>
             </div>
             <div>
               <dt>
-                <Database size={13} aria-hidden="true" /> Migraciones D1
+                <Database size={13} aria-hidden="true" /> D1 migrations
               </dt>
               <dd>{audit.migrations.count}</dd>
               <small>
-                Última: {audit.migrations.latest ?? 'ninguna'}
+                Latest: {audit.migrations.latest ?? 'none'}
               </small>
             </div>
             <div>
               <dt>
-                <Server size={13} aria-hidden="true" /> Servidor MCP
+                <Server size={13} aria-hidden="true" /> MCP server
               </dt>
               <dd>{audit.mcp.toolCount}</dd>
               <small>
-                Herramientas · {audit.mcp.endpoint}
+                Tools · {audit.mcp.endpoint}
               </small>
             </div>
             <div>
@@ -165,7 +165,7 @@ export function SafetyAuditPanel() {
                 <Webhook size={13} aria-hidden="true" /> Webhooks
               </dt>
               <dd>{audit.webhookDryRunGuarantee.length}</dd>
-              <small>Rutas en modo de simulación</small>
+              <small>Dry-run routes</small>
             </div>
           </dl>
 
@@ -174,7 +174,7 @@ export function SafetyAuditPanel() {
             data-safety-notion-invariants="true"
           >
             <div className="op-safety-subhead">
-              <h3>Protecciones de Notion Publisher DB</h3>
+              <h3>Notion Publisher DB safeguards</h3>
               <code className="op-safety-code">
                 {audit.notionInvariants.collection}
               </code>
@@ -182,19 +182,19 @@ export function SafetyAuditPanel() {
             <div className="op-safety-chips">
               <span className="op-safety-chip">
                 <Lock size={12} aria-hidden="true" />
-                Solo lectura
+                Read-only
               </span>
               <span className="op-safety-chip">
                 <Lock size={12} aria-hidden="true" />
-                Cambios de esquema bloqueados
+                Schema changes blocked
               </span>
               <span className="op-safety-chip">
                 <Lock size={12} aria-hidden="true" />
-                X Post y Twitter Post separados
+                X Post and Twitter Post kept separate
               </span>
               <span className="op-safety-chip">
                 <Lock size={12} aria-hidden="true" />
-                Campos intactos:{' '}
+                Preserved fields:{' '}
                 {audit.notionInvariants.untouchedFields.join(', ')}
               </span>
             </div>
@@ -205,12 +205,11 @@ export function SafetyAuditPanel() {
             data-safety-connectors="true"
           >
             <summary>
-              Conectores y credenciales · {audit.connectors.configured} listos ·{' '}
-              {audit.connectors.unconfigured} pendientes
+              Connectors and credentials · {audit.connectors.configured} ready ·{' '}
+              {audit.connectors.unconfigured} pending
             </summary>
             <p className="op-safety-note">
-              Solo se muestran nombres de variables y estado booleano de
-              presencia. Ningún valor secreto sale del entorno.
+              Only variable names and their presence are shown. Secret values stay in the environment.
             </p>
             <ul className="op-safety-connector-list">
               {audit.connectors.items.map((connector) => (
@@ -231,7 +230,7 @@ export function SafetyAuditPanel() {
                           : 'op-safety-state pending'
                       }
                     >
-                      {connector.configured ? 'Configurado' : 'Pendiente'}
+                      {connector.configured ? 'Configured' : 'Pending'}
                     </span>
                   </div>
                   <div className="op-safety-env-keys">
@@ -259,13 +258,13 @@ export function SafetyAuditPanel() {
 
           <details className="op-safety-details" data-safety-webhooks="true">
             <summary>
-              Webhooks · {audit.webhookDryRunGuarantee.length} rutas protegidas
+              Webhooks · {audit.webhookDryRunGuarantee.length} protected routes
             </summary>
             <ul className="op-safety-webhook-list">
               {audit.webhookDryRunGuarantee.map((route) => (
                 <li key={route}>
                   <code>POST {route}</code>
-                  <span className="op-safety-state ok">Dry-run por defecto</span>
+                  <span className="op-safety-state ok">Dry-run by default</span>
                 </li>
               ))}
             </ul>
@@ -274,9 +273,9 @@ export function SafetyAuditPanel() {
           <div className="op-safety-mcp-box" data-mcp-snippet="true">
             <div className="op-safety-subhead">
               <div>
-                <h3>Configuración JSON para cliente MCP</h3>
+                <h3>MCP client JSON configuration</h3>
                 <p className="op-safety-note">
-                  Configuración de Streamable HTTP con marcadores en lugar de credenciales.
+                  Streamable HTTP configuration with placeholder credentials.
                 </p>
               </div>
               <button
@@ -287,17 +286,17 @@ export function SafetyAuditPanel() {
                 {copied ? (
                   <>
                     <Check size={14} aria-hidden="true" />
-                    JSON copiado
+                    JSON copied
                   </>
                 ) : (
                   <>
                     <Copy size={14} aria-hidden="true" />
-                    Copiar JSON MCP
+                    Copy MCP JSON
                   </>
                 )}
               </button>
             </div>
-            <pre aria-label="Configuración JSON de cliente MCP">
+            <pre aria-label="MCP client JSON configuration">
               {mcpClientSnippet}
             </pre>
           </div>

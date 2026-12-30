@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -40,13 +41,13 @@ const sampleJson = JSON.stringify(
     orchestrateDryRun: true,
     items: [
       {
-        title: 'Lanzamiento Open Publisher',
-        body: 'Orquestación multicanal en modo Dry-Run sin envíos reales.',
+        title: 'Open Publisher launch',
+        body: 'Simulate a multichannel launch without publishing.',
         channels: ['X', 'LinkedIn'],
       },
       {
-        title: 'Guía rápida de enrutamiento',
-        body: 'Define conectores principales y respaldos por canal desde D1.',
+        title: 'Routing guide',
+        body: 'Set primary and fallback connectors for each channel in D1.',
         channels: ['Bluesky', 'Telegram'],
       },
     ],
@@ -57,8 +58,8 @@ const sampleJson = JSON.stringify(
 
 const sampleCsv = [
   'title,body,channels,orchestrateDryRun',
-  '"Resumen semanal","Novedades de producto listas para revisión.","X|Threads",true',
-  '"Nota técnica","Validación automática de variantes de medios.","Devto|Mastodon",true',
+  '"Weekly roundup","Product updates ready for review.","X|Threads",true',
+  '"Technical note","Automatic media variant checks.","Devto|Mastodon",true',
 ].join('\n');
 
 function escapeCsvCell(value: string | number | null | undefined): string {
@@ -93,6 +94,7 @@ type ImportResponse = {
 };
 
 export default function Queue() {
+  const t = useTranslations();
   const [view, setView] = useState<'runs' | 'campaigns'>('runs');
   const [status, setStatus] = useState('');
   const [connector, setConnector] = useState('');
@@ -146,14 +148,14 @@ export default function Queue() {
   );
   const campaigns = view === 'campaigns' ? groupCampaigns(runs, connector) : [];
   const stats = [
-    ['Simulaciones activas', active.length],
+    ['Active simulations', active.length],
     [
-      'Destinos listos (dry-run)',
+      'Ready destinations (Dry-Run)',
       items.filter((i) => i.status === 'dry_run_ready').length,
     ],
-    ['A3 pendientes', items.filter((i) => i.a3Status === 'pending').length],
+    ['Pending A3', items.filter((i) => i.a3Status === 'pending').length],
     [
-      'Duplicados / Stubs',
+      'Duplicates / stubs',
       items.filter((i) => i.duplicateWarning).length +
         ' / ' +
         items.filter((i) => i.status === 'stub_only').length,
@@ -193,7 +195,7 @@ export default function Queue() {
         try {
           parsed = JSON.parse(importText);
         } catch {
-          throw new Error('El texto JSON no es válido.');
+          throw new Error('Invalid JSON.');
         }
         if (Array.isArray(parsed)) {
           body = {
@@ -208,12 +210,12 @@ export default function Queue() {
             ...(parsed as Record<string, unknown>),
           };
         } else {
-          throw new Error('Envía un objeto con items o una lista JSON.');
+          throw new Error('Enter a JSON array or an object with an items field.');
         }
       }
       const res = await request<ImportResponse>('drafts/import', 'POST', body);
       setImportNotice(
-        `Importadas ${res.importedCount} campañas (${res.orchestratedCount} simulaciones Dry-Run creadas, sin envíos reales).`,
+        `Campaigns imported: ${res.importedCount} · Simulations created: ${res.orchestratedCount}. Nothing was published.`,
       );
       setImportText('');
       queue.reload();
@@ -297,7 +299,7 @@ export default function Queue() {
         cache: 'no-store',
       });
       if (!res.ok) {
-        throw new Error('No se pudo exportar el informe. Vuelve a intentarlo.');
+        throw new Error('Could not export the report. Try again.');
       }
       const markdown = format === 'markdown';
       const stamp = new Date().toISOString().slice(0, 10);
@@ -326,13 +328,13 @@ export default function Queue() {
     <div className="op op-page op-studio op-queue">
       <div className="op-between op-heading">
         <div>
-          <span className="op-kicker">Planificación</span>
-          <h1>Cola de simulaciones</h1>
+          <span className="op-kicker">Planning</span>
+          <h1>{t('Queue')}</h1>
           <p>
-            {runs.length} {runs.length === 1 ? 'simulación' : 'simulaciones'} ·{' '}
-            {runs.filter((r) => r.status === 'queued').length} con fecha ·{' '}
+            {runs.length} {runs.length === 1 ? 'simulation' : 'simulations'} ·{' '}
+            {runs.filter((r) => r.status === 'queued').length} scheduled ·{' '}
             {runs.filter((r) => r.items.some((i) => i.duplicateWarning)).length}{' '}
-            con posibles duplicados
+            with possible duplicates
           </p>
         </div>
         <div className="op-row op-queue-actions">
@@ -343,12 +345,12 @@ export default function Queue() {
             onClick={() => setImportOpen((open) => !open)}
           >
             <Upload size={15} />
-            Importar lote (JSON/CSV)
+            {t('Import batch (JSON/CSV)')}
           </button>
-          <fieldset className="op-exports" aria-label="Exportar">
+          <fieldset className="op-exports" aria-label="Export">
             <button
               type="button"
-              aria-label="Exportar cola (JSON)"
+              aria-label="Export queue (JSON)"
               disabled={!runs.length}
               onClick={exportJson}
             >
@@ -358,7 +360,7 @@ export default function Queue() {
             <button
               type="button"
               disabled={!runs.length}
-              aria-label="Exportar cola (CSV)"
+              aria-label="Export queue (CSV)"
               onClick={exportCsv}
             >
               <FileSpreadsheet size={15} />
@@ -366,18 +368,18 @@ export default function Queue() {
             </button>
             <button
               type="button"
-              aria-label="Exportar informe (Markdown)"
+              aria-label="Export report (Markdown)"
               data-export-markdown-handoff="true"
               disabled={!runs.length || handoffBusy}
               onClick={() => void exportHandoff('markdown')}
             >
               <FileText size={15} />
-              {handoffBusy ? 'Exportando…' : 'Markdown'}
+              {handoffBusy ? 'Exporting…' : 'Markdown'}
             </button>
           </fieldset>
           <Link className="op-button" href="/calendar">
             <CalendarDays size={16} />
-            Ver calendario
+            {t('View calendar')}
           </Link>
         </div>
       </div>
@@ -386,15 +388,14 @@ export default function Queue() {
         <section className="op-card op-import-panel">
           <div className="op-between">
             <div>
-              <h2>Importar lote (JSON/CSV)</h2>
+              <h2>{t('Import batch (JSON/CSV)')}</h2>
               <p>
-                Crea borradores en el espacio y opcionalmente genera
-                simulaciones Dry-Run en lote. Nunca publica en vivo.
+                Create drafts and optionally simulate the whole batch. Nothing goes live.
               </p>
             </div>
             <button
               type="button"
-              aria-label="Cerrar panel de importación"
+              aria-label="Close import panel"
               onClick={() => setImportOpen(false)}
             >
               <X size={15} />
@@ -409,7 +410,7 @@ export default function Queue() {
                 setImportError('');
               }}
             >
-              Formato JSON
+              JSON format
             </button>
             <button
               type="button"
@@ -419,7 +420,7 @@ export default function Queue() {
                 setImportError('');
               }}
             >
-              Formato CSV
+              CSV format
             </button>
             <button
               type="button"
@@ -429,15 +430,15 @@ export default function Queue() {
                 setImportNotice('');
               }}
             >
-              Cargar ejemplo
+              Load example
             </button>
           </div>
           <textarea
-            aria-label="Contenido del lote para importar"
+            aria-label="Batch contents"
             placeholder={
               importFormat === 'json'
-                ? '{"items":[{"title":"Campaña","body":"Texto base","channels":["X","LinkedIn"]}]}'
-                : 'title,body,channels,orchestrateDryRun\n"Campaña","Texto base","X|LinkedIn",true'
+                ? '{"items":[{"title":"Campaign","body":"Draft copy","channels":["X","LinkedIn"]}]}'
+                : 'title,body,channels,orchestrateDryRun\n"Campaign","Draft copy","X|LinkedIn",true'
             }
             value={importText}
             disabled={importBusy}
@@ -451,7 +452,7 @@ export default function Queue() {
                 disabled={importBusy}
                 onChange={(e) => setImportOrchestrate(e.target.checked)}
               />
-              Ejecutar simulación Dry-Run por cada campaña importada
+              Simulate each imported campaign
             </label>
             <button
               type="button"
@@ -460,7 +461,7 @@ export default function Queue() {
               onClick={() => void runBatchImport()}
             >
               <Upload size={14} />
-              {importBusy ? 'Importando…' : 'Importar lote'}
+              {importBusy ? 'Importing…' : 'Import batch'}
             </button>
           </div>
           {importNotice && (
@@ -479,14 +480,14 @@ export default function Queue() {
         ))}
       </dl>
       <div className="op-row op-tools">
-        <fieldset className="op-row op-triage" aria-label="Vista de la cola">
+        <fieldset className="op-row op-triage" aria-label="Queue view">
           <button
             type="button"
             aria-pressed={view === 'runs'}
             onClick={() => setView('runs')}
           >
             <List size={15} />
-            Ejecuciones
+            Runs
           </button>
           <button
             type="button"
@@ -494,25 +495,25 @@ export default function Queue() {
             onClick={() => setView('campaigns')}
           >
             <Layers size={15} />
-            Campañas
+            Campaigns
           </button>
         </fieldset>
         <label className="op-search">
           <Search size={17} />
           <input
             type="search"
-            aria-label="Buscar simulaciones"
+            aria-label="Search simulations"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar título, cuenta o canal"
+            placeholder="Search by title, account or channel"
           />
         </label>
         <select
-          aria-label="Estado"
+          aria-label="Status"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
-          <option value="">Estado</option>
+          <option value="">Status</option>
           {[
             'queued',
             'blocked_by_gate',
@@ -526,11 +527,11 @@ export default function Queue() {
           ))}
         </select>
         <select
-          aria-label="Conector"
+          aria-label="Connector"
           value={connector}
           onChange={(e) => setConnector(e.target.value)}
         >
-          <option value="">Conector</option>
+          <option value="">Connector</option>
           {catalog.data.map((c) => (
             <option value={c.id} key={c.id}>
               {provider(c.id)}
@@ -539,7 +540,7 @@ export default function Queue() {
         </select>
         <button
           type="button"
-          aria-label="Actualizar cola"
+          aria-label="Refresh queue"
           onClick={queue.reload}
         >
           <RefreshCw size={16} />
@@ -551,38 +552,38 @@ export default function Queue() {
           aria-pressed={duplicates}
           onClick={() => showDuplicates(!duplicates)}
         >
-          Con duplicados
+          With duplicates
         </button>
         <button
           type="button"
           aria-pressed={pending}
           onClick={() => showPending(!pending)}
         >
-          A3 pendiente
+          Pending A3
         </button>
         <small>
           {view === 'campaigns'
-            ? `${campaigns.length} ${campaigns.length === 1 ? 'campaña' : 'campañas'}`
-            : `${runs.length} ${runs.length === 1 ? 'resultado' : 'resultados'}`}
+            ? `${campaigns.length} ${campaigns.length === 1 ? 'campaign' : 'campaigns'}`
+            : `${runs.length} ${runs.length === 1 ? 'result' : 'results'}`}
         </small>
       </div>
       {(queue.error || catalog.error || handoffError) && (
         <p role="alert">{queue.error || catalog.error || handoffError}</p>
       )}
       {queue.busy ? (
-        <p>Actualizando la cola…</p>
+        <p>Refreshing queue…</p>
       ) : !runs.length ? (
         <EmptyStateCard
           testId="queue"
           title={
             queue.data.length === 0
-              ? 'Tu cola de simulaciones está vacía'
-              : 'Ninguna simulación coincide con los filtros'
+              ? 'Your queue is empty'
+              : 'No simulations match your filters'
           }
           description={
             queue.data.length === 0
-              ? 'Carga una campaña local de seis canales con horarios de Lima o crea un borrador en el editor.'
-              : 'Limpia los filtros o carga una campaña de prueba para revisar las simulaciones.'
+              ? 'Load a six-channel sample campaign with Lima times or create a draft in Composer.'
+              : 'Clear the filters or load a sample campaign to review simulations.'
           }
           onSeeded={() => queue.reload()}
           secondaryAction={
@@ -598,7 +599,7 @@ export default function Queue() {
                   showPending(false);
                 }}
               >
-                Limpiar filtros
+                Clear filters
               </button>
             ) : undefined
           }
@@ -608,12 +609,12 @@ export default function Queue() {
           <article key={campaign.draftId} className="op-card op-run">
             <header className="op-between">
               <div>
-                <h2>{campaign.draftTitle || 'Sin título'}</h2>
+                <h2>{campaign.draftTitle || 'Untitled'}</h2>
                 <small>
                   <CalendarDays size={14} />
                   {campaign.firstScheduledAt
                     ? formatLimaStamp(campaign.firstScheduledAt)
-                    : 'Sin fecha activa'}
+                    : 'Unscheduled'}
                   {campaign.lastScheduledAt &&
                   campaign.lastScheduledAt !== campaign.firstScheduledAt
                     ? ' – ' + formatLimaStamp(campaign.lastScheduledAt)
@@ -625,7 +626,7 @@ export default function Queue() {
                 className="op-button"
                 href={'/?draft=' + encodeURIComponent(campaign.draftId)}
               >
-                Abrir en Editor
+                {t('Open in Composer')}
               </Link>
             </header>
             <div className="op-destination">
@@ -633,40 +634,39 @@ export default function Queue() {
                 <div className="op-row">
                   <strong>
                     {campaign.channelCount}{' '}
-                    {campaign.channelCount === 1 ? 'canal' : 'canales'}
+                    {campaign.channelCount === 1 ? 'channel' : 'channels'}
                   </strong>
                   <span className="op-tag dry_run_ready">
-                    Listos (dry-run) · {campaign.ready}
+                    Ready (Dry-Run) · {campaign.ready}
                   </span>
                   <span
                     className={
                       campaign.blocked ? 'op-tag blocked_by_gate' : 'op-tag'
                     }
                   >
-                    Bloqueados · {campaign.blocked}
+                    Blocked · {campaign.blocked}
                   </span>
                   <span
                     className={
                       campaign.preflightIssues ? 'op-tag error' : 'op-tag'
                     }
                   >
-                    Alertas de preflight · {campaign.preflightIssues}
+                    Preflight alerts · {campaign.preflightIssues}
                   </span>
                   <span className="op-tag route">
-                    A3 aprobados · {campaign.approved}/{campaign.itemCount}
+                    A3 approved · {campaign.approved}/{campaign.itemCount}
                   </span>
-                  <span>A3 pendientes · {campaign.pending}</span>
+                  <span>Pending A3 · {campaign.pending}</span>
                 </div>
               ) : (
-                <p>Sin destinos activos</p>
+                <p>No active destinations</p>
               )}
             </div>
             <details className="op-preview">
               <summary>
                 <List size={15} />
                 {campaign.runs.length}{' '}
-                {campaign.runs.length === 1 ? 'ejecución' : 'ejecuciones'} y sus
-                destinos
+                {campaign.runs.length === 1 ? 'run' : 'runs'} and destinations
                 <ChevronDown size={15} />
               </summary>
               {campaign.runs.map((run) => (
@@ -689,7 +689,7 @@ export default function Queue() {
               ))}
             </details>
             <footer className="op-row">
-              <small>Informe de campaña</small>
+              <small>Campaign report</small>
               <button
                 type="button"
                 disabled={handoffBusy}

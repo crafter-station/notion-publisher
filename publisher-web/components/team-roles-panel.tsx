@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../lib/i18n';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Users } from 'lucide-react';
 import { request } from './dispatch-ui';
@@ -10,16 +11,16 @@ type Invitation = { email: string; role: string };
 type Team = { members: Member[]; invitations: Invitation[] };
 
 const ROLE_LABELS: Record<string, string> = {
-  administrator: 'Administrador',
-  approver: 'Aprobador',
+  administrator: 'Administrator',
+  approver: 'Approver',
   editor: 'Editor',
 };
 const CAPABILITIES: { role: Role; body: string }[] = [
-  { role: 'editor', body: 'Crea borradores y solicita A3.' },
-  { role: 'approver', body: 'Aprueba o revoca una A3 de un solo uso.' },
+  { role: 'editor', body: 'Creates drafts and requests A3 approval.' },
+  { role: 'approver', body: 'Approves or revokes a single-use A3 request.' },
   {
     role: 'administrator',
-    body: 'Gestiona los roles y las invitaciones del equipo, y también aprueba A3.',
+    body: 'Manages team roles and invitations and approves A3 requests.',
   },
 ];
 const ROLE_RANK: Record<string, number> = {
@@ -45,6 +46,7 @@ function RoleBadge({ role, session = false }: { role: string; session?: boolean 
 }
 
 export function TeamRolesPanel() {
+  const t = useTranslations();
   const [session, setSession] = useState<Session | null>(null);
   const [team, setTeam] = useState<Team | null>(null);
   const [email, setEmail] = useState('');
@@ -73,7 +75,7 @@ export function TeamRolesPanel() {
         setError(
           reason instanceof Error
             ? reason.message
-            : 'No se pudieron cargar los roles.',
+            : 'Could not load roles.',
         );
       })
       .finally(() => {
@@ -111,7 +113,7 @@ export function TeamRolesPanel() {
       setAttempt((value) => value + 1);
     } catch (reason: unknown) {
       setError(
-        reason instanceof Error ? reason.message : 'No se pudo guardar el rol.',
+        reason instanceof Error ? reason.message : 'Could not save the role.',
       );
     } finally {
       setBusy(false);
@@ -127,7 +129,7 @@ export function TeamRolesPanel() {
       setAttempt((value) => value + 1);
     } catch (reason: unknown) {
       setError(
-        reason instanceof Error ? reason.message : 'No se pudo retirar el acceso.',
+        reason instanceof Error ? reason.message : 'Could not remove access.',
       );
     } finally {
       setBusy(false);
@@ -139,23 +141,23 @@ export function TeamRolesPanel() {
       return (
         <fieldset
           className="op-confirm"
-          aria-label={'Confirmar retiro de ' + target}
+          aria-label={'Confirm removal of ' + target}
         >
-          <span>¿Retirar a {target}?</span>
+          <span>Remove {target}?</span>
           <button
             type="button"
             className="op-danger"
             disabled={busy}
             onClick={() => void confirmRemove(target)}
           >
-            Confirmar
+            Confirm
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => setPendingRemove(null)}
           >
-            Cancelar
+            {t('Cancel')}
           </button>
         </fieldset>
       );
@@ -166,7 +168,7 @@ export function TeamRolesPanel() {
         disabled={busy}
         onClick={() => setPendingRemove(target)}
       >
-        Retirar
+        Remove
       </button>
     );
   }
@@ -180,11 +182,11 @@ export function TeamRolesPanel() {
       <div className="op-between">
         <h2>
           <Users size={20} />
-          Roles del equipo
+          Team roles
         </h2>
         {role ? <RoleBadge role={role} session /> : null}
       </div>
-      <p>Ningún rol activa el envío en vivo.</p>
+      <p>No role enables live publishing.</p>
       <div className="op-role-matrix" data-role-matrix="true">
         {CAPABILITIES.map((item) => (
           <article
@@ -197,12 +199,11 @@ export function TeamRolesPanel() {
           </article>
         ))}
       </div>
-      {loading && <p>Cargando roles…</p>}
+      {loading && <p>Loading roles…</p>}
       {!loading && error ? <p role="alert">{error}</p> : null}
       {!loading && role && role !== 'administrator' && (
         <p data-team-readonly="true">
-          Vista de solo lectura. Un administrador gestiona los roles y las
-          invitaciones del equipo.
+          Read-only view. An administrator manages team roles and invitations.
         </p>
       )}
       {!loading && role === 'administrator' && team && (
@@ -213,33 +214,33 @@ export function TeamRolesPanel() {
             onSubmit={(event) => void invite(event)}
           >
             <label>
-              Correo
+              Email
               <input
                 required
                 type="email"
                 maxLength={254}
                 autoComplete="off"
-                placeholder="persona@equipo.com"
-                aria-label="Correo del miembro"
+                placeholder="teammate@example.com"
+                aria-label="Member email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
             </label>
             <label>
-              Rol
+              Role
               <select
-                aria-label="Rol del miembro"
+                aria-label="Member role"
                 value={inviteRole}
                 onChange={(event) =>
                   setInviteRole(event.target.value === 'approver' ? 'approver' : 'editor')
                 }
               >
                 <option value="editor">Editor</option>
-                <option value="approver">Aprobador</option>
+                <option value="approver">Approver</option>
               </select>
             </label>
             <button className="op-primary" disabled={busy}>
-              Invitar o cambiar rol
+              Invite or change role
             </button>
           </form>
           <ul className="op-team-list">
@@ -264,7 +265,7 @@ export function TeamRolesPanel() {
               >
                 <strong>{invitation.email}</strong>
                 <RoleBadge role={invitation.role} />
-                <small>Invitación pendiente</small>
+                <small>Invitation pending</small>
                 {removeControls(invitation.email)}
               </li>
             ))}

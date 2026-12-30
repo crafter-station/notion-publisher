@@ -9,12 +9,12 @@ export function redditPreview(
     .replace(/^\/?r\//i, '');
   const kind = settings.reddit_kind || (settings.reddit_link ? 'link' : 'self');
   const issues: string[] = [];
-  if (!postTitle.trim()) issues.push('Añade un título.');
+  if (!postTitle.trim()) issues.push('Add a title.');
   if (Array.from(postTitle).length > 300)
-    issues.push('El título supera los 300 caracteres.');
-  if (!community) issues.push('Elige una comunidad.');
+    issues.push('Title exceeds 300 characters.');
+  if (!community) issues.push('Choose a community.');
   else if (!/^[A-Za-z0-9_]+$/.test(community))
-    issues.push('Escribe el nombre de la comunidad, no su URL.');
+    issues.push('Enter the community name instead of its URL.');
   let url: string | null = null;
   let domain = '';
   if (kind === 'link') {
@@ -29,12 +29,12 @@ export function redditPreview(
       url = parsed.href;
       domain = parsed.hostname;
     } catch {
-      issues.push('Añade un enlace HTTP(S) válido, sin credenciales.');
+      issues.push('Add a valid HTTP(S) link without credentials.');
     }
   } else {
-    if (!body.trim()) issues.push('Añade el texto de la publicación.');
+    if (!body.trim()) issues.push('Add post text.');
     if (Array.from(body).length > 40000)
-      issues.push('El texto supera los 40.000 caracteres.');
+      issues.push('Text exceeds 40,000 characters.');
   }
   if (
     settings.reddit_flair &&
@@ -43,7 +43,7 @@ export function redditPreview(
     )
   )
     issues.push(
-      'La etiqueta necesita el ID de una plantilla de esta comunidad.',
+      'Enter a flair template ID from this community.',
     );
   return { title: postTitle, body, community, kind, url, domain, issues };
 }

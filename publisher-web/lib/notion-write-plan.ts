@@ -206,22 +206,22 @@ export function publisherDiff(properties?: Record<string, NotionProperty>) {
   const rules = {
     Status: [
       'preserve',
-      'Conservar. El estado de destino depende de la confirmación real.',
+      'Keep unchanged until delivery is confirmed.',
     ],
     'URL publicada': [
       'delivery_record',
-      'Extraer la URL de la entrega confirmada, por ejemplo del registro de Threads en Postly.',
+      'Use the URL from the confirmed delivery, such as the Threads record in Postly.',
     ],
     'Post ID': [
       'read_merge_write',
-      'Volver a leer antes de combinar los ID por red. Conservar los demás y detenerse si falla la lectura.',
+      'Read again before merging network IDs. Keep other IDs and stop if the read fails.',
     ],
     'Postly Error': [
       'clear_on_success',
-      'Limpiar solo tras confirmar el éxito.',
+      'Clear only after confirmed success.',
     ],
-    'Por aprobar': ['read_only', 'Casilla de solo lectura.'],
-    Vence: ['read_only', 'Fecha de solo lectura.'],
+    'Por aprobar': ['read_only', 'Read-only checkbox.'],
+    Vence: ['read_only', 'Read-only date.'],
   };
   const diff = Object.entries(rules).map(([field, [policy, note]]) => {
     const before = read(field);

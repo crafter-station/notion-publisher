@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../lib/i18n';
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -83,12 +84,13 @@ export function EmptyStateCard({
   icon,
   onSeeded,
   composerHref = '/',
-  composerLabel = 'Abrir el editor',
+  composerLabel = 'Open Composer',
   showComposerLink = true,
   secondaryAction,
   compact = false,
   testId,
 }: EmptyStateCardProps) {
+  const t = useTranslations();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -104,15 +106,15 @@ export function EmptyStateCard({
       setSeededId(data.ids.draftId);
       setNotice(
         data.alreadySeeded
-          ? `${data.demoTag} La campaña de prueba ya está cargada.`
-          : `${data.demoTag} Campaña de prueba cargada con seis canales, horarios de Lima y una aprobación A3 pendiente.`,
+          ? `${data.demoTag} Demo campaign already loaded.`
+          : `${data.demoTag} Demo loaded with six channels, Lima schedules, and one pending A3 review.`,
       );
       onSeeded?.(data);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'No se pudo cargar la campaña de prueba.',
+          : 'Could not load the demo campaign.',
       );
     } finally {
       setBusy(false);
@@ -126,10 +128,10 @@ export function EmptyStateCard({
     try {
       await triggerDemoClear();
       setSeededId(null);
-      setNotice('[DRY-RUN DEMO] Datos de prueba eliminados.');
+      setNotice('[DRY-RUN DEMO] Demo data cleared.');
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'No se pudieron borrar los datos de prueba.',
+        err instanceof Error ? err.message : 'Could not clear demo data.',
       );
     } finally {
       setBusy(false);
@@ -149,7 +151,7 @@ export function EmptyStateCard({
         <div className="op-empty-card-copy">
           <span className="op-empty-pill">
             <ShieldCheck size={12} aria-hidden="true" />
-            Simulación local
+            Local Dry-Run
           </span>
           <h3>{title}</h3>
           <p>{description}</p>
@@ -165,7 +167,7 @@ export function EmptyStateCard({
           onClick={() => void handleSeed()}
         >
           <Sparkles size={14} aria-hidden="true" />
-          {busy ? 'Cargando ejemplo…' : 'Cargar campaña de prueba'}
+          {busy ? 'Loading demo…' : t('Load demo campaign')}
         </button>
 
         {showComposerLink && (
@@ -174,7 +176,7 @@ export function EmptyStateCard({
             className="op-button"
           >
             <PenLine size={14} aria-hidden="true" />
-            {seededId ? 'Abrir ejemplo en el editor' : composerLabel}
+            {seededId ? 'Open demo in Composer' : composerLabel}
           </Link>
         )}
 
@@ -186,7 +188,7 @@ export function EmptyStateCard({
             onClick={() => void handleClear()}
           >
             <Trash2 size={14} aria-hidden="true" />
-            Borrar ejemplo
+            Clear demo
           </button>
         )}
 

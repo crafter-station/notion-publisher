@@ -28,7 +28,7 @@ export async function postlyConnections(): Promise<ConnectionInventory> {
     provider: 'postly',
     state: 'missing_configuration',
     checkedAt: new Date().toISOString(),
-    message: 'Configura la conexión de Postly en el servidor.',
+    message: 'Set up Postly on the server.',
     accounts: [],
     groups: [],
   };
@@ -48,7 +48,7 @@ export async function postlyConnections(): Promise<ConnectionInventory> {
       return {
         ...result,
         state: 'read_failed',
-        message: `Postly rechazó la consulta (HTTP ${response.status}).`,
+        message: `Postly rejected the request (HTTP ${response.status}).`,
       };
     const body = (await response.json()) as {
       data?: Record<string, unknown>[];
@@ -57,7 +57,7 @@ export async function postlyConnections(): Promise<ConnectionInventory> {
       return {
         ...result,
         state: 'read_failed',
-        message: 'Postly devolvió una respuesta inesperada.',
+        message: 'Unexpected response from Postly.',
       };
     for (const item of body.data) {
       if (typeof item.id !== 'string' || typeof item.name !== 'string')
@@ -86,13 +86,13 @@ export async function postlyConnections(): Promise<ConnectionInventory> {
       ...result,
       state: 'read_verified',
       message:
-        'Cuentas consultadas en Postly. La capacidad de publicar requiere validación por cuenta y canal.',
+        'Postly accounts loaded. Check publishing permissions for each account and channel.',
     };
   } catch {
     return {
       ...result,
       state: 'read_failed',
-      message: 'No se pudo contactar con Postly. Inténtalo de nuevo.',
+      message: 'Could not reach Postly. Try again.',
     };
   }
 }
@@ -117,7 +117,7 @@ export async function identityConnections(
     provider,
     state: 'missing_configuration',
     checkedAt: new Date().toISOString(),
-    message: `Configura la conexión de ${names[provider]} en el servidor.`,
+    message: `Set up ${names[provider]} on the server.`,
     accounts: [],
     groups: [],
   };
@@ -146,13 +146,13 @@ export async function identityConnections(
         ...result,
         state: 'subscription_required',
         message:
-          'MySkool requiere una suscripción activa para consultar los grupos. Revisa el plan en myskool.xyz/billing.',
+          'You need an active MySkool subscription to view groups. Check your plan at myskool.xyz/billing.',
       };
     if (!response.ok)
       return {
         ...result,
         state: 'read_failed',
-        message: `${names[provider]} rechazó la consulta (HTTP ${response.status}).`,
+        message: `${names[provider]} rejected the request (HTTP ${response.status}).`,
       };
     const data = (await response.json()) as Record<string, unknown>;
     if (
@@ -189,15 +189,15 @@ export async function identityConnections(
       state: 'read_verified',
       message:
         provider === 'skool'
-          ? 'Grupos consultados mediante MySkool. La publicación todavía no está implementada.'
-          : `Identidad verificada en ${names[provider]}. Los permisos para publicar se comprueban por separado.`,
+          ? 'MySkool groups loaded. Publishing is not available yet.'
+          : `Identity verified on ${names[provider]}. Publishing permissions are checked separately.`,
     };
   } catch {
     return {
       ...result,
       accounts: [],
       state: 'read_failed',
-      message: `No se pudo verificar la respuesta de ${names[provider]}. Inténtalo de nuevo.`,
+      message: `Could not verify the response from ${names[provider]}. Try again.`,
     };
   }
 }

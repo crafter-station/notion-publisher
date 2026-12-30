@@ -3867,6 +3867,24 @@ html[data-theme='light'] .op-theme svg:first-child {
   flex-shrink: 0;
 }
 
+.op-locale {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--op-quiet);
+  font-size: 12px;
+}
+
+.op-locale button {
+  padding: 5px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.op-locale button[aria-pressed='true'] {
+  color: var(--op-blue);
+}
+
 .op-quick-jump-btn {
   display: inline-flex;
   align-items: center;

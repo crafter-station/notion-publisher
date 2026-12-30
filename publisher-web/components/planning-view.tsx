@@ -1,6 +1,8 @@
 'use client';
+import { useTranslations } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 export function PlanningView({ onOpen }: { onOpen: (id: string) => void }) {
+  const t = useTranslations();
   const [items, setItems] = useState<
     { id: string; title: string; body: string; status: string }[]
   >([]);
@@ -17,7 +19,7 @@ export function PlanningView({ onOpen }: { onOpen: (id: string) => void }) {
         };
         if (!response.ok)
           throw new Error(
-            data.error?.message || 'No se pudieron cargar los borradores.',
+            data.error?.message || 'Could not load drafts.',
           );
         setItems(data.items);
       })
@@ -33,31 +35,30 @@ export function PlanningView({ onOpen }: { onOpen: (id: string) => void }) {
     <section className="mode-view" aria-labelledby="plan-heading">
       <div className="mode-view-heading">
         <div>
-          <h1 id="plan-heading">Planificar</h1>
-          <p>Prepara el contenido y sigue su revisión.</p>
+          <h1 id="plan-heading">{t('Plan')}</h1>
+          <p>Prepare drafts and track reviews.</p>
         </div>
         <button
           onClick={() => { setLoading(true); setError(''); setRefresh((value) => value + 1); }}
           disabled={loading}
         >
-          Actualizar
+          {t('Refresh')}
         </button>
       </div>
       <p className="mode-caption">
-        Hasta 100 borradores recientes. La programación y las entregas todavía
-        no están disponibles en esta vista.
+        Up to 100 recent drafts. Scheduling and delivery are unavailable in this view.
       </p>
       {loading ? (
-        <output>Cargando borradores…</output>
+        <output>Loading drafts…</output>
       ) : error ? (
         <p role="alert">{error}</p>
       ) : (
         <div className="planning-columns">
           {(
             [
-              ['draft', 'Borradores'],
-              ['in_review', 'En revisión'],
-              ['approved', 'Aprobados'],
+              ['draft', t('Drafts')],
+              ['in_review', 'In review'],
+              ['approved', 'Approved'],
             ] as const
           ).map(([status, label]) => (
             <section key={status}>
@@ -75,14 +76,14 @@ export function PlanningView({ onOpen }: { onOpen: (id: string) => void }) {
                     key={item.id}
                     onClick={() => onOpen(item.id)}
                   >
-                    <strong>{item.title || 'Sin título'}</strong>
-                    <p>{item.body || 'Sin texto'}</p>
-                    <small>Abrir en el editor</small>
+                    <strong>{item.title || 'Untitled'}</strong>
+                    <p>{item.body || 'No copy'}</p>
+                    <small>{t('Open in Composer')}</small>
                   </button>
                 ))}
               {!items.some((item) => item.status === status) && (
                 <p className="mode-caption">
-                  No hay borradores en este estado.
+                  No drafts at this stage.
                 </p>
               )}
             </section>

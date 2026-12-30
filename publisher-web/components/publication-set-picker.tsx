@@ -11,7 +11,7 @@ const providers = ['typefully', 'postly', 'postiz', 'reddit', 'github', 'luma', 
 async function json<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, options);
   const result = await response.json() as T & {error?:{message?:string}};
-  if (!response.ok) throw new Error(result.error?.message || 'No se pudo completar la operación.');
+  if (!response.ok) throw new Error(result.error?.message || 'Could not complete this action.');
   return result;
 }
 function snapshot(set: PublicationSetSnapshot): PublicationSetSnapshot {
@@ -60,7 +60,7 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
     try {
       const result = await json<{items:ConnectionInventory[]}>('/api/v1/connections?provider=' + provider);
       const found = result.items[0];
-      if (found?.state !== 'read_verified') throw new Error(found?.message || 'Conexión no disponible.');
+      if (found?.state !== 'read_verified') throw new Error(found?.message || 'Connection unavailable.');
       setInventory(found);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); onBusyChange(false); }
@@ -88,43 +88,43 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
     finally { setBusy(false); onBusyChange(false); }
   }
   const locked = disabled || busy;
-  const states: Record<string,string> = {reference_verified:'Cuenta encontrada',account_missing:'Cuenta ausente',account_disconnected:'Desconectada',account_hidden:'Oculta',group_missing:'Grupo ausente',group_membership_mismatch:'Ya no pertenece al grupo',unsupported_provider:'Proveedor sin integración',missing_configuration:'Falta configuración',subscription_required:'Requiere suscripción',read_failed:'No se pudo consultar'};
-  return <section className="publication-set-picker" aria-label="Conjunto del borrador">
+  const states: Record<string,string> = {reference_verified:'Account found',account_missing:'Missing account',account_disconnected:'Disconnected',account_hidden:'Hidden',group_missing:'Missing group',group_membership_mismatch:'No longer in group',unsupported_provider:'Unsupported provider',missing_configuration:'Setup incomplete',subscription_required:'Subscription required',read_failed:'Could not check'};
+  return <section className="publication-set-picker" aria-label="Draft publication set">
     <div className="set-picker-row">
-      <label>Publicar para
+      <label>Publish for
         <select value={value?.id || ''} disabled={locked || !canEdit} onChange={event => {
           setVerification(null);
           const next = sets.find(set => set.id === event.target.value);
           onChange(next ? snapshot(next) : null);
         }}>
-          <option value="">Sin conjunto</option>
-          {value && !current && <option value={value.id}>{value.name} · guardado</option>}
-          {sets.map(set => <option key={set.id} value={set.id}>{set.name} · {set.accounts.length} {set.accounts.length === 1 ? 'cuenta' : 'cuentas'}</option>)}
+          <option value="">No set</option>
+          {value && !current && <option value={value.id}>{value.name} · saved</option>}
+          {sets.map(set => <option key={set.id} value={set.id}>{set.name} · {set.accounts.length} {set.accounts.length === 1 ? 'account' : 'accounts'}</option>)}
         </select>
       </label>
-      <button disabled={locked} onClick={() => setRefresh(previous => previous + 1)}>Actualizar conjuntos</button>
-      {canEdit && <button disabled={locked} aria-expanded={creating} onClick={() => setCreating(!creating)}>{creating ? 'Cerrar' : '+ Nuevo conjunto'}</button>}
-      {value && <button disabled={locked} onClick={() => void verify()}>Comprobar cuentas</button>}
+      <button disabled={locked} onClick={() => setRefresh(previous => previous + 1)}>Refresh sets</button>
+      {canEdit && <button disabled={locked} aria-expanded={creating} onClick={() => setCreating(!creating)}>{creating ? 'Close' : '+ New set'}</button>}
+      {value && <button disabled={locked} onClick={() => void verify()}>Check accounts</button>}
     </div>
     {error && <p role="alert">{error}</p>}
-    {value && <details><summary>{value.accounts.length} {value.accounts.length === 1 ? 'cuenta' : 'cuentas'} · revisión {value.revision}</summary>
+    {value && <details><summary>{value.accounts.length} {value.accounts.length === 1 ? 'account' : 'accounts'} · revision {value.revision}</summary>
       <ul>{value.accounts.map(account => {
         const check = verification?.id === value.id && verification.revision === value.revision ? verification.items.find(item => item.provider === account.provider && item.accountId === account.accountId) : null;
-        return <li key={account.provider + ':' + account.accountId}><strong>{account.provider}</strong> <span>{account.accountId}</span><small>{check ? states[check.state] || check.state : 'Sin comprobar'}{account.sourceGroupId ? ' · grupo ' + account.sourceGroupId : ''}</small></li>;
+        return <li key={account.provider + ':' + account.accountId}><strong>{account.provider}</strong> <span>{account.accountId}</span><small>{check ? states[check.state] || check.state : 'Unchecked'}{account.sourceGroupId ? ' · group ' + account.sourceGroupId : ''}</small></li>;
       })}</ul>
-      <p>Las cuentas se guardan con el borrador. Comprobarlas no autoriza una publicación.</p>
+      <p>Accounts are saved with the draft. Checking them does not authorize publishing.</p>
     </details>}
-    {stale && <p className="set-stale">El conjunto tiene una nueva revisión. Este borrador conserva sus cuentas anteriores. <button disabled={locked || !canEdit} onClick={() => { onChange(snapshot(current!)); setVerification(null); }}>Adoptar revisión {current!.revision}</button></p>}
+    {stale && <p className="set-stale">A newer revision is available. This draft still uses the previous accounts. <button disabled={locked || !canEdit} onClick={() => { onChange(snapshot(current!)); setVerification(null); }}>Use revision {current!.revision}</button></p>}
     {creating && <div className="set-create-panel">
-      <label>Nombre del conjunto<input value={name} maxLength={120} disabled={locked || !!attempt} onChange={event => setName(event.target.value)} placeholder="Mi marca o proyecto" /></label>
-      <div className="set-picker-row"><label>Proveedor<select value={provider} disabled={locked || !!attempt} onChange={event => {setProvider(event.target.value); setInventory(null);}}>{providers.map(item => <option key={item}>{item}</option>)}</select></label><button disabled={locked || !!attempt} onClick={() => void loadAccounts()}>{busy ? 'Consultando…' : 'Consultar cuentas'}</button></div>
-      {inventory && <fieldset disabled={locked || !!attempt}><legend>Cuentas de {inventory.provider}</legend>{inventory.accounts.length === 0 && <p>No hay cuentas conectadas.</p>}{inventory.accounts.map(account => {
+      <label>Set name<input value={name} maxLength={120} disabled={locked || !!attempt} onChange={event => setName(event.target.value)} placeholder="My brand or project" /></label>
+      <div className="set-picker-row"><label>Provider<select value={provider} disabled={locked || !!attempt} onChange={event => {setProvider(event.target.value); setInventory(null);}}>{providers.map(item => <option key={item}>{item}</option>)}</select></label><button disabled={locked || !!attempt} onClick={() => void loadAccounts()}>{busy ? 'Checking…' : 'Check accounts'}</button></div>
+      {inventory && <fieldset disabled={locked || !!attempt}><legend>Accounts for {inventory.provider}</legend>{inventory.accounts.length === 0 && <p>No connected accounts.</p>}{inventory.accounts.map(account => {
         const checked = accounts.some(item => item.provider === inventory.provider && item.accountId === account.id);
-        return <label className="set-account-option" key={account.id}><input type="checkbox" checked={checked} disabled={!account.connected || account.hidden} onChange={event => setAccounts(previous => event.target.checked ? [...previous, {provider:inventory.provider,accountId:account.id,...(inventory.provider === 'typefully' ? {sourceGroupId:inventory.groups.find(group => group.channelIds.includes(account.id))?.id} : {})}] : previous.filter(item => !(item.provider === inventory.provider && item.accountId === account.id)))} /><span>{account.name}<small>{account.channel} · {!account.connected ? 'Desconectada' : account.hidden ? 'Oculta' : account.id}</small></span></label>;
+        return <label className="set-account-option" key={account.id}><input type="checkbox" checked={checked} disabled={!account.connected || account.hidden} onChange={event => setAccounts(previous => event.target.checked ? [...previous, {provider:inventory.provider,accountId:account.id,...(inventory.provider === 'typefully' ? {sourceGroupId:inventory.groups.find(group => group.channelIds.includes(account.id))?.id} : {})}] : previous.filter(item => !(item.provider === inventory.provider && item.accountId === account.id)))} /><span>{account.name}<small>{account.channel} · {!account.connected ? 'Disconnected' : account.hidden ? 'Hidden' : account.id}</small></span></label>;
       })}</fieldset>}
-      <p>{accounts.length} cuentas seleccionadas. Puedes combinar varios proveedores.</p>
-      <button disabled={locked || !name.trim() || !accounts.length} onClick={() => void create()}>{attempt ? 'Reintentar creación' : 'Crear y seleccionar'}</button>
-      {attempt && <small>Si la respuesta se perdió, reintentar recupera el mismo conjunto.</small>}
+      <p>{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'} selected. You can combine providers.</p>
+      <button disabled={locked || !name.trim() || !accounts.length} onClick={() => void create()}>{attempt ? 'Retry creation' : 'Create and select'}</button>
+      {attempt && <small>If the response was lost, retrying restores the same set.</small>}
     </div>}
   </section>;
 }

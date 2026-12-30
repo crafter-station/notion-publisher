@@ -13,7 +13,7 @@ export function typefullyPayload(
   socialSetId: unknown,
 ) {
   if (!Number.isSafeInteger(socialSetId) || Number(socialSetId) <= 0)
-    throw new Error('Selecciona un grupo válido de Typefully.');
+    throw new Error('Select a valid Typefully group.');
   return {
     social_set_id: Number(socialSetId),
     ...typefullyPreview(content, selected, Number(socialSetId)),
@@ -27,7 +27,7 @@ export function typefullyPreview(
 ) {
   if (content.mediaIds?.length)
     throw new Error(
-      'Este envío de Typefully solo admite texto; el borrador tiene archivos adjuntos.',
+      'Typefully only accepts text here. Remove attachments first.',
     );
   const aliases: Record<string, string> = {
     X: 'x',
@@ -43,7 +43,7 @@ export function typefullyPreview(
     selected.some((id) => typeof id !== 'string' || !Object.hasOwn(aliases, id))
   )
     throw new Error(
-      'Selecciona canales compatibles con Typefully: X, LinkedIn, Threads, Bluesky o Mastodon.',
+      'Choose X, LinkedIn, Threads, Bluesky, or Mastodon for Typefully.',
     );
   const platforms: Record<
     string,
@@ -61,13 +61,13 @@ export function typefullyPreview(
       )
     )
       throw new Error(
-        'La cuenta seleccionada no pertenece al conjunto guardado en este borrador.',
+        'The selected account is outside the saved publication set.',
       );
     const text = content.versions[id] ?? content.body;
     const parts = text.replace(/\r\n/g, '\n').split('\n\n\n\n');
     if (parts.some((part) => !part.trim()))
       throw new Error(
-        `Completa todas las publicaciones de ${id} antes de enviar.`,
+        `Finish all ${id} posts before sending.`,
       );
     platforms[aliases[id]] = {
       enabled: true,

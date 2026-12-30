@@ -33,7 +33,7 @@ export function TypefullyExport({
     fetch(path)
       .then(async (response) => {
         if (!response.ok)
-          throw new Error('No se pudo consultar el estado de Typefully.');
+          throw new Error('Could not check Typefully status.');
         const result = (await response.json()) as { items: Receipt[] };
         if (active) setReceipts(result.items);
       })
@@ -55,12 +55,12 @@ export function TypefullyExport({
         items: ConnectionInventory[];
       };
       if (!response.ok)
-        throw new Error('No se pudieron consultar las cuentas.');
+        throw new Error('Could not check accounts.');
       const found = result.items.find(
         (item: ConnectionInventory) => item.provider === 'typefully',
       );
       if (found?.state !== 'read_verified')
-        throw new Error(found?.message || 'Typefully no está disponible.');
+        throw new Error(found?.message || 'Typefully is unavailable.');
       const filtered = {...found, groups: found.groups.filter(group => allowedAccounts === undefined || group.channelIds.some(id => allowedAccounts.includes(id)))};
       setConnection(filtered);
       setGroup(filtered.groups[0]?.id || '');
@@ -92,7 +92,7 @@ export function TypefullyExport({
       };
       if (!response.ok)
         throw new Error(
-          result.error?.message || 'No se pudo confirmar el envío.',
+          result.error?.message || 'Could not confirm the export.',
         );
       setReceipts((previous) => [
         ...previous.filter((item) => item.social_set_id !== Number(group)),
@@ -105,7 +105,7 @@ export function TypefullyExport({
       ]);
       setMessage(
         result.message ||
-          'Borrador privado creado. No está programado ni publicado.',
+          'Private draft created. It is neither scheduled nor published.',
       );
     } catch (error) {
       setMessage((error as Error).message);
@@ -126,21 +126,20 @@ export function TypefullyExport({
   return (
     <section
       className="typefully-export"
-      aria-label="Borrador privado en Typefully"
+      aria-label="Private Typefully draft"
     >
-      <h3>Continuar en Typefully</h3>
+      <h3>Continue in Typefully</h3>
       <p>
-        Crea una copia privada del texto. Los cambios posteriores se conservan
-        aquí hasta que los adaptes en Typefully.
+        Create a private copy. Later edits stay here until you update the Typefully draft.
       </p>
       {receipts.map((item) => (
         <p key={item.social_set_id}>
           {item.receipt ? (
             <a href={item.receipt.private_url} target="_blank" rel="noreferrer">
-              Abrir borrador · versión {item.revision}
+              Open draft · version {item.revision}
             </a>
           ) : (
-            'Hay una creación en curso o sin confirmar. Revisa Typefully antes de volver a enviar.'
+            'Draft creation is pending or unconfirmed. Check Typefully before trying again.'
           )}
         </p>
       ))}
@@ -150,12 +149,12 @@ export function TypefullyExport({
           disabled={busy}
           onClick={() => void loadAccounts()}
         >
-          Consultar cuentas de Typefully
+          Check Typefully accounts
         </button>
       ) : (
         <>
           <label>
-            Grupo de cuentas
+            Account group
             <select
               value={group}
               disabled={busy}
@@ -172,7 +171,7 @@ export function TypefullyExport({
             </select>
           </label>
           <fieldset disabled={busy || !!existing}>
-            <legend>Canales de esta copia</legend>
+            <legend>Channels for this copy</legend>
             {channels.map((channel) => {
               const connected = connection.accounts.some(
                 (account) => account.id === group + ':' + platform[channel] && account.connected && !account.hidden && (allowedAccounts === undefined || allowedAccounts.includes(account.id)),
@@ -192,7 +191,7 @@ export function TypefullyExport({
                     }
                   />
                   {channel}
-                  {!connected && ' · No disponible en este conjunto'}
+                  {!connected && ' · Unavailable in this set'}
                 </label>
               );
             })}
@@ -202,9 +201,9 @@ export function TypefullyExport({
             disabled={busy || dirty || !group || !selected.length || !!existing}
             onClick={() => void send()}
           >
-            {busy ? 'Procesando…' : 'Crear borrador privado'}
+            {busy ? 'Processing…' : 'Create private draft'}
           </button>
-          {dirty && <p>Guarda los cambios antes de crear la copia.</p>}
+          {dirty && <p>Save changes before creating a copy.</p>}
         </>
       )}
       {message && <output>{message}</output>}

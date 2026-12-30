@@ -207,55 +207,55 @@ export function evaluateDimensionHints(meta: {
   const durationSec = positive(meta.durationSec) ? meta.durationSec : null;
   if (!width || !height) {
     const hints: DimensionHint[] = [
-      { channel: 'X', level: 'warn', message: 'Faltan ancho y alto.' },
-      { channel: 'Threads', level: 'warn', message: 'Faltan ancho y alto.' },
+      { channel: 'X', level: 'warn', message: 'Missing dimensions.' },
+      { channel: 'Threads', level: 'warn', message: 'Missing dimensions.' },
     ];
     if (meta.kind === 'video') {
       hints.push(
-        { channel: 'TikTok', level: 'warn', message: 'Faltan ancho y alto.' },
-        { channel: 'YouTube', level: 'warn', message: 'Faltan ancho y alto.' },
+        { channel: 'TikTok', level: 'warn', message: 'Missing dimensions.' },
+        { channel: 'YouTube', level: 'warn', message: 'Missing dimensions.' },
       );
     }
     return hints;
   }
   const ratio = width / height;
   const hints: DimensionHint[] = [
-    frameHint('X', ratio >= 0.5 && ratio <= 2 && Math.min(width, height) >= 320, '1:2 a 2:1'),
-    frameHint('Threads', ratio >= 0.8 && ratio <= 1.91, '4:5 a 1.91:1'),
+    frameHint('X', ratio >= 0.5 && ratio <= 2 && Math.min(width, height) >= 320, '1:2 to 2:1'),
+    frameHint('Threads', ratio >= 0.8 && ratio <= 1.91, '4:5 to 1.91:1'),
   ];
   if (meta.kind === 'image') {
     hints.push(
-      frameHint('LinkedIn', ratio >= 0.8 && ratio <= 1.91, '4:5 a 1.91:1'),
-      frameHint('Instagram', ratio >= 0.8 && ratio <= 1.91, '4:5 a 1.91:1'),
+      frameHint('LinkedIn', ratio >= 0.8 && ratio <= 1.91, '4:5 to 1.91:1'),
+      frameHint('Instagram', ratio >= 0.8 && ratio <= 1.91, '4:5 to 1.91:1'),
     );
     return hints;
   }
   hints.push(
     near(ratio, 9 / 16)
       ? { channel: 'TikTok', level: 'ready', message: 'Vertical 9:16.' }
-      : { channel: 'TikTok', level: 'warn', message: 'Mejor en 9:16.' },
+      : { channel: 'TikTok', level: 'warn', message: 'Use 9:16 for best results.' },
     near(ratio, 16 / 9)
       ? { channel: 'YouTube', level: 'ready', message: 'Horizontal 16:9.' }
-      : { channel: 'YouTube', level: 'warn', message: 'Se espera 16:9.' },
+      : { channel: 'YouTube', level: 'warn', message: 'Expected 16:9.' },
   );
   if (!durationSec) {
     hints.push(
-      { channel: 'X', level: 'warn', message: 'Falta la duración.' },
-      { channel: 'TikTok', level: 'warn', message: 'Falta la duración.' },
-      { channel: 'YouTube', level: 'warn', message: 'Falta la duración.' },
+      { channel: 'X', level: 'warn', message: 'Missing duration.' },
+      { channel: 'TikTok', level: 'warn', message: 'Missing duration.' },
+      { channel: 'YouTube', level: 'warn', message: 'Missing duration.' },
     );
     return hints;
   }
   hints.push(
     durationSec <= 140
-      ? { channel: 'X', level: 'ready', message: 'Duración dentro de 140 s.' }
-      : { channel: 'X', level: 'warn', message: 'Supera 140 s.' },
+      ? { channel: 'X', level: 'ready', message: 'Within 140 seconds.' }
+      : { channel: 'X', level: 'warn', message: 'Over 140 seconds.' },
     durationSec >= 3 && durationSec <= 600
-      ? { channel: 'TikTok', level: 'ready', message: 'Duración dentro de 3 a 600 s.' }
-      : { channel: 'TikTok', level: 'warn', message: 'Fuera de 3 a 600 s.' },
+      ? { channel: 'TikTok', level: 'ready', message: 'Within 3 to 600 seconds.' }
+      : { channel: 'TikTok', level: 'warn', message: 'Outside 3 to 600 seconds.' },
     durationSec <= 60
-      ? { channel: 'YouTube', level: 'ready', message: 'Duración apta para un Short.' }
-      : { channel: 'YouTube', level: 'ready', message: 'Duración de vídeo largo.' },
+      ? { channel: 'YouTube', level: 'ready', message: 'Fits a Short.' }
+      : { channel: 'YouTube', level: 'ready', message: 'Long-form video.' },
   );
   return hints;
 }
@@ -264,7 +264,7 @@ function frameHint(channel: string, ok: boolean, range: string): DimensionHint {
   return {
     channel,
     level: ok ? 'ready' : 'warn',
-    message: ok ? `Encuadre dentro de ${range}.` : `Fuera del rango ${range}.`,
+    message: ok ? `Aspect ratio within ${range}.` : `Aspect ratio outside ${range}.`,
   };
 }
 

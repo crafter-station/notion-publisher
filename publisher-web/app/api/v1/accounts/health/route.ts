@@ -16,8 +16,8 @@ const caveats: Record<string, string[]> = {
   composio_linkedin: ['Las menciones se muestran como texto plano.'],
 };
 const warnings = [
-  'Facebook vía Composio registró un error OAuth 401. Verifica la autorización antes de usarlo.',
-  'Los perfiles sin identificador asociado requieren asignación manual.',
+  'Facebook returned an OAuth 401 error through Composio. Check authorization before using it.',
+  'Assign profiles without a linked ID manually.',
 ];
 async function connected(id: string) {
   if (id === 'typefully' || id.startsWith('composio_')) {

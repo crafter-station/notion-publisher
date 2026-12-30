@@ -10,7 +10,7 @@ export async function postizConnections(): Promise<ConnectionInventory> {
     state: 'missing_configuration',
     checkedAt: new Date().toISOString(),
     message:
-      'Conecta el servidor Postiz y su clave de API. Instalarlo en tu equipo no lo conecta automáticamente a esta web.',
+      'Connect your Postiz server with its API key. Local installation alone does not connect it to this site.',
     accounts: [],
     groups: [],
   };
@@ -24,8 +24,8 @@ export async function postizConnections(): Promise<ConnectionInventory> {
       state: 'read_failed',
       message:
         discovery.failed === 401
-          ? 'Postiz rechazó la clave de API.'
-          : 'No se pudo verificar Postiz.',
+          ? 'Postiz rejected the API key.'
+          : 'Could not verify Postiz.',
     };
   const accounts = discovery.accounts;
   return {
@@ -35,8 +35,8 @@ export async function postizConnections(): Promise<ConnectionInventory> {
       accounts.map((a) => ({ channel: a.identifier, connected: !a.disabled })),
     ),
     message: accounts.length
-      ? 'Cuentas consultadas en Postiz. Los formatos y permisos para publicar se validan por canal.'
-      : 'Servidor Postiz verificado. Todavía no tiene cuentas conectadas; añádelas en Postiz.',
+      ? 'Postiz accounts loaded. Formats and publishing permissions are checked per channel.'
+      : 'Postiz server verified. Add an account in Postiz to get started.',
     accounts: accounts.map((a) => ({
       id: a.id,
       name: a.name,

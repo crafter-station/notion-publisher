@@ -474,15 +474,15 @@ export function adaptCopyForChannel(
   if (stripped.removed > 0) {
     changes.push(
       stripped.removed === 1
-        ? 'Se elimino el marcador literal [embed video].'
-        : `Se eliminaron ${stripped.removed} marcadores literales [embed video].`,
+        ? 'Removed the [embed video] placeholder.'
+        : `Removed ${stripped.removed} [embed video] placeholders.`,
     );
   }
 
   const preserveThreads = channelId === 'X';
   const normalized = normalizeWhitespace(stripped.text, preserveThreads);
   if (normalized.changed && stripped.removed === 0) {
-    changes.push('Se normalizaron saltos de linea y espacios sobrantes.');
+    changes.push('Cleaned up line breaks and extra spaces.');
   }
 
   let adaptedText = normalized.text;
@@ -502,7 +502,7 @@ export function adaptCopyForChannel(
       threadParts = existingParts;
       adaptedText = joinThreadParts(existingParts);
       changes.push(
-        `Se conservo el hilo de ${existingParts.length} partes dentro del limite de 280 caracteres.`,
+        `Kept all ${existingParts.length} posts in the thread within the 280-character limit.`,
       );
     } else {
       const flat =
@@ -511,16 +511,16 @@ export function adaptCopyForChannel(
         threadParts = splitIntoNumberedThread(flat, limit);
         adaptedText = joinThreadParts(threadParts);
         changes.push(
-          `Se dividio el texto largo en un hilo numerado de ${threadParts.length} partes (<=280 caracteres cada una).`,
+          `Split the text into ${threadParts.length} numbered posts of up to 280 characters each.`,
         );
         warnings.push(
-          `Texto dividido en hilo (${threadParts.length} partes). Usa Typefully para publicar hilos de X; los conectores de una sola publicacion requieren <=280 caracteres.`,
+          `Split into ${threadParts.length} posts. Use Typefully for X threads. Single-post connectors allow up to 280 characters.`,
         );
       } else {
         adaptedText = flat;
         if (!changes.length) {
           changes.push(
-            `Texto listo para X (${charLen(adaptedText)}/${limit} caracteres).`,
+            `Ready for X (${charLen(adaptedText)}/${limit} characters).`,
           );
         }
       }
@@ -535,14 +535,14 @@ export function adaptCopyForChannel(
     if (originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso el texto de ${originalLen} a ${charLen(adaptedText)} caracteres para ${channelId} (limite ${limit}).`,
+        `Shortened the ${channelId} post from ${originalLen} to ${charLen(adaptedText)} characters (limit ${limit}).`,
       );
       warnings.push(
-        `El texto superaba el limite de ${limit} caracteres de ${channelId} y se recorto al limite de frase.`,
+        `The post exceeded the ${limit}-character limit for ${channelId}. Trimmed to the nearest sentence.`,
       );
     } else if (!changes.length) {
       changes.push(
-        `Texto dentro del limite de ${channelId} (${originalLen}/${limit} caracteres).`,
+        `Within the ${channelId} limit (${originalLen}/${limit} characters).`,
       );
     }
   } else if (channelId === 'LinkedIn') {
@@ -551,38 +551,38 @@ export function adaptCopyForChannel(
     if (originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso el texto de ${originalLen} a ${charLen(adaptedText)} caracteres para LinkedIn (limite ${limit}).`,
+        `Shortened the LinkedIn post from ${originalLen} to ${charLen(adaptedText)} characters (limit ${limit}).`,
       );
       warnings.push(
-        `El texto superaba los ${limit} caracteres de LinkedIn y fue condensado.`,
+        `The original post exceeded the LinkedIn limit of ${limit} characters.`,
       );
     }
     const firstParagraph = adaptedText.split(/\n{2,}/)[0] ?? adaptedText;
     const hookLen = charLen(firstParagraph);
     changes.push(
-      `Gancho inicial de LinkedIn: ${hookLen} caracteres (pliegue aproximado en ${LINKEDIN_FOLD_CHARS} caracteres).`,
+      `LinkedIn opening: ${hookLen} characters. The feed shows about ${LINKEDIN_FOLD_CHARS} before the fold.`,
     );
     if (hookLen > LINKEDIN_FOLD_CHARS) {
       warnings.push(
-        `El primer parrafo mide ${hookLen} caracteres y supera el pliegue de ~${LINKEDIN_FOLD_CHARS} caracteres en LinkedIn.`,
+        `The first paragraph has ${hookLen} characters and extends beyond the LinkedIn fold at about ${LINKEDIN_FOLD_CHARS}.`,
       );
     }
   } else if (channelId === 'Devto') {
     if (!adaptedText.trim() && title) {
       adaptedText = `# ${title}`;
-      changes.push('Se genero un cuerpo Markdown inicial desde el titulo.');
+      changes.push('Created a Markdown draft from the title.');
     }
     suggestedTags = extractDevtoTags(title, adaptedText);
     changes.push(
-      `Etiquetas sugeridas para Dev.to (${suggestedTags.length}): ${suggestedTags.join(', ')}.`,
+      `Suggested Dev.to tags (${suggestedTags.length}): ${suggestedTags.join(', ')}.`,
     );
     if (!title) {
       warnings.push(
-        'Agrega un titulo interno para completar el articulo en Dev.to.',
+        'Add an internal title for your Dev.to article.',
       );
     }
     if (!adaptedText.trim()) {
-      warnings.push('Agrega contenido Markdown para publicar en Dev.to.');
+      warnings.push('Add Markdown content for Dev.to.');
     }
   } else if (channelId === 'Reddit') {
     const limit = CHANNEL_LIMITS.Reddit;
@@ -590,25 +590,25 @@ export function adaptCopyForChannel(
     if (originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso el cuerpo de Reddit de ${originalLen} a ${charLen(adaptedText)} caracteres.`,
+        `Shortened the Reddit post from ${originalLen} to ${charLen(adaptedText)} characters.`,
       );
       warnings.push(
-        `El texto superaba los ${limit} caracteres de Reddit y fue condensado.`,
+        `The original post exceeded the Reddit limit of ${limit} characters.`,
       );
     }
     if (countHashtags(adaptedText) > 0) {
       warnings.push(
-        'Se detectaron hashtags en el texto; Reddit no indexa hashtags como otras redes.',
+        'Reddit does not index hashtags like other social networks.',
       );
     }
     if (!title || charLen(title) > 300) {
       warnings.push(
-        'Define un titulo de 1 a 300 caracteres y un subreddit valido para Reddit.',
+        'Enter a valid subreddit and a Reddit title of 1 to 300 characters.',
       );
     }
     if (!changes.length) {
       changes.push(
-        `Texto limpio para Reddit (${charLen(adaptedText)} caracteres).`,
+        `Reddit post checked (${charLen(adaptedText)} characters).`,
       );
     }
   } else if (channelId === 'Telegram') {
@@ -617,20 +617,20 @@ export function adaptCopyForChannel(
     if (originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso el mensaje de Telegram de ${originalLen} a ${charLen(adaptedText)} caracteres.`,
+        `Shortened the Telegram message from ${originalLen} to ${charLen(adaptedText)} characters.`,
       );
       warnings.push(
-        `El texto superaba el limite de ${limit} caracteres de Telegram.`,
+        `The original message exceeded the Telegram limit of ${limit} characters.`,
       );
     }
     if (charLen(adaptedText) > 1024) {
       warnings.push(
-        'Si adjuntas foto o video en Telegram, el pie de foto tiene un limite de 1024 caracteres.',
+        'Telegram limits photo and video captions to 1,024 characters.',
       );
     }
     if (!changes.length) {
       changes.push(
-        `Texto listo para Telegram (${charLen(adaptedText)}/${limit} caracteres).`,
+        `Ready for Telegram (${charLen(adaptedText)}/${limit} characters).`,
       );
     }
   } else if (channelId === 'Discord') {
@@ -639,14 +639,14 @@ export function adaptCopyForChannel(
     if (originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso el mensaje de Discord de ${originalLen} a ${charLen(adaptedText)} caracteres.`,
+        `Shortened the Discord message from ${originalLen} to ${charLen(adaptedText)} characters.`,
       );
       warnings.push(
-        `El texto superaba el limite de ${limit} caracteres de Discord y fue condensado.`,
+        `The original message exceeded the Discord limit of ${limit} characters.`,
       );
     } else if (!changes.length) {
       changes.push(
-        `Texto listo para Discord (${originalLen}/${limit} caracteres).`,
+        `Ready for Discord (${originalLen}/${limit} characters).`,
       );
     }
   } else if (channelId === 'Instagram') {
@@ -655,21 +655,21 @@ export function adaptCopyForChannel(
     if (originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso el pie de foto de Instagram de ${originalLen} a ${charLen(adaptedText)} caracteres.`,
+        `Shortened the Instagram caption from ${originalLen} to ${charLen(adaptedText)} characters.`,
       );
       warnings.push(
-        `El texto superaba el limite de ${limit} caracteres de Instagram.`,
+        `The original caption exceeded the Instagram limit of ${limit} characters.`,
       );
     }
     const hashtagCount = countHashtags(adaptedText);
     if (hashtagCount > 30) {
       warnings.push(
-        `Se detectaron ${hashtagCount} hashtags; Instagram permite como maximo 30.`,
+        `Found ${hashtagCount} hashtags. Instagram allows up to 30.`,
       );
     }
     if (!changes.length) {
       changes.push(
-        `Texto listo para Instagram (${charLen(adaptedText)}/${limit} caracteres).`,
+        `Ready for Instagram (${charLen(adaptedText)}/${limit} characters).`,
       );
     }
   } else if (channelId === 'TikTok') {
@@ -678,20 +678,20 @@ export function adaptCopyForChannel(
     if (originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso la descripcion de TikTok de ${originalLen} a ${charLen(adaptedText)} caracteres.`,
+        `Shortened the TikTok description from ${originalLen} to ${charLen(adaptedText)} characters.`,
       );
       warnings.push(
-        `El texto superaba el limite de ${limit} caracteres de TikTok.`,
+        `The original description exceeded the TikTok limit of ${limit} characters.`,
       );
     }
     if (charLen(adaptedText) > 2000) {
       warnings.push(
-        'La descripcion supera 2000 caracteres; Postiz exige <=2000 caracteres para TikTok.',
+        'This description exceeds the Postiz limit of 2,000 characters for TikTok.',
       );
     }
     if (!changes.length) {
       changes.push(
-        `Texto listo para TikTok (${charLen(adaptedText)}/${limit} caracteres).`,
+        `Ready for TikTok (${charLen(adaptedText)}/${limit} characters).`,
       );
     }
   } else if (
@@ -702,37 +702,37 @@ export function adaptCopyForChannel(
     if (!adaptedText.trim() && title) {
       adaptedText = `# ${title}`;
       changes.push(
-        `Se genero un cuerpo Markdown inicial desde el titulo para ${channelId}.`,
+        `Created a Markdown draft for ${channelId} from the title.`,
       );
     }
     suggestedTags = extractDevtoTags(title, adaptedText, 5);
     changes.push(
-      `Etiquetas sugeridas para ${channelId} (${suggestedTags.length}/5): ${suggestedTags.join(', ')}.`,
+      `Suggested ${channelId} tags (${suggestedTags.length}/5): ${suggestedTags.join(', ')}.`,
     );
     if (!title) {
       warnings.push(
-        `Agrega un titulo interno para completar el borrador en ${channelId}.`,
+        `Add an internal title for your ${channelId} draft.`,
       );
     }
     if (!adaptedText.trim()) {
-      warnings.push(`Agrega contenido Markdown para publicar en ${channelId}.`);
+      warnings.push(`Add Markdown content for ${channelId}.`);
     }
   } else if (channelId === 'Substack') {
     if (!title) {
       warnings.push(
-        'Agrega un asunto de una linea en el titulo interno para Substack.',
+        'Use a single-line internal title as your Substack subject.',
       );
     } else if (/[\r\n]/.test(title)) {
-      warnings.push('El asunto de Substack no puede contener saltos de linea.');
+      warnings.push('Remove line breaks from the Substack subject.');
     }
     if (!adaptedText.trim()) {
       warnings.push(
-        'Agrega el cuerpo en Markdown para el borrador de newsletter en Substack.',
+        'Add Markdown content for the Substack newsletter draft.',
       );
     }
     if (!changes.length) {
       changes.push(
-        `Borrador de Substack listo (${charLen(adaptedText)} caracteres en Markdown).`,
+        `Substack draft ready (${charLen(adaptedText)} Markdown characters).`,
       );
     }
   } else if (channelId === 'ProductHunt') {
@@ -741,19 +741,19 @@ export function adaptCopyForChannel(
     if (originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso la descripcion de Product Hunt de ${originalLen} a ${charLen(adaptedText)} caracteres (limite ${limit}).`,
+        `Shortened the Product Hunt description from ${originalLen} to ${charLen(adaptedText)} characters (limit ${limit}).`,
       );
       warnings.push(
-        `La descripcion superaba los ${limit} caracteres de Product Hunt y fue condensada.`,
+        `The original description exceeded the Product Hunt limit of ${limit} characters.`,
       );
     }
     suggestedTags = extractDevtoTags(title, adaptedText, 3);
     changes.push(
-      `Temas sugeridos para Product Hunt (${suggestedTags.length}/3): ${suggestedTags.join(', ')}.`,
+      `Suggested Product Hunt topics (${suggestedTags.length}/3): ${suggestedTags.join(', ')}.`,
     );
     if (!title) {
       warnings.push(
-        'Agrega el nombre del producto y un tagline <= 60 caracteres para Product Hunt.',
+        'Add the product name and a tagline of up to 60 characters for Product Hunt.',
       );
     }
   } else if (channelId === 'HackerNews') {
@@ -763,49 +763,49 @@ export function adaptCopyForChannel(
         adaptedText.replace(/(^|\s)#([a-zA-Z0-9_\u00C0-\u024F]{2,40})/g, '$1$2'),
       );
       changes.push(
-        'Se limpiaron simbolos # de hashtags para ajustar el tono sobrio de Hacker News.',
+        'Removed hashtag symbols to match the tone of Hacker News.',
       );
     }
     if (!hn.title) {
       warnings.push(
-        'Define un titulo sobrio de hasta 80 caracteres (p. ej. "Show HN: ...") para Hacker News.',
+        'Write a factual Hacker News title of up to 80 characters (e.g. "Show HN: ...").',
       );
     } else {
       if (hn.tooLong) {
         warnings.push(
-          `El titulo de Hacker News mide ${hn.charCount} caracteres y excede el limite de 80.`,
+          `The Hacker News title has ${hn.charCount} characters and exceeds the limit of 80.`,
         );
       }
       if (hn.hasExclamation) {
         warnings.push(
-          'Elimina signos de exclamacion (!) del titulo de Hacker News.',
+          'Remove exclamation marks from the Hacker News title.',
         );
       }
       if (hn.hasExcessiveCaps) {
         warnings.push(
-          'Evita mayusculas sostenidas en el titulo de Hacker News.',
+          'Avoid all caps in the Hacker News title.',
         );
       }
       if (hn.hasClickbait) {
         warnings.push(
-          'Se detecto frase promocional o clickbait en el titulo de Hacker News.',
+          'The Hacker News title contains promotional or clickbait language.',
         );
       }
     }
     if (!changes.length) {
       changes.push(
-        `Texto revisado para Hacker News (${charLen(adaptedText)} caracteres).`,
+        `Hacker News text checked (${charLen(adaptedText)} characters).`,
       );
     }
   } else if (channelId === 'Email') {
     if (!title) {
-      warnings.push('Agrega un titulo interno para usarlo como asunto del correo.');
+      warnings.push('Add an internal title to use as the email subject.');
     } else if (/[\r\n]/.test(title)) {
-      warnings.push('El asunto del correo no puede contener saltos de linea.');
+      warnings.push('Remove line breaks from the email subject.');
     }
     if (!changes.length) {
       changes.push(
-        `Correo limpio (${charLen(adaptedText)} caracteres de cuerpo).`,
+        `Email checked (${charLen(adaptedText)} characters in the body).`,
       );
     }
   } else {
@@ -814,21 +814,21 @@ export function adaptCopyForChannel(
     if (limit && originalLen > limit) {
       adaptedText = condenseToLimit(adaptedText, limit);
       changes.push(
-        `Se condenso el texto de ${originalLen} a ${charLen(adaptedText)} caracteres para ${channelId}.`,
+        `Shortened the ${channelId} text from ${originalLen} to ${charLen(adaptedText)} characters.`,
       );
       warnings.push(
-        `El texto superaba el limite de ${limit} caracteres de ${channelId}.`,
+        `The original text exceeded the ${channelId} limit of ${limit} characters.`,
       );
     } else if (!changes.length) {
       changes.push(
-        `Texto revisado para ${channelId} (${originalLen} caracteres).`,
+        `${channelId} text checked (${originalLen} characters).`,
       );
     }
   }
 
   if (OTHER_PLACEHOLDER_RE.test([adaptedText, title].join('\n'))) {
     warnings.push(
-      'Quedan marcadores pendientes ([todo], [tbd], [link] o {{...}}) por reemplazar antes de simular.',
+      'Replace remaining placeholders ([todo], [tbd], [link] or {{...}}) before simulating.',
     );
   }
 

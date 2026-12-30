@@ -39,10 +39,10 @@ type SnippetRow = {
 export const BUILT_IN_CONTENT_SNIPPETS: readonly ContentSnippetRecord[] = [
   {
     id: 'builtin-cta-newsletter',
-    name: 'CTA Newsletter',
+    name: 'Newsletter CTA',
     category: 'cta',
     content:
-      'Suscribete a la newsletter semanal para recibir guias practicas y lanzamientos: https://crafterstation.com/newsletter',
+      'Subscribe to our weekly newsletter for practical guides and product launches: https://crafterstation.com/newsletter',
     channelScope: null,
     builtIn: true,
     createdBy: null,
@@ -51,7 +51,7 @@ export const BUILT_IN_CONTENT_SNIPPETS: readonly ContentSnippetRecord[] = [
   },
   {
     id: 'builtin-hashtags-builders',
-    name: 'Hashtags Builders',
+    name: 'Builder hashtags',
     category: 'hashtags',
     content: '#buildinpublic #opensource #devtools #indiehackers',
     channelScope: null,
@@ -62,10 +62,10 @@ export const BUILT_IN_CONTENT_SNIPPETS: readonly ContentSnippetRecord[] = [
   },
   {
     id: 'builtin-first-comment-link',
-    name: 'Primer comentario con enlace',
+    name: 'First comment with link',
     category: 'first_comment',
     content:
-      'Enlace completo, demo y codigo aqui: https://crafterstation.com/open-publisher',
+      'Get the demo and source code at https://crafterstation.com/open-publisher',
     channelScope: null,
     builtIn: true,
     createdBy: null,
@@ -119,7 +119,7 @@ export async function listContentSnippets(request: Request) {
     throw new ApiError(
       400,
       'invalid_snippet_category',
-      'Categoria de snippet no valida.',
+      'Invalid snippet category.',
     );
   }
 
@@ -160,7 +160,7 @@ export async function createContentSnippet(request: Request) {
     throw new ApiError(
       403,
       'editor_required',
-      'Crear snippets reutilizables requiere acceso de edicion.',
+      'You need edit access to create snippets.',
     );
   }
 
@@ -169,7 +169,7 @@ export async function createContentSnippet(request: Request) {
     throw new ApiError(
       400,
       'invalid_snippet',
-      'Indica un nombre, categoria valida y contenido de hasta 2000 caracteres.',
+      'Enter a name, a valid category and up to 2,000 characters of text.',
     );
   }
 
@@ -180,7 +180,7 @@ export async function createContentSnippet(request: Request) {
       throw new ApiError(
         400,
         'unsupported_channel',
-        `El canal ${parsed.data.channelScope} no tiene conectores compatibles.`,
+        `No compatible connectors for ${parsed.data.channelScope}.`,
       );
     }
     normalizedScope = ch;
@@ -230,19 +230,19 @@ export async function deleteContentSnippet(request: Request, id: string) {
     throw new ApiError(
       403,
       'editor_required',
-      'Eliminar snippets reutilizables requiere acceso de edicion.',
+      'You need edit access to delete snippets.',
     );
   }
 
   const trimmedId = id.trim();
   if (!trimmedId) {
-    throw new ApiError(400, 'invalid_snippet_id', 'ID de snippet no valido.');
+    throw new ApiError(400, 'invalid_snippet_id', 'Invalid snippet ID.');
   }
   if (BUILT_IN_SNIPPET_IDS.has(trimmedId)) {
     throw new ApiError(
       400,
       'builtin_snippet_readonly',
-      'Los snippets integrados son de solo lectura y no se pueden eliminar.',
+      'Built-in snippets are read-only and cannot be deleted.',
     );
   }
 
@@ -254,7 +254,7 @@ export async function deleteContentSnippet(request: Request, id: string) {
     throw new ApiError(
       404,
       'snippet_not_found',
-      'No se encontro el snippet reutilizable.',
+      'Snippet not found.',
     );
   }
 

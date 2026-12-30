@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations, type Label } from '../lib/i18n';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -25,7 +26,7 @@ import { triggerDemoClear, triggerDemoSeed } from './empty-state-card';
 type PaletteItem = {
   id: string;
   group: 'routes' | 'actions';
-  label: string;
+  label: Label;
   hint: string;
   keywords: string;
   href?: string;
@@ -37,7 +38,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-composer',
     group: 'routes',
-    label: 'Editor',
+    label: 'Composer',
     hint: '/',
     keywords: 'editor write draft composer home inicio borrador',
     href: '/',
@@ -46,7 +47,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-queue',
     group: 'routes',
-    label: 'Cola',
+    label: 'Queue',
     hint: '/queue',
     keywords: 'queue cola dispatch simulations dry-run batch import export',
     href: '/queue',
@@ -55,7 +56,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-calendar',
     group: 'routes',
-    label: 'Calendario',
+    label: 'Calendar',
     hint: '/calendar',
     keywords: 'calendar calendario schedule lima stagger agenda week month',
     href: '/calendar',
@@ -64,7 +65,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-media',
     group: 'routes',
-    label: 'Medios',
+    label: 'Media',
     hint: '/media',
     keywords: 'media library biblioteca imágenes vídeos archivos preflight',
     href: '/media',
@@ -73,7 +74,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-connectors',
     group: 'routes',
-    label: 'Conectores',
+    label: 'Connectors',
     hint: '/connectors',
     keywords: 'connectors conectores probe health postiz routing rules 27',
     href: '/connectors',
@@ -82,7 +83,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-reviews',
     group: 'routes',
-    label: 'Revisiones y A3',
+    label: 'Reviews',
     hint: '/reviews',
     keywords: 'reviews revisiones approvals a3 human signoff',
     href: '/reviews',
@@ -91,7 +92,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-analytics',
     group: 'routes',
-    label: 'Analítica',
+    label: 'Analytics',
     hint: '/analytics',
     keywords: 'analytics analitica metrics telemetry charts csv json',
     href: '/analytics',
@@ -100,7 +101,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-sources',
     group: 'routes',
-    label: 'Fuentes y puente de Notion',
+    label: 'Sources',
     hint: '/sources',
     keywords: 'sources fuentes notion bridge channels catalog read-only',
     href: '/sources',
@@ -109,7 +110,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-settings',
     group: 'routes',
-    label: 'Ajustes y seguridad',
+    label: 'Settings',
     hint: '/settings',
     keywords: 'settings ajustes team tokens mcp safety audit',
     href: '/settings',
@@ -118,8 +119,8 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'action-load-demo',
     group: 'actions',
-    label: 'Cargar campaña de prueba',
-    hint: 'D1 local · sin llamadas externas',
+    label: 'Load demo campaign',
+    hint: 'Local D1 · no external requests',
     keywords: 'demo seed dry-run sample campaign quickstart onboarding',
     actionId: 'load-demo',
     icon: Sparkles,
@@ -127,7 +128,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'action-safety-audit',
     group: 'actions',
-    label: 'Ver auditoría de seguridad',
+    label: 'View safety audit',
     hint: '/settings#safety-audit',
     keywords: 'safety audit live gate dry-run secrets invariants',
     actionId: 'safety-audit',
@@ -136,8 +137,8 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'action-clear-demo',
     group: 'actions',
-    label: 'Borrar datos de prueba',
-    hint: 'Solo [DRY-RUN DEMO]',
+    label: 'Clear demo data',
+    hint: '[DRY-RUN DEMO] only',
     keywords: 'clear delete remove reset demo cleanup',
     actionId: 'clear-demo',
     icon: Trash2,
@@ -194,6 +195,7 @@ export function QuickJumpPalette({
 }
 
 function QuickJumpModal({ onClose }: { onClose: () => void }) {
+  const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState('');
@@ -207,9 +209,9 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
     const q = query.trim().toLowerCase();
     if (!q) return [...PALETTE_ITEMS];
     return PALETTE_ITEMS.filter((item) =>
-      `${item.label} ${item.hint} ${item.keywords}`.toLowerCase().includes(q),
+      `${t(item.label)} ${item.hint} ${item.keywords}`.toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [query, t]);
 
   const safeActiveIndex =
     filtered.length === 0 ? 0 : Math.min(activeIndex, filtered.length - 1);
@@ -251,12 +253,12 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
         const result = await triggerDemoSeed();
         setFeedback(
           result.alreadySeeded
-            ? `${result.demoTag} La campaña de prueba ya está cargada.`
-            : `${result.demoTag} Campaña de prueba cargada con seis canales, horarios de Lima y una aprobación A3 pendiente.`,
+            ? `${result.demoTag} Demo campaign already loaded.`
+            : `${result.demoTag} Demo loaded with six channels, Lima schedules, and one pending A3 review.`,
         );
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : 'No se pudo cargar la campaña de prueba.',
+          err instanceof Error ? err.message : 'Could not load the demo campaign.',
         );
       } finally {
         setBusyAction(null);
@@ -268,10 +270,10 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
       setBusyAction('clear-demo');
       try {
         await triggerDemoClear();
-        setFeedback('[DRY-RUN DEMO] Datos de prueba eliminados.');
+        setFeedback('[DRY-RUN DEMO] Demo data cleared.');
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : 'No se pudieron borrar los datos de prueba.',
+          err instanceof Error ? err.message : 'Could not clear demo data.',
         );
       } finally {
         setBusyAction(null);
@@ -307,7 +309,7 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
         type="button"
         className="op-quick-jump-scrim"
         tabIndex={-1}
-        aria-label="Cerrar accesos rápidos"
+        aria-label="Close Quick Jump"
         onClick={onClose}
       />
       <dialog
@@ -322,12 +324,12 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
         <div className="op-quick-jump-header">
           <div className="op-quick-jump-title-row">
             <Command size={16} aria-hidden="true" />
-            <h2 id="op-quick-jump-title">Accesos rápidos</h2>
+            <h2 id="op-quick-jump-title">{t('Quick Jump')}</h2>
           </div>
           <button
             type="button"
             className="op-quick-jump-close"
-            aria-label="Cerrar accesos rápidos"
+            aria-label="Close Quick Jump"
             onClick={onClose}
           >
             <X size={16} aria-hidden="true" />
@@ -339,8 +341,8 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
           <input
             ref={inputRef}
             type="search"
-            aria-label="Filtrar secciones y acciones"
-            placeholder="Buscar una sección o acción local…"
+            aria-label="Filter sections and actions"
+            placeholder="Find a section or local action…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -367,11 +369,11 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
 
         <div
           className="op-quick-jump-body"
-          aria-label="Accesos rápidos"
+          aria-label="Quick Jump"
         >
           {routeItems.length > 0 && (
             <div className="op-quick-jump-group">
-              <div className="op-quick-jump-group-label">Secciones ({routeItems.length})</div>
+              <div className="op-quick-jump-group-label">{t('Sections')} ({routeItems.length})</div>
               {routeItems.map((item) => {
                 const index = filtered.indexOf(item);
                 const Icon = item.icon;
@@ -388,9 +390,9 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
                   >
                     <span className="op-quick-jump-item-left">
                       <Icon size={15} aria-hidden="true" />
-                      <span>{item.label}</span>
+                      <span>{t(item.label)}</span>
                       {isCurrent && (
-                        <span className="op-quick-jump-current">Actual</span>
+                        <span className="op-quick-jump-current">Current</span>
                       )}
                     </span>
                     <kbd>{item.hint}</kbd>
@@ -403,7 +405,7 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
           {actionItems.length > 0 && (
             <div className="op-quick-jump-group">
               <div className="op-quick-jump-group-label">
-                Acciones locales
+                Local actions
               </div>
               {actionItems.map((item) => {
                 const index = filtered.indexOf(item);
@@ -421,7 +423,7 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
                   >
                     <span className="op-quick-jump-item-left">
                       <Icon size={15} aria-hidden="true" />
-                      <span>{isBusy ? 'En curso…' : item.label}</span>
+                      <span>{isBusy ? 'Working…' : t(item.label)}</span>
                     </span>
                     <small>{item.hint}</small>
                   </button>
@@ -432,23 +434,23 @@ function QuickJumpModal({ onClose }: { onClose: () => void }) {
 
           {filtered.length === 0 && (
             <p className="op-quick-jump-empty">
-              No hay secciones ni acciones que coincidan.
+              No matching sections or actions.
             </p>
           )}
         </div>
 
         <footer className="op-quick-jump-footer">
           <span>
-            <kbd>↑↓</kbd> Navegar
+            <kbd>↑↓</kbd> Navigate
           </span>
           <span>
-            <kbd>Enter</kbd> Seleccionar
+            <kbd>Enter</kbd> Select
           </span>
           <span>
-            <kbd>Esc</kbd> Cerrar
+            <kbd>Esc</kbd> Close
           </span>
           <span>
-            <kbd>⌘K</kbd> / <kbd>?</kbd> Abrir o cerrar
+            <kbd>⌘K</kbd> / <kbd>?</kbd> Toggle
           </span>
         </footer>
       </dialog>

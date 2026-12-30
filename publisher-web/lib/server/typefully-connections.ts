@@ -13,7 +13,7 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
     provider: 'typefully',
     state: 'missing_configuration',
     checkedAt: new Date().toISOString(),
-    message: 'Conecta Typefully mediante Composio en el servidor.',
+    message: 'Connect Typefully through Composio on the server.',
     accounts: [],
     groups: [],
   };
@@ -159,7 +159,7 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
       ...result,
       state: 'read_verified',
       message:
-        'Cuentas consultadas en Typefully mediante Composio. Los permisos y formatos de publicación se validan por separado.',
+        'Typefully accounts loaded through Composio. Posting permissions and formats are checked separately.',
     };
   } catch {
     return {
@@ -168,7 +168,7 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
       accounts: [],
       groups: [],
       message:
-        'No se pudo verificar Typefully mediante Composio. Revisa la conexión y vuelve a intentarlo.',
+        'Could not verify Typefully through Composio. Check the connection and try again.',
     };
   }
 }

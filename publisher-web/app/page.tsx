@@ -1,5 +1,6 @@
 'use client';
-// oxlint-disable next/no-html-link-for-pages -- Sites sign-in requires top-level anchor navigation.
+import { useTranslations } from '../lib/i18n';
+import { LocalSignIn } from '../components/local-sign-in';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
@@ -65,13 +66,14 @@ function CharacterCount({ text, channel }: { text: string; channel: string }) {
             transform="rotate(-90 10 10)" />
         </svg>
       )}
-      {charCount}{maxChars ? ' / ' + maxChars : ''} caracteres
-      {maxChars && charCount > maxChars && ' · ' + (maxChars - charCount) + ' restantes'}
+      {charCount}{maxChars ? ' / ' + maxChars : ''} characters
+      {maxChars && charCount > maxChars && ' · ' + (charCount - maxChars) + ' over limit'}
     </span>
   );
 }
 
 export default function Home() {
+  const t = useTranslations();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'write' | 'preview' | 'split'>('write');
   const preview = view !== 'write';
@@ -162,11 +164,11 @@ export default function Home() {
         error?: { message: string };
       };
       if (!response.ok)
-        throw new Error(data.error?.message || 'No se pudo cerrar el intento.');
-      setMessage(data.message || 'Intento cerrado.');
+        throw new Error(data.error?.message || 'Could not close this attempt.');
+      setMessage(data.message || 'Attempt closed.');
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : 'No se pudo reconciliar.',
+        error instanceof Error ? error.message : 'Could not reconcile this attempt.',
       );
     } finally {
       setSyncPlan(null);
@@ -192,18 +194,18 @@ export default function Home() {
       };
       if (!response.ok)
         throw new Error(
-          data.error?.message || 'No se pudo confirmar el guardado en Notion.',
+          data.error?.message || 'Could not confirm the save in Notion.',
         );
       setMessage(
         data.notionWritten
-          ? 'Texto guardado y verificado en Notion.'
-          : 'Notion ya contiene estos textos.',
+          ? 'Saved and verified the text in Notion.'
+          : 'Notion already has this text.',
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : 'No se pudo guardar en Notion.',
+          : 'Could not save to Notion.',
       );
     } finally {
       setSyncPlan(null);
@@ -236,7 +238,7 @@ export default function Home() {
       > & { remoteEditedAt?: string; error?: { message: string } };
       if (!response.ok)
         throw new Error(
-          result.error?.message || 'No se pudo comparar con Notion.',
+          result.error?.message || 'Could not compare with Notion.',
         );
       if (!apply) {
         setSyncPlan(result);
@@ -246,7 +248,7 @@ export default function Home() {
         const data = (await fetched.json()) as DraftResponse;
         if (!fetched.ok)
           throw new Error(
-            data.error?.message || 'Actualizado; vuelve a abrir el borrador.',
+            data.error?.message || 'Updated. Reopen the draft to continue.',
           );
         setTitle(data.title);
         setBase(data.body);
@@ -270,13 +272,13 @@ export default function Home() {
         );
         setSyncPlan(null);
         setMessage(
-          'Cambios de Notion incorporados. Las ediciones locales se conservaron.',
+          'Merged changes from Notion and kept your local edits.',
         );
         await refresh();
       }
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : 'No se pudo sincronizar.',
+        error instanceof Error ? error.message : 'Could not sync with Notion.',
       );
       setSyncPlan(null);
     } finally {
@@ -289,7 +291,7 @@ export default function Home() {
     const data = (await res.json()) as DraftResponse;
     if (!res.ok)
       throw new Error(
-        data.error?.message || 'No se pudieron cargar los borradores.',
+        data.error?.message || 'Could not load drafts.',
       );
     setDrafts(data.items);
   }
@@ -305,7 +307,7 @@ export default function Home() {
         const data = (await r.json()) as DraftResponse;
         if (!r.ok)
           throw new Error(
-            data.error?.message || 'No se pudieron cargar los borradores.',
+            data.error?.message || 'Could not load drafts.',
           );
         setDrafts(data.items);
       })
@@ -403,7 +405,7 @@ export default function Home() {
       );
       const data = (await res.json()) as DraftResponse;
       if (!res.ok)
-        throw new Error(data.error?.message || 'No se pudo guardar.');
+        throw new Error(data.error?.message || 'Could not save this draft.');
       setRecord({ id: data.id, revision: data.revision });
       setStatus(data.status);
       setSaved(sent);
@@ -411,7 +413,7 @@ export default function Home() {
       await refresh();
     } catch (e) {
       failedSave.current = { id: record?.id, snapshot: sent };
-      setMessage(e instanceof Error ? e.message : 'No se pudo guardar.');
+      setMessage(e instanceof Error ? e.message : 'Could not save this draft.');
     } finally {
       setSaving(false);
     }
@@ -420,7 +422,7 @@ export default function Home() {
     if (saving) return;
     if (
       dirty &&
-      !window.confirm('Hay cambios sin guardar. ¿Abrir otro borrador?')
+      !window.confirm('You have unsaved changes. Open another draft?')
     )
       return;
     setSaving(true);
@@ -428,7 +430,7 @@ export default function Home() {
     try {
       const res = await fetch('/api/v1/drafts/' + id);
       const data = (await res.json()) as DraftResponse;
-      if (!res.ok) throw new Error(data.error?.message || 'No se pudo abrir.');
+      if (!res.ok) throw new Error(data.error?.message || 'Could not open this draft.');
       setSyncPlan(null);
       setNotion(data.notion);
       setTitle(data.title);
@@ -452,7 +454,7 @@ export default function Home() {
       );
       setMessage('');
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'No se pudo abrir.');
+      setMessage(e instanceof Error ? e.message : 'Could not open this draft.');
     } finally {
       setLoading(false);
       setSaving(false);
@@ -466,7 +468,7 @@ export default function Home() {
       .then(async (response) => {
         const data = (await response.json()) as DraftResponse;
         if (!response.ok)
-          throw new Error(data.error?.message || 'No se pudo abrir.');
+          throw new Error(data.error?.message || 'Could not open this draft.');
         if (!active) return;
         setTitle(data.title);
         setBase(data.body);
@@ -501,7 +503,7 @@ export default function Home() {
     if (
       saving ||
       (dirty &&
-          !window.confirm('Hay cambios sin guardar. ¿Crear otro borrador?'))
+          !window.confirm('You have unsaved changes. Start a new draft?'))
     )
       return;
     setTitle('');
@@ -541,13 +543,13 @@ export default function Home() {
       const data = (await res.json()) as DraftResponse;
       if (!res.ok)
         throw new Error(
-          data.error?.message || 'No se pudo actualizar la revisión.',
+          data.error?.message || 'Could not update the review.',
         );
       setRecord({ id: data.id, revision: data.revision });
       setStatus(data.status);
     } catch (e) {
       setMessage(
-        e instanceof Error ? e.message : 'No se pudo actualizar la revisión.',
+        e instanceof Error ? e.message : 'Could not update the review.',
       );
     } finally {
       setSaving(false);
@@ -599,52 +601,52 @@ export default function Home() {
           onChange={setMode}
           canNavigate={() =>
             !dirty ||
-            window.confirm('Hay cambios sin guardar. ¿Salir del editor?')
+            window.confirm('You have unsaved changes. Leave the composer?')
           }
         />
         <div className="workspace">
           <b className="avatar">CS</b>
           <div>
             <strong>Crafter Station</strong>
-            <small>Espacio de publicación</small>
+            <small>Publishing studio</small>
           </div>
         </div>
         {mode !== 'write' && (
           <div className="mode-rail-context">
             <strong>
-              {mode === 'plan' ? 'Flujo editorial' : 'Resultados'}
+              {mode === 'plan' ? 'Editorial workflow' : 'Results'}
             </strong>
             <p>
               {mode === 'plan'
-                ? 'Borradores, revisión y aprobación del equipo.'
-                : 'Las métricas aparecerán cuando exista una conexión de análisis verificada.'}
+                ? 'Team drafts, reviews and approvals.'
+                : 'Connect a verified analytics provider to see metrics.'}
             </p>
-            <button onClick={() => setMode('write')}>Volver al borrador</button>
+            <button onClick={() => setMode('write')}>Back to draft</button>
           </div>
         )}
         <div hidden={mode !== 'write'}>
-          <div className="eyebrow">CREAR</div>
+          <div className="eyebrow">CREATE</div>
           <button className="nav-item" onClick={() => setView('write')}>
-            <Feather size={18} /> Editor
+            <Feather size={18} /> {t('Composer')}
           </button>
           <button className="nav-item" disabled={saving} onClick={newDraft}>
-            + Nuevo borrador
+            + {t('New draft')}
           </button>
           <div className="draft-search">
-            <input aria-label="Buscar borradores" placeholder="Buscar borradores..."
+            <input aria-label="Search drafts" placeholder="Search drafts…"
               value={query} onChange={event => setQuery(event.target.value)} />
-            {query && <button aria-label="Limpiar búsqueda" onClick={() => setQuery('')}>×</button>}
+            {query && <button aria-label="Clear search" onClick={() => setQuery('')}>×</button>}
           </div>
           <div className="draft-list">
-            <div className="eyebrow">BORRADORES</div>
-            {search && !matches.length && <small>Sin resultados</small>}
+            <div className="eyebrow">{t('Drafts')}</div>
+            {search && !matches.length && <small>No results</small>}
             {signedIn && drafts.length === 0 && (
               <EmptyStateCard
                 compact
                 showComposerLink={false}
                 testId="composer-drafts"
-                title="Aún no hay borradores"
-                description="Carga una campaña de prueba para seis canales o empieza a escribir en el editor."
+                title="No drafts yet"
+                description="Load a sample campaign for six channels or start writing."
                 onSeeded={handleDemoLoaded}
               />
             )}
@@ -654,33 +656,33 @@ export default function Home() {
                 aria-current={record?.id === d.id ? 'page' : undefined}
                 onClick={() => load(d.id)}
               >
-                {d.title || 'Sin título'}
+                {d.title || 'Untitled'}
               </button>
             ))}
           </div>
         </div>
         <p className="rail-note">
-          Una idea.
+          One idea.
           <br />
-          <strong>Una versión para cada canal.</strong>
+          <strong>A version for each channel.</strong>
         </p>
         <Link href="/sources" className="nav-item">
-          Canales y conexiones
+          Channels and connections
         </Link>
         <Link href="/reviews" className="nav-item">
-          Revisiones del equipo
+          Team reviews
         </Link>
         <Link href="/settings" className="nav-item">
-          Equipo y agentes
+          Team and agents
         </Link>
-        <div className="rail-bottom">Open Publisher · En desarrollo</div>
+        <div className="rail-bottom">Open Publisher · In development</div>
       </aside>
       <section className="desk">
         <header className="topbar">
           <div>
             <button
               className="icon-button"
-              aria-label="Alternar barra lateral"
+              aria-label="Toggle sidebar"
               onClick={() => setSidebar(!sidebar)}
             >
               <PanelLeftClose size={18} />
@@ -688,33 +690,24 @@ export default function Home() {
             <strong>
               {mode === 'write'
                 ? record
-                  ? 'Editar publicación'
-                  : 'Nueva publicación'
+                  ? t('Edit draft')
+                  : t('New draft')
                 : mode === 'plan'
-                  ? 'Planificar'
-                  : 'Analizar'}
+                  ? t('Plan')
+                  : t('Analyze')}
             </strong>
           </div>
           <div>
-            {signedIn === false && (
-              <a
-                className="signin-link"
-                href="/signin-with-chatgpt?return_to=%2F"
-                target="_top"
-              >
-                Iniciar sesión
-              </a>
-            )}
             <small className="save-status" data-saved={!!record && !dirty && !saving} aria-live="polite">
               {loading
-                ? 'Abriendo borrador…'
+                ? 'Opening draft…'
                 : signedIn === null
-                  ? 'Cargando espacio…'
+                  ? 'Loading studio…'
                   : saving
-                    ? (setOperation ? 'Procesando conjunto…' : 'Guardando...')
+                    ? (setOperation ? 'Processing set…' : 'Saving…')
                     : dirty || !record
-                      ? 'Sin guardar'
-                      : 'Guardado'}
+                      ? 'Unsaved'
+                      : 'Saved'}
             </small>
             <button
               className="save-button"
@@ -722,51 +715,52 @@ export default function Home() {
               onClick={save}
             >
               {loading
-                ? 'Abriendo…'
+                ? 'Opening…'
                 : saving
-                  ? (setOperation ? 'Procesando conjunto…' : 'Guardando…')
-                  : 'Guardar borrador'}
+                  ? (setOperation ? 'Processing set…' : 'Saving…')
+                  : t('Save draft')}
               {!saving && <kbd aria-hidden="true" data-shortcut="⌘S" />}
             </button>
           </div>
         </header>
+        {signedIn === false && <LocalSignIn />}
         <div className="mobile-mode-switcher">
           <ModeSwitcher
             mode={mode}
             onChange={setMode}
             canNavigate={() =>
               !dirty ||
-              window.confirm('Hay cambios sin guardar. ¿Salir del editor?')
+              window.confirm('You have unsaved changes. Leave the composer?')
             }
           />
         </div>
         <div hidden={mode !== 'write'}>
-          <nav className="mobile-navigation" aria-label="Navegación móvil">
+          <nav className="mobile-navigation" aria-label="Mobile navigation">
             <button disabled={saving} onClick={newDraft}>
-              + Nuevo
+              + {t('New draft')}
             </button>
             <select
-              aria-label="Abrir borrador"
+              aria-label="Open draft"
               value={record?.id || ''}
               disabled={saving}
               onChange={(e) => {
                 if (e.target.value) void load(e.target.value);
               }}
             >
-              <option value="">Borradores</option>
+              <option value="">{t('Drafts')}</option>
               {drafts.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.title || 'Sin título'}
+                  {d.title || 'Untitled'}
                 </option>
               ))}
             </select>
-            <Link href="/sources">Canales</Link>
-            <Link href="/reviews">Revisiones</Link>
-            <Link href="/settings">Equipo y agentes</Link>
+            <Link href="/sources">Channels</Link>
+            <Link href="/reviews">{t('Reviews')}</Link>
+            <Link href="/settings">Team and agents</Link>
           </nav>
           <div className="page-heading">
-            <h1>Editor de publicaciones</h1>
-            <p>Adapta el texto y comprueba cada destino antes de simular.</p>
+            <h1>{t('Composer')}</h1>
+            <p>Tailor your copy and check each channel before a dry run.</p>
           </div>
           {signedIn && (
             <DryRunQuickstart
@@ -780,66 +774,64 @@ export default function Home() {
             <section className="composer">
               <div className="composer-toolbar">
                 <span>
-                  <Feather size={17} /> Borrador
+                  <Feather size={17} /> {t('Draft')}
                 </span>
                 <div className="segmented">
                   <button
                     aria-pressed={!preview}
                     onClick={() => setView('write')}
                   >
-                    Escribir
+                    {t('Write')}
                   </button>
                   <button
                     aria-pressed={view === 'preview'}
                     onClick={() => setView('preview')}
                   >
-                    Vista previa
+                    {t('Preview')}
                   </button>
                   <button className="split-toggle" aria-pressed={view === 'split'} onClick={() => setView('split')}>
-                    Dividida
+                    {t('Split preview')}
                   </button>
                 </div>
               </div>
               {notion && (
                 <div className="catalog-editor-link">
                   <a href={notion.notion_url} target="_blank" rel="noreferrer">
-                    Ver registro original en Notion ↗
+                    View original in Notion ↗
                   </a>
                   <small>
-                    Guardar actualiza Open Publisher. Compara para incorporar
-                    cambios o guardar el texto también en Notion.
+                    Saving updates Open Publisher. Compare versions to merge changes or save your text to Notion.
                   </small>
                   <button
                     disabled={saving || dirty}
                     onClick={() => void syncNotion()}
                   >
-                    Comparar con Notion
+                    Compare with Notion
                   </button>
                   {dirty && (
-                    <small>Guarda tus cambios antes de comparar.</small>
+                    <small>Save your changes before comparing.</small>
                   )}
                   {syncPlan && (
                     <div className="notion-comparison">
                       <strong>
                         {syncPlan.conflicts.length
-                          ? 'Hay cambios en conflicto'
+                          ? 'Conflicting changes'
                           : syncPlan.remoteChanged
-                            ? 'Notion tiene cambios nuevos'
-                            : 'Sin cambios nuevos en Notion'}
+                            ? 'New changes in Notion'
+                            : 'No new changes in Notion'}
                       </strong>
                       {syncPlan.localChanged && (
                         <p>
-                          Tus cambios locales se conservarán cuando afecten a
-                          campos diferentes.
+                          We keep local edits when they affect different fields.
                         </p>
                       )}
                       {syncPlan.conflicts.map((conflict) => (
                         <details key={conflict.field}>
                           <summary>{conflict.field}</summary>
-                          <p>Editor: {conflict.local ?? '(eliminado)'}</p>
-                          <p>Notion: {conflict.remote ?? '(eliminado)'}</p>
+                          <p>Composer: {conflict.local ?? '(deleted)'}</p>
+                          <p>Notion: {conflict.remote ?? '(deleted)'}</p>
                           <label>
-                            Conservar para {conflict.field}
+                            Keep version for {conflict.field}
                             <select
                               disabled={saving || dirty}
                               value={resolutions[conflict.field] || ''}
@@ -853,9 +845,9 @@ export default function Home() {
                               }
                             >
                               <option value="" disabled>
-                                Elige una versión
+                                Choose a version
                               </option>
-                              <option value="local">Editor</option>
+                              <option value="local">Composer</option>
                               <option value="notion">Notion</option>
                             </select>
                           </label>
@@ -866,8 +858,7 @@ export default function Home() {
                       ) ? (
                         <div>
                           <p>
-                            Hay un guardado en curso o sin confirmar. No se
-                            repetirá automáticamente.
+                            A save is in progress or unconfirmed. It will not retry automatically.
                           </p>
                           {role === 'administrator' ? (
                             syncPlan.attempts
@@ -879,12 +870,11 @@ export default function Home() {
                               .map((attempt) => (
                                 <div key={attempt.id}>
                                   <p>
-                                    Enviado:{' '}
+                                    Sent:{' '}
                                     {new Date(
                                       attempt.created_at,
-                                    ).toLocaleString('es')}
-                                    . La recuperación se habilita en el servidor
-                                    tras dos minutos.
+                                    ).toLocaleString('en')}
+                                    . Recovery becomes available after two minutes.
                                   </p>
                                   <button
                                     disabled={saving || dirty}
@@ -895,18 +885,14 @@ export default function Home() {
                                       )
                                     }
                                   >
-                                    Verificar texto y cerrar intento
+                                    Verify text and close attempt
                                   </button>
                                   <details>
                                     <summary>
-                                      Conservar lo que está ahora en Notion
+                                      Keep the current Notion content
                                     </summary>
                                     <p>
-                                      Revisa el registro original enlazado
-                                      arriba. Esta acción cierra el intento y
-                                      conserva el contenido actual de Notion. Tu
-                                      borrador local permanece intacto y deberás
-                                      comparar de nuevo antes de enviar.
+                                      Review the original record linked above. Closing this attempt keeps the current Notion content and your local draft. Compare them again before resending.
                                     </p>
                                     <button
                                       disabled={saving || dirty}
@@ -917,15 +903,14 @@ export default function Home() {
                                         )
                                       }
                                     >
-                                      He revisado Notion; cerrar sin reenviar
+                                      I reviewed Notion. Close without resending
                                     </button>
                                   </details>
                                 </div>
                               ))
                           ) : (
                             <p>
-                              Un administrador puede verificar y cerrar el
-                              intento.
+                              An administrator can verify and close this attempt.
                             </p>
                           )}
                         </div>
@@ -933,19 +918,17 @@ export default function Home() {
                         !!syncPlan.outbound.fields?.length ? (
                         <div>
                           <p>
-                            Campos que se actualizarán:{' '}
+                            Fields to update:{' '}
                             {syncPlan.outbound.fields.join(', ')}.
                           </p>
                           <small>
-                            Los campos editados se guardan como texto plano.
-                            Evita editarlos simultáneamente en Notion durante el
-                            envío.
+                            Edited fields are saved as plain text. Avoid editing them in Notion while saving.
                           </small>
                           <button
                             disabled={saving || dirty}
                             onClick={() => void pushNotion()}
                           >
-                            Guardar cambios en Notion
+                            Save changes to Notion
                           </button>
                         </div>
                       ) : syncPlan.outbound?.reason ? (
@@ -962,7 +945,7 @@ export default function Home() {
                           }
                           onClick={() => void syncNotion(true)}
                         >
-                          Incorporar cambios de Notion
+                          Merge changes from Notion
                         </button>
                       )}
                     </div>
@@ -971,11 +954,11 @@ export default function Home() {
               )}
               <div className="catalog-editor-link">
                 <Link href="/sources">
-                  Explorar los {channelCatalog.length} canales →
+                  Browse all {channelCatalog.length} channels →
                 </Link>
-                <small>Social · Eventos · Productos · Música y podcast</small>
+                <small>Social · Events · Products · Music and podcasts</small>
               </div>
-              <fieldset className="quick-channels" aria-label="Canales principales">
+              <fieldset className="quick-channels" aria-label="Main channels">
                 {quickChannels.map(id => (
                   <button key={id} aria-pressed={channel === id} onClick={() => setChannel(id)}
                     data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}>
@@ -984,7 +967,7 @@ export default function Home() {
                 ))}
               </fieldset>
               <div className="editor-channel-picker">
-                <label htmlFor="destination-channel">Canal de destino</label>
+                <label htmlFor="destination-channel">Destination channel</label>
                 <select
                   id="destination-channel"
                   value={channel}
@@ -998,7 +981,7 @@ export default function Home() {
                           <option key={c.id} value={c.id}>
                             {c.name}
                             {versions[c.id] !== undefined
-                              ? ' · Texto personalizado'
+                              ? ' · Custom copy'
                               : ''}
                           </option>
                         ))}
@@ -1006,14 +989,13 @@ export default function Home() {
                   ))}
                 </select>
                 <details className="channel-context">
-                  <summary>Rutas y disponibilidad del canal</summary>
+                  <summary>Channel routes and availability</summary>
                   <small>
-                    {destination.category} · Rutas:{' '}
+                    {destination.category} · Routes:{' '}
                     {destination.routes.join(' / ')}
                   </small>
                   <small>
-                    Prepara el texto de este destino. Los campos de publicación
-                    y la vista nativa del canal todavía están en desarrollo.
+                    Write your copy here. Publishing fields and native previews for this channel are still in development.
                   </small>
                 </details>
               </div>
@@ -1022,38 +1004,37 @@ export default function Home() {
                 <div className="writing-area">
                   <input
                     className="draft-title"
-                    aria-label="Título interno"
-                    placeholder="Título para organizar tu idea"
+                    aria-label="Internal title"
+                    placeholder="Give your draft a title"
                     readOnly={loading}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
                   <label htmlFor={supportsThread ? 'post-0' : 'copy'}>
                     {custom
-                      ? `Versión para ${channelName}${isPostizCopy ? ' · Postiz' : ''}`
-                      : 'Contenido compartido'}
+                      ? `Copy for ${channelName}${isPostizCopy ? ' · Postiz' : ''}`
+                      : 'Shared copy'}
                   </label>
                   {supportsThread ? (
                     <div
                       className="thread-editor"
-                      aria-label={`Publicaciones para ${channelName}`}
+                      aria-label={`Posts for ${channelName}`}
                     >
                       <p className="thread-help">
-                        Cada bloque representa una publicación. Editarlo crea
-                        una versión independiente para este canal.
+                        Each block is one post. Editing a block creates a separate version for this channel.
                       </p>
                       {posts.map((post, index) => (
                         <div className="thread-post" key={index}>
                           <span className="thread-node" aria-hidden="true">CS</span>
                           <div className="thread-post-heading">
                             <label htmlFor={`post-${index}`}>
-                              Publicación {index + 1}
+                              Post {index + 1}
                             </label>
                             <div className="thread-actions">
                               <button
                                 type="button"
                                 disabled={loading || index === 0}
-                                aria-label={`Subir publicación ${index + 1}`}
+                                aria-label={`Move post ${index + 1} up`}
                                 onClick={() => {
                                   const next = [...posts];
                                   [next[index - 1], next[index]] = [
@@ -1068,7 +1049,7 @@ export default function Home() {
                               <button
                                 type="button"
                                 disabled={loading || index === posts.length - 1}
-                                aria-label={`Bajar publicación ${index + 1}`}
+                                aria-label={`Move post ${index + 1} down`}
                                 onClick={() => {
                                   const next = [...posts];
                                   [next[index + 1], next[index]] = [
@@ -1083,14 +1064,14 @@ export default function Home() {
                               <button
                                 type="button"
                                 disabled={loading || posts.length === 1}
-                                aria-label={`Eliminar publicación ${index + 1}`}
+                                aria-label={`Delete post ${index + 1}`}
                                 onClick={() =>
                                   updatePosts(
                                     posts.filter((_, i) => i !== index),
                                   )
                                 }
                               >
-                                Eliminar
+                                Delete
                               </button>
                             </div>
                           </div>
@@ -1104,8 +1085,8 @@ export default function Home() {
                             }}
                             placeholder={
                               index
-                                ? 'Continúa el hilo…'
-                                : 'Comienza tu publicación…'
+                                ? 'Continue the thread…'
+                                : 'Start your post…'
                             }
                             readOnly={loading}
                             value={post}
@@ -1126,8 +1107,8 @@ export default function Home() {
                           <small>
                             <CharacterCount text={post} channel={channel} />{' '}
                             {post.trim()
-                              ? 'Texto preparado'
-                              : 'Falta el texto de esta publicación'}
+                              ? 'Ready'
+                              : 'Add text to this post'}
                           </small>
                         </div>
                       ))}
@@ -1137,13 +1118,13 @@ export default function Home() {
                         disabled={loading}
                         onClick={appendPost}
                       >
-                        + Añadir publicación al hilo <kbd aria-hidden="true" data-shortcut="⌘⇧↵" />
+                        + Add post to thread <kbd aria-hidden="true" data-shortcut="⌘⇧↵" />
                       </button>
                     </div>
                   ) : (
                     <textarea
                       id="copy"
-                      placeholder="¿Qué quieres compartir con el mundo?"
+                      placeholder="What would you like to share?"
                       readOnly={loading}
                       value={copy}
                       onChange={(e) =>
@@ -1180,12 +1161,12 @@ export default function Home() {
                   />
                   {channel === 'Reddit' && !isPostizCopy && (
                     <fieldset className="reddit-fields">
-                      <legend>Opciones de Reddit · Composio</legend>
+                      <legend>Reddit options · Composio</legend>
                       <label>
-                        Título para Reddit
+                        Reddit title
                         <input
                           value={channelSettings.reddit_title || ''}
-                          placeholder={title || 'Usar título del borrador'}
+                          placeholder={title || 'Use draft title'}
                           maxLength={300}
                           disabled={loading}
                           onChange={(e) =>
@@ -1197,10 +1178,10 @@ export default function Home() {
                         />
                       </label>
                       <label>
-                        Comunidad
+                        Community
                         <input
                           value={channelSettings.reddit_subreddit || ''}
-                          placeholder="r/comunidad"
+                          placeholder="r/community"
                           disabled={loading}
                           onChange={(e) =>
                             setChannelSettings({
@@ -1211,7 +1192,7 @@ export default function Home() {
                         />
                       </label>
                       <label>
-                        Tipo de publicación
+                        Post type
                         <select
                           value={channelSettings.reddit_kind || ''}
                           disabled={loading}
@@ -1223,14 +1204,14 @@ export default function Home() {
                           }
                         >
                           <option value="">
-                            Automático según los campos de Notion
+                            Auto-detect from Notion fields
                           </option>
-                          <option value="self">Texto</option>
-                          <option value="link">Enlace</option>
+                          <option value="self">Text</option>
+                          <option value="link">Link</option>
                         </select>
                       </label>
                       <label>
-                        Enlace de destino
+                        Destination URL
                         <input
                           type="url"
                           value={channelSettings.reddit_link || ''}
@@ -1245,10 +1226,10 @@ export default function Home() {
                         />
                       </label>
                       <label>
-                        ID de etiqueta (flair)
+                        Flair ID
                         <input
                           value={channelSettings.reddit_flair || ''}
-                          placeholder="ID de la etiqueta de esta comunidad"
+                          placeholder="Flair ID for this community"
                           disabled={loading}
                           onChange={(e) =>
                             setChannelSettings({
@@ -1259,19 +1240,17 @@ export default function Home() {
                         />
                       </label>
                       <p>
-                        Se guardan con el borrador. En registros vinculados
-                        puedes compararlos y guardarlos en Notion. Publicar
-                        desde esta web todavía no está disponible.
+                        These settings are saved with your draft. For linked records, you can compare and save them in Notion. Publishing from this app is unavailable.
                       </p>
                     </fieldset>
                   )}
                   <div className="editor-footer">
                     {supportsThread ? (
-                      <span>{posts.length} publicaciones</span>
+                      <span>{posts.length} {posts.length === 1 ? 'post' : 'posts'}</span>
                     ) : (
                       <CharacterCount text={copy} channel={channel} />
                     )}
-                    <span>Texto y versiones editables</span>
+                    <span>Editable copy and versions</span>
                   </div>
                 </div>
               )}
@@ -1280,7 +1259,7 @@ export default function Home() {
                   <div
                     className="op-pv-tabs"
                     role="toolbar"
-                    aria-label="Cambiar canal en vista previa"
+                    aria-label="Switch preview channel"
                   >
                     {[
                       'X',
@@ -1348,41 +1327,40 @@ export default function Home() {
               <output className="draft-notice">
                 {message ||
                   (record
-                    ? 'Borrador del equipo · Versión ' + record.revision
-                    : 'Guarda tu idea para continuar desde otro dispositivo.')}
+                    ? 'Team draft · Version ' + record.revision
+                    : 'Save your draft to continue on another device.')}
               </output>
             </section>
             <aside className="inspector">
               <h2>
-                <Settings2 size={18} /> Versión de {channelName}
+                <Settings2 size={18} /> Copy for {channelName}
               </h2>
               {Object.hasOwn(postizFields, channel) && (
                 <label className="option">
-                  <span>Variante del texto</span>
+                  <span>Copy variant</span>
                   <select
-                    aria-label="Variante del proveedor"
+                    aria-label="Provider variant"
                     value={isPostizCopy ? 'postiz' : 'general'}
                     onChange={(e) => setPostizCopy(e.target.value === 'postiz')}
                   >
-                    <option value="general">General del canal</option>
+                    <option value="general">Channel default</option>
                     <option value="postiz">Postiz</option>
                   </select>
                 </label>
               )}
               {isPostizCopy && (
                 <p>
-                  Variante para Postiz. Si no hay texto propio, usa la versión
-                  general del canal. Esto no conecta ni publica en Postiz.
+                  Postiz uses the default channel copy until you customize it. This does not connect or publish to Postiz.
                 </p>
               )}
-              <p>Conserva el mensaje central o adapta el texto a este canal.</p>
+              <p>Keep the shared copy or tailor it to this channel.</p>
               <label
                 className="option"
-                aria-label="Personalizar texto del canal"
+                aria-label="Customize channel copy"
               >
                 <span>
-                  <strong>Personalizar texto</strong>
-                  <small>Crear una versión independiente</small>
+                  <strong>Customize copy</strong>
+                  <small>Create a separate version</small>
                 </span>
                 <input
                   type="checkbox"
@@ -1440,15 +1418,15 @@ export default function Home() {
               <div className="review-controls">
                 <h3>
                   {status === 'approved'
-                    ? 'Aprobado'
+                    ? 'Approved'
                     : status === 'in_review'
-                      ? 'En revisión'
-                      : 'Borrador'}
+                      ? 'In review'
+                      : t('Draft')}
                 </h3>
                 <p>
                   {dirty
-                    ? 'Guarda los cambios antes de solicitar o completar la revisión. Editar un contenido aprobado lo devuelve a borrador.'
-                    : 'La aprobación queda registrada sobre esta versión del contenido.'}
+                    ? 'Save changes before requesting or completing a review. Editing approved content returns it to draft.'
+                    : 'Approval applies to this version only.'}
                 </p>
                 {status === 'draft' && (
                   <button
@@ -1456,7 +1434,7 @@ export default function Home() {
                     disabled={!record || dirty || saving}
                     onClick={() => void review('submit')}
                   >
-                    Solicitar revisión
+                    {t('Request review')}
                   </button>
                 )}
                 {status === 'in_review' &&
@@ -1467,13 +1445,13 @@ export default function Home() {
                         disabled={dirty || saving}
                         onClick={() => void review('approve')}
                       >
-                        Aprobar versión
+                        Approve version
                       </button>
                       <button
                         disabled={dirty || saving}
                         onClick={() => void review('return')}
                       >
-                        Devolver a borrador
+                        Return to draft
                       </button>
                     </>
                   )}
@@ -1488,19 +1466,19 @@ export default function Home() {
                   dirty={dirty || saving || loading}
                 />
               )}
-              <h3>El contenido, bajo control</h3>
+              <h3>How to prepare a post</h3>
               {[
                 [
-                  'Escribe tu mensaje',
-                  'El texto compartido es el punto de partida.',
+                  'Write your message',
+                  'Start with the shared copy.',
                 ],
                 [
-                  'Adapta cada versión',
-                  'Cambia de canal sin perder la idea original.',
+                  'Tailor each version',
+                  'Switch channels without changing the original.',
                 ],
                 [
-                  'Revisa la lectura',
-                  'Comprueba el contenido en la vista previa.',
+                  'Check the preview',
+                  'See how your post will look on each channel.',
                 ],
               ].map(([a, b], i) => (
                 <div className="instruction" key={a}>
@@ -1513,12 +1491,12 @@ export default function Home() {
               ))}
               <div className="mobile-note">
                 <Smartphone size={18} />
-                Tu espacio, también en móvil.
+                Your studio works on mobile, too.
               </div>
             </aside>
           </div>
           <footer className="desk-footer">
-            <span>Menos pestañas. Más espacio para crear.</span>
+            <span>Fewer tabs. More room to write.</span>
             <span>Open Publisher / Crafter Station</span>
           </footer>
         </div>
@@ -1532,17 +1510,15 @@ export default function Home() {
         )}
         {mode === 'analyze' && (
           <section className="mode-view">
-            <h1>Analizar</h1>
-            <p>El rendimiento de tus publicaciones, en un solo lugar.</p>
+            <h1>{t('Analyze')}</h1>
+            <p>Track how your posts perform across channels.</p>
             <div className="analytics-empty">
-              <h2>Aún no hay métricas conectadas</h2>
+              <h2>No analytics connected</h2>
               <p>
-                Las conexiones actuales no importan estadísticas de rendimiento.
-                Esta vista mostrará datos por canal cuando su consulta esté
-                integrada y verificada.
+                Current connections do not import performance metrics. Channel data will appear here once analytics access is verified.
               </p>
               <button onClick={() => setMode('write')}>
-                Volver a escribir
+                Back to writing
               </button>
             </div>
           </section>

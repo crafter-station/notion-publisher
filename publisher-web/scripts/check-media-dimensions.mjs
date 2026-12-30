@@ -99,9 +99,9 @@ const vertical = evaluateDimensionHints({ kind: 'video', width: 1080, height: 19
 const xHints = vertical.filter((hint) => hint.channel === 'X');
 const threadHints = vertical.filter((hint) => hint.channel === 'Threads');
 assert.equal(xHints[0].level, 'ready');
-assert.equal(xHints[0].message, 'Encuadre dentro de 1:2 a 2:1.');
+assert.equal(xHints[0].message, 'Aspect ratio within 1:2 to 2:1.');
 assert.equal(threadHints[0].level, 'warn');
-assert.equal(threadHints[0].message, 'Fuera del rango 4:5 a 1.91:1.');
+assert.equal(threadHints[0].message, 'Aspect ratio outside 4:5 to 1.91:1.');
 assert.notEqual(xHints[0], threadHints[0]);
 assert.deepEqual(
   vertical.map((hint) => hint.channel).filter((channel, index, all) => all.indexOf(channel) === index),

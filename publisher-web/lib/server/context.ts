@@ -70,7 +70,7 @@ export async function context(request: Request, write = false) {
     throw new ApiError(
       401,
       'authentication_required',
-      'Inicia sesión para continuar.',
+      'Sign in to continue.',
     );
   if (write) {
     const origin = request.headers.get('origin');

@@ -103,25 +103,25 @@ export function routes(catalog: Connector[], id: string) {
     );
 }
 export const states: Record<string, string> = {
-  queued: 'En cola',
-  blocked_by_gate: 'Bloqueada',
-  partial_stub: 'Con rutas limitadas',
-  dry_run_verified: 'Simulación verificada',
-  canceled: 'Cancelada',
-  missing_config: 'Falta configuración',
-  dry_run_ready: 'Lista para simular',
-  stub_only: 'Sin implementación',
-  dry_run_only: 'Solo simulación',
-  discover_only: 'Solo lectura',
-  dry_run: 'Envío bloqueado',
-  live_gated: 'Envío bloqueado',
-  pending: 'Pendiente',
-  approved_once: 'Aprobada una vez',
-  consumed: 'Utilizada',
-  revoked: 'Revocada',
-  error: 'Revisar datos',
-  expired: 'Vencida',
-  stale: 'Versión anterior',
+  queued: 'Queued',
+  blocked_by_gate: 'Blocked',
+  partial_stub: 'Limited routes',
+  dry_run_verified: 'Dry-Run verified',
+  canceled: 'Canceled',
+  missing_config: 'Setup required',
+  dry_run_ready: 'Ready for Dry-Run',
+  stub_only: 'Stub only',
+  dry_run_only: 'Dry-Run only',
+  discover_only: 'Read-only',
+  dry_run: 'Publishing blocked',
+  live_gated: 'Publishing blocked',
+  pending: 'Pending',
+  approved_once: 'Approved once',
+  consumed: 'Used',
+  revoked: 'Revoked',
+  error: 'Check details',
+  expired: 'Expired',
+  stale: 'Outdated',
 };
 export const mode = (id: string) =>
   (
@@ -183,28 +183,28 @@ export async function request<T>(
     throw new Error(
       (
         {
-          media_in_use: 'Un borrador o una simulación usa este archivo. Actualiza la lista.',
-          invalid_schedule: 'Elige una fecha futura.',
+          media_in_use: 'A draft or simulation uses this file. Refresh the list.',
+          invalid_schedule: 'Choose a future date.',
           invalid_target:
-            'El canal no está disponible para la ruta o conjunto elegido.',
+            'This channel is unavailable for the selected route or set.',
           approval_conflict:
-            'Ya hay una solicitud activa o cambió la versión. Actualiza la lista.',
+            'A request is open or the draft changed. Refresh the list.',
           invalid_approval:
-            'Revisa la campaña, el canal y la fecha de vencimiento.',
-          run_changed: 'La simulación cambió. Actualiza la cola.',
+            'Check the campaign, channel, and expiration date.',
+          run_changed: 'The simulation changed. Refresh the queue.',
           invalid_routing_rule:
-            'Revisa el canal y el orden de conectores elegidos.',
+            'Check the channel and connector order.',
           incompatible_connector:
-            'Uno de los conectores elegidos no soporta ese canal.',
+            'A selected connector does not support this channel.',
           invalid_import:
-            'Revisa el formato del lote JSON o CSV antes de importar.',
+            'Check the JSON or CSV format before importing.',
         } as Record<string, string>
       )[code ?? ''] ??
         (res.status === 403
-          ? 'Tu rol no permite esta acción.'
+          ? 'Your role does not allow this action.'
           : res.status === 401
             ? SIGN_IN_REQUIRED
-            : 'No se pudo completar la operación. Vuelve a intentarlo.'),
+            : 'The request failed. Try again.'),
     );
   }
   return res.json();
@@ -256,7 +256,7 @@ export function useList<T>(path: string) {
   };
 }
 export const stamp = (iso: string) =>
-  new Date(iso).toLocaleString('es-PE', {
+  new Date(iso).toLocaleString('en-US', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -273,67 +273,15 @@ export function Caption({
 }: {
   value: Diagnostics['captionValidation'];
 }) {
-  const translate = (s: string) =>
-    s.startsWith('Shorten each')
-      ? 'Máximo de ' + v.maxChars + ' caracteres por publicación.'
-      : s.startsWith('Replace')
-        ? 'Reemplaza los marcadores pendientes por texto o enlaces finales.'
-        : s.startsWith('Choose')
-          ? 'Indica un subreddit válido.'
-          : s.startsWith('Provide a Reddit')
-            ? 'Añade un título de hasta 300 caracteres.'
-            : s.includes('Dev.to tags')
-              ? 'Añade entre 1 y 4 etiquetas de Dev.to.'
-              : s.includes('Hashnode tags')
-                ? 'Hashnode permite hasta 5 etiquetas.'
-                : s.includes('Medium tags')
-                  ? 'Medium permite hasta 5 etiquetas.'
-                  : s.includes('Product Hunt topics')
-                    ? 'Product Hunt permite hasta 3 temas.'
-                    : s.includes('Product Hunt tagline')
-                      ? 'Define un tagline de 1 a 60 caracteres.'
-                      : s.includes('Product Hunt description')
-                        ? 'Define una descripción de 1 a 260 caracteres.'
-                        : s.includes('Product Hunt product name')
-                          ? 'Indica el nombre del producto.'
-                          : s.includes('Hacker News title of 1 to 80')
-                            ? 'El título de Hacker News debe tener entre 1 y 80 caracteres.'
-                            : s.includes('exclamation marks')
-                              ? 'Evita signos de exclamación en Hacker News.'
-                              : s.includes('excessive capitalization')
-                                ? 'Evita mayúsculas excesivas en Hacker News.'
-                                : s.includes('clickbait')
-                                  ? 'Evita tono clickbait en Hacker News.'
-                                  : s.includes('either a URL or text body')
-                                    ? 'Hacker News admite URL o texto, no ambos.'
-                                    : s.includes('valid HTTP(S) URL')
-                                      ? 'Indica una URL HTTP(S) válida.'
-                                      : s.includes('either a URL or a text body')
-                                        ? 'Añade una URL o un cuerpo de texto para Hacker News.'
-                                        : s.includes('Substack subject')
-                                          ? 'Define un asunto de una sola línea para Substack.'
-                                          : s.includes('Hashnode title') ||
-                                              s.includes('Medium title') ||
-                                              s.includes('Ghost post title')
-                                            ? 'Define un título para el borrador.'
-                                            : s.includes('Markdown')
-                                              ? 'Añade contenido en Markdown.'
-                                              : s.includes('mentions')
-                                                ? 'Las menciones se mostrarán como texto plano.'
-                                                : s.includes('2000')
-                                                  ? 'Postiz admite 2000 caracteres en TikTok.'
-                                                  : s.includes('empty thread')
-                                                    ? 'Elimina los bloques vacíos del hilo.'
-                                                    : s;
   return (
     <>
       <span className={'op-tag ' + (!v.valid ? 'error' : '')}>
-        Texto · {v.charCount}
+        Copy · {v.charCount}
         {v.maxChars ? ' / ' + v.maxChars : ''}
       </span>
       {[...v.errors, ...v.warnings].map((s) => (
         <span className="op-warn" key={s}>
-          {translate(s)}
+          {s}
         </span>
       ))}
     </>
@@ -345,14 +293,14 @@ export function MediaStatus({
   value: Diagnostics['mediaPreflight'];
 }) {
   const reason = v.warnings.some((w) => w.startsWith('TikTok'))
-    ? 'TikTok admite un vídeo o solo fotos'
+    ? 'TikTok supports one video or photos only'
     : v.warnings.some((w) => w.startsWith('YouTube'))
-      ? 'YouTube requiere un vídeo'
+      ? 'YouTube requires a video'
       : v.rejected.some((r) => r.reason === 'exceeds_upload_limit')
-        ? 'Excede el tamaño'
+        ? 'File too large'
         : v.rejected.length
-          ? 'Formato no compatible'
-          : 'Revisar archivos';
+          ? 'Unsupported format'
+          : 'Check files';
   return (
     <span
       className={
@@ -367,14 +315,14 @@ export function MediaStatus({
       {v.status === 'blocked'
         ? reason
         : v.status === 'auto_selected_variant'
-          ? 'Variante automática'
+          ? 'Auto-selected variant'
           : v.warnings.includes('requires_pro')
-            ? 'Vídeo requiere Pro'
+            ? 'Video requires Pro'
             : v.selectedIds.length
               ? v.selectedIds.length === 1
-                ? '1 archivo compatible'
-                : v.selectedIds.length + ' archivos compatibles'
-              : 'Sin archivos'}
+                ? '1 compatible file'
+                : v.selectedIds.length + ' compatible files'
+              : 'No files'}
     </span>
   );
 }
@@ -398,23 +346,23 @@ export function ItemRow({
           <AlertTriangle size={16} />
           {d?.duplicateBlocked ? (
             <span>
-              Duplicado bloqueado.{' '}
+              Duplicate blocked.{' '}
               {d.existingRunId && (
                 <Link href={'/queue#run-' + d.existingRunId}>
-                  Ver simulación anterior
-                  {d.existingConnectorId && ` con ${provider(d.existingConnectorId)}`}
+                  View previous simulation
+                  {d.existingConnectorId && ` with ${provider(d.existingConnectorId)}`}
                 </Link>
               )}
             </span>
           ) : (
-            'Posible duplicado. Ya hay otra simulación activa para esta cuenta y canal.'
+            'Possible duplicate. A simulation is already active for this account and channel.'
           )}
         </div>
       )}
       <div className="op-row">
         <Logo id={i.channelId} />
         <strong>{channel(i.channelId)}</strong>
-        <span>{i.accountLabel || 'Sin cuenta asignada'}</span>
+        <span>{i.accountLabel || 'No account assigned'}</span>
         {i.scheduledAt && (
           <span className="op-tag queued">
             <Clock3 size={12} /> {formatLimaStamp(i.scheduledAt)} Lima
@@ -430,15 +378,15 @@ export function ItemRow({
         <span className="op-tag route">{provider(i.connectorId)}</span>
         {d?.fallbackApplied && d.originalConnectorId && (
           <span className="op-tag pending">
-            Cambio automático desde {provider(d.originalConnectorId)} ·{' '}
+            Switched from {provider(d.originalConnectorId)} ·{' '}
             {d.fallbackReason === 'requires_pro'
-              ? 'El vídeo requiere Pro'
+              ? 'Video requires Pro'
               : d.fallbackReason === 'exceeds_upload_limit'
-                ? 'Archivo demasiado grande'
-                : 'Archivos incompatibles'}
+                ? 'File too large'
+                : 'Incompatible files'}
           </span>
         )}
-        {alternatives.length > 0 && <small>Alternativas</small>}
+        {alternatives.length > 0 && <small>Alternatives</small>}
         {alternatives.map((a) => (
           <span className="op-tag" key={a}>
             {provider(a)}
@@ -452,7 +400,7 @@ export function ItemRow({
             <Caption value={d.captionValidation} />
           </>
         ) : (
-          <small>Re-verifica para obtener los diagnósticos.</small>
+          <small>Verify again to see diagnostics.</small>
         )}
         <Badge prefix="A3 · " value={i.a3Status} />
       </div>
@@ -502,7 +450,7 @@ export function Preview({
     >
       <summary>
         <FileJson size={15} />
-        Vista previa visual, payload y plan de Notion
+        Preview, payload, and Notion plan
         <ChevronDown size={14} />
       </summary>
       {value ? (
@@ -520,7 +468,7 @@ export function Preview({
           </div>
           <div className="op-diff">
             <div>
-              <b>Payload de la simulación</b>
+              <b>Dry-Run payload</b>
               <pre>
                 {JSON.stringify(
                   value.items.map(
@@ -545,16 +493,16 @@ export function Preview({
               <b>
                 Notion ·{' '}
                 {value.notionWritebackPlan.linked
-                  ? 'Vinculado'
-                  : 'Sin vincular'}
+                  ? 'Linked'
+                  : 'Unlinked'}
               </b>
-              <p>Esta simulación no modifica Notion.</p>
+              <p>This simulation leaves Notion unchanged.</p>
               {bridge ? (
                 <>
                   {bridge.source === 'unavailable' && (
                     <p role="alert">
-                      No se pudieron verificar los valores de Notion. Se
-                      conservan sin cambios.
+                      Could not verify Notion values.
+                      No changes were made.
                     </p>
                   )}
                   <dl>
@@ -565,15 +513,15 @@ export function Preview({
                           {row.available && (
                             <strong>
                               {row.before === null
-                                ? 'Vacío'
+                                ? 'Empty'
                                 : typeof row.before === 'boolean'
                                   ? row.before
-                                    ? 'Sí'
+                                    ? 'Yes'
                                     : 'No'
                                   : typeof row.before === 'object'
                                     ? JSON.stringify(row.before)
                                     : String(row.before)}{' '}
-                              · Sin cambios
+                              · Unchanged
                               <br />
                             </strong>
                           )}
@@ -586,29 +534,29 @@ export function Preview({
                         <dt>{field}</dt>
                         <dd>
                           {bridge.invariants[field]
-                            ? 'Se conserva por separado'
-                            : 'Revisar'}
+                            ? 'Kept separate'
+                            : 'Review'}
                         </dd>
                       </div>
                     ))}
                   </dl>
                   <details>
-                    <summary>Campos previstos</summary>
+                    <summary>Planned fields</summary>
                     <pre>{JSON.stringify(bridge, null, 2)}</pre>
                   </details>
                 </>
               ) : error ? (
-                'No se pudo verificar el plan.'
+                'Could not verify the plan.'
               ) : (
-                'Consultando campos…'
+                'Loading fields…'
               )}
             </div>
           </div>
         </div>
       ) : error ? (
-        'No se pudo leer la simulación.'
+        'Could not load the simulation.'
       ) : (
-        'Cargando…'
+        'Loading…'
       )}
     </details>
   );
@@ -647,14 +595,14 @@ export function RunCard({
         <div>
           <h2>
             <Link href={'/?draft=' + run.draftId}>
-              {run.draftTitle || 'Sin título'}
+              {run.draftTitle || 'Untitled'}
             </Link>
           </h2>
           <small>
             <Clock3 size={13} />
             {run.scheduledAt
               ? stamp(run.scheduledAt)
-              : 'Sin fecha · ' + stamp(run.createdAt)}{' '}
+              : 'Unscheduled · ' + stamp(run.createdAt)}{' '}
             · v{run.draftRevision}
           </small>
         </div>
@@ -668,24 +616,24 @@ export function RunCard({
         <footer className="op-row">
           <button onClick={() => edit(!editing)} disabled={busy}>
             <CalendarClock size={14} />
-            Reprogramar
+            Reschedule
           </button>
           <button
             disabled={busy}
             onClick={() => change({ action: 'reverify' })}
           >
             <RefreshCw size={14} />
-            Re-verificar
+            Verify again
           </button>
           <button
             className="op-danger"
             disabled={busy}
             onClick={() => {
-              if (confirm('¿Cancelar esta simulación?'))
+              if (confirm('Cancel this simulation?'))
                 void change({ status: 'canceled' });
             }}
           >
-            Cancelar
+            Cancel
           </button>
           {editing && (
             <form
@@ -699,12 +647,12 @@ export function RunCard({
             >
               <input
                 type="datetime-local"
-                aria-label="Nueva fecha"
+                aria-label="New date"
                 value={value}
                 onChange={(e) => set(e.target.value)}
               />
               <button className="op-primary" disabled={busy}>
-                {value ? 'Aplicar' : 'Quitar fecha'}
+                {value ? 'Apply' : 'Remove date'}
               </button>
             </form>
           )}

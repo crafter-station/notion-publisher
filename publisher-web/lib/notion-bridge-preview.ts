@@ -86,7 +86,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         type: 'title',
         title: [
           {
-            plain_text: 'Lanzamiento Open Publisher · Hilo multicanal',
+            plain_text: 'Open Publisher launch · Multi-channel thread',
           },
         ],
       },
@@ -95,7 +95,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Prepara tu campaña desde un solo borrador, revisa cada vista previa y solicita aprobación A3 antes de habilitar cualquier envío real.',
+              'Start with one draft, preview each channel, and request A3 approval before publishing.',
           },
         ],
       },
@@ -135,7 +135,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Threads: token expirado en el intento anterior (solo se limpia tras éxito confirmado)',
+              'Threads: token expired on the previous attempt (clears only after confirmed success)',
           },
         ],
       },
@@ -144,7 +144,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Abrimos el puente de solo lectura con Notion en Open Publisher: vista previa exacta por canal y cero escrituras automáticas.',
+              'Open Publisher now previews Notion content by channel without writing to your database.',
           },
         ],
       },
@@ -153,14 +153,14 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Texto legado en Twitter Post (campo separado para historial/Threads): nunca se fusiona ni sobrescribe con X Post.',
+              'Legacy Twitter Post copy stays separate from X Post to preserve Threads history.',
           },
         ],
       },
       'Postly Plan': {
         type: 'rich_text',
         rich_text: [
-          { plain_text: 'Postly Starter · ventana 10:00 America/Lima' },
+          { plain_text: 'Postly Starter · 10:00 window America/Lima' },
         ],
       },
       'LinkedIn Post': {
@@ -168,7 +168,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Integramos el Publisher DB de Notion sin tocar su esquema: lectura estricta, difusión simulada en dry-run y aprobación humana obligatoria.',
+              'Connect Notion Publisher DB in read-only mode, simulate delivery, and require human approval.',
           },
         ],
       },
@@ -184,7 +184,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         type: 'title',
         title: [
           {
-            plain_text: 'Resumen semanal · Compatibilidad Notion Publisher DB',
+            plain_text: 'Weekly digest · Notion Publisher DB compatibility',
           },
         ],
       },
@@ -193,7 +193,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Tres reglas para operar sobre una base de Notion existente sin romper automatizaciones: lectura previa, combinación segura de Post ID y columnas intocables.',
+              'Read the record first, merge Post IDs safely, and preserve protected fields to keep Notion automations working.',
           },
         ],
       },
@@ -237,7 +237,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Regla al conectar Notion: jamás cambiar el esquema y siempre releer Post ID antes de combinar nuevos identificadores.',
+              'Keep the Notion schema intact and reread Post ID before merging new identifiers.',
           },
         ],
       },
@@ -246,20 +246,20 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Copia independiente conservada en Twitter Post: se muestra por separado para confirmar que permanece intacta.',
+              'This separate Twitter Post copy shows that the original text is intact.',
           },
         ],
       },
       'Postly Plan': {
         type: 'rich_text',
-        rich_text: [{ plain_text: 'Postly Digest · miércoles 09:00 PET' }],
+        rich_text: [{ plain_text: 'Postly Digest · Wednesday 09:00 PET' }],
       },
       'LinkedIn Post': {
         type: 'rich_text',
         rich_text: [
           {
             plain_text:
-              'Cuando un equipo editorial ya trabaja en Notion, Open Publisher se adapta al esquema existente en modo solo lectura y dry-run.',
+              'Open Publisher works with your existing Notion schema in read-only and Dry-Run modes.',
           },
         ],
       },
@@ -289,7 +289,7 @@ function readTitle(properties: Record<string, NotionProperty>): string {
     (prop) => prop.type === 'title' || Array.isArray(prop.title),
   );
   const value = titleProp?.title?.map((part) => part.plain_text ?? '').join('');
-  return value?.trim() || 'Sin título';
+  return value?.trim() || 'Untitled';
 }
 
 export function buildNotionBridgeRow(row: NotionBridgeRawRow): NotionBridgeRow {

@@ -39,7 +39,7 @@ export const BUILT_IN_CAMPAIGN_PRESETS: readonly CampaignPresetRecord[] = [
     id: 'builtin-product-launch',
     name: 'Lanzamiento producto',
     description:
-      'Cobertura principal para lanzamientos en X, LinkedIn, Threads, Bluesky, Mastodon y Dev.to con escalonamiento cada 15 min.',
+      'Launch on X, LinkedIn, Threads, Bluesky, Mastodon and Dev.to at 15-minute intervals.',
     channels: ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon', 'Devto'],
     preferredConnectors: {},
     staggerMode: 'stagger_15m',
@@ -52,7 +52,7 @@ export const BUILT_IN_CAMPAIGN_PRESETS: readonly CampaignPresetRecord[] = [
     id: 'builtin-distilled-brew',
     name: 'Distilled Brew',
     description:
-      'Envio directo y simultaneo a X (native_x) y Telegram (native_telegram) a la misma hora.',
+      'Schedule X and Telegram at the same time using their native connectors.',
     channels: ['X', 'Telegram'],
     preferredConnectors: {
       X: 'native_x',
@@ -68,7 +68,7 @@ export const BUILT_IN_CAMPAIGN_PRESETS: readonly CampaignPresetRecord[] = [
     id: 'builtin-community-events',
     name: 'Comunidad y eventos',
     description:
-      'Difusion de eventos en Luma, Discord, Telegram y LinkedIn en ventanas horarias de Lima (09:00, 13:00, 18:30).',
+      'Promote events on Luma, Discord, Telegram and LinkedIn at 09:00, 13:00 and 18:30 Lima time.',
     channels: ['LumaEventPage', 'Discord', 'Telegram', 'LinkedIn'],
     preferredConnectors: {},
     staggerMode: 'lima_windows',
@@ -186,7 +186,7 @@ export async function createCampaignPreset(request: Request) {
     throw new ApiError(
       403,
       'editor_required',
-      'Crear presets de campana requiere acceso de edicion.',
+      'You need edit access to create campaign presets.',
     );
   }
   const parsed = createPresetSchema.safeParse(await readInput(request));
@@ -194,7 +194,7 @@ export async function createCampaignPreset(request: Request) {
     throw new ApiError(
       400,
       'invalid_preset',
-      'Indica un nombre, canales validos, conectores compatibles y modo de escalonamiento.',
+      'Enter a name, valid channels, compatible connectors and a stagger mode.',
     );
   }
 
@@ -206,14 +206,14 @@ export async function createCampaignPreset(request: Request) {
       throw new ApiError(
         400,
         'unsupported_channel',
-        `El canal ${rawChannel} no tiene conectores compatibles.`,
+        `No compatible connectors for ${rawChannel}.`,
       );
     }
     if (channelSet.has(ch)) {
       throw new ApiError(
         400,
         'duplicate_channel',
-        `No repitas el canal ${ch} en el preset.`,
+        `Include ${ch} only once per preset.`,
       );
     }
     channelSet.add(ch);
@@ -229,14 +229,14 @@ export async function createCampaignPreset(request: Request) {
       throw new ApiError(
         400,
         'preferred_connector_channel_missing',
-        `El conector preferido para ${ch} requiere incluir ese canal en el preset.`,
+        `Include ${ch} in the preset to choose a preferred connector.`,
       );
     }
     if (!candidatesFor(ch).includes(connectorId)) {
       throw new ApiError(
         400,
         'incompatible_connector',
-        `El conector ${connectorId} no soporta el canal ${ch}.`,
+        `${connectorId} does not support ${ch}.`,
       );
     }
     preferredConnectors[ch] = connectorId;
@@ -289,18 +289,18 @@ export async function deleteCampaignPreset(request: Request, id: string) {
     throw new ApiError(
       403,
       'editor_required',
-      'Eliminar presets de campana requiere acceso de edicion.',
+      'You need edit access to delete campaign presets.',
     );
   }
   const trimmedId = id.trim();
   if (!trimmedId) {
-    throw new ApiError(400, 'invalid_preset_id', 'ID de preset no valido.');
+    throw new ApiError(400, 'invalid_preset_id', 'Invalid preset ID.');
   }
   if (BUILT_IN_PRESET_IDS.has(trimmedId)) {
     throw new ApiError(
       400,
       'builtin_preset_readonly',
-      'Los presets integrados son de solo lectura y no se pueden eliminar.',
+      'Built-in presets are read-only and cannot be deleted.',
     );
   }
   const deleted = await ctx.db
@@ -311,7 +311,7 @@ export async function deleteCampaignPreset(request: Request, id: string) {
     throw new ApiError(
       404,
       'preset_not_found',
-      'No se encontro el preset de campana.',
+      'Campaign preset not found.',
     );
   }
   return respond({ deleted: true, id: trimmedId, liveAllowed: false });

@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../lib/i18n';
 import Link from 'next/link';
 import {
   Feather,
@@ -18,9 +19,9 @@ import {
 } from './ui/dropdown-menu';
 export type PublisherMode = 'write' | 'plan' | 'analyze';
 export const modes = [
-  { id: 'write', label: 'Escribir', Icon: Feather },
-  { id: 'plan', label: 'Planificar', Icon: CalendarDays },
-  { id: 'analyze', label: 'Analizar', Icon: ChartNoAxesColumn },
+  { id: 'write', label: 'Write', Icon: Feather },
+  { id: 'plan', label: 'Plan', Icon: CalendarDays },
+  { id: 'analyze', label: 'Analyze', Icon: ChartNoAxesColumn },
 ] as const;
 export function ModeSwitcher({
   mode,
@@ -31,15 +32,16 @@ export function ModeSwitcher({
   onChange: (mode: PublisherMode) => void;
   canNavigate: () => boolean;
 }) {
+  const t = useTranslations();
   const current = modes.find((item) => item.id === mode)!;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className="mode-trigger"
-        aria-label={'Modo: ' + current.label}
+        aria-label={'Mode: ' + t(current.label)}
       >
         <current.Icon size={22} aria-hidden="true" />
-        <span>{current.label}</span>
+        <span>{t(current.label)}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="mode-menu">
@@ -50,9 +52,9 @@ export function ModeSwitcher({
             className="mode-menu-item"
           >
             <Icon aria-hidden="true" />
-            <span>{label}</span>
+            <span>{t(label)}</span>
             {mode === id && (
-              <Check className="mode-check" aria-label="Modo activo" />
+              <Check className="mode-check" aria-label="Active mode" />
             )}
           </DropdownMenuItem>
         ))}
@@ -69,7 +71,7 @@ export function ModeSwitcher({
           }
         >
           <Settings2 aria-hidden="true" />
-          Configuración
+          {t('Settings')}
         </DropdownMenuItem>
         <DropdownMenuItem
           className="mode-menu-item"
@@ -83,7 +85,7 @@ export function ModeSwitcher({
           }
         >
           <Blocks aria-hidden="true" />
-          Canales e integraciones
+          Channels and integrations
         </DropdownMenuItem>
         <DropdownMenuItem
           className="mode-menu-item"
@@ -97,7 +99,7 @@ export function ModeSwitcher({
           }
         >
           <Blocks aria-hidden="true" />
-          Agentes
+          Agents
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

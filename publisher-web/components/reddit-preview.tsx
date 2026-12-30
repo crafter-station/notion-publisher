@@ -35,7 +35,7 @@ export function RedditPreview({
     const controller = new AbortController();
     fetch('/api/v1/connections/reddit', { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error('No se pudo consultar la cuenta.');
+        if (!response.ok) throw new Error('Could not check the account.');
         return (await response.json()) as ConnectionInventory;
       })
       .then((identity) => {
@@ -45,7 +45,7 @@ export function RedditPreview({
         if (!controller.signal.aborted)
           setResult({
             attempt,
-            error: 'No se pudo consultar la cuenta de Reddit.',
+            error: 'Could not check the Reddit account.',
           });
       });
     return () => controller.abort();
@@ -57,9 +57,9 @@ export function RedditPreview({
         )
       : undefined;
   return (
-    <div className="reddit-preview" aria-label="Vista previa de Reddit">
+    <div className="reddit-preview" aria-label="Reddit preview">
       <p className="reddit-preview-label">
-        Reddit · {post.kind === 'link' ? 'Enlace' : 'Texto'} · Simulación
+        Reddit · {post.kind === 'link' ? 'Link' : 'Text'} · Simulation
       </p>
       <article className="reddit-post">
         <header className="reddit-post-author">
@@ -67,11 +67,11 @@ export function RedditPreview({
             r/
           </span>
           <div>
-            <strong>r/{post.community || 'comunidad'}</strong>
-            <small>{account?.name || 'Cuenta por verificar'} · Borrador</small>
+            <strong>r/{post.community || 'community'}</strong>
+            <small>{account?.name || 'Unverified account'} · Draft</small>
           </div>
         </header>
-        <h3>{post.title || 'Título de la publicación'}</h3>
+        <h3>{post.title || 'Post title'}</h3>
         {post.kind === 'link' ? (
           post.url ? (
             <a
@@ -87,7 +87,7 @@ export function RedditPreview({
               </span>
             </a>
           ) : (
-            <p className="reddit-empty">Añade el enlace para verlo aquí.</p>
+            <p className="reddit-empty">Add a link to preview it here.</p>
           )
         ) : (
           <div className="reddit-post-body">
@@ -102,7 +102,7 @@ export function RedditPreview({
                 ),
                 img: ({ alt }) => (
                   <span className="reddit-empty">
-                    [Imagen: {alt || 'sin descripción'}]
+                    [Image: {alt || 'no description'}]
                   </span>
                 ),
                 table: ({ children }) => (
@@ -112,31 +112,31 @@ export function RedditPreview({
                 ),
               }}
             >
-              {post.body || 'El texto de tu publicación aparecerá aquí.'}
+              {post.body || 'Your post will appear here.'}
             </Markdown>
           </div>
         )}
         <div className="reddit-post-actions" aria-hidden="true">
           <span>
-            <ArrowUp size={17} /> Votar <ArrowDown size={17} />
+            <ArrowUp size={17} /> Vote <ArrowDown size={17} />
           </span>
           <span>
-            <MessageCircle size={17} /> Comentar
+            <MessageCircle size={17} /> Comment
           </span>
           <span>
-            <Share2 size={17} /> Compartir
+            <Share2 size={17} /> Share
           </span>
         </div>
       </article>
       <div className="reddit-identity">
         <output>
           {checking
-            ? 'Verificando cuenta de Reddit…'
+            ? 'Checking Reddit account…'
             : identityError ||
               (account
-                ? `Cuenta verificada: ${account.name} · Composio`
+                ? `Verified account: ${account.name} · Composio`
                 : identity?.message ||
-                  'Inicia sesión para verificar tu cuenta de Reddit.')}
+                  'Sign in to verify your Reddit account.')}
         </output>
         {signedIn && (
           <button
@@ -144,13 +144,13 @@ export function RedditPreview({
             disabled={checking}
             onClick={() => setAttempt((value) => value + 1)}
           >
-            Actualizar cuenta
+            Refresh account
           </button>
         )}
       </div>
       {post.issues.length > 0 && (
         <div className="reddit-preview-checks">
-          <strong>Campos por completar</strong>
+          <strong>Missing fields</strong>
           <ul>
             {post.issues.map((issue) => (
               <li key={issue}>{issue}</li>
@@ -159,26 +159,21 @@ export function RedditPreview({
         </div>
       )}
       <p className="thread-help">
-        El icono de comunidad es ilustrativo. La etiqueta, los medios, la
-        miniatura del enlace y las reglas de la comunidad requieren verificación
-        en Reddit.
+        The community icon is illustrative. Check the flair, media, link thumbnail and community rules on Reddit.
       </p>
       {linked && !settings.reddit_kind && (
         <p className="thread-help">
-          Tipo automático: los medios existentes en Notion pueden convertir esta
-          publicación en un enlace. Elige Texto o Enlace para fijar el tipo.
+          Auto mode may turn this post into a link if Notion has media. Choose Text or Link to set the post type.
         </p>
       )}
       {linked && inherited && post.kind === 'self' && (
         <p className="thread-help">
-          Esta vista usa el texto general. Para enviarlo desde Notion, activa
-          «Personalizar texto» y guarda la versión de Reddit en Notion.
+          This preview uses the shared copy. To send from Notion, enable Customize copy and save the Reddit version to Notion.
         </p>
       )}
       {post.kind === 'link' && body && (
         <p className="thread-help">
-          El texto se conserva en el borrador; el envío como enlace por Composio
-          usa el título y la URL.
+          The draft keeps your text. Composio uses only the title and URL for link posts.
         </p>
       )}
     </div>

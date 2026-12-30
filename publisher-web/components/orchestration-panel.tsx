@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { PublicationSetSnapshot } from './publication-set-picker';
@@ -68,6 +69,12 @@ type CampaignPreset = {
   builtIn: boolean;
 };
 
+function presetLabel(preset: CampaignPreset) {
+  if (preset.id === 'builtin-product-launch') return 'Product launch';
+  if (preset.id === 'builtin-community-events') return 'Community and events';
+  return preset.name;
+}
+
 type SnippetCategory = 'cta' | 'hashtags' | 'first_comment' | 'bio' | 'general';
 
 type ContentSnippet = {
@@ -82,7 +89,7 @@ type ContentSnippet = {
 const SNIPPET_CATEGORY_LABELS: Record<SnippetCategory, string> = {
   cta: 'CTA',
   hashtags: 'Hashtags',
-  first_comment: 'Primer comentario',
+  first_comment: 'First comment',
   bio: 'Bio',
   general: 'General',
 };
@@ -115,11 +122,11 @@ type Props = {
 };
 
 const STAGGER_LABELS: Record<StaggerMode, string> = {
-  same: 'Misma hora',
-  stagger_15m: 'Cada 15 min',
-  stagger_30m: 'Cada 30 min',
-  stagger_60m: 'Cada 60 min',
-  lima_windows: 'Ventanas Lima',
+  same: 'Same time',
+  stagger_15m: 'Every 15 min',
+  stagger_30m: 'Every 30 min',
+  stagger_60m: 'Every 60 min',
+  lima_windows: 'Lima time slots',
 };
 
 export function OrchestrationPanel({
@@ -138,6 +145,7 @@ export function OrchestrationPanel({
   onSetting,
   onApplyAdaptedCopy,
 }: Props) {
+  const t = useTranslations();
   const catalog = useList<Connector>('connectors');
   const [batch, toggle] = useState(false),
     [selected, select] = useState<string[]>([channel]),
@@ -213,7 +221,7 @@ export function OrchestrationPanel({
     );
   const destinations = [...new Set(catalog.data.flatMap((c) => c.channels))]
     .filter((id) => eligible(id).length)
-    .sort((a, b) => displayName(a).localeCompare(displayName(b), 'es'));
+    .sort((a, b) => displayName(a).localeCompare(displayName(b), 'en'));
   const custom = destinations.filter(
     (id) => versions[id]?.trim() || versions['postiz_' + id]?.trim(),
   );
@@ -351,7 +359,7 @@ export function OrchestrationPanel({
     setAdaptations(null);
     setAdaptNotice('');
     setPresetNotice(
-      `Preset "${preset.name}" aplicado (${nextChannels.length} canales · ${STAGGER_LABELS[preset.staggerMode]}).`,
+      `Preset "${presetLabel(preset)}" applied (${nextChannels.length} channels · ${STAGGER_LABELS[preset.staggerMode]}).`,
     );
   }
 
@@ -359,11 +367,11 @@ export function OrchestrationPanel({
     if (presetBusy || !canEdit) return;
     const trimmedName = presetName.trim();
     if (!trimmedName) {
-      setPresetsError('Escribe un nombre para guardar el preset.');
+      setPresetsError('Enter a name for this preset.');
       return;
     }
     if (!channels.length) {
-      setPresetsError('Selecciona al menos un canal antes de guardar.');
+      setPresetsError('Select at least one channel before saving.');
       return;
     }
     setPresetBusy(true);
@@ -387,7 +395,7 @@ export function OrchestrationPanel({
       setShowSavePreset(false);
       setPresetName('');
       setPresetDescription('');
-      setPresetNotice(`Preset "${created.name}" guardado en el espacio.`);
+      setPresetNotice(`Preset "${created.name}" saved to this workspace.`);
     } catch (e) {
       setPresetsError((e as Error).message);
     } finally {
@@ -404,7 +412,7 @@ export function OrchestrationPanel({
       await request('presets/' + encodeURIComponent(activePreset.id), 'DELETE');
       setSelectedPresetId('');
       await refreshPresets();
-      setPresetNotice(`Preset "${activePreset.name}" eliminado.`);
+      setPresetNotice(`Preset "${activePreset.name}" deleted.`);
     } catch (e) {
       setPresetsError((e as Error).message);
     } finally {
@@ -445,7 +453,7 @@ export function OrchestrationPanel({
     }
     onApplyAdaptedCopy(nextVersions, nextSettings);
     setAdaptNotice(
-      'Adaptaciones aplicadas al borrador. Guarda el borrador para confirmar.',
+      'Copy updated. Save the draft to keep your changes.',
     );
   }
 
@@ -502,7 +510,7 @@ export function OrchestrationPanel({
     }
     onApplyAdaptedCopy(nextVersions);
     setSnippetNotice(
-      `Snippet "${activeSnippet.name}" insertado en ${targets.length} canal(es).`,
+      `Snippet "${activeSnippet.name}" inserted. Channels updated: ${targets.length}.`,
     );
     setSnippetsError('');
   }
@@ -511,7 +519,7 @@ export function OrchestrationPanel({
     if (!activeSnippet || !firstCommentChannels.length || !canEdit) return;
     updateFirstCommentForActiveChannels(activeSnippet.content);
     setSnippetNotice(
-      `Snippet "${activeSnippet.name}" aplicado al primer comentario (${firstCommentChannels.length} canal(es)).`,
+      `Snippet "${activeSnippet.name}" set as the first comment. Channels updated: ${firstCommentChannels.length}.`,
     );
     setSnippetsError('');
   }
@@ -521,7 +529,7 @@ export function OrchestrationPanel({
     const trimmedName = snippetName.trim();
     const trimmedContent = snippetContent.trim();
     if (!trimmedName || !trimmedContent) {
-      setSnippetsError('Completa el nombre y el texto del snippet.');
+      setSnippetsError('Enter a snippet name and text.');
       return;
     }
     setSnippetBusy(true);
@@ -538,7 +546,7 @@ export function OrchestrationPanel({
       setShowCreateSnippet(false);
       setSnippetName('');
       setSnippetContent('');
-      setSnippetNotice(`Snippet "${created.name}" guardado en el espacio.`);
+      setSnippetNotice(`Snippet "${created.name}" saved to this workspace.`);
     } catch (e) {
       setSnippetsError((e as Error).message);
     } finally {
@@ -559,7 +567,7 @@ export function OrchestrationPanel({
       );
       setSelectedSnippetId('');
       await refreshSnippets();
-      setSnippetNotice(`Snippet "${activeSnippet.name}" eliminado.`);
+      setSnippetNotice(`Snippet "${activeSnippet.name}" deleted.`);
     } catch (e) {
       setSnippetsError((e as Error).message);
     } finally {
@@ -570,7 +578,7 @@ export function OrchestrationPanel({
   function applyUtmToActiveChannels() {
     if (!onApplyAdaptedCopy || !canEdit) return;
     if (!normalizedUtmCampaign) {
-      setUtmError('Escribe un slug o nombre de campana UTM.');
+      setUtmError('Enter a UTM campaign name or slug.');
       setUtmNotice('');
       return;
     }
@@ -610,13 +618,13 @@ export function OrchestrationPanel({
     setUtmError('');
     if (!totalUpdatedUrls) {
       setUtmNotice(
-        'No se encontraron enlaces https:// para etiquetar en los canales activos.',
+        'No HTTPS links to tag on the active channels.',
       );
       return;
     }
     onApplyAdaptedCopy(nextVersions, nextSettings);
     setUtmNotice(
-      `UTM aplicado: ${totalUpdatedUrls} enlace(s) en ${touchedChannels.size} canal(es) · utm_campaign=${normalizedUtmCampaign}.`,
+      `Links tagged: ${totalUpdatedUrls} · Channels: ${touchedChannels.size} · utm_campaign=${normalizedUtmCampaign}.`,
     );
   }
 
@@ -624,7 +632,7 @@ export function OrchestrationPanel({
     if (!record || disabled || busy) return;
     const nowMs = new Date().getTime();
     if (schedule && new Date(schedule).getTime() <= nowMs)
-      return fail('Elige una fecha futura o deja la fecha en blanco.');
+      return fail('Choose a future date or leave the date blank.');
     lock(true);
     fail('');
     set(null);
@@ -677,11 +685,11 @@ export function OrchestrationPanel({
     <section className="op op-panel op-card op-form">
       <h2>
         <Workflow size={17} />
-        {batch ? 'Simulación por lote' : 'Simulación por canal'}
+        {batch ? 'Batch simulation' : 'Channel simulation'}
       </h2>
       {catalog.error && <p role="alert">{catalog.error}</p>}
       <div className="op-row">
-        {['Canal activo', 'Lote multicanal'].map((name, i) => (
+        {['Active channel', 'Multi-channel batch'].map((name, i) => (
           <button
             key={name}
             aria-pressed={batch === !!i}
@@ -699,7 +707,7 @@ export function OrchestrationPanel({
         ))}
       </div>
       {catalog.busy ? (
-        'Consultando rutas…'
+        'Checking routes…'
       ) : (
         <>
           {batch && (
@@ -708,29 +716,29 @@ export function OrchestrationPanel({
                 <div className="op-presets-head">
                   <label>
                     <span>
-                      <Bookmark size={14} /> Presets de campana
+                      <Bookmark size={14} /> Campaign presets
                     </span>
                     <select
-                      aria-label="Presets de campana"
+                      aria-label="Campaign presets"
                       disabled={busy || presetBusy}
                       value={selectedPresetId}
                       onChange={(e) => applyPreset(e.target.value)}
                     >
-                      <option value="">Elegir un preset...</option>
+                      <option value="">Choose a preset…</option>
                       {builtInPresets.length > 0 && (
-                        <optgroup label="Presets integrados">
+                        <optgroup label="Built-in presets">
                           {builtInPresets.map((preset) => (
                             <option key={preset.id} value={preset.id}>
-                              {preset.name} ({preset.channels.length})
+                              {presetLabel(preset)} ({preset.channels.length})
                             </option>
                           ))}
                         </optgroup>
                       )}
                       {customPresets.length > 0 && (
-                        <optgroup label="Presets guardados">
+                        <optgroup label="Saved presets">
                           {customPresets.map((preset) => (
                             <option key={preset.id} value={preset.id}>
-                              {preset.name} ({preset.channels.length})
+                              {presetLabel(preset)} ({preset.channels.length})
                             </option>
                           ))}
                         </optgroup>
@@ -746,7 +754,7 @@ export function OrchestrationPanel({
                         setPresetsError('');
                       }}
                     >
-                      <BookmarkPlus size={14} /> Guardar preset actual
+                      <BookmarkPlus size={14} /> Save current preset
                     </button>
                     {activePreset && !activePreset.builtIn && canEdit && (
                       <button
@@ -754,7 +762,7 @@ export function OrchestrationPanel({
                         disabled={busy || presetBusy}
                         onClick={() => void removeSelectedPreset()}
                       >
-                        <Trash2 size={14} /> Eliminar preset
+                        <Trash2 size={14} /> Delete preset
                       </button>
                     )}
                   </div>
@@ -765,16 +773,16 @@ export function OrchestrationPanel({
                 {showSavePreset && (
                   <div className="op-preset-save-form">
                     <input
-                      aria-label="Nombre del preset"
-                      placeholder="Nombre del preset (ej. Lanzamiento semanal)"
+                      aria-label="Preset name"
+                      placeholder="Preset name (e.g. Weekly launch)"
                       maxLength={120}
                       value={presetName}
                       disabled={presetBusy}
                       onChange={(e) => setPresetName(e.target.value)}
                     />
                     <input
-                      aria-label="Descripcion del preset"
-                      placeholder="Descripcion breve (opcional)"
+                      aria-label="Preset description"
+                      placeholder="Short description (optional)"
                       maxLength={300}
                       value={presetDescription}
                       disabled={presetBusy}
@@ -787,7 +795,7 @@ export function OrchestrationPanel({
                         disabled={presetBusy || !presetName.trim()}
                         onClick={() => void saveCurrentPreset()}
                       >
-                        {presetBusy ? 'Guardando...' : 'Confirmar preset'}
+                        {presetBusy ? 'Saving…' : 'Confirm preset'}
                       </button>
                       <button
                         type="button"
@@ -797,7 +805,7 @@ export function OrchestrationPanel({
                           setPresetsError('');
                         }}
                       >
-                        Cancelar
+                        Cancel
                       </button>
                     </div>
                   </div>
@@ -810,17 +818,17 @@ export function OrchestrationPanel({
                   disabled={!custom.length || busy}
                   onClick={() => change(custom)}
                 >
-                  Canales con texto personalizado
+                  Channels with custom copy
                 </button>
                 <button disabled={!publicationSet || busy} onClick={fromSet}>
-                  Usar conjunto de publicacion
+                  Use publication set
                 </button>
                 <small>
                   {publicationSet
-                    ? 'Cuentas de ' +
+                    ? 'Accounts from ' +
                       publicationSet.name +
-                      '. Se sugieren destinos con texto o cuenta identificable.'
-                    : 'Elige y guarda un conjunto en el editor para usar sus cuentas.'}
+                      '. Suggested channels have copy or a matching account.'
+                    : 'Choose and save a set in the composer to use its accounts.'}
                 </small>
               </div>
               <div className="op-choices">
@@ -842,7 +850,7 @@ export function OrchestrationPanel({
                   </label>
                 ))}
               </div>
-              <strong>{channels.length} canales seleccionados</strong>
+              <strong>{channels.length} {channels.length === 1 ? 'channel' : 'channels'} selected</strong>
             </>
           )}
           <div className="op-adapter-box">
@@ -852,10 +860,10 @@ export function OrchestrationPanel({
                 disabled={busy || !channels.length || !hasAnyCopy}
                 onClick={runCopyAdapter}
               >
-                <Wand2 size={14} /> Adaptar copy por canal
+                <Wand2 size={14} /> Adapt copy by channel
               </button>
               <small>
-                100% local y determinista (sin llamadas externas).
+                Runs locally with consistent results and no external requests.
               </small>
             </div>
             {adaptations && (
@@ -874,15 +882,15 @@ export function OrchestrationPanel({
                         <div className="op-row op-between">
                           <strong>{displayName(item.channelId)}</strong>
                           <span className="op-tag">
-                            {beforeLen} -&gt; {afterLen} car.
+                            {beforeLen} → {afterLen} chars.
                             {item.result.threadParts
-                              ? ` · ${item.result.threadParts.length} partes`
+                              ? ` · ${item.result.threadParts.length} parts`
                               : ''}
                           </span>
                         </div>
                         {item.result.suggestedTags && (
                           <small>
-                            Etiquetas Dev.to:{' '}
+                            Dev.to tags:{' '}
                             {item.result.suggestedTags.join(', ')}
                           </small>
                         )}
@@ -901,10 +909,10 @@ export function OrchestrationPanel({
                         <details>
                           <summary>
                             {changed
-                              ? 'Ver texto adaptado'
-                              : 'Sin cambios en el texto'}
+                              ? 'View adapted copy'
+                              : 'No changes'}
                           </summary>
-                          <pre>{item.result.adaptedText || '(vacio)'}</pre>
+                          <pre>{item.result.adaptedText || '(empty)'}</pre>
                         </details>
                       </article>
                     );
@@ -917,7 +925,7 @@ export function OrchestrationPanel({
                     disabled={!canEdit || !onApplyAdaptedCopy}
                     onClick={applyAdaptations}
                   >
-                    <Check size={14} /> Aplicar adaptaciones al borrador
+                    <Check size={14} /> Apply changes to draft
                   </button>
                   <button
                     type="button"
@@ -926,7 +934,7 @@ export function OrchestrationPanel({
                       setAdaptNotice('');
                     }}
                   >
-                    Cerrar
+                    Close
                   </button>
                 </div>
                 {adaptNotice && <small className="op-ok">{adaptNotice}</small>}
@@ -937,10 +945,10 @@ export function OrchestrationPanel({
             <div className="op-presets-head">
               <label>
                 <span>
-                  <FileText size={14} /> Snippets reutilizables
+                  <FileText size={14} /> Reusable snippets
                 </span>
                 <select
-                  aria-label="Snippets reutilizables"
+                  aria-label="Reusable snippets"
                   disabled={busy || snippetBusy}
                   value={selectedSnippetId}
                   onChange={(e) => {
@@ -949,9 +957,9 @@ export function OrchestrationPanel({
                     setSnippetsError('');
                   }}
                 >
-                  <option value="">Elegir un snippet...</option>
+                  <option value="">Choose a snippet…</option>
                   {builtInSnippets.length > 0 && (
-                    <optgroup label="Snippets integrados">
+                    <optgroup label="Built-in snippets">
                       {builtInSnippets.map((snippet) => (
                         <option key={snippet.id} value={snippet.id}>
                           {snippet.name} ({SNIPPET_CATEGORY_LABELS[snippet.category]})
@@ -960,7 +968,7 @@ export function OrchestrationPanel({
                     </optgroup>
                   )}
                   {customSnippets.length > 0 && (
-                    <optgroup label="Snippets guardados">
+                    <optgroup label="Saved snippets">
                       {customSnippets.map((snippet) => (
                         <option key={snippet.id} value={snippet.id}>
                           {snippet.name} ({SNIPPET_CATEGORY_LABELS[snippet.category]})
@@ -978,7 +986,7 @@ export function OrchestrationPanel({
                   }
                   onClick={appendSelectedSnippetToCopy}
                 >
-                  Insertar en copy
+                  Insert into copy
                 </button>
                 {activeSnippet?.category === 'first_comment' &&
                   firstCommentChannels.length > 0 && (
@@ -987,7 +995,7 @@ export function OrchestrationPanel({
                       disabled={!canEdit || busy}
                       onClick={applySelectedSnippetAsFirstComment}
                     >
-                      Usar como primer comentario
+                      Use as first comment
                     </button>
                   )}
                 <button
@@ -998,7 +1006,7 @@ export function OrchestrationPanel({
                     setSnippetsError('');
                   }}
                 >
-                  <Plus size={14} /> Nuevo snippet
+                  <Plus size={14} /> New snippet
                 </button>
                 {activeSnippet && !activeSnippet.builtIn && canEdit && (
                   <button
@@ -1006,7 +1014,7 @@ export function OrchestrationPanel({
                     disabled={busy || snippetBusy}
                     onClick={() => void removeSelectedSnippet()}
                   >
-                    <Trash2 size={14} /> Eliminar snippet
+                    <Trash2 size={14} /> Delete snippet
                   </button>
                 )}
               </div>
@@ -1019,15 +1027,15 @@ export function OrchestrationPanel({
             {showCreateSnippet && (
               <div className="op-preset-save-form">
                 <input
-                  aria-label="Nombre del snippet"
-                  placeholder="Nombre del snippet (ej. CTA demo)"
+                  aria-label="Snippet name"
+                  placeholder="Snippet name (e.g. Demo CTA)"
                   maxLength={120}
                   value={snippetName}
                   disabled={snippetBusy}
                   onChange={(e) => setSnippetName(e.target.value)}
                 />
                 <select
-                  aria-label="Categoria del snippet"
+                  aria-label="Snippet category"
                   value={snippetCategory}
                   disabled={snippetBusy}
                   onChange={(e) =>
@@ -1041,8 +1049,8 @@ export function OrchestrationPanel({
                   ))}
                 </select>
                 <textarea
-                  aria-label="Texto del snippet"
-                  placeholder="Texto reutilizable (hasta 2000 caracteres)"
+                  aria-label="Snippet text"
+                  placeholder="Reusable text (up to 2,000 characters)"
                   rows={3}
                   maxLength={2000}
                   value={snippetContent}
@@ -1060,7 +1068,7 @@ export function OrchestrationPanel({
                     }
                     onClick={() => void saveNewSnippet()}
                   >
-                    {snippetBusy ? 'Guardando...' : 'Guardar snippet'}
+                    {snippetBusy ? 'Saving…' : 'Save snippet'}
                   </button>
                   <button
                     type="button"
@@ -1070,7 +1078,7 @@ export function OrchestrationPanel({
                       setSnippetsError('');
                     }}
                   >
-                    Cancelar
+                    Cancel
                   </button>
                 </div>
               </div>
@@ -1081,11 +1089,11 @@ export function OrchestrationPanel({
           <div className="op-tools-box" data-utm-builder="true">
             <label className="op-tool-field">
               <span>
-                <Link2 size={14} /> Constructor UTM por canal
+                <Link2 size={14} /> UTM builder by channel
               </span>
               <input
-                aria-label="Campana UTM"
-                placeholder="ej. lanzamiento-q2"
+                aria-label="UTM campaign"
+                placeholder="e.g. spring-launch"
                 maxLength={120}
                 value={utmCampaign}
                 disabled={busy || !canEdit}
@@ -1106,12 +1114,12 @@ export function OrchestrationPanel({
                 }
                 onClick={applyUtmToActiveChannels}
               >
-                Aplicar UTM a canales activos
+                Apply UTM to active channels
               </button>
               <small>
                 {normalizedUtmCampaign
-                  ? `utm_campaign=${normalizedUtmCampaign} · sin llamadas externas`
-                  : 'Etiqueta enlaces https:// con utm_source por canal'}
+                  ? `utm_campaign=${normalizedUtmCampaign} · no external requests`
+                  : 'Tag HTTPS links with a utm_source for each channel'}
               </small>
             </div>
             {utmNotice && <small className="op-ok">{utmNotice}</small>}
@@ -1120,12 +1128,12 @@ export function OrchestrationPanel({
           <div className="op-tools-box" data-first-comment-panel="true">
             <label className="op-tool-field">
               <span>
-                <MessageSquarePlus size={14} /> Primer comentario / Auto-plug
+                <MessageSquarePlus size={14} /> First comment / Auto-plug
               </span>
               {firstCommentChannels.length > 0 ? (
                 <textarea
-                  aria-label="Primer comentario / Auto-plug"
-                  placeholder="Enlace, recurso o llamada a la accion para publicar como primer comentario..."
+                  aria-label="First comment / Auto-plug"
+                  placeholder="Add a link, resource or call to action as the first comment…"
                   rows={2}
                   maxLength={2000}
                   disabled={busy || !canEdit}
@@ -1136,15 +1144,14 @@ export function OrchestrationPanel({
                 />
               ) : (
                 <small>
-                  Disponible para X, LinkedIn, Instagram, Threads, Bluesky,
-                  YouTube y Mastodon.
+                  Available for X, LinkedIn, Instagram, Threads, Bluesky, YouTube and Mastodon.
                 </small>
               )}
             </label>
             {firstCommentChannels.length > 0 && (
               <div className="op-row op-between">
                 <small>
-                  Canales activos:{' '}
+                  Active channels:{' '}
                   {firstCommentChannels.map(displayName).join(', ')}
                 </small>
                 {tightestFirstCommentLimit && (
@@ -1157,7 +1164,7 @@ export function OrchestrationPanel({
                     }
                   >
                     {Array.from(activeFirstCommentValue).length} /{' '}
-                    {tightestFirstCommentLimit} car.
+                    {tightestFirstCommentLimit} chars.
                   </small>
                 )}
               </div>
@@ -1169,7 +1176,7 @@ export function OrchestrationPanel({
             if (!options.length)
               return (
                 <p key={id}>
-                  No hay una ruta disponible para este canal y sus cuentas.
+                  No route available for this channel and its accounts.
                 </p>
               );
             const rawTags =
@@ -1210,7 +1217,7 @@ export function OrchestrationPanel({
             return (
               <div className="op-check" key={id}>
                 <label>
-                  {batch ? displayName(id) : 'Conector'}
+                  {batch ? displayName(id) : 'Connector'}
                   <select
                     disabled={busy}
                     value={connector}
@@ -1224,8 +1231,8 @@ export function OrchestrationPanel({
                       <option key={c.id} value={c.id}>
                         {provider(c.id)} ·{' '}
                         {c.primaryChannels.includes(id)
-                          ? 'Principal'
-                          : 'Alternativa'}
+                          ? 'Primary'
+                          : 'Fallback'}
                       </option>
                     ))}
                   </select>
@@ -1234,24 +1241,24 @@ export function OrchestrationPanel({
                 {connector === 'postiz' &&
                   ['LinkedIn', 'Instagram'].includes(id) && (
                     <label>
-                      Tipo de cuenta
+                      Account type
                       <select
                         value={settings['postiz_variant_' + id] ?? ''}
                         onChange={(e) =>
                           onSetting('postiz_variant_' + id, e.target.value)
                         }
                       >
-                        <option value="">Elige una variante</option>
+                        <option value="">Choose a variant</option>
                         {id === 'LinkedIn' ? (
                           <>
-                            <option value="linkedin">Perfil</option>
-                            <option value="linkedin-page">Página</option>
+                            <option value="linkedin">Profile</option>
+                            <option value="linkedin-page">Page</option>
                           </>
                         ) : (
                           <>
-                            <option value="instagram">Con Facebook</option>
+                            <option value="instagram">With Facebook</option>
                             <option value="instagram-standalone">
-                              Independiente
+                              Standalone
                             </option>
                           </>
                         )}
@@ -1261,47 +1268,46 @@ export function OrchestrationPanel({
                 {connector === 'postiz' && id === 'TikTok' && (
                   <>
                     <label>
-                      Método simulado
+                      Simulated method
                       <select
                         value={settings.tiktok_method ?? ''}
                         onChange={(e) =>
                           onSetting('tiktok_method', e.target.value)
                         }
                       >
-                        <option value="">Elige el método</option>
-                        <option value="UPLOAD">Bandeja de TikTok</option>
-                        <option value="DIRECT_POST">Directo</option>
+                        <option value="">Choose a method</option>
+                        <option value="UPLOAD">TikTok inbox</option>
+                        <option value="DIRECT_POST">Direct</option>
                       </select>
                     </label>
                     <label>
-                      Privacidad
+                      Privacy
                       <select
                         value={settings.tiktok_privacy ?? ''}
                         onChange={(e) =>
                           onSetting('tiktok_privacy', e.target.value)
                         }
                       >
-                        <option value="">Elige la privacidad</option>
-                        <option value="SELF_ONLY">Solo yo</option>
-                        <option value="MUTUAL_FOLLOW_FRIENDS">Amigos</option>
-                        <option value="FOLLOWER_OF_CREATOR">Seguidores</option>
-                        <option value="PUBLIC_TO_EVERYONE">Todos</option>
+                        <option value="">Choose a privacy setting</option>
+                        <option value="SELF_ONLY">Only me</option>
+                        <option value="MUTUAL_FOLLOW_FRIENDS">Friends</option>
+                        <option value="FOLLOWER_OF_CREATOR">Followers</option>
+                        <option value="PUBLIC_TO_EVERYONE">Everyone</option>
                       </select>
                     </label>
                     <small>
-                      La bandeja ignora la privacidad. Esta prueba no transfiere
-                      archivos.
+                      Inbox delivery ignores privacy settings. This test does not transfer files.
                     </small>
                   </>
                 )}
                 {!publicationSet &&
                   ['native_x', 'native_telegram'].includes(connector) && (
                     <label>
-                      {id === 'X' ? 'Cuenta de X' : 'Canal de Telegram'}
+                      {id === 'X' ? 'X account' : 'Telegram channel'}
                       <input
                         value={labels[id] ?? ''}
                         placeholder={
-                          id === 'X' ? '@cuenta' : '@canal o t.me/canal'
+                          id === 'X' ? '@account' : '@channel or t.me/channel'
                         }
                         maxLength={100}
                         onChange={(e) => {
@@ -1313,50 +1319,50 @@ export function OrchestrationPanel({
                   )}
                 {connector === 'native_mastodon' && (
                   <label>
-                    Visibilidad
+                    Visibility
                     <select
                       value={settings.mastodon_visibility || 'private'}
                       onChange={(e) =>
                         onSetting('mastodon_visibility', e.target.value)
                       }
                     >
-                      <option value="private">Solo seguidores</option>
-                      <option value="unlisted">Sin listar</option>
-                      <option value="public">Pública</option>
-                      <option value="direct">Directa</option>
+                      <option value="private">Followers only</option>
+                      <option value="unlisted">Unlisted</option>
+                      <option value="public">Public</option>
+                      <option value="direct">Direct</option>
                     </select>
                   </label>
                 )}
                 {id === 'Devto' && (
                   <label>
-                    Etiquetas de Dev.to
+                    Dev.to tags
                     <input
                       value={settings.devto_tags ?? ''}
                       onChange={(e) => onSetting('devto_tags', e.target.value)}
-                      placeholder="web, diseño"
+                      placeholder="web, design"
                     />
                   </label>
                 )}
                 <div className="op-row">
                   <Caption value={caption} />
                   {mediaError ? (
-                    'No se pudieron leer los archivos.'
+                    'Could not read files.'
                   ) : media.length !== mediaIds.length ? (
-                    'Validando archivos…'
+                    'Checking files…'
                   ) : (
                     <MediaStatus value={check} />
                   )}
                   <small>
                     {connector === 'resend_email' ||
                     connector === 'native_hackernews'
-                      ? 'Solo texto'
+                      ? 'Text only'
                       : mediaProfile(id, connector).maxBytes / 1048576 +
-                        ' MB por archivo'}
+                        ' MB per file'}
                   </small>
                 </div>
                 {check.recommendedFallbackConnector && (
                   <small>
-                    Alternativa sugerida ·{' '}
+                    Suggested fallback ·{' '}
                     {provider(check.recommendedFallbackConnector)}
                   </small>
                 )}
@@ -1365,7 +1371,7 @@ export function OrchestrationPanel({
           })}
           <div className="op-schedule-row">
             <label>
-              Fecha y hora opcionales
+              Date and time (optional)
               <input
                 type="datetime-local"
                 value={schedule}
@@ -1392,7 +1398,7 @@ export function OrchestrationPanel({
               }}
             >
               <Clock3 size={14} aria-hidden="true" />
-              Sugerir mejor horario (Lima)
+              Suggest best time (Lima)
             </button>
           </div>
           {bestSlotNotice && (
@@ -1403,9 +1409,9 @@ export function OrchestrationPanel({
           {batch && schedule && channels.length > 0 && (
             <div className="op-stagger-box">
               <label>
-                Escalonamiento de lote
+                Batch timing
                 <select
-                  aria-label="Modo de escalonamiento"
+                  aria-label="Stagger mode"
                   disabled={busy}
                   value={staggerMode}
                   onChange={(e) => {
@@ -1413,12 +1419,12 @@ export function OrchestrationPanel({
                     set(null);
                   }}
                 >
-                  <option value="same">Misma hora para todos</option>
-                  <option value="stagger_15m">Escalonar cada 15 min</option>
-                  <option value="stagger_30m">Escalonar cada 30 min</option>
-                  <option value="stagger_60m">Escalonar cada 60 min</option>
+                  <option value="same">All at once</option>
+                  <option value="stagger_15m">Every 15 min</option>
+                  <option value="stagger_30m">Every 30 min</option>
+                  <option value="stagger_60m">Every 60 min</option>
                   <option value="lima_windows">
-                    Ventanas Lima (09:00, 13:00, 18:30)
+                    Lima time slots (09:00, 13:00, 18:30)
                   </option>
                 </select>
               </label>
@@ -1436,7 +1442,7 @@ export function OrchestrationPanel({
                     data-stagger-preview={staggerMode}
                   >
                     <small>
-                      Horario previsto · {LIMA_TIMEZONE_LABEL}
+                      Planned schedule · {LIMA_TIMEZONE_LABEL}
                     </small>
                     <ul>
                       {previewSlots.map((slot) => (
@@ -1469,7 +1475,7 @@ export function OrchestrationPanel({
                   set(null);
                 }}
               />
-              Bloquear duplicados entre conectores
+              Block duplicates across connectors
             </label>
             <label>
               <input
@@ -1481,7 +1487,7 @@ export function OrchestrationPanel({
                   set(null);
                 }}
               />
-              Cambiar de conector si los archivos no son compatibles
+              Switch connectors for incompatible files
             </label>
           </div>
           <button
@@ -1499,13 +1505,11 @@ export function OrchestrationPanel({
           >
             <Play size={14} />
             {busy
-              ? 'Simulando…'
-              : batch
-                ? 'Simular lote (Dry-Run)'
-                : 'Simular orquestacion (Dry-Run)'}
+              ? 'Simulating…'
+              : `${batch ? t('Simulate batch') : t('Simulate orchestration')} (${t('Dry-Run')})`}
           </button>
           {(!record || disabled) && (
-            <small>Guarda el borrador antes de simular.</small>
+            <small>Save the draft before running a simulation.</small>
           )}
           {error && <p role="alert">{error}</p>}
           {result && !disabled && (
@@ -1537,7 +1541,7 @@ export function OrchestrationPanel({
                 </div>
               )}
               <Link href={'/queue#run-' + result.run.id}>
-                Ver simulación en la cola →
+                View simulation in queue →
               </Link>
               {result.items.map((item, i) => (
                 <ItemRow key={i} item={item} catalog={catalog.data} />

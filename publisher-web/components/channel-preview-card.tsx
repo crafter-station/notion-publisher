@@ -63,7 +63,7 @@ function formatBytes(bytes: number): string {
 function CharMeter({
   count,
   max,
-  label = 'caracteres',
+  label = 'characters',
 }: {
   count: number;
   max: number | null;
@@ -84,7 +84,7 @@ function CharMeter({
           {max ? ` / ${max}` : ''} {label}
         </span>
         {max && count > max && (
-          <strong>Excede por {count - max}</strong>
+          <strong>Over by {count - max}</strong>
         )}
       </div>
       {max && (
@@ -125,11 +125,11 @@ function FirstCommentBlock({
     <div className="op-pv-first-comment" data-first-comment-preview="true">
       <div className="op-pv-first-comment-head">
         <span className="op-tag route">
-          <MessageSquare size={12} /> Primer comentario / Auto-plug
+          <MessageSquare size={12} /> First comment / Auto-plug
         </span>
         {max && (
           <small className={over ? 'op-pv-over' : ''}>
-            {count} / {max} car.
+            {count} / {max} chars.
           </small>
         )}
       </div>
@@ -137,7 +137,7 @@ function FirstCommentBlock({
       {over && max && (
         <div className="op-pv-alert error" role="alert">
           <AlertTriangle size={14} />
-          El primer comentario supera el limite de {max} caracteres.
+          First comment exceeds the limit of {max} characters.
         </div>
       )}
     </div>
@@ -214,7 +214,7 @@ export function ChannelPreviewCard({
 
   const routePill = (
     <span className="op-tag route">
-      Ruta · {providerName(effectiveConnector)}
+      Route · {providerName(effectiveConnector)}
     </span>
   );
 
@@ -224,10 +224,10 @@ export function ChannelPreviewCard({
       <div
         className={`op-pv op-pv-x ${compact ? 'compact' : ''}`}
         data-preview-channel="X"
-        aria-label="Vista previa de X / Twitter"
+        aria-label="X / Twitter preview"
       >
         <div className="op-pv-top">
-          <span className="op-pv-badge">X / Twitter · Hilo ({posts.length})</span>
+          <span className="op-pv-badge">X / Twitter · Thread ({posts.length})</span>
           {routePill}
         </div>
         <div className="op-pv-thread">
@@ -248,7 +248,7 @@ export function ChannelPreviewCard({
                     </small>
                   </header>
                   <p className="op-pv-text">
-                    {post || 'Publicación vacía en este bloque del hilo.'}
+                    {post || 'This post is empty.'}
                   </p>
                   {index === 0 && selectedMedia.length > 0 && (
                     <div className="op-pv-media-strip">
@@ -268,13 +268,13 @@ export function ChannelPreviewCard({
                   <CharMeter count={count} max={280} />
                   <div className="op-pv-actions" aria-hidden="true">
                     <span>
-                      <MessageSquare size={13} /> Responder
+                      <MessageSquare size={13} /> Reply
                     </span>
                     <span>
-                      <Repeat2 size={13} /> Repostear
+                      <Repeat2 size={13} /> Repost
                     </span>
                     <span>
-                      <ThumbsUp size={13} /> Me gusta
+                      <ThumbsUp size={13} /> Like
                     </span>
                   </div>
                 </div>
@@ -285,8 +285,7 @@ export function ChannelPreviewCard({
         {mediaCheck.warnings.includes('requires_pro') && (
           <div className="op-pv-alert warn">
             <AlertTriangle size={15} />
-            El vídeo en X vía Typefully requiere plan Pro. Alternativa sugerida:
-            Postly o Postiz.
+            Typefully requires Pro for video on X. Try Postly or Postiz.
           </div>
         )}
         <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
@@ -303,14 +302,14 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-linkedin ${compact ? 'compact' : ''}`}
         data-preview-channel="LinkedIn"
-        aria-label="Vista previa de LinkedIn"
+        aria-label="LinkedIn preview"
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">LinkedIn · Feed</span>
           <div className="op-row">
             {isComposio && (
               <span className="op-tag pending">
-                <AtSign size={12} /> Menciones en texto plano (Composio)
+                <AtSign size={12} /> Plain text mentions (Composio)
               </span>
             )}
             {routePill}
@@ -320,17 +319,17 @@ export function ChannelPreviewCard({
           <span className="op-pv-avatar li">in</span>
           <div>
             <strong>{accountLabel || 'Crafter Station'}</strong>
-            <small>Publicación profesional · Simulación local</small>
+            <small>Professional post · Local simulation</small>
           </div>
         </header>
         <div className="op-pv-li-body">
           <p className="op-pv-text">
-            {above || 'Escribe el texto de LinkedIn para ver la vista previa.'}
+            {above || 'Write your LinkedIn post to preview it.'}
           </p>
           {below && (
             <>
               <div className="op-pv-fold">
-                <span>Pliegue del feed · ...ver más</span>
+                <span>Feed preview · …see more</span>
               </div>
               <p className="op-pv-text op-pv-below">{below}</p>
             </>
@@ -339,8 +338,7 @@ export function ChannelPreviewCard({
         {isComposio && hasMention && (
           <div className="op-pv-alert warn">
             <AlertTriangle size={15} />
-            Detectamos menciones (@) con Composio LinkedIn: se enviarán como
-            texto plano sin etiquetar perfiles.
+            Composio sends LinkedIn @mentions as plain text without tagging profiles.
           </div>
         )}
         <CharMeter count={charCount} max={3000} />
@@ -359,20 +357,20 @@ export function ChannelPreviewCard({
     const autoVariant = mediaCheck.status === 'auto_selected_variant';
     const visibility = settings.mastodon_visibility || 'private';
     const visibilityNames: Record<string, string> = {
-      private: 'Solo seguidores',
-      unlisted: 'Sin listar',
-      public: 'Pública',
-      direct: 'Directa',
+      private: 'Followers only',
+      unlisted: 'Unlisted',
+      public: 'Public',
+      direct: 'Direct',
     };
     return (
       <article
         className={`op-pv op-pv-micro ${channelId.toLowerCase()} ${compact ? 'compact' : ''}`}
         data-preview-channel={channelId}
-        aria-label={`Vista previa de ${channelDisplayName(channelId)}`}
+        aria-label={`Preview for ${channelDisplayName(channelId)}`}
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            {channelDisplayName(channelId)} · Máx. {cap}
+            {channelDisplayName(channelId)} · Max. {cap}
           </span>
           <div className="op-row">
             {channelId === 'Mastodon' && (
@@ -382,13 +380,13 @@ export function ChannelPreviewCard({
             )}
             {autoVariant ? (
               <span className="op-tag approved_once">
-                <Sparkles size={12} /> Variante automática seleccionada
+                <Sparkles size={12} /> Variant selected automatically
               </span>
             ) : (
               <span className="op-tag">
                 {selectedMedia.length
-                  ? `${selectedMedia.length} variante${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
-                  : `Límite ${formatBytes(profile.maxBytes)}`}
+                  ? `${selectedMedia.length} variant${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
+                  : `Limit ${formatBytes(profile.maxBytes)}`}
               </span>
             )}
             {routePill}
@@ -408,7 +406,7 @@ export function ChannelPreviewCard({
           </div>
         </header>
         <p className="op-pv-text">
-          {body || `Escribe el contenido para ${channelDisplayName(channelId)}.`}
+          {body || `Start writing for ${channelDisplayName(channelId)}.`}
         </p>
         {selectedMedia.length > 0 && (
           <div className="op-pv-media-strip">
@@ -442,10 +440,10 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-devto ${compact ? 'compact' : ''}`}
         data-preview-channel="Devto"
-        aria-label="Vista previa de Dev.to"
+        aria-label="Dev.to preview"
       >
         <div className="op-pv-top">
-          <span className="op-pv-badge">Dev.to · Artículo</span>
+          <span className="op-pv-badge">Dev.to · Article</span>
           {routePill}
         </div>
         <div className="op-pv-cover">
@@ -453,19 +451,19 @@ export function ChannelPreviewCard({
             <div className="op-pv-cover-ready">
               <ImageIcon size={18} />
               <span>
-                Portada lista · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
+                Cover ready · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
                 ({formatBytes(coverImage.bytes)})
               </span>
             </div>
           ) : (
             <div className="op-pv-cover-empty">
               <ImageIcon size={18} />
-              <span>Espacio de portada 16:9 (opcional, solo imagen)</span>
+              <span>16:9 cover (optional, images only)</span>
             </div>
           )}
         </div>
         <h3 className="op-pv-article-title">
-          {title || 'Título del artículo en Dev.to'}
+          {title || 'Dev.to article title'}
         </h3>
         <div className="op-row">
           {tagsList.length > 0 ? (
@@ -475,33 +473,30 @@ export function ChannelPreviewCard({
               </span>
             ))
           ) : (
-            <span className="op-tag error">Sin etiquetas</span>
+            <span className="op-tag error">No tags</span>
           )}
         </div>
         <p className="op-pv-text">
-          {body || 'Añade el cuerpo en Markdown del artículo.'}
+          {body || 'Write your article in Markdown.'}
         </p>
         {(missingTags || videoRejected || hasLiteralEmbedVideo) && (
           <div className="op-pv-alerts">
             {missingTags && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                Etiquetas obligatorias: añade entre 1 y 4 etiquetas válidas para
-                Dev.to.
+                Add 1 to 4 valid Dev.to tags.
               </div>
             )}
             {videoRejected && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                Vídeo no admitido: Dev.to rechaza vídeos adjuntos, usa solo
-                imágenes.
+                Dev.to only accepts image attachments. Remove the video.
               </div>
             )}
             {hasLiteralEmbedVideo && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                Marcador literal [embed video] detectado: reemplázalo antes de
-                publicar.
+                Replace the [embed video] placeholder before publishing.
               </div>
             )}
           </div>
@@ -530,11 +525,11 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-visual ${isTikTok ? 'tiktok' : 'instagram'} ${compact ? 'compact' : ''}`}
         data-preview-channel={channelId}
-        aria-label={`Vista previa de ${channelId}`}
+        aria-label={`Preview for ${channelId}`}
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            {channelId} · {isTikTok ? '9:16 Vertical' : 'Feed visual'}
+            {channelId} · {isTikTok ? '9:16 portrait' : 'Visual feed'}
           </span>
           {routePill}
         </div>
@@ -547,11 +542,11 @@ export function ChannelPreviewCard({
             )}
             <strong>
               {selectedMedia.length > 0
-                ? `${selectedMedia.length} ${selectedVideos.length ? 'vídeo' : selectedMedia.length === 1 ? 'foto' : 'fotos'} · ${formatBytes(totalSelectedBytes)}`
-                : 'Sin archivo seleccionado'}
+                ? `${selectedMedia.length} ${selectedVideos.length ? 'video' : selectedMedia.length === 1 ? 'photo' : 'photos'} · ${formatBytes(totalSelectedBytes)}`
+                : 'No file selected'}
             </strong>
             <small>
-              Límite del conector: {formatBytes(profile.maxBytes)} por archivo
+              Connector limit: {formatBytes(profile.maxBytes)} per file
             </small>
           </div>
         </div>
@@ -568,32 +563,32 @@ export function ChannelPreviewCard({
               <>
                 <AlertTriangle size={12} />{' '}
                 {isTikTok
-                  ? 'TikTok: un vídeo o solo fotos (sin mezclar)'
-                  : 'Archivo bloqueado por preflight'}
+                  ? 'TikTok accepts one video or photos, but not both'
+                  : 'File blocked during preflight'}
               </>
             ) : selectedMedia.length === 0 ? (
               <>
-                <AlertTriangle size={12} /> Requiere vídeo o foto
+                <AlertTriangle size={12} /> Add a video or photo
               </>
             ) : selectedVideos.length === 1 && selectedImages.length === 0 ? (
               <>
-                <CheckCircle2 size={12} /> Vídeo único válido
+                <CheckCircle2 size={12} /> Valid video
               </>
             ) : (
               <>
-                <CheckCircle2 size={12} /> Solo fotos válidas (
+                <CheckCircle2 size={12} /> Valid photos (
                 {selectedImages.length})
               </>
             )}
           </span>
           {mediaCheck.status === 'auto_selected_variant' && (
             <span className="op-tag approved_once">
-              <Sparkles size={12} /> Variante comprimida elegida
+              <Sparkles size={12} /> Compressed variant selected
             </span>
           )}
         </div>
         <p className="op-pv-text">
-          {body || `Añade la descripción para ${channelId}.`}
+          {body || `Add a caption for ${channelId}.`}
         </p>
         <CharMeter count={count} max={maxCap} />
         <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
@@ -614,11 +609,11 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-reddit ${compact ? 'compact' : ''}`}
         data-preview-channel="Reddit"
-        aria-label="Vista previa de Reddit"
+        aria-label="Reddit preview"
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            r/{community || 'comunidad'} · {kind === 'link' ? 'Enlace' : 'Texto'}
+            r/{community || 'community'} · {kind === 'link' ? 'Link' : 'Text'}
           </span>
           {routePill}
         </div>
@@ -627,10 +622,10 @@ export function ChannelPreviewCard({
             r/{community || 'sin_subreddit'}
           </strong>
           {flair && <span className="op-tag route">Flair · {flair}</span>}
-          <small>{accountLabel || 'u/cuenta'}</small>
+          <small>{accountLabel || 'u/account'}</small>
         </div>
         <h3 className="op-pv-article-title">
-          {redditTitle || 'Título de la publicación en Reddit'}
+          {redditTitle || 'Reddit post title'}
         </h3>
         {kind === 'link' && linkUrl ? (
           <div className="op-pv-link-box">
@@ -639,14 +634,14 @@ export function ChannelPreviewCard({
           </div>
         ) : (
           <p className="op-pv-text">
-            {body || 'El cuerpo de la publicación aparecerá aquí.'}
+            {body || 'Your post will appear here.'}
           </p>
         )}
-        <CharMeter count={Array.from(redditTitle).length} max={300} label="caracteres en título" />
+        <CharMeter count={Array.from(redditTitle).length} max={300} label="title characters" />
         {!captionCheck.valid && (
           <div className="op-pv-alert error" role="alert">
             <AlertTriangle size={15} />
-            Completa un subreddit válido y un título de 1 a 300 caracteres.
+            Enter a valid subreddit and a title of 1 to 300 characters.
           </div>
         )}
       </article>
@@ -676,11 +671,11 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-article ${channelId.toLowerCase()} ${compact ? 'compact' : ''}`}
         data-preview-channel={channelId}
-        aria-label={`Vista previa de ${channelDisplayName(channelId)}`}
+        aria-label={`Preview for ${channelDisplayName(channelId)}`}
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            {channelDisplayName(channelId)} · Borrador
+            {channelDisplayName(channelId)} · Draft
           </span>
           <div className="op-row">
             <span className="op-tag">{pubLabel}</span>
@@ -693,20 +688,20 @@ export function ChannelPreviewCard({
               <div className="op-pv-cover-ready">
                 <ImageIcon size={18} />
                 <span>
-                  Portada · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
+                  Cover · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
                   ({formatBytes(coverImage.bytes)})
                 </span>
               </div>
             ) : (
               <div className="op-pv-cover-empty">
                 <ImageIcon size={18} />
-                <span>Portada opcional (solo imagen, hasta 5 MB)</span>
+                <span>Optional cover (images only, up to 5 MB)</span>
               </div>
             )}
           </div>
         )}
         <h3 className="op-pv-article-title">
-          {title || `Título del borrador en ${channelDisplayName(channelId)}`}
+          {title || `Draft title for ${channelDisplayName(channelId)}`}
         </h3>
         {subtitle && <p className="op-pv-subtitle">{subtitle}</p>}
         <div className="op-row">
@@ -718,32 +713,32 @@ export function ChannelPreviewCard({
             ))
           ) : (
             <small>
-              {maxTags ? `Sin etiquetas (máx. ${maxTags})` : 'Sin etiquetas'}
+              {maxTags ? `No tags (max. ${maxTags})` : 'No tags'}
             </small>
           )}
         </div>
         <p className="op-pv-text">
-          {body || `Añade el contenido en Markdown para ${channelDisplayName(channelId)}.`}
+          {body || `Add Markdown content for ${channelDisplayName(channelId)}.`}
         </p>
         {(tooManyTags || !title.trim() || !body.trim() || hasVideo) && (
           <div className="op-pv-alerts">
             {!title.trim() && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                Define un título para el borrador en {channelDisplayName(channelId)}.
+                Add a draft title for {channelDisplayName(channelId)}.
               </div>
             )}
             {tooManyTags && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                {channelDisplayName(channelId)} permite hasta {maxTags}{' '}
-                etiquetas por artículo.
+                {channelDisplayName(channelId)} allows up to {maxTags}{' '}
+                tags per article.
               </div>
             )}
             {hasVideo && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                Solo se admiten imágenes como portada o adjunto en{' '}
+                Only images can be used as covers or attachments on{' '}
                 {channelDisplayName(channelId)}.
               </div>
             )}
@@ -760,7 +755,7 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-email op-pv-substack ${compact ? 'compact' : ''}`}
         data-preview-channel="Substack"
-        aria-label="Vista previa de Substack"
+        aria-label="Substack preview"
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
@@ -770,29 +765,29 @@ export function ChannelPreviewCard({
         </div>
         <dl className="op-pv-email-meta">
           <div>
-            <dt>Asunto</dt>
+            <dt>Subject</dt>
             <dd>
-              <strong>{subject || 'Sin asunto definido'}</strong>
+              <strong>{subject || 'No subject'}</strong>
             </dd>
           </div>
           <div>
-            <dt>Subtítulo</dt>
-            <dd>{subtitle || 'Subtítulo opcional del envío'}</dd>
+            <dt>Subtitle</dt>
+            <dd>{subtitle || 'Optional subtitle'}</dd>
           </div>
           <div>
-            <dt>Estado</dt>
-            <dd>Solo borrador · {'{{SUBSTACK_PUBLICATION_URL}}'}</dd>
+            <dt>Status</dt>
+            <dd>Draft only · {'{{SUBSTACK_PUBLICATION_URL}}'}</dd>
           </div>
         </dl>
         <div className="op-pv-email-body">
           <p className="op-pv-text">
-            {body || 'Escribe el cuerpo en Markdown para el borrador de Substack.'}
+            {body || 'Write your Substack draft in Markdown.'}
           </p>
         </div>
         {(!subject || /[\r\n]/.test(subject)) && (
           <div className="op-pv-alert error" role="alert">
             <AlertTriangle size={15} />
-            Define un asunto de una sola línea en el título interno del borrador.
+            Use the internal title as a single-line subject.
           </div>
         )}
       </article>
@@ -807,17 +802,17 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-ph ${compact ? 'compact' : ''}`}
         data-preview-channel="ProductHunt"
-        aria-label="Vista previa de Product Hunt"
+        aria-label="Product Hunt preview"
       >
         <div className="op-pv-top">
-          <span className="op-pv-badge">Product Hunt · Lanzamiento</span>
+          <span className="op-pv-badge">Product Hunt · Launch</span>
           {routePill}
         </div>
         <header className="op-pv-author">
           <span className="op-pv-avatar ph">P</span>
           <div>
-            <strong>{title || 'Nombre del producto'}</strong>
-            <small>{tagline || 'Añade un tagline de hasta 60 caracteres'}</small>
+            <strong>{title || 'Product name'}</strong>
+            <small>{tagline || 'Add a tagline of up to 60 characters'}</small>
           </div>
         </header>
         <div className="op-row">
@@ -828,15 +823,15 @@ export function ChannelPreviewCard({
               </span>
             ))
           ) : (
-            <small>Hasta 3 temas de Product Hunt</small>
+            <small>Up to 3 Product Hunt topics</small>
           )}
         </div>
         <p className="op-pv-text">
-          {body || 'Añade la descripción del lanzamiento (máx. 260 caracteres).'}
+          {body || 'Describe your launch in up to 260 characters.'}
         </p>
         {makerComment && (
           <div className="op-pv-maker">
-            <small>Comentario del maker</small>
+            <small>Maker comment</small>
             <p className="op-pv-text">{makerComment}</p>
           </div>
         )}
@@ -857,25 +852,25 @@ export function ChannelPreviewCard({
         <CharMeter
           count={Array.from(tagline).length}
           max={60}
-          label="caracteres en tagline"
+          label="tagline characters"
         />
         <CharMeter
           count={Array.from(body).length}
           max={260}
-          label="caracteres en descripción"
+          label="description characters"
         />
         {(!tagline || Array.from(tagline).length > 60 || tooManyTopics) && (
           <div className="op-pv-alerts">
             {(!tagline || Array.from(tagline).length > 60) && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                Define un tagline de 1 a 60 caracteres para Product Hunt.
+                Enter a Product Hunt tagline of 1 to 60 characters.
               </div>
             )}
             {tooManyTopics && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                Product Hunt permite como máximo 3 temas por lanzamiento.
+                Product Hunt allows up to 3 topics per launch.
               </div>
             )}
           </div>
@@ -899,11 +894,11 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-hn ${compact ? 'compact' : ''}`}
         data-preview-channel="HackerNews"
-        aria-label="Vista previa de Hacker News"
+        aria-label="Hacker News preview"
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            Hacker News · {hn.isShowHn ? 'Show HN' : 'Envío'}
+            Hacker News · {hn.isShowHn ? 'Show HN' : 'Submission'}
           </span>
           {routePill}
         </div>
@@ -913,11 +908,11 @@ export function ChannelPreviewCard({
           </span>
           <div className="op-pv-hn-main">
             <h3 className="op-pv-article-title">
-              {hn.title || 'Show HN: Título sobrio de hasta 80 caracteres'}
+              {hn.title || 'Show HN: A factual title of up to 80 characters'}
             </h3>
             <small>
-              {domain ? `(${domain}) · ` : 'publicación de texto · '}por{' '}
-              {accountLabel || '{{HN_USERNAME}}'} · modo simulación
+              {domain ? `(${domain}) · ` : 'text post · '}by{' '}
+              {accountLabel || '{{HN_USERNAME}}'} · dry run
             </small>
           </div>
         </div>
@@ -931,7 +926,7 @@ export function ChannelPreviewCard({
         <CharMeter
           count={hn.charCount}
           max={80}
-          label="caracteres en título"
+          label="title characters"
         />
         {(hn.tooLong ||
           hn.hasExclamation ||
@@ -943,27 +938,25 @@ export function ChannelPreviewCard({
             {hn.tooLong && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                El título supera el límite de 80 caracteres de Hacker News.
+                Hacker News titles cannot exceed 80 characters.
               </div>
             )}
             {(hn.hasExclamation || hn.hasExcessiveCaps || hn.hasClickbait) && (
               <div className="op-pv-alert warn">
                 <AlertTriangle size={15} />
-                Revisa el tono del título: evita exclamaciones (!), mayúsculas
-                excesivas o lenguaje promocional.
+                Avoid exclamation marks, excessive capitalization and promotional language.
               </div>
             )}
             {hnUrl && body.trim() && (
               <div className="op-pv-alert warn">
                 <AlertTriangle size={15} />
-                Hacker News acepta URL o cuerpo de texto, no ambos en el mismo
-                envío.
+                Hacker News accepts either a URL or text per submission.
               </div>
             )}
             {media.length > 0 && (
               <div className="op-pv-alert error" role="alert">
                 <AlertTriangle size={15} />
-                Hacker News no admite archivos multimedia adjuntos.
+                Hacker News does not support media attachments.
               </div>
             )}
           </div>
@@ -978,41 +971,41 @@ export function ChannelPreviewCard({
       <article
         className={`op-pv op-pv-email ${compact ? 'compact' : ''}`}
         data-preview-channel="Email"
-        aria-label="Vista previa de Email (Resend)"
+        aria-label="Email preview (Resend)"
       >
         <div className="op-pv-top">
           <span className="op-pv-badge">
-            <Mail size={13} /> Email · Boletín Resend
+            <Mail size={13} /> Email · Resend newsletter
           </span>
           {routePill}
         </div>
         <dl className="op-pv-email-meta">
           <div>
-            <dt>Asunto</dt>
+            <dt>Subject</dt>
             <dd>
-              <strong>{subject || 'Sin asunto definido'}</strong>
+              <strong>{subject || 'No subject'}</strong>
             </dd>
           </div>
           <div>
-            <dt>Segmento</dt>
+            <dt>Segment</dt>
             <dd>
-              {accountLabel || 'Audiencia Crafter ({{SUBSCRIBER_EMAIL}})'}
+              {accountLabel || 'Crafter audience ({{SUBSCRIBER_EMAIL}})'}
             </dd>
           </div>
           <div>
-            <dt>Remitente</dt>
-            <dd>{'{{RESEND_FROM_EMAIL}}'} · Envío Dry-Run sin expandir lista</dd>
+            <dt>Sender</dt>
+            <dd>{'{{RESEND_FROM_EMAIL}}'} · Dry-Run without expanding the list</dd>
           </div>
         </dl>
         <div className="op-pv-email-body">
           <p className="op-pv-text">
-            {body || 'Escribe el contenido del correo para previsualizarlo.'}
+            {body || 'Write your email to preview it.'}
           </p>
         </div>
         {(!subject || /[\r\n]/.test(subject)) && (
           <div className="op-pv-alert error" role="alert">
             <AlertTriangle size={15} />
-            Define un asunto de una sola línea en el título interno del borrador.
+            Use the internal title as a single-line subject.
           </div>
         )}
       </article>
@@ -1023,7 +1016,7 @@ export function ChannelPreviewCard({
     <article
       className={`op-pv op-pv-generic ${compact ? 'compact' : ''}`}
       data-preview-channel={channelId}
-      aria-label={`Vista previa de ${channelDisplayName(channelId)}`}
+      aria-label={`Preview for ${channelDisplayName(channelId)}`}
     >
       <div className="op-pv-top">
         <span className="op-pv-badge">{channelDisplayName(channelId)}</span>
@@ -1031,7 +1024,7 @@ export function ChannelPreviewCard({
       </div>
       {title && <h3 className="op-pv-article-title">{title}</h3>}
       <p className="op-pv-text">
-        {body || `Contenido pendiente para ${channelDisplayName(channelId)}.`}
+        {body || `Waiting for content for ${channelDisplayName(channelId)}.`}
       </p>
       <CharMeter
         count={Array.from(body).length}

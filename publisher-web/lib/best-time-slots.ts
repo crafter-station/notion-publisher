@@ -11,18 +11,18 @@ import {
 export type BestTimeSlot = {
   /** 24-hour HH:mm wall-clock time in America/Lima (UTC-5). */
   time: string;
-  /** Concise Spanish label for UI buttons and tooltips. */
+  /** Concise label for UI buttons and tooltips. */
   label: string;
-  /** Research-backed Spanish rationale without em dashes. */
+  /** Reason for suggesting this time. */
   rationale: string;
 };
 
 export type BestTimeSuggestion = {
   /** ISO 8601 timestamp with exact -05:00 America/Lima offset. */
   iso: string;
-  /** Human-readable Spanish timestamp label in America/Lima. */
+  /** Human-readable timestamp label in America/Lima. */
   limaLabel: string;
-  /** Concise Spanish rationale for the selected window. */
+  /** Concise rationale for the selected window. */
   rationale: string;
 };
 
@@ -58,18 +58,18 @@ const CHANNEL_ALIASES: Record<string, string> = {
 const DEFAULT_SLOTS: readonly BestTimeSlot[] = [
   {
     time: '09:00',
-    label: '09:00 Lima · Mañana',
-    rationale: 'Ventana general de apertura laboral en America/Lima.',
+    label: '09:00 Lima · Morning',
+    rationale: 'Start of the workday in Lima.',
   },
   {
     time: '13:00',
-    label: '13:00 Lima · Mediodía',
-    rationale: 'Pausa de mediodía con alta revisión en escritorio y móvil.',
+    label: '13:00 Lima · Midday',
+    rationale: 'People check their phones and computers over lunch.',
   },
   {
     time: '18:30',
-    label: '18:30 Lima · Cierre',
-    rationale: 'Bloque vespertino de cierre de jornada en America/Lima.',
+    label: '18:30 Lima · Evening',
+    rationale: 'End of the workday in Lima.',
   },
 ];
 
@@ -77,226 +77,226 @@ const CHANNEL_BEST_TIME_SLOTS: Record<string, readonly BestTimeSlot[]> = {
   X: [
     {
       time: '09:00',
-      label: '09:00 Lima · Arranque',
-      rationale: 'Pico de lectura matutina en Perú y costa este de EE. UU.',
+      label: '09:00 Lima · Morning',
+      rationale: 'Morning reading peaks in Peru and on the US East Coast.',
     },
     {
       time: '12:30',
-      label: '12:30 Lima · Mediodía',
-      rationale: 'Alta interacción en pausas cortas de almuerzo.',
+      label: '12:30 Lima · Midday',
+      rationale: 'Readers check in during short lunch breaks.',
     },
     {
       time: '18:30',
-      label: '18:30 Lima · Hilos',
-      rationale: 'Mayor conversación y lectura de hilos al cerrar la jornada.',
+      label: '18:30 Lima · Threads',
+      rationale: 'Readers catch up on threads after work.',
     },
   ],
   LinkedIn: [
     {
       time: '08:30',
-      label: '08:30 Lima · Profesional',
-      rationale: 'Primer bloque B2B antes de reuniones (fuerte mar-jue).',
+      label: '08:30 Lima · Business',
+      rationale: 'Reach professionals before meetings, especially Tuesday through Thursday.',
     },
     {
       time: '12:00',
-      label: '12:00 Lima · Pausa',
-      rationale: 'Revisión profesional de mediodía en LatAm y EE. UU.',
+      label: '12:00 Lima · Lunch break',
+      rationale: 'Midday check-in for professionals in Latin America and the US.',
     },
     {
       time: '17:30',
-      label: '17:30 Lima · Cierre',
-      rationale: 'Lectura de casos y lanzamientos al finalizar el día laboral.',
+      label: '17:30 Lima · Evening',
+      rationale: 'Readers catch up on case studies and launches after work.',
     },
   ],
   Instagram: [
     {
       time: '11:30',
-      label: '11:30 Lima · Media mañana',
-      rationale: 'Buen alcance inicial en carruseles y descubrimiento.',
+      label: '11:30 Lima · Late morning',
+      rationale: 'A good time for people to discover carousels.',
     },
     {
       time: '15:00',
-      label: '15:00 Lima · Tarde',
-      rationale: 'Retención estable en Reels y guardados de piezas visuales.',
+      label: '15:00 Lima · Afternoon',
+      rationale: 'Viewers watch Reels and save visual posts throughout the afternoon.',
     },
     {
       time: '19:30',
-      label: '19:30 Lima · Prime',
-      rationale: 'Pico nocturno de consumo móvil en America/Lima.',
+      label: '19:30 Lima · Prime time',
+      rationale: 'Mobile viewing peaks in the evening in Lima.',
     },
   ],
   Threads: [
     {
       time: '09:00',
-      label: '09:00 Lima · Mañana',
-      rationale: 'Respuestas tempranas y conversación ligera al iniciar el día.',
+      label: '09:00 Lima · Morning',
+      rationale: 'Start the day with quick replies and conversations.',
     },
     {
       time: '13:00',
-      label: '13:00 Lima · Sobremesa',
-      rationale: 'Mayor densidad de publicaciones breves y respuestas.',
+      label: '13:00 Lima · After lunch',
+      rationale: 'Short posts and replies pick up after lunch.',
     },
     {
       time: '19:00',
-      label: '19:00 Lima · Noche',
-      rationale: 'Interacción constante en comunidades creativas y tech.',
+      label: '19:00 Lima · Evening',
+      rationale: 'Creative and tech communities stay active in the evening.',
     },
   ],
   Bluesky: [
     {
       time: '09:30',
-      label: '09:30 Lima · Mañana tech',
-      rationale: 'Solapamiento activo entre comunidad de LatAm y EE. UU.',
+      label: '09:30 Lima · Tech',
+      rationale: 'Readers in Latin America and the US are online at the same time.',
     },
     {
       time: '14:00',
-      label: '14:00 Lima · Tarde',
-      rationale: 'Feed cronológico con buena visibilidad y menos saturación.',
+      label: '14:00 Lima · Afternoon',
+      rationale: 'A quieter chronological feed gives posts more visibility.',
     },
     {
       time: '18:30',
-      label: '18:30 Lima · Cierre',
-      rationale: 'Pico vespertino de reposts y debates open-web.',
+      label: '18:30 Lima · Evening',
+      rationale: 'Reposts and open web discussions pick up after work.',
     },
   ],
   Mastodon: [
     {
       time: '09:00',
-      label: '09:00 Lima · EU + LatAm',
-      rationale: 'Coincide con la tarde europea y el arranque americano.',
+      label: '09:00 Lima · Europe + LatAm',
+      rationale: 'Afternoon in Europe overlaps with morning in the Americas.',
     },
     {
       time: '13:00',
-      label: '13:00 Lima · Mediodía',
-      rationale: 'Actividad estable en instancias técnicas federadas.',
+      label: '13:00 Lima · Midday',
+      rationale: 'Tech communities on federated servers stay active around noon.',
     },
     {
       time: '18:00',
-      label: '18:00 Lima · Tarde',
-      rationale: 'Buena visibilidad en timelines cronológicos de tarde.',
+      label: '18:00 Lima · Afternoon',
+      rationale: 'Posts are easy to find in chronological feeds in the afternoon.',
     },
   ],
   YouTube: [
     {
       time: '12:00',
-      label: '12:00 Lima · Indexación',
-      rationale: 'Da margen de indexación antes del pico de tarde-noche.',
+      label: '12:00 Lima · Indexing',
+      rationale: 'Allow time for indexing before the evening peak.',
     },
     {
       time: '16:00',
-      label: '16:00 Lima · Pre-prime',
-      rationale: 'Ventana óptima 2 a 3 h antes del consumo máximo nocturno.',
+      label: '16:00 Lima · Before peak',
+      rationale: 'Post two to three hours before peak evening viewing.',
     },
     {
       time: '19:00',
-      label: '19:00 Lima · Prime',
-      rationale: 'Mayor volumen de reproducción de videos y Shorts en Lima.',
+      label: '19:00 Lima · Prime time',
+      rationale: 'Video and Shorts viewing peaks in Lima.',
     },
   ],
   TikTok: [
     {
       time: '11:00',
-      label: '11:00 Lima · Media mañana',
-      rationale: 'Arranque favorable en Para Ti para clips educativos.',
+      label: '11:00 Lima · Late morning',
+      rationale: 'Educational clips can reach the For You feed before lunch.',
     },
     {
       time: '16:00',
-      label: '16:00 Lima · Tarde',
-      rationale: 'Incremento sostenido de sesiones móviles por la tarde.',
+      label: '16:00 Lima · Afternoon',
+      rationale: 'Mobile viewing picks up through the afternoon.',
     },
     {
       time: '20:00',
-      label: '20:00 Lima · Noche',
-      rationale: 'Pico nocturno de retención y compartidos en Perú.',
+      label: '20:00 Lima · Evening',
+      rationale: 'Watch time and shares peak in Peru.',
     },
   ],
   Reddit: [
     {
       time: '08:30',
-      label: '08:30 Lima · Ola US',
-      rationale: 'Captura el pico matutino de votos en subreddits técnicos.',
+      label: '08:30 Lima · US morning',
+      rationale: 'Voting peaks in technical subreddits in the morning.',
     },
     {
       time: '12:00',
-      label: '12:00 Lima · Mediodía',
-      rationale: 'Segundo bloque de actividad en comunidades de desarrollo.',
+      label: '12:00 Lima · Midday',
+      rationale: 'Developer communities get a second wave of activity.',
     },
     {
       time: '17:00',
-      label: '17:00 Lima · Tarde',
-      rationale: 'Buena tracción para demos, feedback y discusiones.',
+      label: '17:00 Lima · Afternoon',
+      rationale: 'A good time for demos, feedback and discussion.',
     },
   ],
   Devto: [
     {
       time: '09:00',
-      label: '09:00 Lima · Mañana dev',
-      rationale: 'Lectura técnica de inicio de jornada (óptimo mar-jue).',
+      label: '09:00 Lima · Developer morning',
+      rationale: 'Technical readers check in before work, especially Tuesday through Thursday.',
     },
     {
       time: '13:30',
-      label: '13:30 Lima · Tarde dev',
-      rationale: 'Tráfico sostenido en el feed principal de desarrolladores.',
+      label: '13:30 Lima · Developer afternoon',
+      rationale: 'The main developer feed sees steady traffic.',
     },
   ],
   Hashnode: [
     {
       time: '09:30',
-      label: '09:30 Lima · Mañana',
-      rationale: 'Mayor lectura de artículos técnicos y suscripciones.',
+      label: '09:30 Lima · Morning',
+      rationale: 'Readers browse technical articles and subscribe in the morning.',
     },
     {
       time: '14:00',
-      label: '14:00 Lima · Tarde',
-      rationale: 'Segundo bloque para guías largas y arquitectura.',
+      label: '14:00 Lima · Afternoon',
+      rationale: 'Readers have time for longer tutorials and architecture guides.',
     },
   ],
   Medium: [
     {
       time: '08:30',
       label: '08:30 Lima · Digest',
-      rationale: 'Alineado con la lectura matutina de ensayos y boletines.',
+      rationale: 'Morning readers catch up on essays and newsletters.',
     },
     {
       time: '13:00',
-      label: '13:00 Lima · Mediodía',
-      rationale: 'Pausa de lectura prolongada con baja fricción.',
+      label: '13:00 Lima · Midday',
+      rationale: 'Lunch breaks leave time for longer reads.',
     },
   ],
   Ghost: [
     {
       time: '08:30',
-      label: '08:30 Lima · Boletín',
-      rationale: 'Alta tasa de apertura al iniciar el día laboral.',
+      label: '08:30 Lima · Newsletter',
+      rationale: 'Readers open newsletters at the start of the workday.',
     },
     {
       time: '11:00',
-      label: '11:00 Lima · Media mañana',
-      rationale: 'Envío limpio fuera de la saturación de las 08:00.',
+      label: '11:00 Lima · Late morning',
+      rationale: 'Avoid the 08:00 inbox rush.',
     },
   ],
   Substack: [
     {
       time: '08:30',
       label: '08:30 Lima · Newsletter',
-      rationale: 'Máxima apertura en bandeja de entrada (fuerte mar-jue).',
+      rationale: 'Inbox opens peak in the morning, especially Tuesday through Thursday.',
     },
     {
       time: '11:00',
-      label: '11:00 Lima · Lectura',
-      rationale: 'Consumo pausado en web y app de Substack.',
+      label: '11:00 Lima · Reading',
+      rationale: 'Readers spend time on the Substack site and app.',
     },
   ],
   Email: [
     {
       time: '09:00',
       label: '09:00 Lima · Inbox',
-      rationale: 'Mayor tasa de apertura y clics al abrir el correo laboral.',
+      rationale: 'Readers open and click through emails as they start work.',
     },
     {
       time: '14:00',
-      label: '14:00 Lima · Tarde',
-      rationale: 'Segundo bloque con bandeja más despejada.',
+      label: '14:00 Lima · Afternoon',
+      rationale: 'Inboxes are quieter after lunch.',
     },
   ],
   ProductHunt: [
@@ -304,15 +304,15 @@ const CHANNEL_BEST_TIME_SLOTS: Record<string, readonly BestTimeSlot[]> = {
       time: '02:01',
       label: '02:01 Lima · 00:01 PT',
       rationale:
-        'Reinicio diario de Product Hunt (00:01 PT = 02:01 Lima) para aprovechar las 24 h de votación.',
+        'Product Hunt resets at 00:01 PT (02:01 Lima), giving launches a full 24 hours of voting.',
     },
   ],
   HackerNews: [
     {
       time: '09:00',
-      label: '09:00 Lima · Portada HN',
+      label: '09:00 Lima · HN front page',
       rationale:
-        'Ventana matutina de máxima tracción para Show HN y artículos técnicos.',
+        'Morning readers are active on Show HN and technical posts.',
     },
   ],
 };

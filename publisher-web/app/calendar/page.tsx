@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
@@ -55,7 +56,7 @@ type CalendarEntry = {
 };
 
 const emptySubscribe = () => () => {};
-const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 function firstOfLimaMonth(dateKey: string): string {
   return dateKey.slice(0, 8) + '01';
@@ -71,7 +72,7 @@ function shiftLimaMonth(dateKey: string, deltaMonths: number): string {
 
 function formatLimaMonthTitle(dateKey: string): string {
   const iso = limaDateTimeToUtcIso(firstOfLimaMonth(dateKey), '12:00');
-  return new Intl.DateTimeFormat('es-PE', {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Lima',
     month: 'long',
     year: 'numeric',
@@ -80,7 +81,7 @@ function formatLimaMonthTitle(dateKey: string): string {
 
 function formatLimaShortDay(dateKey: string): string {
   const iso = limaDateTimeToUtcIso(dateKey, '12:00');
-  return new Intl.DateTimeFormat('es-PE', {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Lima',
     day: 'numeric',
     month: 'short',
@@ -97,11 +98,12 @@ export default function Calendar() {
   return hydrated ? (
     <LocalCalendar />
   ) : (
-    <div className="op op-page">Cargando calendario…</div>
+    <div className="op op-page">Loading calendar…</div>
   );
 }
 
 function LocalCalendar() {
+  const t = useTranslations();
   const queue = useList<Run>('queue');
   const drafts = useList<Draft>('drafts');
   const catalog = useList<Connector>('connectors');
@@ -200,14 +202,14 @@ function LocalCalendar() {
       ...catalog.data.flatMap((c) => c.channels),
       ...allScheduledRuns.flatMap((r) => r.items.map((i) => i.channelId)),
     ]),
-  ].sort((a, b) => channel(a).localeCompare(channel(b), 'es'));
+  ].sort((a, b) => channel(a).localeCompare(channel(b), 'en'));
 
   const availableConnectors = [
     ...new Set([
       ...catalog.data.map((c) => c.id),
       ...allScheduledRuns.flatMap((r) => r.items.map((i) => i.connectorId)),
     ]),
-  ].sort((a, b) => provider(a).localeCompare(provider(b), 'es'));
+  ].sort((a, b) => provider(a).localeCompare(provider(b), 'en'));
 
   const monthFirst = firstOfLimaMonth(focusKey);
   const gridStart = limaWeekStart(view === 'week' ? focusKey : monthFirst);
@@ -246,11 +248,11 @@ function LocalCalendar() {
     try {
       iso = limaDateTimeToUtcIso(focusKey, time);
     } catch {
-      setError('Elige una fecha y hora válidas en America/Lima.');
+      setError('Choose a valid date and time in America/Lima.');
       return;
     }
     if (Date.parse(iso) <= Date.now()) {
-      setError('Elige una fecha y hora futuras en America/Lima.');
+      setError('Choose a future date and time in America/Lima.');
       return;
     }
     setBusy(true);
@@ -287,9 +289,9 @@ function LocalCalendar() {
 
   const periodHeading =
     view === 'week'
-      ? `${formatLimaShortDay(days[0])} a ${formatLimaShortDay(days[6])} · ${days[6].slice(0, 4)}`
+      ? `${formatLimaShortDay(days[0])} to ${formatLimaShortDay(days[6])} · ${days[6].slice(0, 4)}`
       : view === 'agenda'
-        ? `Agenda cronológica · ${entries.length} ${entries.length === 1 ? 'programación' : 'programaciones'}`
+        ? `Agenda · ${entries.length} ${entries.length === 1 ? 'event' : 'events'}`
         : formatLimaMonthTitle(focusKey);
 
   const needsSignIn = [queue.error, drafts.error, catalog.error].includes(SIGN_IN_REQUIRED);
@@ -298,17 +300,16 @@ function LocalCalendar() {
       {needsSignIn && <LocalSignIn />}
       <div className="op-heading op-between">
         <div>
-          <span className="op-kicker">Planificación</span>
+          <span className="op-kicker">Planning</span>
           <div className="op-row">
-            <h1>Calendario</h1>
+            <h1>{t('Calendar')}</h1>
             <span className="op-tag route op-tz-badge">
               <Globe size={13} />
               {LIMA_TIMEZONE_LABEL}
             </span>
           </div>
           <p>
-            Horarios alineados a America/Lima (UTC-5). Modo dry-run: no envía
-            publicaciones externas.
+            All times are in America/Lima (UTC-5). Dry-Run never publishes posts.
           </p>
         </div>
         <div className="op-row">
@@ -317,14 +318,14 @@ function LocalCalendar() {
             aria-pressed={view === 'week'}
             onClick={() => setView('week')}
           >
-            Semana
+            Week
           </button>
           <button
             type="button"
             aria-pressed={view === 'month'}
             onClick={() => setView('month')}
           >
-            Mes
+            Month
           </button>
           <button
             type="button"
@@ -339,17 +340,17 @@ function LocalCalendar() {
 
       <section
         className="op-card op-cal-filters"
-        aria-label="Filtros del calendario"
+        aria-label="Calendar filters"
       >
         <div className="op-row">
           <label className="op-cal-filter-field">
-            <span>Canal</span>
+            <span>Channel</span>
             <select
-              aria-label="Filtrar por canal"
+              aria-label="Filter by channel"
               value={channelFilter}
               onChange={(e) => setChannelFilter(e.target.value)}
             >
-              <option value="">Todos los canales</option>
+              <option value="">All channels</option>
               {availableChannels.map((id) => (
                 <option key={id} value={id}>
                   {channel(id)}
@@ -358,13 +359,13 @@ function LocalCalendar() {
             </select>
           </label>
           <label className="op-cal-filter-field">
-            <span>Conector</span>
+            <span>Connector</span>
             <select
-              aria-label="Filtrar por conector"
+              aria-label="Filter by connector"
               value={connectorFilter}
               onChange={(e) => setConnectorFilter(e.target.value)}
             >
-              <option value="">Todos los conectores</option>
+              <option value="">All connectors</option>
               {availableConnectors.map((id) => (
                 <option key={id} value={id}>
                   {provider(id)}
@@ -378,21 +379,21 @@ function LocalCalendar() {
               aria-pressed={a3Filter === 'all'}
               onClick={() => setA3Filter('all')}
             >
-              Todos
+              All
             </button>
             <button
               type="button"
               aria-pressed={a3Filter === 'approved'}
               onClick={() => setA3Filter('approved')}
             >
-              Aprobado
+              Approved
             </button>
             <button
               type="button"
               aria-pressed={a3Filter === 'pending'}
               onClick={() => setA3Filter('pending')}
             >
-              Pendiente A3
+              Pending A3
             </button>
           </div>
           {hasActiveFilters && (
@@ -404,13 +405,13 @@ function LocalCalendar() {
                 setA3Filter('all');
               }}
             >
-              Limpiar filtros
+              Clear filters
             </button>
           )}
           <small className="op-cal-count">
             <CalendarDays size={13} />
             {entries.length}{' '}
-            {entries.length === 1 ? 'bloque programado' : 'bloques programados'}
+            {entries.length === 1 ? 'scheduled slot' : 'scheduled slots'}
           </small>
         </div>
       </section>
@@ -422,7 +423,7 @@ function LocalCalendar() {
             <div className="op-row">
               <button
                 type="button"
-                aria-label="Anterior"
+                aria-label="Previous"
                 onClick={() => move(-1)}
               >
                 <ChevronLeft size={16} />
@@ -434,11 +435,11 @@ function LocalCalendar() {
                   setSelected(null);
                 }}
               >
-                Hoy
+                Today
               </button>
               <button
                 type="button"
-                aria-label="Siguiente"
+                aria-label="Next"
                 onClick={() => move(1)}
               >
                 <ChevronRight size={16} />
@@ -453,8 +454,8 @@ function LocalCalendar() {
                   compact
                   testId="calendar-agenda"
                   icon={<ListTodo size={18} />}
-                  title="No hay simulaciones en la agenda"
-                  description="Carga una campaña de prueba con horarios de Lima o borra los filtros."
+                  title="No simulations on the agenda"
+                  description="Load a sample campaign with Lima times or clear the filters."
                   onSeeded={() => {
                     queue.reload();
                     drafts.reload();
@@ -488,7 +489,7 @@ function LocalCalendar() {
                       <h3>{formatLimaDayLabel(group.dateKey)}</h3>
                       <small>
                         {group.dateKey === todayKey
-                          ? 'Hoy · America/Lima'
+                          ? 'Today · America/Lima'
                           : group.dateKey}
                       </small>
                     </header>
@@ -516,7 +517,7 @@ function LocalCalendar() {
                             </div>
                             <div className="op-agenda-main">
                               <strong>
-                                {entry.run.draftTitle || 'Sin título'}
+                                {entry.run.draftTitle || 'Untitled'}
                               </strong>
                               <div className="op-row">
                                 {entry.items.map((item, idx) => (
@@ -533,7 +534,7 @@ function LocalCalendar() {
                             </div>
                             <div className="op-row op-agenda-badges">
                               <span className="op-tag approved_once">
-                                <ShieldCheck size={12} /> Dry-run
+                                <ShieldCheck size={12} /> Dry-Run
                               </span>
                               <Badge
                                 prefix="A3 · "
@@ -632,8 +633,7 @@ function LocalCalendar() {
           )}
 
           <p className="op-legend">
-            <i className="approved_once" /> A3 aprobada <i /> Sin aprobación
-            activa · Hora {LIMA_TIMEZONE_LABEL}
+            <i className="approved_once" /> A3 approved <i /> No active approval · Time {LIMA_TIMEZONE_LABEL}
           </p>
         </section>
 
@@ -658,14 +658,14 @@ function LocalCalendar() {
             >
               <h2>
                 <CalendarPlus size={19} />
-                Añadir simulación
+                Add simulation
               </h2>
               <small>
                 <Globe size={12} /> {LIMA_TIMEZONE_LABEL}
               </small>
               <div className="op-schedule-time">
                 <label>
-                  Fecha
+                  Date
                   <input
                     type="date"
                     required
@@ -676,7 +676,7 @@ function LocalCalendar() {
                   />
                 </label>
                 <label>
-                  Hora (Lima)
+                  Time (Lima)
                   <input
                     type="time"
                     value={time}
@@ -686,24 +686,24 @@ function LocalCalendar() {
                 </label>
               </div>
               <label>
-                Borrador
+                {t('Draft')}
                 <select
                   required
                   value={draftId}
                   onChange={(e) => setDraftId(e.target.value)}
                 >
-                  <option value="">Elige un borrador</option>
+                  <option value="">Choose a draft</option>
                   {drafts.data.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.title || 'Sin título'}
+                      {d.title || 'Untitled'}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                Canal
+                Channel
                 <select
-                  aria-label="Canal"
+                  aria-label="Channel"
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
                 >
@@ -715,12 +715,12 @@ function LocalCalendar() {
                 </select>
               </label>
               {activeWindow && suggestions.length > 0 && (
-                <section className="op-best-slots" aria-label="Mejores horarios (America/Lima)">
+                <section className="op-best-slots" aria-label="Best times (America/Lima)">
                   <strong className="op-best-slots-label">
-                    <Clock3 size={14} /> Mejores horarios (America/Lima)
+                    <Clock3 size={14} /> Best times (America/Lima)
                   </strong>
                   <span className="op-best-slots-note">
-                    {channel(destination)} · Máx. {activeWindow.maxPerDay} al día.
+                    {channel(destination)} · Max. {activeWindow.maxPerDay} per day.
                     {' '}{activeWindow.quietHoursNote}
                   </span>
                   {suggestions.map(({ time: proposed, fitsWindow, nextSlot, rationale }) => (
@@ -740,19 +740,19 @@ function LocalCalendar() {
                     >
                       <span>
                         {proposed}
-                        {fitsWindow ? ' · En ventana' : (
+                        {fitsWindow ? ' · Within window' : (
                           <> → {formatLimaShortDay(nextSlot.limaDate)} · {nextSlot.limaTime}</>
                         )}
                       </span>
-                      <span className="op-best-slot-hint">Aplicar horario</span>
+                      <span className="op-best-slot-hint">Apply time</span>
                     </button>
                   ))}
                 </section>
               )}
               <button className="op-primary" disabled={busy || !draftId}>
-                Programar simulación
+                {t('Schedule')}
               </button>
-              <h3>Borradores recientes</h3>
+              <h3>Recent drafts</h3>
               {drafts.data.slice(0, 5).map((d) => (
                 <button
                   className="op-draft"
@@ -761,7 +761,7 @@ function LocalCalendar() {
                   aria-pressed={draftId === d.id}
                   onClick={() => setDraftId(d.id)}
                 >
-                  {d.title || 'Sin título'}
+                  {d.title || 'Untitled'}
                 </button>
               ))}
             </form>
@@ -772,9 +772,9 @@ function LocalCalendar() {
       {!needsSignIn && (
         <details className="op-disclosure">
           <summary>
-            <strong>Ventanas horarias (America/Lima) y Cola Evergreen</strong>
-            {windows && <small>{windows.length} canales configurados</small>}
-            <span>Configurar ventanas</span>
+            <strong>Scheduling windows (America/Lima) and evergreen queue</strong>
+            {windows && <small>{windows.length} channels configured</small>}
+            <span>Edit windows</span>
           </summary>
           <EvergreenWindowsPanel windows={windows} setWindows={setWindows} />
         </details>
@@ -784,8 +784,8 @@ function LocalCalendar() {
         <EmptyStateCard
           testId="calendar"
           icon={<CalendarDays size={22} />}
-          title="Aún no hay simulaciones programadas"
-          description="Carga una campaña de prueba para seis canales a las 09:00, 13:00 y 18:30 de Lima o programa un borrador desde el editor."
+          title="No simulations scheduled yet"
+          description="Load a six-channel sample campaign at 09:00, 13:00 and 18:30 Lima time, or schedule a draft in Composer."
           onSeeded={() => {
             queue.reload();
             drafts.reload();

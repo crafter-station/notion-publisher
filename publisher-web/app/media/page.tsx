@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 
 import { useEffect, useState } from 'react';
@@ -24,9 +25,9 @@ import {
 import type { MediaAsset } from '../../lib/server/media-library';
 
 const ORIENTATION_LABEL = {
-  landscape: 'Horizontal',
-  portrait: 'Vertical',
-  square: 'Cuadrada',
+  landscape: 'Landscape',
+  portrait: 'Portrait',
+  square: 'Square',
 } as const;
 
 function formatDuration(seconds: number) {
@@ -85,7 +86,7 @@ function AssetCard({
   async function remove() {
     if (
       !window.confirm(
-        `¿Quitar «${asset.fileName}» de la biblioteca? Se conservará el contenido privado.`,
+        `Remove “${asset.fileName}” from the library? Private content will be kept.`,
       )
     )
       return;
@@ -111,15 +112,15 @@ function AssetCard({
               ? asset.size + ' B'
               : asset.size < 1048576
                 ? Math.ceil(asset.size / 1024) + ' KB'
-                : (asset.size / 1048576).toLocaleString('es-PE', {
+                : (asset.size / 1048576).toLocaleString('en-US', {
                     maximumFractionDigits: 2,
                   }) + ' MB'}
-            {asset.metadataOnly && ' · Demo sin archivo'}
+            {asset.metadataOnly && ' · Demo without a file'}
           </small>
           <small className="op-asset-meta">
             {asset.width && asset.height
               ? `${asset.width}×${asset.height}`
-              : 'Sin medidas'}
+              : 'No dimensions'}
             {asset.aspectRatio && ` · ${asset.aspectRatio}`}
             {asset.orientation && ` · ${ORIENTATION_LABEL[asset.orientation]}`}
             {asset.durationSec != null &&
@@ -134,7 +135,7 @@ function AssetCard({
             (postly.compatible ? 'dry_run_ready' : 'blocked_by_gate')
           }
         >
-          Postly · {postly.compatible ? 'Compatible' : 'Revisar'} (5 MB)
+          Postly · {postly.compatible ? 'Compatible' : 'Review'} (5 MB)
         </span>
         <span
           className={
@@ -142,16 +143,16 @@ function AssetCard({
             (typefullyNonPro.compatible ? 'dry_run_ready' : 'blocked_by_gate')
           }
         >
-          Typefully sin Pro ·{' '}
-          {typefullyNonPro.compatible ? 'Compatible' : 'Revisar'} (10 MB)
+          Typefully without Pro ·{' '}
+          {typefullyNonPro.compatible ? 'Compatible' : 'Review'} (10 MB)
         </span>
         {devtoVideoWarning && (
-          <span className="op-tag blocked_by_gate">Dev.to · Sin vídeo</span>
+          <span className="op-tag blocked_by_gate">Dev.to · No video</span>
         )}
       </div>
       <details className="op-compatibility">
         <summary>
-          Compatibilidad por canal (
+          Channel compatibility (
           {new Set(asset.dimensionHints.map((hint) => hint.channel)).size})
           <ChevronDown size={14} />
         </summary>
@@ -166,8 +167,8 @@ function AssetCard({
         </ul>
         <p>
           {asset.preflight.typefullyXVideoRequiresPro &&
-            'Publicar vídeo en X con Typefully requiere Pro. '}
-          TikTok admite un solo vídeo o solo fotos.
+            'Posting video to X through Typefully requires Pro. '}
+          TikTok accepts one video or photos only.
         </p>
       </details>
       <footer>
@@ -177,7 +178,7 @@ function AssetCard({
             disabled={planning}
             onClick={() => void planVariants()}
           >
-            {planning ? 'Calculando…' : 'Plan de variantes (dry-run)'}
+            {planning ? 'Calculating…' : 'Variant plan (Dry-Run)'}
           </button>
           {asset.canDelete && (
             <button
@@ -186,7 +187,7 @@ function AssetCard({
               disabled={removing}
               onClick={() => void remove()}
             >
-              <Trash2 size={14} /> Quitar
+              <Trash2 size={14} /> Remove
             </button>
           )}
         </div>
@@ -206,10 +207,10 @@ function AssetCard({
                 >
                   {entry.channel} ·{' '}
                   {entry.status === 'ready'
-                    ? 'Listo'
+                    ? 'Ready'
                     : entry.status === 'needs_variant'
-                      ? 'Requiere variante'
-                      : 'No soportado'}
+                      ? 'Variant needed'
+                      : 'Unsupported'}
                 </span>
                 {entry.localCommand && (
                   <small>
@@ -221,7 +222,7 @@ function AssetCard({
                       }
                     >
                       <Copy size={14} />{' '}
-                      {copied === entry.channel ? 'Copiado' : 'Copiar'}
+                      {copied === entry.channel ? 'Copied' : 'Copy'}
                     </button>
                   </small>
                 )}
@@ -232,18 +233,18 @@ function AssetCard({
         <div className="op-asset-usage">
           <small>
             {asset.attached
-              ? 'Adjunto al borrador'
+              ? 'Attached to a draft'
               : used
-                ? 'En simulación'
-                : 'Sin uso'}
+                ? 'In a simulation'
+                : 'Unused'}
           </small>
           <Link href={'/?draft=' + encodeURIComponent(asset.draftId)}>
-            {asset.draftTitle || 'Abrir borrador'}
+            {asset.draftTitle || 'Open draft'}
           </Link>
         </div>
         {asset.channels.length > 0 && (
           <small>
-            Canales en simulación · {asset.channels.map(channel).join(', ')}
+            Simulation channels · {asset.channels.map(channel).join(', ')}
           </small>
         )}
         {error && <p role="alert">{error}</p>}
@@ -253,6 +254,7 @@ function AssetCard({
 }
 
 export default function MediaLibrary() {
+  const t = useTranslations();
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
   const params = new URLSearchParams();
@@ -269,17 +271,17 @@ export default function MediaLibrary() {
   }, [reload]);
 
   const stats = [
-    ['Archivos', data.length],
+    ['Files', data.length],
     [
-      'En uso',
+      'In use',
       data.filter((asset) => asset.attached || asset.channels.length).length,
     ],
     [
-      'Superan 5 MB',
+      'Over 5 MB',
       data.filter((asset) => asset.size > asset.preflight.postly.maxBytes)
         .length,
     ],
-    ['Vídeos', data.filter((asset) => asset.kind === 'video').length],
+    ['Videos', data.filter((asset) => asset.kind === 'video').length],
   ];
   if (error === SIGN_IN_REQUIRED)
     return (
@@ -291,17 +293,17 @@ export default function MediaLibrary() {
     <div className="op op-page op-studio">
       <header className="op-between op-heading">
         <div>
-          <span className="op-kicker">Contenido</span>
-          <h1>Biblioteca de medios</h1>
+          <span className="op-kicker">Content</span>
+          <h1>{t('Media')}</h1>
           <p>
-            Revisa el uso y la compatibilidad de tus archivos antes de simular.
+            Check file usage and channel compatibility before running a simulation.
           </p>
         </div>
         <button type="button" onClick={reload} disabled={busy}>
-          <RefreshCw size={15} /> Actualizar
+          <RefreshCw size={15} /> {t('Refresh')}
         </button>
       </header>
-      <dl className="op-kpi" aria-label="Resumen de resultados">
+      <dl className="op-kpi" aria-label="Results summary">
         {stats.map(([label, count]) => (
           <div className="op-card" key={label}>
             <dt>{label}</dt>
@@ -314,35 +316,35 @@ export default function MediaLibrary() {
           <Search size={16} />
           <input
             type="search"
-            aria-label="Buscar medios"
-            placeholder="Buscar por archivo, borrador o grupo"
+            aria-label="Search media"
+            placeholder="Search by file, draft or group"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
         <select
-          aria-label="Tipo de medio"
+          aria-label="Media type"
           value={kind}
           onChange={(event) => setKind(event.target.value)}
         >
-          <option value="">Todos los tipos</option>
-          <option value="image">Imágenes</option>
-          <option value="video">Vídeos</option>
+          <option value="">All types</option>
+          <option value="image">Images</option>
+          <option value="video">Videos</option>
         </select>
       </div>
       {error ? (
         <p role="alert">{error}</p>
       ) : busy ? (
-        <output>Cargando medios…</output>
+        <output>Loading media…</output>
       ) : data.length ? (
-        <section className="op-assets" aria-label="Archivos">
+        <section className="op-assets" aria-label="Files">
           {data.map((asset) => (
             <AssetCard key={asset.id} asset={asset} reload={reload} />
           ))}
         </section>
       ) : kind || query.trim() ? (
         <div className="op-row">
-          <p>No hay archivos que coincidan.</p>
+          <p>No matching files.</p>
           <button
             type="button"
             onClick={() => {
@@ -350,15 +352,15 @@ export default function MediaLibrary() {
               setQuery('');
             }}
           >
-            Limpiar filtros
+            Clear filters
           </button>
         </div>
       ) : (
         <EmptyStateCard
-          title="Todavía no hay medios"
-          description="Añade un archivo desde el Editor o carga tres ejemplos de metadatos para probar la biblioteca sin subir archivos."
+          title="No media yet"
+          description="Add a file in Composer or load three sample records to explore the library without uploading files."
           icon={<Images />}
-          composerLabel="Abrir Editor"
+          composerLabel={t('Open Composer')}
         />
       )}
     </div>

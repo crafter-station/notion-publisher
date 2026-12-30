@@ -79,20 +79,20 @@ try {
   }
   async function checkWindowSuggestion() {
     const form = page.locator('form.op-form');
-    const strip = form.getByRole('region', { name: 'Mejores horarios (America/Lima)' });
+    const strip = form.getByRole('region', { name: 'Best times (America/Lima)' });
     await strip.waitFor();
-    await form.getByLabel('Canal', { exact: true }).selectOption('LinkedIn');
+    await form.getByLabel('Channel', { exact: true }).selectOption('LinkedIn');
     const date = form.locator('input[type=date]');
     const time = form.locator('input[type=time]');
     await date.fill('2099-01-03'); // Saturday, outside the default LinkedIn window.
-    const suggestion = strip.getByRole('button', { name: /08:30.*Aplicar horario/ });
+    const suggestion = strip.getByRole('button', { name: /08:30.*Apply time/ });
     await suggestion.click();
     assert.equal(await date.inputValue(), '2099-01-05');
     assert.equal(await time.inputValue(), '08:00');
-    await strip.getByRole('button', { name: /08:30.*Aplicar horario/ }).click();
+    await strip.getByRole('button', { name: /08:30.*Apply time/ }).click();
     assert.equal(await time.inputValue(), '08:30');
     await assertResponsiveLayout('/calendar (applied suggestion)');
-    await button('Hoy').click();
+    await button('Today').click();
   }
   async function shoot(name) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -139,7 +139,7 @@ try {
   await quickstart.waitFor();
   assert.equal(await quickstart.locator('[data-quickstart-step]').count(), 4);
   const title = 'Fotografía urbana · ' + Date.now().toString(36).toUpperCase();
-  await page.getByLabel('Título interno').fill(title);
+  await page.getByLabel('Internal title').fill(title);
   const firstPost = page.locator('#post-0');
   await firstPost.fill('Line one\nLine two\nLine three\nLine four');
   const initialHeight = await firstPost.evaluate((field) => field.clientHeight);
@@ -158,12 +158,12 @@ try {
       'Busca la luz que rebota en las fachadas. Guia practica: https://crafterstation.com/fotografia.',
     );
   // Verify Slice 13 reusable snippets, deterministic UTM builder & first-comment auto-plug
-  const snippetSelect = page.getByLabel('Snippets reutilizables');
+  const snippetSelect = page.getByLabel('Reusable snippets');
   await snippetSelect.waitFor();
   await snippetSelect.selectOption('builtin-hashtags-builders');
-  await button('Insertar en copy').click();
-  await page.getByLabel('Campana UTM').fill('fotografia urbana');
-  await button('Aplicar UTM a canales activos').click();
+  await button('Insert into copy').click();
+  await page.getByLabel('UTM campaign').fill('fotografia urbana');
+  await button('Apply UTM to active channels').click();
   const taggedPost = await page.locator('#post-0').inputValue();
   assert(
     taggedPost.includes(
@@ -172,16 +172,16 @@ try {
     'UTM builder must tag URL cleanly while preserving trailing period',
   );
   await page
-    .getByLabel('Primer comentario / Auto-plug')
+    .getByLabel('First comment / Auto-plug')
     .fill('Recurso y demo completa en https://crafterstation.com/demo');
-  await button('Guardar borrador').click();
+  await button('Save draft').click();
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll('.op-panel button')).some(
-      (b) => b.textContent.includes('Simular orquestacion') && !b.disabled,
+      (b) => b.textContent.includes('Simulate orchestration') && !b.disabled,
     ),
   );
-  // Check authentic per-channel preview cards in Composer "Vista previa" mode
-  await button('Vista previa').click();
+  // Check authentic per-channel preview cards in Composer "Preview" mode
+  await button('Preview').click();
   await page.locator('[data-preview-channel="X"]').waitFor();
   await page
     .locator('[data-preview-channel="X"] [data-first-comment-preview="true"]')
@@ -195,23 +195,23 @@ try {
     path: join(folder, '07-preview-cards-desktop.png'),
     animations: 'disabled',
   });
-  await button('Escribir').click();
-  await button('Lote multicanal').click();
+  await button('Write').click();
+  await button('Multi-channel batch').click();
   // Verify Slice 9 campaign presets selector and local copy adapter preview
-  const presetSelect = page.getByLabel('Presets de campana');
+  const presetSelect = page.getByLabel('Campaign presets');
   await presetSelect.waitFor();
   await presetSelect.selectOption('builtin-distilled-brew');
-  await page.getByRole('button', { name: 'Adaptar copy por canal' }).click();
+  await page.getByRole('button', { name: 'Adapt copy by channel' }).click();
   await page.locator('[data-copy-adapter-preview="true"]').waitFor();
-  await button('Cerrar').click();
-  await button('Canales con texto personalizado').click();
+  await button('Close').click();
+  await button('Channels with custom copy').click();
   await page
     .locator('.op-choices')
     .getByText('Threads', { exact: true })
     .click();
   await page.locator('.op-check select').nth(1).selectOption('postiz');
   // Verify Slice 14 one-click America/Lima best-time suggestion in Composer
-  await button('Sugerir mejor horario (Lima)').click();
+  await button('Suggest best time (Lima)').click();
   await page.locator('[data-best-slot-notice="true"]').waitFor();
   const suggestedSchedule = await page
     .locator('.op-panel input[type=datetime-local]')
@@ -225,12 +225,12 @@ try {
   });
   await page.locator('.op-panel input[type=datetime-local]').fill(schedule);
   // Verify auto-stagger selector and Lima preview in Composer batch mode
-  const staggerSelect = page.getByLabel('Modo de escalonamiento');
+  const staggerSelect = page.getByLabel('Stagger mode');
   await staggerSelect.waitFor();
   await staggerSelect.selectOption('stagger_15m');
   await page.locator('[data-stagger-preview="stagger_15m"] li').nth(1).waitFor();
   await staggerSelect.selectOption('same');
-  for (const label of ['Bloquear duplicados entre conectores', 'Cambiar de conector si los archivos no son compatibles']) {
+  for (const label of ['Block duplicates across connectors', 'Switch connectors for incompatible files']) {
     const toggle = page.getByLabel(label);
     assert.equal(await toggle.isChecked(), false);
     await toggle.check();
@@ -238,7 +238,7 @@ try {
   const response = page.waitForResponse((r) =>
     r.url().endsWith('/orchestrate'),
   );
-  await button('Simular lote (Dry-Run)').click();
+  await button('Simulate batch (Dry-Run)').click();
   const simulation = await response;
   const options = simulation.request().postDataJSON();
   assert.equal(options.dedupPolicy, 'block');
@@ -256,21 +256,21 @@ try {
   await page.waitForURL('**/queue#run-' + run.id);
   const card = page.locator('#run-' + run.id);
   await card.waitFor();
-  await page.getByLabel('Buscar simulaciones').fill(title);
+  await page.getByLabel('Search simulations').fill(title);
   assert.equal(await page.locator('.op-kpi dd').count(), 4);
-  await button('A3 pendiente').click();
+  await button('Pending A3').click();
   await card.waitFor();
-  await button('Con duplicados').click();
+  await button('With duplicates').click();
   await card.waitFor({ state: 'detached' });
-  await button('Con duplicados').click();
-  await button('A3 pendiente').click();
+  await button('With duplicates').click();
+  await button('Pending A3').click();
   await card.locator('.op-preview>summary').click();
   await card.locator('[data-preview-channel]').first().waitFor();
   await card.locator('pre').first().waitFor();
   await card.getByText('Por aprobar', { exact: true }).waitFor();
-  await button('Importar lote (JSON/CSV)').click();
+  await button('Import batch (JSON/CSV)').click();
   await page.locator('.op-import-panel').waitFor();
-  await button('Importar lote (JSON/CSV)').click();
+  await button('Import batch (JSON/CSV)').click();
   // Verify Slice 18 one-click Markdown Campaign Handoff export on /queue
   const handoffExportBtn = page.locator('[data-export-markdown-handoff="true"]');
   await handoffExportBtn.waitFor();
@@ -292,12 +292,12 @@ try {
   await page.setViewportSize(mobile);
   await assertResponsiveLayout('/queue (mobile)');
   await shoot('06-queue-mobile');
-  await button('Campañas').click();
+  await button('Campaigns').click();
   const campaign = page.locator('.op-run').filter({ hasText: title });
-  await campaign.getByText('2 canales', { exact: true }).waitFor();
-  await campaign.getByText(/A3 aprobados/).waitFor();
+  await campaign.getByText('2 channels', { exact: true }).waitFor();
+  await campaign.getByText(/A3 approved/).waitFor();
   await campaign.getByText(/America\/Lima/).waitFor();
-  assert.equal(await campaign.getByRole('link', { name: 'Abrir en Editor' }).getAttribute('href'), '/?draft=' + run.draftId);
+  assert.equal(await campaign.getByRole('link', { name: 'Open in Composer' }).getAttribute('href'), '/?draft=' + run.draftId);
   await assertResponsiveLayout('/queue (campaigns, mobile)');
   await campaign.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -318,18 +318,18 @@ try {
       assert.deepEqual(report.runs.map(row => row.draftId), [run.draftId]);
     } else assert((await result.text()).includes(title));
   }
-  await button('Ejecuciones').click();
+  await button('Runs').click();
   await card.waitFor();
   await visit('/media');
   const asset = page.locator('.op-asset').first();
   await asset.waitFor();
   await asset.getByText(/Postly/).waitFor();
-  await asset.getByText(/^Typefully sin Pro/).waitFor();
+  await asset.getByText(/^Typefully without Pro/).waitFor();
   await asset.getByRole('link').waitFor();
   await shoot('18-media-desktop');
-  await page.getByLabel('Tipo de medio').selectOption('image');
-  await page.getByLabel('Buscar medios').fill('no-match-' + crypto.randomUUID());
-  await button('Limpiar filtros').click();
+  await page.getByLabel('Media type').selectOption('image');
+  await page.getByLabel('Search media').fill('no-match-' + crypto.randomUUID());
+  await button('Clear filters').click();
   await asset.waitFor();
   await visit('/calendar');
   await page.locator('.op-tz-badge').waitFor();
@@ -344,18 +344,18 @@ try {
   await page.locator('.op-evergreen-grid').waitFor();
   await windowsPanel.locator('summary').click();
   const event = page.getByTitle(title, { exact: true });
-  if (!(await event.count())) await button('Siguiente').click();
+  if (!(await event.count())) await button('Next').click();
   await event.click();
   await card.waitFor();
   await card.locator('[data-best-time-slots]').waitFor();
   await card.locator('[data-preview-channel]').first().waitFor();
   await shoot('03-calendar-desktop');
-  await button('Semana').click();
+  await button('Week').click();
   await event.waitFor();
   await button('Agenda').click();
   await page.locator('[data-calendar-view="agenda"]').waitFor();
-  await button('Hoy').click();
-  await button('Mes').click();
+  await button('Today').click();
+  await button('Month').click();
   await visit('/connectors');
   assert.equal(await page.locator('.op-providers article').count(), 27);
   await page.locator('[data-health-readiness="true"]').waitFor();
@@ -376,19 +376,19 @@ try {
   await page.locator('.op-routing-editor').waitFor();
   assert.deepEqual(
     (await page.locator('.op-readiness-title').allTextContents()).map((title) => title.trim()),
-    ['Typefully', 'Postly', 'Composio', 'APIs nativas'],
+    ['Typefully', 'Postly', 'Composio', 'Native APIs'],
   );
-  const advanced = page.locator('summary').filter({ hasText: 'Compatibilidad Postiz' });
+  const advanced = page.locator('summary').filter({ hasText: 'Postiz compatibility' });
   assert.equal(await page.locator('[data-postiz-inspector="true"]').isVisible(), false);
   await advanced.click();
   await page.locator('[data-postiz-inspector="true"]').waitFor();
-  await page.getByLabel('Integración Postiz').selectOption('hashnode');
+  await page.getByLabel('Postiz integration').selectOption('hashnode');
   assert(
     (await page.locator('[data-postiz-payload="true"]').textContent()).includes(
       '"__type": "hashnode"',
     ),
   );
-  await page.getByLabel('Horario America/Lima Postiz').fill('2026-12-29T09:00');
+  await page.getByLabel('Postiz schedule (America/Lima)').fill('2026-12-29T09:00');
   const postizApiResponse = page.waitForResponse(
     (r) =>
       r.url().endsWith('/api/v1/postiz/dry-run') &&
@@ -404,13 +404,13 @@ try {
       'Authorization: <POSTIZ_API_KEY>',
     ),
   );
-  await page.getByLabel('Integración Postiz').selectOption('x');
+  await page.getByLabel('Postiz integration').selectOption('x');
   await page.locator('.op-health .op-tag').first().waitFor();
   await advanced.click();
   await shoot('04-connectors-desktop');
-  await button('Canales · 50').click();
+  await button('Channels · 50').click();
   assert.equal(await page.locator('.op-matrix>div').count(), 51);
-  await page.getByLabel('Buscar canal o conector').fill('Bluesky');
+  await page.getByLabel('Search channels or connectors').fill('Bluesky');
   assert((await page.locator('.op-matrix>div').count()) < 51);
   await visit('/analytics');
   assert.equal(await page.locator('.op-analytics-kpi dd').count(), 6);
@@ -420,7 +420,7 @@ try {
   await shoot('08-analytics-desktop');
   await button('7d').click();
   await page.locator('[data-analytics-range="7d"]').waitFor();
-  await button('Todo').click();
+  await button('All').click();
   await page.locator('[data-analytics-range="all"]').waitFor();
   await button('30d').click();
   await page.locator('[data-analytics-range="30d"]').waitFor();
@@ -432,8 +432,8 @@ try {
     .waitFor();
   await teamPanel.locator('[data-role-matrix="true"]').waitFor();
   await teamPanel.locator('[data-team-manage="true"]').waitFor();
-  await page.getByLabel('Borrador para A3').selectOption(run.draftId);
-  await button('Solicitar A3').click();
+  await page.getByLabel('Draft for A3').selectOption(run.draftId);
+  await button('Request A3').click();
   const decision = page
     .locator('.op-a3 .op-decision')
     .filter({ hasText: title })
@@ -442,7 +442,7 @@ try {
   const a3Summary = page.locator('[data-a3-summary="true"]');
   await a3Summary.waitFor();
   assert.equal(await a3Summary.locator('[data-a3-kpi]').count(), 4);
-  const editorLink = decision.getByRole('link', { name: 'Abrir en el editor' });
+  const editorLink = decision.getByRole('link', { name: 'Open in Composer' });
   await editorLink.waitFor();
   assert(
     (await editorLink.getAttribute('href'))?.includes(run.draftId),
@@ -458,11 +458,11 @@ try {
   };
   page.on('request', watchApprovalPatch);
   await decision
-    .getByRole('button', { name: 'Aprobar una vez', exact: true })
+    .getByRole('button', { name: 'Approve once', exact: true })
     .click();
-  await decision.getByLabel('Nota del revisor').fill('Nota de humo, sin confirmar');
-  await decision.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  await decision.getByLabel('Nota del revisor').waitFor({ state: 'detached' });
+  await decision.getByLabel('Reviewer note').fill('Nota de humo, sin confirmar');
+  await decision.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await decision.getByLabel('Reviewer note').waitFor({ state: 'detached' });
   page.off('request', watchApprovalPatch);
   assert.equal(approvalPatched, false, 'Cancel must not record the A3 decision');
   await page.locator('[data-a3-filter="history"]').click();
@@ -490,7 +490,7 @@ try {
     .textContent();
   assert(xSnippet && twitterSnippet && xSnippet !== twitterSnippet);
   await page
-    .getByLabel('Registro del puente Notion Publisher DB')
+    .getByLabel('Notion Publisher DB bridge record')
     .selectOption('fixture-release-digest');
   await bridgeSection
     .getByRole('link', {
@@ -498,7 +498,7 @@ try {
     })
     .waitFor();
   await page
-    .getByLabel('Registro del puente Notion Publisher DB')
+    .getByLabel('Notion Publisher DB bridge record')
     .selectOption('fixture-launch-thread');
   await bridgeSection.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -589,9 +589,9 @@ try {
     if (path === '/calendar') await checkWindowSuggestion();
   }
   await visit('/?draft=' + run.draftId);
-  await page.getByLabel('Grupo de variantes del nuevo archivo').fill('cover');
+  await page.getByLabel('Variant group for new file').fill('cover');
   await page
-    .getByLabel('Añadir imagen, vídeo o audio')
+    .getByLabel('Add image, video or audio')
     .setInputFiles({
       name: 'cover.png',
       mimeType: 'image/png',
@@ -600,7 +600,7 @@ try {
         'base64',
       ),
     });
-  const group = page.getByLabel('Grupo de cover.png', { exact: true });
+  const group = page.getByLabel('Group for cover.png', { exact: true });
   await group.waitFor();
   assert.equal(await group.inputValue(), 'cover');
   assert.equal(await page.locator('.media-variants tr').count(), 4);
@@ -610,13 +610,13 @@ try {
       r.request().method() === 'PATCH' &&
       r.url().endsWith('/drafts/' + run.draftId),
   );
-  await button('Guardar borrador').click();
+  await button('Save draft').click();
   assert((await saved).ok());
   await page.waitForFunction(
     () =>
       document.querySelector('button.save-button')?.disabled ||
       !Array.from(document.querySelectorAll('button')).some(
-        (b) => b.textContent === 'Guardar borrador' && !b.disabled,
+        (b) => b.textContent === 'Save draft' && !b.disabled,
       ),
   );
   await visit('/?draft=' + run.draftId);

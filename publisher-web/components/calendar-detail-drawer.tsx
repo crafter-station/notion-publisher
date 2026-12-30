@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -58,6 +59,7 @@ export function CalendarDetailDrawer({
   onClose,
   onMutated,
 }: Props) {
+  const t = useTranslations();
   const defaultIndex = initialItemId
     ? Math.max(
         0,
@@ -164,26 +166,26 @@ export function CalendarDetailDrawer({
     void patchRun(
       payload,
       useItemScope
-        ? `Reprogramado ${channel(activeItem!.channelId)} a ${formatLimaStamp(isoUtc)} Lima.`
-        : `Reprogramado a ${formatLimaStamp(isoUtc)} Lima.`,
+        ? `Rescheduled ${channel(activeItem!.channelId)} for ${formatLimaStamp(isoUtc)} Lima.`
+        : `Rescheduled for ${formatLimaStamp(isoUtc)} Lima.`,
     );
   }
 
   function handleCustomSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!scheduleInput) {
-      setError('Elige una fecha y hora futuras en America/Lima.');
+      setError('Choose a future date and time in America/Lima.');
       return;
     }
     try {
       const iso = limaLocalInputToUtcIso(scheduleInput);
       if (Date.parse(iso) <= Date.now()) {
-        setError('Elige una fecha y hora futuras en America/Lima.');
+        setError('Choose a future date and time in America/Lima.');
         return;
       }
       rescheduleTo(iso);
     } catch {
-      setError('Formato de fecha u hora inválido.');
+      setError('Invalid date or time.');
     }
   }
 
@@ -198,39 +200,39 @@ export function CalendarDetailDrawer({
     <article
       className="op-card op-drawer"
       id={'run-' + run.id}
-      aria-label="Detalle y reprogramación"
+      aria-label="Details and rescheduling"
     >
       <header className="op-drawer-head">
         <div>
-          <span className="op-kicker">Detalle y reprogramación</span>
+          <span className="op-kicker">Details and rescheduling</span>
           <h2>
             <Link href={'/?draft=' + run.draftId}>
-              {run.draftTitle || 'Sin título'}
+              {run.draftTitle || 'Untitled'}
             </Link>
           </h2>
           <small>
             <Clock3 size={13} />
             {effectiveScheduledAt
               ? `${formatLimaStamp(effectiveScheduledAt)} · ${LIMA_TIMEZONE_LABEL}`
-              : 'Sin fecha programada'}
+              : 'Unscheduled'}
           </small>
         </div>
         <div className="op-row">
           <Link
             className="op-button"
             href={'/queue#run-' + run.id}
-            title="Ver simulación completa en la cola"
+            title="View the full simulation in the queue"
           >
             <ExternalLink size={13} />
-            Cola
+            {t('Queue')}
           </Link>
           <button
             type="button"
-            aria-label="Cerrar"
+            aria-label="Close"
             onClick={onClose}
           >
             <X size={15} />
-            Cerrar
+            Close
           </button>
         </div>
       </header>
@@ -264,14 +266,14 @@ export function CalendarDetailDrawer({
             <div className="op-row">
               <Logo id={activeItem.channelId} />
               <strong>{channel(activeItem.channelId)}</strong>
-              <span>{activeItem.accountLabel || 'Sin cuenta asignada'}</span>
+              <span>{activeItem.accountLabel || 'No account assigned'}</span>
             </div>
             <div className="op-row">
               <span className="op-tag route">
-                Ruta · {provider(activeItem.connectorId)}
+                Route · {provider(activeItem.connectorId)}
               </span>
               <span className="op-tag approved_once">
-                <ShieldCheck size={12} /> Dry-run · Envío bloqueado
+                <ShieldCheck size={12} /> Dry-Run · Publishing blocked
               </span>
               {mode(activeItem.connectorId) && (
                 <Badge value={mode(activeItem.connectorId)} />
@@ -287,17 +289,17 @@ export function CalendarDetailDrawer({
             )}
             {activeConnector && !activeConnector.configured && (
               <small>
-                Configuración pendiente en el entorno ({activeConnector.configKeys.join(', ')}).
+                Missing environment variables ({activeConnector.configKeys.join(', ')}).
               </small>
             )}
           </div>
 
           <section className="op-drawer-section">
-            <h3>Vista previa del canal</h3>
+            <h3>Channel preview</h3>
             {detailLoading ? (
-              <p>Cargando vista previa del canal…</p>
+              <p>Loading channel preview…</p>
             ) : detailFailed || !matchedDetailItem ? (
-              <p role="alert">No se pudo cargar la vista previa del destino.</p>
+              <p role="alert">Could not load the destination preview.</p>
             ) : (
               <ChannelPreviewCard
                 {...extractPreviewFromQueueItem(
@@ -313,7 +315,7 @@ export function CalendarDetailDrawer({
             <section className="op-drawer-section op-reschedule-box">
               <h3>
                 <CalendarClock size={15} />
-                Reprogramar ({LIMA_TIMEZONE_LABEL})
+                {t('Reschedule')} ({LIMA_TIMEZONE_LABEL})
               </h3>
               <div className="op-row op-quick-times">
                 <button
@@ -336,7 +338,7 @@ export function CalendarDetailDrawer({
                     )
                   }
                 >
-                  Mañana 09:00 Lima
+                  Tomorrow at 09:00 Lima
                 </button>
                 <button
                   type="button"
@@ -347,7 +349,7 @@ export function CalendarDetailDrawer({
                     )
                   }
                 >
-                  Mañana 18:30 Lima
+                  Tomorrow at 18:30 Lima
                 </button>
               </div>
               {recommendedLimaSlots.length > 0 && (
@@ -357,7 +359,7 @@ export function CalendarDetailDrawer({
                 >
                   <small className="op-best-slots-label">
                     <Sparkles size={12} aria-hidden="true" />
-                    Horarios recomendados para {channel(activeItem.channelId)}{' '}
+                    Suggested times for {channel(activeItem.channelId)}{' '}
                     (Lima)
                   </small>
                   <div className="op-row op-quick-times">
@@ -379,10 +381,10 @@ export function CalendarDetailDrawer({
               )}
               <form className="op-reschedule-form" onSubmit={handleCustomSubmit}>
                 <label>
-                  Fecha y hora en America/Lima
+                  Date and time in America/Lima
                   <input
                     type="datetime-local"
-                    aria-label="Nueva fecha Lima"
+                    aria-label="New date and time in Lima"
                     value={scheduleInput}
                     disabled={busy}
                     onChange={(e) =>
@@ -398,12 +400,12 @@ export function CalendarDetailDrawer({
                       disabled={busy}
                       onChange={(e) => setApplyToAll(e.target.checked)}
                     />
-                    Aplicar a los {run.items.length} destinos del lote
+                    Apply to all {run.items.length} destinations in the batch
                   </label>
                 )}
                 <button className="op-primary" disabled={busy || !scheduleInput}>
                   <CalendarClock size={14} />
-                  Reprogramar
+                  {t('Reschedule')}
                 </button>
               </form>
               <div className="op-row op-drawer-actions">
@@ -413,27 +415,27 @@ export function CalendarDetailDrawer({
                   onClick={() =>
                     void patchRun(
                       { action: 'reverify' },
-                      'Preflight re-verificado en modo dry-run.',
+                      'Preflight checks ran again in Dry-Run mode.',
                     )
                   }
                 >
                   <RefreshCw size={14} />
-                  Re-verificar preflight
+                  Recheck preflight
                 </button>
                 <button
                   type="button"
                   className="op-danger"
                   disabled={busy}
                   onClick={() => {
-                    if (confirm('¿Cancelar esta simulación?')) {
+                    if (confirm('Cancel this simulation?')) {
                       void patchRun(
                         { status: 'canceled' },
-                        'Simulación cancelada.',
+                        'Simulation canceled.',
                       );
                     }
                   }}
                 >
-                  Cancelar
+                  {t('Cancel')}
                 </button>
               </div>
               {notice && <span className="op-notice">{notice}</span>}
@@ -444,12 +446,12 @@ export function CalendarDetailDrawer({
           {detail && (
             <details className="op-drawer-notion" open={detail.notionWritebackPlan.linked}>
               <summary>
-                Plan de escritura Notion ·{' '}
+                Notion writeback plan ·{' '}
                 {detail.notionWritebackPlan.linked
-                  ? 'Vinculado (solo vista previa)'
-                  : 'Sin vincular (solo simulación)'}
+                  ? 'Linked (preview only)'
+                  : 'Unlinked (simulation only)'}
               </summary>
-              <p>Esta simulación nunca modifica propiedades reales en Notion.</p>
+              <p>This simulation leaves all Notion properties unchanged.</p>
               {bridge ? (
                 <dl className="op-drawer-diff">
                   {bridge.diff.map((row) => (
@@ -461,14 +463,14 @@ export function CalendarDetailDrawer({
                   {bridge.untouched.map((field) => (
                     <div key={field}>
                       <dt>{field}</dt>
-                      <dd>Se conserva intacto y por separado</dd>
+                      <dd>Kept separate and unchanged</dd>
                     </div>
                   ))}
                 </dl>
               ) : (
                 <small>
-                  Campos previstos:{' '}
-                  {detail.notionWritebackPlan.fields.join(', ') || 'ninguno'}
+                  Planned fields:{' '}
+                  {detail.notionWritebackPlan.fields.join(', ') || 'none'}
                 </small>
               )}
             </details>
