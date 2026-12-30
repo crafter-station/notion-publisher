@@ -1,6 +1,6 @@
 import { context, handle, respond, ApiError } from '../../../../../lib/server/context';
 import { readInput } from '../../../../../lib/server/drafts';
-import { writeDraft, type AiInputs, type AiMode } from '../../../../../lib/server/ai-providers';
+import { writeDraft, type AiInputs, type AiMode, setMockRequested } from '../../../../../lib/server/ai-providers';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +22,7 @@ function readInputs(raw: unknown): AiInputs {
 export const POST = (request: Request) =>
   handle(async () => {
     await context(request);
+    setMockRequested(request);
     const input = (await readInput(request)) as Record<string, unknown>;
     const mode = (input.mode === 'iterate' ? 'iterate' : 'generate') as AiMode;
     const inputs = readInputs(input.inputs);

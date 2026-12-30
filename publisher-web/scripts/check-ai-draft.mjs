@@ -11,7 +11,7 @@ async function signIn() {
 }
 
 const cookie = await signIn();
-const headers = { 'content-type': 'application/json', cookie };
+const headers = { 'content-type': 'application/json', cookie, 'x-open-publisher-ai-mock': '1' };
 
 const health = await fetch(base + '/api/v1/ai/health', { headers });
 assert.equal(health.status, 200);
@@ -34,7 +34,8 @@ const generated = await gen.json();
 assert.equal(generated.externalCallsMade, 0);
 assert.equal(generated.liveAllowed, false);
 assert.ok(generated.text.includes('Dry-run drafts'));
-if (status.active.kind === 'mock') assert.ok(generated.text.startsWith('[mock generate]'));
+assert.equal(status.active.kind, 'mock', 'tests must run against the mock provider');
+assert.ok(generated.text.startsWith('[mock generate]'));
 
 const iter = await fetch(base + '/api/v1/ai/draft', { method: 'POST', headers, body: JSON.stringify({ mode: 'iterate', inputs, current: generated.text, instruction: 'shorter', channel: 'X' }) });
 assert.equal(iter.status, 200);
@@ -47,6 +48,7 @@ assert.equal(expand.status, 200);
 const expanded = await expand.json();
 assert.equal(expanded.externalCallsMade, 0);
 assert.ok(expanded.proposals.length > 1);
+assert.ok(expanded.proposals.every((p) => p.variant.startsWith('[mock expand]')));
 
 const missing = await fetch(base + '/api/v1/ai/draft', { method: 'POST', headers, body: JSON.stringify({ mode: 'generate', inputs: {}, current: '' }) });
 assert.equal(missing.status, 400);

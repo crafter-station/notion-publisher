@@ -1,5 +1,5 @@
 import { context, handle, respond } from '../../../../../lib/server/context';
-import { aiProviderStatus, testAiProvider } from '../../../../../lib/server/ai-providers';
+import { aiProviderStatus, testAiProvider, setMockRequested } from '../../../../../lib/server/ai-providers';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 export const GET = (request: Request) =>
   handle(async () => {
     await context(request);
+    setMockRequested(request);
     return respond({ ...aiProviderStatus(), dryRunOnly: true });
   });
 
@@ -14,5 +15,6 @@ export const GET = (request: Request) =>
 export const POST = (request: Request) =>
   handle(async () => {
     await context(request);
+    setMockRequested(request);
     return respond({ ...(await testAiProvider()), dryRunOnly: true });
   });

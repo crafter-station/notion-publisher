@@ -1,6 +1,6 @@
 import { context, handle, respond, ApiError } from '../../../../../lib/server/context';
 import { readInput } from '../../../../../lib/server/drafts';
-import { expandDraft } from '../../../../../lib/server/ai-providers';
+import { expandDraft, setMockRequested } from '../../../../../lib/server/ai-providers';
 import { contentTypes, type ContentTypeId } from '../../../../../lib/content-types';
 
 export const dynamic = 'force-dynamic';
@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export const POST = (request: Request) =>
   handle(async () => {
     await context(request);
+    setMockRequested(request);
     const input = (await readInput(request)) as Record<string, unknown>;
     const title = typeof input.title === 'string' ? input.title.slice(0, 500) : '';
     const body = typeof input.body === 'string' ? input.body.slice(0, 10000) : '';

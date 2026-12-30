@@ -43,8 +43,14 @@ function readEnv(name: string): string {
   return typeof fromProcess === 'string' ? fromProcess.trim() : '';
 }
 
+// Tests select the mock provider with the x-open-publisher-ai-mock header in local dev only.
+let mockRequested = false;
+export function setMockRequested(request: Request) {
+  mockRequested = import.meta.env.DEV && request.headers.get('x-open-publisher-ai-mock') === '1';
+}
+
 function activeKind(): ProviderKind {
-  if (readEnv('OPEN_PUBLISHER_AI_MOCK') === '1') return 'mock';
+  if (mockRequested || readEnv('OPEN_PUBLISHER_AI_MOCK') === '1') return 'mock';
   for (const p of PROVIDERS) {
     if (p.id !== 'mock' && p.envName && readEnv(p.envName)) return p.id;
   }
