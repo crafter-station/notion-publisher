@@ -1,3 +1,5 @@
+import { countPlatformText, type PlatformTextUnit } from './platform-text';
+
 const limits: Record<string, number> = {
   X: 280,
   Bluesky: 300,
@@ -8,7 +10,8 @@ const limits: Record<string, number> = {
   LinkedIn: 3000,
   Facebook: 63206,
   Reddit: 40000,
-  ProductHunt: 260,
+  // https://www.producthunt.com/launch/preparing-for-launch
+  ProductHunt: 500,
 };
 
 const firstCommentLimits: Record<string, number> = {
@@ -107,7 +110,17 @@ export type CaptionOptions = {
   subtitle?: string;
   url?: string;
   firstComment?: string;
+  format?: string;
 };
+
+function countingUnit(channelId: string, format?: string): PlatformTextUnit {
+  if (channelId === 'X') return format === 'long' || format === 'article' ? 'characters' : 'X weighted characters';
+  if (channelId === 'Bluesky') return 'graphemes';
+  if (channelId === 'Mastodon') return 'Mastodon characters';
+  if (channelId === 'TikTok' && (format === 'video' || format === 'photo')) return 'UTF-16 units';
+  if (channelId === 'Farcaster') return 'UTF-8 bytes';
+  return 'characters';
+}
 
 export function validateChannelCaption(
   channelId: string,
@@ -116,14 +129,17 @@ export function validateChannelCaption(
 ) {
   const errors: string[] = [];
   const warnings: string[] = [];
-  const maxChars = Object.hasOwn(limits, channelId) ? limits[channelId] : null;
-  const charCount = Array.from(caption).length;
+  const unit = countingUnit(channelId, options.format);
+  let maxChars = Object.hasOwn(limits, channelId) ? limits[channelId] : null;
+  if (channelId === 'X' && options.format === 'long') maxChars = 25000;
+  if (channelId === 'TikTok' && options.format === 'photo') maxChars = 4000;
+  const charCount = countPlatformText(caption, unit);
   const parts =
     options.connectorId === 'typefully' ||
     options.connectorId === 'native_threads'
       ? caption.replace(/\r\n/g, '\n').split('\n\n\n\n')
       : [caption];
-  if (maxChars && parts.some((part) => Array.from(part).length > maxChars))
+  if (maxChars && parts.some((part) => countPlatformText(part, unit) > maxChars))
     errors.push('Shorten each post to ' + maxChars + ' characters or fewer.');
   if (parts.length > 1 && parts.some((part) => !part.trim()))
     errors.push('Remove empty thread posts.');
@@ -177,7 +193,7 @@ export function validateChannelCaption(
     if (!options.title?.trim())
       errors.push('Provide a Product Hunt product name.');
     if (!caption.trim())
-      errors.push('Provide a Product Hunt description (1 to 260 characters).');
+      errors.push('Provide a Product Hunt description (1 to 500 characters).');
     const tagline = options.tagline?.trim();
     if (options.tagline !== undefined) {
       if (!tagline || Array.from(tagline).length > 60)
@@ -227,7 +243,7 @@ export function validateChannelCaption(
       warnings.push(
         'First comment auto-plug is not supported on ' + channelId + '.',
       );
-    } else if (Array.from(firstComment).length > firstCommentMax) {
+    } else if (countPlatformText(firstComment, countingUnit(channelId)) > firstCommentMax) {
       errors.push(
         'Shorten the first comment to ' +
           firstCommentMax +
@@ -238,6 +254,7 @@ export function validateChannelCaption(
   return {
     channelId,
     charCount,
+    unit,
     maxChars,
     valid: !errors.length,
     errors,

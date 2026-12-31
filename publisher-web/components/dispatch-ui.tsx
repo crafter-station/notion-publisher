@@ -302,6 +302,7 @@ export function Caption({
       <span className={'op-tag ' + (!v.valid ? 'error' : '')}>
         Copy · {v.charCount}
         {v.maxChars ? ' / ' + v.maxChars : ''}
+        {v.unit && v.unit !== 'characters' ? ' ' + v.unit : ''}
       </span>
       {[...v.errors, ...v.warnings].map((s) => (
         <span className="op-warn" key={s}>

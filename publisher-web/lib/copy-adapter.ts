@@ -57,7 +57,7 @@ const CHANNEL_LIMITS: Record<string, number> = {
   Telegram: 4096,
   Reddit: 40000,
   Facebook: 63206,
-  ProductHunt: 260,
+  ProductHunt: 500,
 };
 
 const LINKEDIN_FOLD_CHARS = 210;
