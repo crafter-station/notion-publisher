@@ -264,7 +264,9 @@ export function ComposerChannelSettings({
             <p data-destination-limit={id}>
               {!documented || !knownLimit(limit) || !formatLimitSources(documented, 'chars').length
                 ? 'Text limit: no hallado'
-                : (typeof limit === 'number' ? limit.toLocaleString('en-US') + ' chars' : limit) + (documented.archived?.chars ? ' (archived official)' : '')}
+                : (typeof limit === 'number' ? limit.toLocaleString('en-US') + ' chars' : limit)
+                  + (documented.limitKinds?.chars === 'consensus' ? ' (consensus)' : '')
+                  + (documented.archived?.chars ? ' (archived official)' : '')}
             </p>
             {format.note && <p>{format.note}</p>}
             <Link href="/formats" data-formats-link="true">Formats and limits</Link>

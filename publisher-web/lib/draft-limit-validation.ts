@@ -1,4 +1,4 @@
-import { matrixFor, NO_DATA, type ChannelFormat } from './formats';
+import { formatLimitKind, matrixFor, NO_DATA, type ChannelFormat } from './formats';
 import { formatFor, type DestinationSelection } from './destination-formats';
 import { threadChannels, threadPosts } from './thread-content';
 import { countPlatformText, type PlatformTextUnit } from './platform-text';
@@ -13,6 +13,7 @@ export type LimitCheck = {
   sources: string[];
   checked?: string;
   archived?: boolean;
+  kind?: 'official' | 'consensus';
 };
 export type DestinationChecks = {
   channel: string;
@@ -64,7 +65,7 @@ const special: Record<string, TextRules> = {
   'YouTube/video': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
   'YouTube/live': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
   'YouTube/short': {
-    title: { max: 100 } },
+    body: 'description', title: { max: 100 }, description: { max: 5000 } },
   'TikTok/video': { body: { max: 2200, unit: 'UTF-16 units' } },
   'TikTok/photo': { body: { max: 4000, unit: 'UTF-16 units' }, title: { max: 90, unit: 'UTF-16 units' }, description: { max: 4000, unit: 'UTF-16 units' } },
   'Bluesky/post': { body: { max: 300, unit: 'graphemes' } },
@@ -200,7 +201,17 @@ export function validateDraftText(destinations: DestinationSelection[], draft: T
       }
       const archived = field === 'body' || field === 'description' ? f.archived?.chars : undefined;
       if (archived) details.push('Archived official source; this limit may no longer be current.');
-      checks.push({ id, label, status: over.length ? 'warning' : 'ok', message: details.join(' ').replace(/(\S) (Exceeds)/, '$1. $2'), sources, checked: f.checked, archived: Boolean(archived) });
+      const evidence = formatLimitKind(f, 'chars');
+      checks.push({
+        id,
+        label,
+        status: over.length ? 'warning' : 'ok',
+        message: details.join(' ').replace(/(\S) (Exceeds)/, '$1. $2'),
+        sources,
+        checked: f.checked,
+        archived: Boolean(archived),
+        kind: evidence === 'unknown' ? undefined : evidence,
+      });
     }
 
     const parts = threadChannels.includes(d.channel) ? threadPosts(body) : [body];
