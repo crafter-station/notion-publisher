@@ -30,6 +30,9 @@ Run 29, extended in runs 30, 31, 33, 34, 35, 36 and the 31 December 2026 consens
 | dev.to | Article | title, body_markdown | title 128 (excluding whitespace), body 800 KB (bytes) |  |  | [Forem API](https://developers.forem.com/api/v1) (fields and up to 4 tags; no character limit found), [additional source](https://github.com/forem/forem/blob/main/app/models/article.rb) |
 | daily.dev | Squad post | text or link | title 250, body 20,000, link commentary 250 | | | [official source](https://api.daily.dev/public/v1/docs/json) |
 | Pinterest | Pin | image or video, board | title 100, description 800, alt text 500 | | | [Pinterest API pins create](https://developers.pinterest.com/docs/api/v5/pins-create) |
+| Snapchat | Spotlight | image or video | 160 (description) | 1 JPEG or PNG up to 20 MB, or 1 MP4 up to 500 MB | Video 5 to 60 seconds | [Zernio Snapchat](https://docs.zernio.com/platforms/snapchat) |
+| Snapchat | Story | image or video | | 1 JPEG or PNG up to 20 MB, or 1 MP4 up to 500 MB | Video 5 to 60 seconds | [Zernio Snapchat](https://docs.zernio.com/platforms/snapchat) |
+| Snapchat | Saved story | image or video, title | 45 (title) | 1 JPEG or PNG up to 20 MB, or 1 MP4 up to 500 MB | Video 5 to 60 seconds | [Zernio Snapchat](https://docs.zernio.com/platforms/snapchat) |
 
 | Substack | Post | no hallado | 1,000,000 | no hallado | no hallado | [official source](https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor) |
 | Substack | Note | no hallado | no hallado | no hallado | no hallado | no hallado |
@@ -84,7 +87,6 @@ Run 29, extended in runs 30, 31, 33, 34, 35, 36 and the 31 December 2026 consens
 | Poki | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Newgrounds | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Epic Games | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
-| Snapchat | Spotlight | no hallado | no hallado | no hallado | no hallado | no hallado |
 
 ## Composer
 

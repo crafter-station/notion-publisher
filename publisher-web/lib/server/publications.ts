@@ -8,6 +8,7 @@ import { readInput, serializeDraft } from './drafts';
 import { deliver, resolveTarget, type DeliveryContent, type DeliveryTarget } from './delivery';
 import { routeTargets } from './orchestrator';
 import { runWithVault } from './credential-resolver';
+import { usesNativeSchedule } from './zernio/register';
 
 const bindings = env as unknown as Record<string, string>;
 const transport = bindings.OPEN_PUBLISHER_PROVIDER_MOCK === '1' ? 'test' : 'provider';
@@ -32,6 +33,7 @@ type Snapshot = {
   content:DeliveryContent;
 };
 type Row = {id:string; workspace_id:string; snapshot:string; status:string; error:string|null; receipt:string|null; attempt:number};
+type Planned = Row & { due: string | null; queued: boolean };
 
 async function ensure(db:D1Database) {
   // No migration or read path from dispatch_runs. Only confirmation inserts here.
@@ -131,7 +133,7 @@ export async function publications(request:Request) {
   const record=draftId ? await db.prepare('SELECT * FROM drafts WHERE workspace_id=? AND id=?').bind(workspace,draftId).first<Record<string,unknown>>() : null;
   if(draftId && (!record || record.revision!==input.revision)) throw new ApiError(409,'draft_changed','Refresh the saved draft before publishing.');
   const draft=record ? serializeDraft(record) : null;
-  const rows:Row[]=[];
+  const rows:Planned[]=[];
   for(const {channel,provider} of input.targets){
     if(event ? !['LumaEventPage','Eventbrite','Meetup','Partiful'].includes(channel) : !['Restream','dailydev'].includes(channel) && !channelCatalog.some(c=>c.id===channel))
       throw new ApiError(400,'invalid_channel','Unknown publication channel.');
@@ -144,28 +146,24 @@ export async function publications(request:Request) {
       requested=matches[0].connectorId;
     }
     const target=await resolveTarget(db,workspace,draftId,channel,requested,event,selected);
-    const remoteSchedule=target.provider==='buffer'||target.provider==='metricool';
+    const native=usesNativeSchedule(target.provider)||target.provider==='buffer'||target.provider==='metricool';
     const content:DeliveryContent=draft ? {
       title:draft.title,text:channelCopy(draft.versions,draft.body,channel,target.provider==='postiz'),
       mediaIds:draft.mediaIds,settings:draft.channelSettings,
-      ...(remoteSchedule && scheduledAt ? {scheduledAt} : {}),
-    } : {title:event!.title,text:event!.description,mediaIds:[],event,...(remoteSchedule && scheduledAt ? {scheduledAt} : {})};
+      ...(native && scheduledAt ? {scheduledAt} : {}),
+    } : {title:event!.title,text:event!.description,mediaIds:[],event,...(native && scheduledAt ? {scheduledAt} : {})};
     const snapshot=JSON.stringify({draftId,revision:input.revision??null,scheduledAt,provider:requested,selected,target,content} satisfies Snapshot);
     const id=await hashToken(JSON.stringify([workspace,transport,snapshot]));
-    rows.push({id,workspace_id:workspace,snapshot,status:target.manual?'manual':target.error?'failed':'ready',error:target.error??null,receipt:null,attempt:0});
+    const defer= !native && Boolean(scheduledAt);
+    rows.push({id,workspace_id:workspace,snapshot,status:target.manual?'manual':target.error?'failed':'ready',error:target.error??null,receipt:null,attempt:0,due:defer?scheduledAt:null,queued:defer});
   }
   const confirmation=await hashToken(JSON.stringify([userId,rows.map(r=>r.id)]));
   if(input.action==='prepare') return respond({confirmation,items:rows.map(item)});
   if(input.confirmation!==confirmation) throw new ApiError(409,'confirmation_changed','Content or targets changed. Review and confirm again.');
   const now=new Date().toISOString();
-  await db.batch(rows.map(row=>{
-    const provider=(JSON.parse(row.snapshot) as Snapshot).target.provider;
-    const remote=provider==='buffer'||provider==='metricool';
-    const queued=row.status==='ready' && scheduledAt && !remote;
-    return db.prepare(`INSERT OR IGNORE INTO publications
+  await db.batch(rows.map(row=>db.prepare(`INSERT OR IGNORE INTO publications
     (id,workspace_id,transport,draft_id,confirmed_by,snapshot,due,status,error,updated) VALUES (?,?,?,?,?,?,?,?,?,?)`)
-    .bind(row.id,workspace,transport,draftId,userId,row.snapshot,remote?null:scheduledAt,queued?'scheduled':row.status,row.error,now);
-  }));
+    .bind(row.id,workspace,transport,draftId,userId,row.snapshot,row.due,row.queued?'scheduled':row.status,row.error,now)));
   const items=[];
   for(const row of rows){
     const saved=await load(db,workspace,row.id);

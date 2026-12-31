@@ -7,10 +7,12 @@ import {
   postlyConnections,
   identityConnections,
 } from './connections';
+import { zernioConnections } from './zernio/connections';
 export const connectionReaders = {
       postly: postlyConnections,
       postiz: postizConnections,
       typefully: typefullyConnections,
+      zernio: zernioConnections,
       reddit: redditConnections,
       gumroad: () => identityConnections('gumroad'),
       luma: () => identityConnections('luma'),
