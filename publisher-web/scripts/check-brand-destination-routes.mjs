@@ -93,6 +93,23 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
         assert(fits, channel + ' route details and chip must fit inside the destination picker');
       }
 
+      {
+        const tools = page.locator('[data-inspector-tools="true"]');
+        const wasOpen = await tools.evaluate((el) => el.open);
+        if (!wasOpen) await tools.locator(':scope > summary').click();
+        const panel = page.locator('[data-simulation-panel="true"]');
+        await panel.getByRole('button', { name: 'Multi-channel batch', exact: true }).click();
+        const choices = panel.locator('.op-choices').first();
+        for (const [channel, label] of [['X', 'X / Twitter'], ['LinkedIn', 'LinkedIn'], ['Facebook', 'Facebook']]) {
+          const checkbox = choices.getByLabel(label, { exact: true });
+          await checkbox.waitFor();
+          const mapped = Boolean(brand.routes.find((route) => route.channel === channel));
+          assert.equal(await checkbox.isChecked(), mapped, name + ': batch selection for ' + channel);
+        }
+        await panel.getByRole('button', { name: 'Active channel', exact: true }).click();
+        if (!wasOpen) await tools.locator(':scope > summary').click();
+      }
+
       if (shots) {
         // Keep the two reported destinations in view for readable evidence.
         for (const channel of channels) {
