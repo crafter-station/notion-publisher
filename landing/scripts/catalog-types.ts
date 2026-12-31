@@ -7,6 +7,7 @@ export type CatalogChannel = {
   name: string;
   category: string;
   group: string;
+  family?: string;
   providers: string[];
   icon: CatalogIcon;
   origin: string;

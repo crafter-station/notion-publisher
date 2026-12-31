@@ -77,6 +77,14 @@ Run 29, extended in runs 30, 31, 33, 34, 35, 36 and the 31 December 2026 consens
 | Indie Hackers | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Kit | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | beehiiv | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Meetup | Event | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Partiful | Event | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Apple Podcasts | Podcast episode | no hallado | no hallado | no hallado | no hallado | no hallado |
+| CrazyGames | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Poki | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Newgrounds | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Epic Games | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Snapchat | Spotlight | no hallado | no hallado | no hallado | no hallado | no hallado |
 
 ## Composer
 
