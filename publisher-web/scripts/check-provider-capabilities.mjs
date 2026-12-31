@@ -28,6 +28,7 @@ const official = {
   'Upload-Post': ['docs.upload-post.com'],
   Zernio: ['docs.zernio.com'],
   Buffer: ['developers.buffer.com'],
+  Metricool: ['help.metricool.com', 'app.metricool.com'],
   MySkool: ['api.myskool.xyz'],
   "Restream": ["support.restream.io"],
   "Livepush": ["livepush.io"],
@@ -69,7 +70,7 @@ for (const c of providerCapabilities) {
   for (const f of c.unverifiedFormats ?? []) assert.ok(c.formats.includes(f), name + ' unknown unverified format ' + f);
   for (const f of c.unconfirmedFormats ?? []) assert.ok(!capabilityVerified(c, f), name + ' conflicting format ' + f);
 }
-for (const provider of ['Postly', 'Typefully', 'Postiz', 'Upload-Post', 'Zernio', 'Buffer']) {
+for (const provider of ['Postly', 'Typefully', 'Postiz', 'Upload-Post', 'Zernio', 'Buffer', 'Metricool']) {
   assert.ok(providerCapabilities.some((c) => c.provider === provider), provider + ' recorded');
 }
 
