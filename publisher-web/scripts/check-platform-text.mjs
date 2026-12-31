@@ -91,3 +91,87 @@ assert.equal(validateChannelCaption('ProductHunt', 'p'.repeat(500), { title: 'Pr
 assert.equal(validateChannelCaption('ProductHunt', 'p'.repeat(501), { title: 'Product' }).valid, false);
 assert.equal(validateChannelCaption('TikTok', 'a'.repeat(2500), { format: 'photo' }).valid, true);
 console.log('Preview and dispatch counts agree with sourced draft checks.');
+
+// Expected values generated with the official twitter-text 3.1.0 package.
+for (const [text, expected] of [
+  [
+    "example.com",
+    23
+  ],
+  [
+    "x.co",
+    23
+  ],
+  [
+    "www.theveller.dev/projects/a/very/long/path",
+    23
+  ],
+  [
+    "See example.com.",
+    28
+  ],
+  [
+    "name@example.com",
+    16
+  ],
+  [
+    "#example.com",
+    12
+  ],
+  [
+    "@example.com",
+    12
+  ],
+  [
+    "_example.com",
+    12
+  ],
+  [
+    "(theveller.dev/a_(b))",
+    25
+  ],
+  [
+    "hello.unknown",
+    13
+  ],
+  [
+    "ñandú.com",
+    24
+  ],
+  [
+    "HTTPS://EXAMPLE.COM",
+    23
+  ],
+  [
+    "example.com?query=yes",
+    33
+  ],
+  [
+    "https://t.co/abc/extra",
+    29
+  ],
+  [
+    "😀 example.com and peru.pe",
+    54
+  ],
+  [
+    "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    23
+  ]
+]) {
+  assert.equal(x(text), expected, text);
+}
+{
+  const bare = 'www.example.com/' + 'long-path/'.repeat(12);
+  const text = ('Read ' + bare + ' today ').repeat(30);
+  const parts = splitPlatformText(text.trim(), 280, 'X weighted characters');
+  assert.ok(parts.length > 1);
+  for (const part of parts) assert.ok(x(part) <= 280);
+  assert.equal(parts.join(' ').split(bare).length - 1, 30);
+  assert.equal(countPlatformText('x.co', 'characters'), 4);
+  assert.equal(body('X', 'standard', 'a'.repeat(256) + ' x.co').status, 'ok');
+  assert.equal(body('X', 'standard', 'a'.repeat(257) + ' x.co').status, 'warning');
+  assert.equal(previewCount('X', 'x.co', { destinations: 'X:standard' }).count, 23);
+  assert.equal(validateChannelCaption('X', 'x.co').charCount, 23);
+}
+console.log('X links without a protocol passed.');

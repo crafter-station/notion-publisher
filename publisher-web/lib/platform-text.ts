@@ -1,5 +1,7 @@
 // X weighted counting: https://raw.githubusercontent.com/twitter/twitter-text/master/config/v3.json
 // and https://github.com/twitter/twitter-text/blob/master/config/README.md (checked 2026-12-31).
+import { extractXLinks } from './x-links';
+
 export type PlatformTextUnit = 'X weighted characters' | 'graphemes' | 'Mastodon characters' | 'UTF-16 units' | 'UTF-8 bytes' | 'characters';
 
 export function graphemes(text: string): string[] {
@@ -37,12 +39,7 @@ function xSingle(code: number) {
     (code >= 8242 && code <= 8247);
 }
 
-function isLink(token: string) {
-  return /^https?:\/\/.+/i.test(token);
-}
-
 function xTokenWeight(token: string): number {
-  if (isLink(token)) return 23;
   const points = Array.from(token, (c) => c.codePointAt(0) ?? 0);
   const first = points[0] ?? 0;
   const flag = points.length === 2 && points.every((p) => p >= 0x1f1e6 && p <= 0x1f1ff);
@@ -53,10 +50,25 @@ function xTokenWeight(token: string): number {
   return points.reduce((sum, p) => sum + (xSingle(p) ? 1 : 2), 0);
 }
 
+type XToken = { text: string; link: boolean };
+
+function xTokens(text: string): XToken[] {
+  const out: XToken[] = [];
+  let end = 0;
+  for (const link of extractXLinks(text)) {
+    if (link.start < end) continue;
+    out.push(...graphemes(text.slice(end, link.start)).map((part) => ({ text: part, link: false })));
+    out.push({ text: text.slice(link.start, link.end), link: true });
+    end = link.end;
+  }
+  out.push(...graphemes(text.slice(end)).map((part) => ({ text: part, link: false })));
+  return out;
+}
+
 export function countPlatformText(text: string, unit: PlatformTextUnit): number {
   switch (unit) {
     case 'X weighted characters':
-      return textTokens(text.normalize('NFC')).reduce((sum, t) => sum + xTokenWeight(t), 0);
+      return xTokens(text.normalize('NFC')).reduce((sum, t) => sum + (t.link ? 23 : xTokenWeight(t.text)), 0);
     case 'graphemes':
       return graphemes(text).length;
     case 'UTF-8 bytes':
@@ -70,11 +82,12 @@ export function countPlatformText(text: string, unit: PlatformTextUnit): number 
   }
 }
 
-/** Split a post without breaking emoji sequences or explicit web links. */
+/** Split a post without breaking emoji sequences or detected web links. */
 export function splitPlatformText(text: string, max: number, unit: PlatformTextUnit): string[] {
   if (!Number.isFinite(max) || max < 1) return [text];
   if (countPlatformText(text, unit) <= max) return [text];
-  let tokens = textTokens(text.replace(/\r\n/g, '\n').trim());
+  const input = text.replace(/\r\n/g, '\n').trim();
+  let tokens = unit === 'X weighted characters' ? xTokens(input).map((t) => t.text) : textTokens(input);
   const result: string[] = [];
   while (tokens.length) {
     let low = 0;
