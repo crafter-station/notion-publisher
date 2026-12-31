@@ -42,7 +42,7 @@ Run `npm run typecheck`, `npm run lint` and `npm run test:dry-run` for isolated 
 
 The app runtime cannot read local files, so `npm run agents:bridge` (127.0.0.1:3119) looks for provider keys in MCP configs, CLIs and provider config files. Restart it after updating. It rejects requests from web pages, and the app only calls it when opened on localhost.
 
-`/connectors` lists what was found. Nothing is stored until **Import** is clicked. The bridge then sends that one credential encrypted with a key derived from the vault master key, and the app saves it as a new account without changing existing ones. **Check channels** makes a read-only request to the provider with that credential. **Remove import** deletes only the imported account and its vault entry.
+`/connectors` lists what was found, with the channels known for each connector. `/sources` shows only detected content inputs, such as Notion. Nothing is stored until **Import** is clicked. The bridge then sends that one credential encrypted with a key derived from the vault master key, and the app saves it as a new account without changing existing ones. **Check channels** makes a read-only request to the provider with that credential. **Remove import** deletes only the imported account and its vault entry.
 
 | Endpoint | Body | Result |
 | --- | --- | --- |
