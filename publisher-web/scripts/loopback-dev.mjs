@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
+import { loadOrCreateMasterKeyHex } from './credential-master-node.mjs';
 
 const PUBLIC_PORT = Number(process.env.LOOPBACK_PORT || 3000);
 const INTERNAL_PORT = Number(process.env.LOOPBACK_INTERNAL_PORT || 3100);
@@ -15,7 +16,7 @@ const token = randomUUID();
 const child = spawn(
   process.execPath,
   ['node_modules/vinext/dist/cli.js', 'dev', '--port', String(INTERNAL_PORT), '--hostname', INTERNAL_HOST],
-  { stdio: 'inherit', env: { ...process.env, OPEN_PUBLISHER_SCHEDULER_TOKEN: token } },
+  { stdio: 'inherit', env: { ...process.env, OPEN_PUBLISHER_SCHEDULER_TOKEN: token, OPEN_PUBLISHER_MASTER_KEY: process.env.OPEN_PUBLISHER_MASTER_KEY || loadOrCreateMasterKeyHex() } },
 );
 
 function proxyRequest(req, res) {

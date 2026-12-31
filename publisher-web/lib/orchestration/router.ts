@@ -28,6 +28,8 @@ function statusRank(status: RouteAccount['status']): number {
       return 40;
     case 'missing_env':
       return 80;
+    case 'invalid_key':
+      return 90;
     case 'error':
       return 100;
     default: {
