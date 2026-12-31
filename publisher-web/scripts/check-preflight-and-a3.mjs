@@ -20,7 +20,18 @@ async function load(name) {
   );
 }
 const { selectMediaVariantsForChannel: select } = await load('media-preflight');
-const { validateChannelCaption: validate } = await load('caption-validator');
+const counterSource = await readFile(new URL('../lib/platform-text.ts', import.meta.url), 'utf8');
+const counterJs = ts.transpileModule(counterSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const counterUrl = 'data:text/javascript;base64,' + Buffer.from(counterJs).toString('base64');
+const captionSource = await readFile(new URL('../lib/caption-validator.ts', import.meta.url), 'utf8');
+const captionJs = ts.transpileModule(captionSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText.replace("'./platform-text'", JSON.stringify(counterUrl));
+const { validateChannelCaption: validate } = await import(
+  'data:text/javascript;base64,' + Buffer.from(captionJs).toString('base64')
+);
 const video = (id, bytes) => ({ id, bytes, mime: 'video/mp4' });
 const image = { id: 'photo', bytes: 200, mime: 'image/jpeg' };
 const clips = [
@@ -71,7 +82,8 @@ for (const value of [
   'x'.repeat(281),
 ])
   assert(!validate('X', value).valid);
-assert(validate('X', '😀'.repeat(280)).valid);
+assert(validate('X', '😀'.repeat(140)).valid);
+assert(!validate('X', '😀'.repeat(141)).valid);
 assert(!validate('Devto', '# Title', { tags: [] }).valid);
 assert(validate('Devto', '# Title', { tags: ['css'] }).valid);
 assert(

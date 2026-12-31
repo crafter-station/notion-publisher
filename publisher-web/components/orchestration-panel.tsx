@@ -1,4 +1,5 @@
 'use client';
+import { parseDestinations } from '../lib/destination-formats';
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
@@ -1330,6 +1331,7 @@ export function OrchestrationPanel({
               channelCopy(versions, body, id, connector === 'postiz'),
               {
                 connectorId: connector,
+                format: parseDestinations(settings.destinations).find((d) => d.channel === id)?.format,
                 title: id === 'Reddit' ? settings.reddit_title || title : title,
                 subreddit: settings.reddit_subreddit,
                 tags: rawTags?.split(',').map((t) => t.trim()),

@@ -64,3 +64,30 @@ for (const [channel, text] of [
 assert.deepEqual(splitPlatformText('short', 280, 'X weighted characters'), ['short']);
 assert.deepEqual(splitEditorPost('X', 'a'.repeat(300), [{ channel: 'X', format: 'long' }]), ['a'.repeat(300)]);
 console.log('Platform character counting and thread splitting tests passed.');
+
+const { previewCount } = await import(await load(new URL('preview-count.ts', root)));
+const { validateChannelCaption } = await import(await load(new URL('caption-validator.ts', root)));
+for (const [channel, format, text] of [
+  ['X', 'standard', '日本語 https://example.com/a/very/long/path'],
+  ['X', 'long', 'x'.repeat(300)],
+  ['Bluesky', 'post', '👨‍👩‍👧‍👦'.repeat(4)],
+  ['Mastodon', 'post', 'https://example.com/' + 'a'.repeat(100)],
+  ['TikTok', 'photo', '😀'.repeat(3)],
+  ['ProductHunt', 'launch', 'p'.repeat(300)],
+  ['Facebook', 'post', 'Hello'],
+]) {
+  const shown = previewCount(channel, text, { destinations: channel + ':' + format });
+  const draftCheck = body(channel, format, text);
+  if (shown.max === null) assert.equal(draftCheck.status, 'unknown', channel);
+  else {
+    assert.ok(draftCheck.message.startsWith(shown.count.toLocaleString('en-US') + ' / ' + shown.max.toLocaleString('en-US')), channel + ': ' + JSON.stringify(shown) + ' / ' + draftCheck.message);
+  }
+}
+assert.equal(previewCount('Telegram', 'Caption', {}, ['image/png']).max, 1024);
+assert.equal(validateChannelCaption('X', '日本語'.repeat(47)).valid, false);
+assert.equal(validateChannelCaption('X', 'a'.repeat(300), { format: 'long' }).valid, true);
+assert.equal(validateChannelCaption('Bluesky', '👨‍👩‍👧‍👦'.repeat(300)).valid, true);
+assert.equal(validateChannelCaption('ProductHunt', 'p'.repeat(500), { title: 'Product' }).valid, true);
+assert.equal(validateChannelCaption('ProductHunt', 'p'.repeat(501), { title: 'Product' }).valid, false);
+assert.equal(validateChannelCaption('TikTok', 'a'.repeat(2500), { format: 'photo' }).valid, true);
+console.log('Preview and dispatch counts agree with sourced draft checks.');

@@ -110,7 +110,7 @@ See [FORMATS.md](./docs/open-publisher/FORMATS.md).
 ### Check a draft before handing it off
 
 1. Select destinations and formats in the composer. **Draft limit checks** compares the draft's text, titles, descriptions and attached media with documented limits. Warnings link to official sources; unknown limits are labeled unknown.
-2. For X, Bluesky, Threads and Mastodon, the editor counter uses the same counting rules as the draft checks. Use **Split into thread** when a post is too long; splitting preserves emoji sequences and explicit links.
+2. For X, Bluesky, Threads and Mastodon, the editor counter and channel previews use the same counting rules as the draft checks. Use **Split into thread** when a post is too long; splitting preserves emoji sequences and explicit links.
 3. Open **Provider dry-run previews** to choose a provider for a destination, then copy or download the local preview. No credentials are required, saved routes do not change, and nothing is sent. Restream previews include the documented create-event request.
 4. For events, open `http://localhost:3000/events`. Times are interpreted in the event's timezone. Invalid or reversed times are rejected, and changing the form marks the generated preview as outdated.
 

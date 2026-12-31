@@ -1,3 +1,4 @@
+import { parseDestinations } from '../destination-formats';
 import { restreamPreview, RESTREAM_EVENT_SOURCE } from '../restream-preview';
 import { nativeRoutes, nativePreview } from './native-previews';
 import { STAGGER_MODES } from '../schedule-stagger';
@@ -698,6 +699,7 @@ export function orchestrate(
     const firstComment = resolveFirstComment(settings, channelId);
     const captionValidation = validateChannelCaption(channelId, text, {
       connectorId,
+      format: parseDestinations(settings.destinations).find((d) => d.channel === channelId)?.format,
       title:
         channelId === 'Reddit'
           ? settings.reddit_title || draft.title
