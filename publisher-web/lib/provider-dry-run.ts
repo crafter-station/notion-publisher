@@ -1,0 +1,76 @@
+import { capabilityVerified, providerCapabilities, type ProviderCapability } from './provider-capabilities';
+import { checkTotals, validateDraftText, type LimitCheck, type TextDraft } from './draft-limit-validation';
+import type { DestinationSelection } from './destination-formats';
+import { formatFor } from './destination-formats';
+import { findMatrixFormat } from './draft-limit-validation';
+import { mediaKind, validateDraftMedia, type DraftMedia } from './draft-media-validation';
+
+export function providersForDestination(d: DestinationSelection) {
+  return providerCapabilities
+    .filter((c) => c.channel === d.channel && (c.formats.includes(d.format) || c.unconfirmedFormats?.includes(d.format) || c.formats.length === 0))
+    .sort((a, b) => Number(capabilityVerified(b, d.format)) - Number(capabilityVerified(a, d.format)) || a.provider.localeCompare(b.provider));
+}
+
+export function providerImplementation(provider: string): string {
+  if (['ONCE', 'Gameshipper', 'GamePush', 'Deskifier'].includes(provider)) return 'Stub: Open Publisher does not implement delivery through this provider.';
+  if (['Livepush', 'Transistor', 'Buzzsprout'].includes(provider)) return 'Documentation only: no delivery adapter is implemented.';
+  if (provider === 'Manual handoff') return 'Copy the content and submit it yourself.';
+  return 'Local preview only. This does not connect an account or send content.';
+}
+
+export function buildProviderDryRun(d: DestinationSelection, provider: string | null, draft: TextDraft, media: DraftMedia[] = []) {
+  const capability: ProviderCapability | undefined = provider
+    ? providersForDestination(d).find((c) => c.provider === provider)
+    : undefined;
+  const format = findMatrixFormat(d);
+  const body = draft.bodyFor(d.channel);
+  const checks: LimitCheck[] = [
+    ...validateDraftText([d], { ...draft, hasMedia: media.length > 0, mediaTypes: media.map((m) => m.mime) })[0].checks,
+    ...validateDraftMedia(d, media),
+  ];
+  const documented = capabilityVerified(capability, d.format);
+  const missing: string[] = [];
+  const required = format?.required ?? [];
+  const title = draft.settings.shared_title && formatFor(d.channel, d.format).uses.includes('title')
+    ? draft.settings.shared_title
+    : draft.title;
+  for (const need of required) {
+    if (need === 'title' && !title.trim()) missing.push('Title is required.');
+    if (['body', 'body_markdown', 'text'].includes(need) && !body.trim()) missing.push('Text is required.');
+    if (['video', 'vertical or square video'].includes(need) && !media.some((m) => mediaKind(m.mime) === 'video')) missing.push('A video is required.');
+    if (need === '1 or more images' && !media.some((m) => ['image', 'gif'].includes(mediaKind(m.mime)))) missing.push('At least one image is required.');
+    if (need === 'image or video' && !media.some((m) => ['image', 'gif', 'video'].includes(mediaKind(m.mime)))) missing.push('An image or video is required.');
+  }
+  if (!title.trim() && !body.trim() && !media.length && !missing.length) missing.push('Add a title, text or media before preparing a handoff.');
+  const totals = checkTotals([{ channel: d.channel, format: d.format, formatLabel: format?.label ?? d.format, checks }]);
+  return {
+    kind: 'open-publisher-provider-preview',
+    dryRunOnly: true as const,
+    liveAllowed: false as const,
+    sent: false as const,
+    provider,
+    channel: d.channel,
+    format: d.format,
+    capability: !provider ? 'manual handoff' : documented ? 'documented' : 'unverified',
+    implementation: provider ? providerImplementation(provider) : providerImplementation('Manual handoff'),
+    sources: documented && capability?.sourceUrl ? [capability.sourceUrl, ...(capability.additionalSourceUrls ?? [])] : [],
+    checked: capability?.checked ?? null,
+    content: {
+      title,
+      draftTitle: draft.title,
+      body,
+      description: draft.settings.shared_description ?? '',
+      media: media.map((m) => ({
+        id: m.id,
+        fileName: m.fileName ?? null,
+        type: m.mime || null,
+        bytes: m.bytes || null,
+        durationSec: m.durationSec ?? null,
+      })),
+    },
+    missing,
+    warnings: checks.filter((c) => c.status === 'warning').map((c) => ({ check: c.label, message: c.message, sources: c.sources })),
+    unknownChecks: checks.filter((c) => c.status === 'unknown').map((c) => c.label),
+    status: missing.length || totals.warnings ? 'needs review' : 'prepared',
+  };
+}
