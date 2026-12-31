@@ -58,6 +58,7 @@ const CHECKS = [
   'check-ai-draft.mjs',
   'check-ai-actions.mjs',
   'check-agent-cli.mjs',
+  'check-agent-cli-unit.mjs',
   'check-agents-page.mjs',
   'check-provider-instances-brands.mjs',
   'check-brands-two-typefully.mjs',
@@ -86,6 +87,8 @@ const CHECKS = [
   'check-event-fanout.mjs',
   'check-restream-preview.mjs',
   'check-platform-text.mjs',
+  'check-priority-bugs-unit.mjs',
+  'check-issue-159-e2e.mjs',
 ];
 
 function sleep(ms) {

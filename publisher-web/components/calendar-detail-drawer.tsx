@@ -1,4 +1,5 @@
 'use client';
+import { abortWithReason, isAbortError } from '../lib/abort';
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -137,8 +138,8 @@ export function CalendarDetailDrawer({
           setDetailState({ runId: run.id, key: fetchKey, detail, failed: false });
         }
       })
-      .catch(() => {
-        if (active && !controller.signal.aborted) {
+      .catch((error) => {
+        if (active && !isAbortError(error, controller.signal)) {
           setDetailState((prev) => ({
             runId: run.id,
             key: fetchKey,
@@ -149,7 +150,7 @@ export function CalendarDetailDrawer({
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, [fetchKey, run.id]);
 
@@ -168,14 +169,14 @@ export function CalendarDetailDrawer({
           setBridgeState({ key: fetchKey, bridge });
         }
       })
-      .catch(() => {
-        if (active && !controller.signal.aborted) {
+      .catch((error) => {
+        if (active && !isAbortError(error, controller.signal)) {
           setBridgeState({ key: fetchKey, bridge: null });
         }
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, [fetchKey, run.id]);
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Check, Plus, X } from 'lucide-react';
+import { BRANDS_UPDATED_EVENT } from '../lib/active-brand';
 import { ChannelLogo } from './brand-logo';
 import { destinationBundles } from './destination-picker';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
@@ -47,11 +48,18 @@ export function ComposerChannels({
   const [query, setQuery] = useState('');
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/brands')
-      .then((r) => r.ok ? r.json() as Promise<{ brands?: Brand[] }> : { brands: [] })
-      .then((d) => { if (active) setBrands(d.brands ?? []); })
-      .catch(() => undefined);
-    return () => { active = false; };
+    const loadBrands = () => {
+      fetch('/api/v1/brands')
+        .then((r) => r.ok ? r.json() as Promise<{ brands?: Brand[] }> : { brands: [] })
+        .then((d) => { if (active) setBrands(d.brands ?? []); })
+        .catch(() => undefined);
+    };
+    loadBrands();
+    window.addEventListener(BRANDS_UPDATED_EVENT, loadBrands);
+    return () => {
+      active = false;
+      window.removeEventListener(BRANDS_UPDATED_EVENT, loadBrands);
+    };
   }, [brandContext?.brandId]);
   useEffect(() => {
     if (!open) return;

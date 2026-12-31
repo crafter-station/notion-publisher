@@ -1,5 +1,6 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
+import { abortWithReason, isAbortError } from '../../lib/abort';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ChannelLogo, ProviderLogo } from '../../components/brand-logo';
 import { useEffect, useRef, useState } from 'react';
@@ -108,6 +109,16 @@ async function readConnection(provider: string, signal: AbortSignal): Promise<Co
       throw new Error('Unexpected response from the provider.');
     return result.items[0];
   } catch (error) {
+    if (isAbortError(error, signal)) {
+      return {
+        provider,
+        state: 'read_failed',
+        checkedAt: new Date().toISOString(),
+        accounts: [],
+        groups: [],
+        message: 'Cancelled',
+      };
+    }
     return {
       provider, state: 'read_failed', checkedAt: new Date().toISOString(), accounts: [], groups: [],
       message: error instanceof Error && error.name !== 'TimeoutError'
@@ -233,15 +244,17 @@ export default function Sources() {
     const controller = new AbortController();
     void Promise.all(connectionProviders.map((provider) =>
       readConnection(provider, controller.signal).then((result) => {
-        if (!active) return;
+        if (!active || controller.signal.aborted) return;
         setConnections((previous) => [...previous.filter((item) => item.provider !== provider), result]);
         if (result.state === 'read_failed')
           setConnectionError('Some connections could not be checked. Available results are shown below.');
       }),
-    )).finally(() => { if (active) setConnectionsLoading(false); });
+    ))
+      .catch(() => undefined)
+      .finally(() => { if (active) setConnectionsLoading(false); });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
   useEffect(() => {
@@ -264,7 +277,7 @@ export default function Sources() {
         setBridgeError('');
       })
       .catch((e) => {
-        if (!active || (e instanceof Error && e.name === 'AbortError')) return;
+        if (!active || isAbortError(e, controller.signal)) return;
         setBridgeError(
           e instanceof Error
             ? e.message
@@ -276,7 +289,7 @@ export default function Sources() {
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
   useEffect(() => {
@@ -298,7 +311,7 @@ export default function Sources() {
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
   const probeById: Record<string, SourceProbeItem> = {};
