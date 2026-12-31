@@ -13643,3 +13643,42 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
 @media (max-width: 800px) {
   .op-app { flex-direction: column; }
 }
+
+/* Connectors found on this machine (/connectors and /sources) */
+.op-detected { padding: 16px 18px; margin-bottom: 20px; }
+.op-detected > header h2 { margin: 0; font-size: 15px; }
+.op-detected p,
+.op-detected > output { display: block; margin: 4px 0 0; font-size: 13px; color: var(--op-quiet); }
+.op-detected-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.op-detected-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--op-line);
+}
+.op-detected-copy { display: grid; gap: 6px; min-width: 0; }
+.op-detected small { font-size: 12px; color: var(--op-quiet); }
+.op-detected-title,
+.op-detected-line,
+.op-detected-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.op-detected-title strong { font-size: 14px; }
+.op-detected-channels { display: grid; gap: 6px; }
+.op-detected-line { font-size: 12px; color: var(--op-quiet); }
+.op-detected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--op-line);
+  border-radius: 999px;
+  color: var(--op-ink);
+}
+.op-detected summary { display: list-item; list-style: disclosure-closed inside; font-size: 12px; color: var(--op-quiet); cursor: pointer; }
+.op-detected details[open] > summary { list-style-type: disclosure-open; }
+.op-detected-rest { margin-top: 12px; }
+@media (max-width: 640px) {
+  .op-detected-row { grid-template-columns: 22px minmax(0, 1fr); }
+  .op-detected-actions { grid-column: 2; }
+}

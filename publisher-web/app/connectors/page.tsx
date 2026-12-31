@@ -21,6 +21,7 @@ import {
 import { channelCatalog, sortChannelIdsByPopularity } from '../../lib/channels';
 import { ChannelsIntegrationsStudio } from '../../components/channels-integrations';
 import { ConnectAppsCatalog } from '../../components/connect-apps-catalog';
+import { DetectedConnectors } from '../../components/detected-connectors';
 import type { DryRunReadiness } from '../../lib/connector-readiness';
 import {
   request,
@@ -323,6 +324,7 @@ export default function Connectors() {
   }, []);
 
   const catalog = useList<Connector>('connectors');
+  const [accountsVersion, setAccountsVersion] = useState(0);
   const [view, setView] = useState<'Apps' | 'Brands' | 'Connectors' | 'Channels'>(() => {
     if (typeof window === 'undefined') return 'Apps';
     const param = new URLSearchParams(window.location.search).get('view');
@@ -662,6 +664,7 @@ export default function Connectors() {
           {probeBusy ? 'Checking…' : t('Check connections')}
         </button>
       </header>
+      <DetectedConnectors onAccountsChanged={() => setAccountsVersion((n) => n + 1)} />
       <div className="op-ia-tabs" role="tablist" aria-label="Connector views">
         {(['Apps', 'Connectors', 'Channels'] as const).map((v) => (
           <button
@@ -675,7 +678,7 @@ export default function Connectors() {
         ))}
       </div>
 
-      {view === 'Apps' && <ConnectAppsCatalog embedded />}
+      {view === 'Apps' && <ConnectAppsCatalog key={accountsVersion} embedded />}
 
       {view === 'Connectors' && (
       <>
