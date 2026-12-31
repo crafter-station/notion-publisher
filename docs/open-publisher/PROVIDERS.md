@@ -33,7 +33,7 @@ registerProviderAdapter({
 });
 ```
 
-Built-in preview adapters already exist for Zernio, Metricool and Buffer. Registering the same `id` **replaces** that preview so a self-contained live module can land without editing this core.
+Built-in preview adapters already exist for Zernio, Metricool and Buffer. Registering the same `id` **replaces** that preview so a self-contained live module can land without editing this core. The live Zernio module does that from `publisher-web/lib/server/zernio/adapter.ts` (`registerZernioAdapter`, envBase `ZERNIO_API_KEY`, account N uses `ZERNIO_API_KEY_N`).
 
 Helpers:
 
