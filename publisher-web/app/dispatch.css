@@ -12784,3 +12784,258 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
 [data-simulation-panel="true"] {
   scroll-margin-top: 16px;
 }
+
+/* Mobile destinations: structured header, readable chips and 44 px touch targets. */
+@media (max-width: 640px) {
+  .destination-picker {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    padding: 8px;
+    gap: 12px;
+  }
+
+  .destination-picker .destination-picker-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding-bottom: 0;
+    border-bottom: 1px solid var(--op-line, #27272d);
+    line-height: 1.4;
+  }
+
+  .destination-picker .destination-picker-head > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .destination-picker .destination-picker-head > strong {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .destination-picker .destination-picker-head small,
+  .destination-picker .destination-inferred {
+    margin: 0;
+    color: var(--op-quiet, #a1a1aa);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .destination-picker .destination-picker-head small {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .destination-picker .destination-inferred {
+    flex: 1 0 100%;
+  }
+
+  .destination-picker .destination-picker-head small {
+    margin-left: auto;
+  }
+
+  .destination-picker .destination-inferred:empty {
+    display: none;
+  }
+
+  @media (max-width: 359px) {
+    .destination-picker .destination-picker-head:has(.destination-inferred:empty) small {
+      flex-basis: 100%;
+      margin-left: 0;
+    }
+  }
+
+  .destination-picker .destination-picker-head > a {
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    color: var(--op-blue, #3898ff);
+    font-size: 14px;
+    line-height: 20px;
+    white-space: normal;
+  }
+
+  .destination-picker .destination-bundles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .destination-picker .destination-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .destination-picker .destination-bundles button,
+  .destination-picker .destination-chip {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    margin: 0;
+    padding: 8px;
+    border-color: var(--op-strong, #36363f);
+    color: var(--op-ink, #fafafa);
+    font-size: 14px;
+    line-height: 20px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .destination-picker .destination-bundles button {
+    flex: 1 1 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .destination-picker .destination-chip {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .destination-picker .destination-chip svg,
+  .destination-picker .destination-chip > :first-child {
+    flex-shrink: 0;
+  }
+
+  .destination-picker .destination-chip > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .destination-picker .destination-chip.is-selected {
+    border-color: var(--op-blue, #3898ff);
+    font-weight: 600;
+  }
+
+  .destination-picker .destination-more {
+    grid-column: 1 / -1;
+    display: block;
+    min-width: 0;
+  }
+
+  .destination-picker select {
+    box-sizing: border-box;
+    min-width: 44px;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 8px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .destination-picker .destination-more select {
+    width: 100%;
+    border-radius: 22px;
+  }
+
+  .destination-picker .destination-selected {
+    gap: 8px;
+  }
+
+  .destination-picker .destination-selected li {
+    box-sizing: border-box;
+    gap: 6px 8px;
+    padding: 8px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .destination-picker .destination-selected li > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .destination-picker .destination-selected small,
+  .destination-picker .destination-selected .destination-format-static {
+    font-size: 13px;
+    line-height: 18px;
+    white-space: normal;
+  }
+
+  .destination-picker .destination-selected li > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0;
+    border: 1px solid var(--op-strong, #36363f);
+    border-radius: 8px;
+    color: var(--op-ink, #fafafa);
+    font-size: 18px;
+  }
+
+  .destination-picker .destination-selected li > .op-brand-logo {
+    flex: 0 0 auto;
+    min-width: 14px;
+  }
+
+  .destination-picker .destination-selected > li > select {
+    flex: 1 1 64px;
+    width: 64px;
+  }
+
+  .destination-picker .destination-selected .destination-limit {
+    flex: 1 1 80px;
+  }
+
+  .destination-picker .destination-selected li > .destination-note {
+    order: 1;
+    flex: 0 0 100%;
+  }
+
+  .destination-picker .destination-selected li > .destination-instance-route {
+    order: 2;
+    flex: 0 0 100%;
+  }
+
+  .destination-picker button:focus-visible,
+  .destination-picker a:focus-visible {
+    outline: 2px solid var(--op-blue, #3898ff);
+    outline-offset: 2px;
+  }
+}
+
+
+@media (max-width: 400px) {
+  .publisher .composer-shell {
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+
+  .publisher .composer-shell .composer {
+    padding-inline: 8px !important;
+  }
+
+  .publisher .composer-shell .writing-area {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .destination-picker .destination-chip {
+    gap: 6px;
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 640px) {
+  .destination-picker {
+    padding: 12px;
+  }
+}
