@@ -25,21 +25,88 @@ export type EventTarget = {
   source: string;
 };
 
+type ZonedTime = { wall: string; instant: number; offset: number; ambiguous?: boolean };
+
+function validTimezone(timezone: string) {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+    return Boolean(timezone);
+  } catch {
+    return false;
+  }
+}
+
+function wallClock(instant: number, timezone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(instant));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'));
+}
+
+// Interpret a datetime without an offset in the event timezone, never in the server timezone.
+function zonedTime(value: string, timezone: string): ZonedTime | null {
+  if (!value || !validTimezone(timezone)) return null;
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) && value.includes('T')) {
+    const instant = Date.parse(value);
+    if (!Number.isFinite(instant)) return null;
+    const wall = wallClock(Math.floor(instant / 1000) * 1000, timezone);
+    return { wall: new Date(wall).toISOString().slice(0, 19), instant, offset: Math.round((wall - Math.floor(instant / 1000) * 1000) / 60000) };
+  }
+  const m = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/);
+  if (!m) return null;
+  const wallText = m[1] + 'T' + m[2] + ':' + m[3] + ':' + (m[4] ?? '00');
+  const wall = Date.parse(wallText + 'Z');
+  if (!Number.isFinite(wall) || new Date(wall).toISOString().slice(0, 19) !== wallText) return null;
+  const day = 86400000;
+  const offsets = new Set<number>();
+  for (const delta of [-day, 0, day]) {
+    const sample = wall + delta;
+    offsets.add((wallClock(sample, timezone) - sample) / 60000);
+  }
+  const matches = [...offsets]
+    .map((offset) => ({ wall: wallText, instant: wall - offset * 60000, offset }))
+    .filter((c) => wallClock(c.instant, timezone) === wall)
+    .sort((a, b) => a.instant - b.instant);
+  return matches[0] ?? null;
+}
+
 function toIso(local: string, timezone: string) {
   if (!local) return '';
-  const date = new Date(local.length === 16 ? local + ':00' : local);
-  if (Number.isNaN(date.getTime())) return local;
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'shortOffset' }).formatToParts(date);
-    const offset = parts.find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
-    const m = offset.match(/GMT([+-]\d{1,2})(?::?(\d{2}))?/);
-    const sign = m ? (m[1].startsWith('-') ? '-' : '+') : '+';
-    const hh = m ? String(Math.abs(Number(m[1]))).padStart(2, '0') : '00';
-    const mm = m && m[2] ? m[2] : '00';
-    return local.slice(0, 16) + ':00' + sign + hh + ':' + mm;
-  } catch {
-    return local;
+  const z = zonedTime(local, timezone);
+  if (!z) return local;
+  const sign = z.offset < 0 ? '-' : '+';
+  const absolute = Math.abs(z.offset);
+  const hh = String(Math.floor(absolute / 60)).padStart(2, '0');
+  const mm = String(absolute % 60).padStart(2, '0');
+  return z.wall + sign + hh + ':' + mm;
+}
+
+function toUtc(local: string, timezone: string) {
+  const z = zonedTime(local, timezone);
+  return z ? new Date(z.instant).toISOString() : '';
+}
+
+export function eventErrors(e: EventDraft): string[] {
+  const errors: string[] = [];
+  if (!e.title.trim()) errors.push('Enter an event title.');
+  if (!validTimezone(e.timezone)) {
+    errors.push('Enter a valid timezone, for example America/Lima.');
+    return errors;
   }
+  const start = zonedTime(e.start, e.timezone);
+  const end = zonedTime(e.end, e.timezone);
+  if (!start) errors.push(e.start ? 'The start time does not exist or is invalid in ' + e.timezone + '.' : 'Enter a start time.');
+  if (!end) errors.push(e.end ? 'The end time does not exist or is invalid in ' + e.timezone + '.' : 'Enter an end time.');
+  if (start && end && end.instant <= start.instant) errors.push('The event must end after it starts.');
+  return errors;
 }
 
 export function lumaPayload(e: EventDraft) {
@@ -48,10 +115,11 @@ export function lumaPayload(e: EventDraft) {
     start_at: toIso(e.start, e.timezone),
     end_at: toIso(e.end, e.timezone),
     timezone: e.timezone,
-    meeting_url: e.onlineUrl || undefined,
-    geo_address_json: e.venue ? { address: e.venue } : undefined,
+    meeting_url: e.onlineUrl && !e.venue ? e.onlineUrl : undefined,
+    geo_address_json: e.venue ? { type: 'manual', address: e.venue } : undefined,
     cover_url: e.coverUrl || undefined,
-    description_md: e.description,
+    // Luma does not accept meeting_url together with geo_address_json.
+    description_md: e.onlineUrl && e.venue ? [e.description, 'Online: ' + e.onlineUrl].filter(Boolean).join(String.fromCharCode(10, 10)) : e.description,
   };
 }
 
@@ -60,8 +128,8 @@ export function eventbritePayload(e: EventDraft) {
     event: {
       name: { html: e.title },
       description: { html: e.description },
-      start: { timezone: e.timezone, utc: e.start ? new Date(e.start).toISOString() : '' },
-      end: { timezone: e.timezone, utc: e.end ? new Date(e.end).toISOString() : '' },
+      start: { timezone: e.timezone, utc: toUtc(e.start, e.timezone) },
+      end: { timezone: e.timezone, utc: toUtc(e.end, e.timezone) },
       online_event: Boolean(e.onlineUrl) && !e.venue,
       currency: e.tickets[0]?.currency ?? 'USD',
     },
@@ -80,7 +148,7 @@ export function meetupPayload(e: EventDraft) {
         title: e.title,
         description: e.description,
         startDateTime: toIso(e.start, e.timezone),
-        duration: durationIso(e.start, e.end),
+        duration: durationIso(toIso(e.start, e.timezone), toIso(e.end, e.timezone)),
         venueId: e.venue ? '<meetup venue id>' : undefined,
         eventType: e.onlineUrl && !e.venue ? 'ONLINE' : 'PHYSICAL',
         featuredPhotoId: e.coverUrl ? '<uploaded photo id>' : undefined,
@@ -92,7 +160,7 @@ export function meetupPayload(e: EventDraft) {
 function durationIso(start: string, end: string) {
   const a = new Date(start).getTime();
   const b = new Date(end).getTime();
-  if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return 'PT2H';
+  if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return undefined;
   const minutes = Math.round((b - a) / 60000);
   return 'PT' + Math.floor(minutes / 60) + 'H' + (minutes % 60 ? (minutes % 60) + 'M' : '');
 }
@@ -100,12 +168,12 @@ function durationIso(start: string, end: string) {
 export function partifulHandoff(e: EventDraft) {
   const where = [e.venue, e.onlineUrl].filter(Boolean).join(' / ');
   const tickets = e.tickets.map((t) => t.name + ': ' + (t.price ? t.currency + ' ' + t.price : 'Free') + (t.quantity ? ' (' + t.quantity + ')' : '')).join(', ');
-  return [e.title, 'Starts: ' + e.start + ' (' + e.timezone + ')', 'Ends: ' + e.end, where ? 'Where: ' + where : '', tickets ? 'Tickets: ' + tickets : '', '', e.description].filter((l, i) => l !== '' || i === 5).join('\n');
+  return [e.title, 'Starts: ' + e.start + ' (' + e.timezone + ')', 'Ends: ' + e.end + ' (' + e.timezone + ')', where ? 'Where: ' + where : '', tickets ? 'Tickets: ' + tickets : '', '', e.description].filter((l, i) => l !== '' || i === 5).join('\n');
 }
 
 export function fanOutEvent(e: EventDraft): EventTarget[] {
   return [
-    { channel: 'LumaEventPage', channelLabel: 'Luma', provider: 'Open Publisher Events', mode: 'native dry-run', envVarNames: ['LUMA_API_KEY'], request: { method: 'POST', url: 'https://public-api.luma.com/v1/event/create', body: lumaPayload(e) }, handoffText: null, source: 'Existing Luma adapter in this repo (dry-run gate).' },
+    { channel: 'LumaEventPage', channelLabel: 'Luma', provider: 'Open Publisher Events', mode: 'native dry-run', envVarNames: ['LUMA_API_KEY'], request: { method: 'POST', url: 'https://public-api.luma.com/v1/events/create', body: lumaPayload(e) }, handoffText: null, source: 'Luma API, create event (checked 2026-12-31): https://docs.luma.com/reference/post_v1-events-create' },
     { channel: 'Eventbrite', channelLabel: 'Eventbrite', provider: 'Open Publisher Events', mode: 'native dry-run', envVarNames: ['EVENTBRITE_API_TOKEN', 'EVENTBRITE_ORGANIZATION_ID'], request: { method: 'POST', url: 'https://www.eventbriteapi.com/v3/organizations/<EVENTBRITE_ORGANIZATION_ID>/events/', body: eventbritePayload(e) }, handoffText: null, source: 'Eventbrite API v3, create event for an organization (dry-run shape).' },
     { channel: 'Meetup', channelLabel: 'Meetup', provider: 'Open Publisher Events', mode: 'native dry-run', envVarNames: ['MEETUP_ACCESS_TOKEN'], request: { method: 'POST', url: 'https://api.meetup.com/gql', body: meetupPayload(e) }, handoffText: null, source: 'Meetup GraphQL API, createEvent mutation (dry-run shape).' },
     { channel: 'Partiful', channelLabel: 'Partiful', provider: 'Manual handoff', mode: 'manual handoff', envVarNames: [], request: null, handoffText: partifulHandoff(e), source: 'Partiful has no public publishing API used here. Copy-ready text.' },
@@ -115,12 +183,12 @@ export function fanOutEvent(e: EventDraft): EventTarget[] {
 export function normalizeEvent(input: Record<string, unknown>): EventDraft {
   const s = (k: string, d = '') => (typeof input[k] === 'string' ? (input[k] as string) : d);
   const tickets = Array.isArray(input.tickets)
-    ? (input.tickets as Record<string, unknown>[]).map((t) => ({
+    ? (input.tickets as Record<string, unknown>[]).filter((t) => t && typeof t === 'object').map((t) => ({
         name: typeof t.name === 'string' ? t.name : 'General admission',
         price: typeof t.price === 'number' ? t.price : 0,
         currency: typeof t.currency === 'string' ? t.currency : 'USD',
         quantity: typeof t.quantity === 'number' ? t.quantity : null,
       }))
     : [];
-  return { title: s('title'), description: s('description'), start: s('start'), end: s('end'), timezone: s('timezone', 'America/Lima'), venue: s('venue'), onlineUrl: s('onlineUrl'), coverUrl: s('coverUrl'), tickets };
+  return { title: s('title'), description: s('description'), start: s('start'), end: s('end'), timezone: s('timezone', 'America/Lima').trim(), venue: s('venue'), onlineUrl: s('onlineUrl'), coverUrl: s('coverUrl'), tickets };
 }
