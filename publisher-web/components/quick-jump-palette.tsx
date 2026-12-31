@@ -60,7 +60,9 @@ type ActionId =
   | 'toggle-preview'
   | 'ai-generate'
   | 'ai-iterate'
-  | 'ai-expand';
+  | 'ai-expand'
+  | 'ai-suggest-channels'
+  | 'ai-adapt-cascade';
 
 const COMPOSER_COMMANDS: readonly ActionId[] = [
   'add-destination',
@@ -71,6 +73,8 @@ const COMPOSER_COMMANDS: readonly ActionId[] = [
   'ai-generate',
   'ai-iterate',
   'ai-expand',
+  'ai-suggest-channels',
+  'ai-adapt-cascade',
 ];
 
 type PaletteItem = {
@@ -395,6 +399,24 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     keywords: 'ai expand fan out channels',
     actionId: 'ai-expand',
     icon: Sparkles,
+  },
+  {
+    id: 'action-ai-suggest-channels',
+    group: 'actions',
+    label: 'Suggest channels',
+    hint: '',
+    keywords: 'ai suggest channels destinations',
+    actionId: 'ai-suggest-channels',
+    icon: Sparkles,
+  },
+  {
+    id: 'action-ai-adapt-cascade',
+    group: 'actions',
+    label: 'Adapt cascade',
+    hint: '',
+    keywords: 'ai adapt cascade all channels versions',
+    actionId: 'ai-adapt-cascade',
+    icon: Layers3,
   },
   {
     id: 'action-toggle-theme',

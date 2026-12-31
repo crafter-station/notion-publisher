@@ -74,6 +74,8 @@ const spanish = {
   'AI generate first draft': 'IA: generar primer borrador',
   'AI iterate on draft': 'IA: iterar el borrador',
   'AI expand to channels': 'IA: expandir a canales',
+  'Suggest channels': 'Sugerir canales',
+  'Adapt cascade': 'Adaptar a todos los canales',
   'Toggle Light / Dark theme': 'Cambiar tema claro / oscuro',
   'Toggle Focus mode': 'Alternar modo enfoque',
   'Publishing guide': 'Guía de publicación',
