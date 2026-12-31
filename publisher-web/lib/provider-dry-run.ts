@@ -1,4 +1,5 @@
 import { restreamPreview, RESTREAM_EVENT_SOURCE, type RestreamSource } from './restream-preview';
+import { mapRestreamMedia } from './restream-media';
 import { capabilityVerified, providerCapabilities, type ProviderCapability } from './provider-capabilities';
 import { checkTotals, validateDraftText, type LimitCheck, type TextDraft } from './draft-limit-validation';
 import type { DestinationSelection } from './destination-formats';
@@ -19,7 +20,7 @@ export function providerImplementation(provider: string): string {
   return 'Local preview only. This does not connect an account or send content.';
 }
 
-export function buildProviderDryRun(d: DestinationSelection, provider: string | null, draft: TextDraft, media: DraftMedia[] = [], restreamSource: RestreamSource = 'encoder') {
+export function buildProviderDryRun(d: DestinationSelection, provider: string | null, draft: TextDraft, media: DraftMedia[] = [], restreamSource: RestreamSource = 'encoder', restreamStorageFileId = '') {
   const capability: ProviderCapability | undefined = provider
     ? providersForDestination(d).find((c) => c.provider === provider)
     : undefined;
@@ -44,13 +45,16 @@ export function buildProviderDryRun(d: DestinationSelection, provider: string | 
   }
   if (!title.trim() && !body.trim() && !media.length && !missing.length) missing.push('Add a title, text or media before preparing a handoff.');
   const restream = capability?.provider === 'Restream'
-    ? restreamPreview({ title, description: body, settings: draft.settings, source: restreamSource })
+    ? restreamPreview({ title, description: body, settings: draft.settings, source: restreamSource, fileId: mapRestreamMedia(media, restreamSource, { storageFileId: restreamStorageFileId }).fileId })
     : null;
   if (restream) {
     if (restream.issues.includes('title_required') && !missing.includes('Title is required.')) missing.push('Title is required.');
     if (restream.issues.includes('valid_stream_start_required')) missing.push('Enter the stream start as a date and time with a timezone, for example 2027-01-14T19:00:00-05:00.');
-    if (media.length) missing.push('Attached files are not included in the Restream request. Prepare any video or thumbnail separately in Restream.');
   }
+  const restreamMedia = capability?.provider === 'Restream'
+    ? mapRestreamMedia(media, restreamSource, { storageFileId: restreamStorageFileId })
+    : null;
+  if (restreamMedia) missing.push(...restreamMedia.issues);
   const totals = checkTotals([{ channel: d.channel, format: d.format, formatLabel: format?.label ?? d.format, checks }]);
   return {
     kind: 'open-publisher-provider-preview',
@@ -86,6 +90,7 @@ export function buildProviderDryRun(d: DestinationSelection, provider: string | 
         source: RESTREAM_EVENT_SOURCE,
         checked: '2026-12-31',
         notes: ['Restream creates the event without destinations. Attach the broadcast destinations separately.', 'This preview does not create an event or start a stream.'],
+        ...(restreamMedia && (restreamMedia.mapped.length > 0) ? { mediaSteps: restreamMedia.mapped } : {}),
       },
     } : {}),
     warnings: checks.filter((c) => c.status === 'warning').map((c) => ({ check: c.label, message: c.message, sources: c.sources })),

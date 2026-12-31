@@ -1,13 +1,14 @@
 // Official contract: https://developers.restream.io/events/event-create (checked 2026-12-31).
 // Builds a local preview only. It does not create an event or start a stream.
 export const RESTREAM_EVENT_SOURCE = 'https://developers.restream.io/events/event-create';
-export type RestreamSource = 'encoder' | 'studio';
+export type RestreamSource = 'encoder' | 'studio' | 'file';
 
 export function restreamPreview(input: {
   title: string;
   description: string;
   settings: Record<string, string>;
   source?: RestreamSource;
+  fileId?: string;
 }) {
   const s = input.settings;
   const title = s.stream_title?.trim() || input.title.trim();
@@ -37,6 +38,7 @@ export function restreamPreview(input: {
     method: 'POST' as const,
     body: {
       streamType: (input.source ?? 'encoder') as RestreamSource,
+      ...(input.source === 'file' ? { fileId: input.fileId || '<Restream Video Storage file UUID>' } : {}),
       title,
       ...(description ? { description } : {}),
       ...(scheduledFor ? { scheduledFor } : {}),

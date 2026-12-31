@@ -20,9 +20,10 @@ function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destinat
   const wanted = choice.key === key ? choice.value : initial;
   const selected = wanted === '' || options.some((c) => c.provider === wanted) ? wanted : initial;
   const [restreamSource, setRestreamSource] = useState<RestreamSource>('encoder');
+  const [restreamStorageFileId, setRestreamStorageFileId] = useState('');
   const media = useDraftMedia(mediaIds, true);
   const [notice, setNotice] = useState({ text: '', json: '' });
-  const preview = buildProviderDryRun(destination, selected || null, draft, media, restreamSource);
+  const preview = buildProviderDryRun(destination, selected || null, draft, media, restreamSource, restreamStorageFileId);
   const json = JSON.stringify(preview, null, 2);
   const message = notice.json === json ? notice.text : '';
   const setMessage = (text: string) => setNotice({ text, json });
@@ -64,11 +65,24 @@ function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destinat
         <>
           <label>
             <span>Restream stream source</span>
-            <select aria-label={'Restream stream source for ' + name} value={restreamSource} onChange={(e) => { setRestreamSource(e.target.value === 'studio' ? 'studio' : 'encoder'); setMessage(''); }}>
+            <select aria-label={'Restream stream source for ' + name} value={restreamSource} onChange={(e) => { setRestreamSource(e.target.value === 'studio' ? 'studio' : e.target.value === 'file' ? 'file' : 'encoder'); setMessage(''); }}>
               <option value="encoder">Third-party encoder</option>
               <option value="studio">Restream Studio</option>
+              <option value="file">Pre-recorded video</option>
             </select>
           </label>
+          {preview.request.body.streamType === 'file' && (
+            <label>
+              <span>Restream Video Storage file ID</span>
+              <input
+                aria-label={'Restream Video Storage file ID for ' + name}
+                value={restreamStorageFileId}
+                onChange={(e) => { setRestreamStorageFileId(e.target.value); setMessage(''); }}
+                placeholder="UUID from Restream Video Storage"
+                autoComplete="off"
+              />
+            </label>
+          )}
           <p data-provider-request="true">
             {preview.request.method} {preview.request.url}. {' '}
             {preview.request.body.scheduledFor ? 'Scheduled for ' + preview.request.body.scheduledFor + '. ' : 'No valid scheduled start included. '}
@@ -76,6 +90,24 @@ function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destinat
             <a href={preview.request.source} target="_blank" rel="noopener noreferrer">Restream API documentation</a>
           </p>
         </>
+      )}
+      {preview.request?.mediaSteps && (
+        <div data-restream-media="true">
+          <strong>Restream media steps</strong>
+          <ul>
+            {preview.request.mediaSteps.map((mapped) => (
+              <li key={mapped.mediaId} data-restream-media-role={mapped.role}>
+                <strong>{mapped.fileName || mapped.mediaId}</strong>
+                {': '}
+                {mapped.role === 'video' ? 'Pre-recorded video' : mapped.role === 'thumbnail' ? 'Event cover' : 'Not used'}
+                {mapped.steps.map((step, index) => (
+                  <div key={index}>{String(step.method)} {String(step.url)}</div>
+                ))}
+                {mapped.note && <div>{mapped.note}</div>}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {preview.capability === 'unverified' && <p className="provider-dry-run-warning">Support for this format is unverified (no official confirmation recorded).</p>}
       {preview.sources.length > 0 && (
