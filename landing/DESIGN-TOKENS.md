@@ -66,7 +66,7 @@ Composer-reference extras (public page, 1440x1000): Publish `13.5px / 17.55px` w
 
 ## Landing implementation (adapted)
 
-Grid: 12 columns, max content `1120px`, gutter `24px` (`16px` below 720px), outer inset `24px` / `48px`. Vertical rhythm `4px`. Ink at display is `#E8E8EA` (~91% of white; body quiet `#9AA0A8` so secondary stays ~AA). Accent is **only** Typefully `#199AF5`, used for the waitlist CTA, focus ring, and the active provider in the map. Inverse Linear pill is **only** Star on GitHub. Amber is **only** the Mac-coming chip.
+Grid: 12 columns, max content `1240px`, gutter `24px` (`16px` below 720px), outer inset `24px` / `48px`. Vertical rhythm `4px`. Section padding `96px` mobile / `128px` desktop (24 / 32 steps). Ink at display is `#E8E8EA` (~91% of white; body quiet `#9AA0A8` so secondary stays ~AA). Accent is **only** Typefully `#199AF5`, used for the waitlist CTA, focus ring, the active provider in the map, and the Pro card edge. Inverse Linear pill is **only** Star on GitHub. Amber is **only** the Mac-coming chip.
 
 | Token | CSS variable | Value |
 | --- | --- | --- |
@@ -85,16 +85,17 @@ Grid: 12 columns, max content `1120px`, gutter `24px` (`16px` below 720px), oute
 | Radius control | `--radius-control` | `9.6px` |
 | Radius pill | `--radius-pill` | `9999px` |
 | Radius card | `--radius-card` | `16px` |
-| Display | `clamp(40px, 7.2vw, 72px)` | weight 500, tracking `-0.038em` (~-3.8%), leading `0.95` |
-| Title | `clamp(24px, 3vw, 32px)` | weight 500, tracking `-0.028em`, leading `1.08` |
-| Body | `16px / 24px` | weight 400 |
+| Display | `clamp(48px, 9.2vw, 96px)` | weight 500, tracking `-0.044em` (~-4.4%), leading `0.92` |
+| Title | `clamp(32px, 4.2vw, 48px)` | weight 500, tracking `-0.032em`, leading `1.06` |
+| Count statement | `clamp(36px, 5.4vw, 56px)` | tabular-nums, tracking `-0.04em` |
+| Body | `16px / 24px` (lede `18px / 28px`) | weight 400 |
 | Small | `13px / 20px` | weight 400 |
 | Micro | `11px / 16px` | weight 500, `tabular-nums`, label tracking `0.08em` |
 | Ease out | `--ease` | `cubic-bezier(0.2, 0, 0, 1)` |
-| Ease spring | `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` |
+| Ease spring | `--spring` | `cubic-bezier(0.16, 1, 0.3, 1)` |
 | Hover | `180ms` | |
-| Reveal | `520ms` stagger `70ms` | |
-| Cascade | `720ms` | |
+| Reveal | `640ms` stagger `80ms` | |
+| Cascade | `920ms` spring, delay `90ms * n` | |
 | Grain | `3.5%` overlay | |
 
 `prefers-reduced-motion: reduce` sets all of the above durations to `1ms` and shows the cascade in its rest state.
