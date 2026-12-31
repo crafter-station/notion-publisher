@@ -2,6 +2,7 @@
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { BRAND_CHANGED_EVENT, DraftBrandBar } from '../components/draft-brand-bar';
 import { pickInstanceRoute, routeText } from '../lib/provider-instances';
+import { defaultInstanceRoute } from '../lib/destination-route';
 import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
@@ -13,6 +14,7 @@ import { ContentTypeFields, FanOutPanel } from '../components/composer-content-t
 import { DerivedFields, DestinationPicker } from '../components/destination-picker';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
 import { ProviderDryRuns } from '../components/provider-dry-run';
+import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { inferFamilies, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
@@ -37,7 +39,6 @@ import {
 } from '../components/channel-preview-card';
 import {
   request,
-  routes as connectorRoutes,
   type Connector,
 } from '../components/dispatch-ui';
 import {
@@ -153,11 +154,6 @@ export default function Home() {
     window.addEventListener(BRAND_CHANGED_EVENT, onBrand);
     return () => window.removeEventListener(BRAND_CHANGED_EVENT, onBrand);
   }, []);
-  const previewInstanceRoute = (channelId: string) => {
-    if (brandPreviewRoutes) return brandPreviewRoutes.routes[channelId] ?? null;
-    const picked = pickInstanceRoute(channelId, providerInstances);
-    return picked ? routeText(picked.providerLabel, picked.accountLabel) : null;
-  };
   const t = useTranslations();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'write' | 'preview' | 'split'>('write');
@@ -1008,6 +1004,15 @@ export default function Home() {
   const destination = channelCatalog.find((c) => c.id === channel)!;
   const channelName = destination.name;
   const isPostizCopy = postizCopy && Object.hasOwn(postizFields, channel);
+  const previewInstanceRoute = (channelId: string) => {
+    if (brandPreviewRoutes) return brandPreviewRoutes.routes[channelId] ?? null;
+    const fallback = isPostizCopy
+      ? 'postiz'
+      : defaultConnectorFromCatalog(connectorCatalog, channelId, defaultFormat(channelId, channelSettings.destinations));
+    if (fallback) return defaultInstanceRoute(channelId, fallback, providerInstances);
+    const picked = pickInstanceRoute(channelId, providerInstances);
+    return picked ? routeText(picked.providerLabel, picked.accountLabel) : null;
+  };
   const versionKey = isPostizCopy ? postizVersionKey(channel) : channel;
   const custom = versions[versionKey] !== undefined,
     copy = channelCopy(versions, base, channel, isPostizCopy);
@@ -2401,6 +2406,7 @@ export default function Home() {
                   />
                   <DraftBrandBar draftId={record?.id || null} channels={parseDestinations(channelSettings.destinations).map((d) => d.channel)} />
                   <DestinationPicker
+                    defaultConnectors={connectorCatalog}
                     draftId={record?.id || null}
                     value={parseDestinations(channelSettings.destinations)}
                     disabled={loading || saving || role === 'approver'}
@@ -2427,6 +2433,7 @@ export default function Home() {
                     mediaIds={mediaIds}
                   />
                   <ProviderDryRuns
+                    defaultConnectors={connectorCatalog}
                     draftId={record?.id ?? null}
                     destinations={parseDestinations(channelSettings.destinations)}
                     title={title}
@@ -2634,7 +2641,7 @@ export default function Home() {
                     connectorId={
                       isPostizCopy
                         ? 'postiz'
-                        : connectorRoutes(connectorCatalog, channel)[0]?.id
+                        : defaultConnectorFromCatalog(connectorCatalog, channel, defaultFormat(channel, channelSettings.destinations))
                     }
                     title={title}
                     body={copy}
@@ -2695,7 +2702,7 @@ export default function Home() {
     connectorId={
       isPostizCopy
         ? 'postiz'
-        : connectorRoutes(connectorCatalog, channel)[0]?.id
+        : defaultConnectorFromCatalog(connectorCatalog, channel, defaultFormat(channel, channelSettings.destinations))
     }
     title={title}
     body={copy}
@@ -2932,10 +2939,18 @@ export default function Home() {
               data-mobile-simulate-btn="true"
               onClick={() => {
                 if (view === 'preview') setView('write');
+                if (focusMode) setFocusMode(false);
                 requestAnimationFrame(() => {
-                  document
-                    .querySelector('.inspector')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  requestAnimationFrame(() => {
+                    const tools = document.querySelector<HTMLDetailsElement>('[data-inspector-tools="true"]');
+                    if (tools) tools.open = true;
+                    const panel = document.querySelector<HTMLElement>('[data-simulation-panel="true"]');
+                    for (let parent = panel?.parentElement; parent; parent = parent.parentElement) {
+                      if (parent instanceof HTMLDetailsElement) parent.open = true;
+                    }
+                    (panel ?? document.querySelector('.inspector'))
+                      ?.scrollIntoView({ behavior: 'instant', block: 'start' });
+                  });
                 });
               }}
             >

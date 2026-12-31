@@ -3,6 +3,7 @@ import { parseDestinations } from '../lib/destination-formats';
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { brandConnector } from '../lib/destination-route';
+import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
 import Link from 'next/link';
 import type { PublicationSetSnapshot } from './publication-set-picker';
@@ -276,6 +277,7 @@ export function OrchestrationPanel({
       (id === channel && postiz && options.some((c) => c.id === 'postiz')
         ? 'postiz'
         : (!publicationSet ? options.find((c) => c.id === brandConnector(id, brand))?.id : undefined)) ??
+      (!publicationSet ? defaultConnectorFromCatalog(options, id, defaultFormat(id, settings.destinations)) : undefined) ??
       options[0]?.id
     );
   };
@@ -824,7 +826,7 @@ export function OrchestrationPanel({
   }, [canSimulate, busy, batch]);
 
   return (
-    <section className="op op-panel op-card op-form">
+    <section className="op op-panel op-card op-form" data-simulation-panel="true">
       <h2>
         <Workflow size={17} />
         {batch ? 'Batch simulation' : 'Channel simulation'}
