@@ -54,14 +54,14 @@ body {
 
 :root {
   color-scheme: dark;
-  --op-canvas: #111113;
+  --op-canvas: #101117;
   --op-chrome: #161619;
   --op-surface: #1C1C20;
   --op-hover: #26262B;
   --op-line: #27272D;
   --op-strong: #36363F;
-  --op-ink: #FAFAFA;
-  --op-quiet: #A1A1AA;
+  --op-ink: #F0F0F2;
+  --op-quiet: #8A8D98;
   --op-muted: #71717A;
   --op-blue: #3898FF;
   --op-blue-hover: #2684ED;

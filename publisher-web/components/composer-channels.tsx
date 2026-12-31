@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Feather, Plus, X } from 'lucide-react';
 import { BRANDS_UPDATED_EVENT } from '../lib/active-brand';
 import { ChannelLogo } from './brand-logo';
 import { destinationBundles } from './destination-picker';
@@ -220,7 +220,7 @@ export function ComposerChannels({
 }
 
 export function ComposerTabs({
-  channels, original, channel, versions, onChange, errors,
+  channels, original, channel, versions, onChange, errors, iconOnly,
 }: {
   channels: string[];
   original: boolean;
@@ -228,6 +228,7 @@ export function ComposerTabs({
   versions: Record<string, string>;
   onChange: (id: string | null) => void;
   errors?: Record<string, string[]>;
+  iconOnly?: boolean;
 }) {
   const ids: (string | null)[] = [null, ...sortChannelIdsByPopularity(channels, channelLabel)];
   return (
@@ -243,20 +244,28 @@ export function ComposerTabs({
     }}>
       {ids.map((id) => {
         const active = id === null ? original : !original && channel === id;
+        const label = id === null ? 'All / Original' : channelLabel(id);
         return (
           <button key={id ?? 'original'} type="button" role="tab" id={'composer-tab-' + (id ?? 'original')}
             data-composer-tab={id ?? 'original'} aria-selected={active} tabIndex={active ? 0 : -1}
             data-has-error={id !== null && errors?.[id]?.length ? 'true' : undefined}
-            aria-controls="composer-copy-panel" onClick={() => onChange(id)}>
-            {id === null ? 'All/Original' : <><ChannelLogo id={id} size={14} /><span>{channelLabel(id)}</span>
-              {errors?.[id]?.length ? (
-                <span
-                  className="uc-channel-error"
-                  data-channel-error={id}
-                  title={errors[id].join('\n')}
-                  aria-label={channelLabel(id) + ' has ' + errors[id].length + (errors[id].length === 1 ? ' error' : ' errors')}
-                >!</span>
-              ) : (versions[id] !== undefined || versions['postiz_' + id] !== undefined) && <span className="uc-custom-dot" aria-label="Custom copy" />}</>}
+            aria-controls="composer-copy-panel" title={label} onClick={() => onChange(id)}>
+            {id === null
+              ? iconOnly
+                ? <Feather size={16} aria-hidden="true" />
+                : 'All/Original'
+              : <>
+                  <ChannelLogo id={id} size={iconOnly ? 18 : 14} />
+                  {!iconOnly && <span className="uc-tab-label">{channelLabel(id)}</span>}
+                  {errors?.[id]?.length ? (
+                    <span
+                      className="uc-channel-error"
+                      data-channel-error={id}
+                      title={errors[id].join('\n')}
+                      aria-label={label + ' has ' + errors[id].length + (errors[id].length === 1 ? ' error' : ' errors')}
+                    >!</span>
+                  ) : (versions[id] !== undefined || versions['postiz_' + id] !== undefined) && <span className="uc-custom-dot" aria-label="Custom copy" />}
+                </>}
           </button>
         );
       })}
