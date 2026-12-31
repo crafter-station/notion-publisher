@@ -2221,11 +2221,6 @@ export default function Home() {
                     </output>
                   )}
 
-                  {tabChannels.length > 0 && (
-                    <div className="uc-edit-tabs" data-composer-edit-tabs="true">
-                      <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} />
-                    </div>
-                  )}
                   <input
                     className="draft-title"
                     aria-label="Internal title"
@@ -2372,6 +2367,11 @@ export default function Home() {
                                 })()}
                                 <span className="thread-post-counter">{index + 1}/{posts.length}</span>
                               </div>
+                              {index === 0 && tabChannels.length > 0 && (
+                                <div className="uc-edit-tabs" data-composer-edit-tabs="true">
+                                  <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} iconOnly />
+                                </div>
+                              )}
                               <AiDraftPopover
                                 postIndex={index}
                                 current={post}
