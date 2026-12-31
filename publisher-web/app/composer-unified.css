@@ -241,6 +241,32 @@
   border-radius: 50%;
   background: var(--op-blue);
 }
+.publisher .uc-channel-error {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--op-danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.publisher .topbar-schedule-btn:disabled,
+.publisher .topbar-schedule-btn:disabled span,
+html[data-theme='light'] .publisher .topbar-schedule-btn:disabled,
+html[data-theme='light'] .publisher .topbar-schedule-btn:disabled span {
+  color: var(--op-quiet);
+}
+.publisher .topbar-schedule-btn:disabled,
+html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
+  background: var(--op-hover);
+  border: 1px solid var(--op-strong);
+  cursor: default;
+}
 .publisher .composer-shell:has(.uc-selector) .composer-panes {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
