@@ -331,9 +331,10 @@ html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) {
 .publisher .topbar .sl-header-channels fieldset.uc-accounts {
   flex: 0 1 auto;
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  padding: 3px 2px;
+  /* Room for the check badge (top/right overhang + halo) so overflow never clips it. */
+  padding: 5px 5px 4px 2px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -347,35 +348,51 @@ html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) {
   min-height: 30px;
   padding: 0;
   border: 1px solid var(--op-line);
-  background: transparent;
+  background: var(--op-chrome);
   box-shadow: none;
   opacity: 1;
+  transition: border-color 150ms, box-shadow 150ms;
 }
 .publisher .topbar .sl-header-channels .uc-avatar {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  transition: filter 150ms, opacity 150ms;
+}
+/* Round brand icons: the button is the round tile, the logo's square frame goes away. */
+.publisher .topbar .sl-header-channels .uc-avatar .op-brand-logo.is-framed {
+  border: 0;
+  border-radius: 50%;
   background: transparent;
 }
-/* Unselected: muted, grayscale. Selected: full brand color, ring, check. */
+/* Unselected: brand color, slightly muted but recognizable.
+   Selected: full vivid brand color, blue ring and check badge. */
 .publisher .topbar .sl-header-channels .uc-account[aria-pressed='false'] .uc-avatar {
-  filter: grayscale(1);
-  opacity: 0.45;
-  transition: filter 150ms, opacity 150ms;
+  filter: grayscale(0.3) saturate(0.85);
+  opacity: 0.72;
+}
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='false']:hover:not(:disabled) {
+  border-color: var(--op-quiet);
 }
 .publisher .topbar .sl-header-channels .uc-account[aria-pressed='false']:hover:not(:disabled) .uc-avatar {
   filter: none;
-  opacity: 0.85;
+  opacity: 1;
 }
 .publisher .topbar .sl-header-channels .uc-account[aria-pressed='true'] {
   border-color: var(--op-blue);
   box-shadow: 0 0 0 1px var(--op-blue);
   background: var(--op-surface);
 }
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='true'] .uc-avatar {
+  filter: none;
+  opacity: 1;
+}
 .publisher .topbar .sl-header-channels .uc-check {
-  top: -2px;
-  right: -2px;
-  width: 12px;
-  height: 12px;
+  z-index: 1;
+  top: -3px;
+  right: -3px;
+  width: 13px;
+  height: 13px;
   box-shadow: 0 0 0 1.5px var(--op-canvas);
 }
 .publisher .topbar .sl-header-channels .uc-check svg { width: 8px; height: 8px; }
