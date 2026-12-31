@@ -234,6 +234,13 @@ export default function Home() {
   const [variantGroups, setVariantGroups] = useState<Record<string, string>>({});
   const [mediaIds, setMediaIds] = useState<string[]>([]);
   const [previewMedia, setPreviewMedia] = useState<ChannelPreviewMedia[]>([]);
+  const localMediaUrlsRef = useRef<Record<string, string>>({});
+  useEffect(() => {
+    const urls = localMediaUrlsRef.current;
+    return () => {
+      for (const url of Object.values(urls)) URL.revokeObjectURL(url);
+    };
+  }, []);
   const [dragPostIndex, setDragPostIndex] = useState<number | null>(null);
   const [dropPostIndex, setDropPostIndex] = useState<number | null>(null);
   const [composerFileDrag, setComposerFileDrag] = useState(false);
@@ -475,8 +482,9 @@ export default function Home() {
     let active = true;
     void Promise.all(
       mediaIds.map(async (id) => {
+        const localUrl = localMediaUrlsRef.current[id];
         const response = await fetch('/api/v1/media/' + encodeURIComponent(id));
-        if (!response.ok) return { id, bytes: 0, mime: '' };
+        if (!response.ok) return { id, bytes: 0, mime: '', previewUrl: localUrl };
         const data = (await response.json()) as {
           fileName?: string;
           declaredType: string;
@@ -489,6 +497,7 @@ export default function Home() {
           bytes: data.size,
           mime: data.declaredType,
           variantGroup: data.variantGroup,
+          previewUrl: localUrl,
         };
       }),
     )
@@ -2527,12 +2536,33 @@ export default function Home() {
                         setSlotUploadQueue((queue) => queue.slice(1));
                       }
                     }}
-                    onAttach={(id) =>
+                    onAttach={(id, attached) => {
+                      if (attached?.previewUrl) {
+                        const existing = localMediaUrlsRef.current[id];
+                        if (existing && existing !== attached.previewUrl) {
+                          URL.revokeObjectURL(existing);
+                        }
+                        localMediaUrlsRef.current[id] = attached.previewUrl;
+                      }
+                      if (attached) {
+                        setPreviewMedia((previous) => [
+                          ...previous.filter((item) => item.id !== id),
+                          attached,
+                        ]);
+                      }
                       setMediaIds((ids) =>
                         ids.includes(id) ? ids : [...ids, id],
-                      )
-                    }
+                      );
+                    }}
                     onRemove={(id) => {
+                      const localUrl = localMediaUrlsRef.current[id];
+                      if (localUrl) {
+                        URL.revokeObjectURL(localUrl);
+                        delete localMediaUrlsRef.current[id];
+                      }
+                      setPreviewMedia((previous) =>
+                        previous.filter((item) => item.id !== id),
+                      );
                       setMediaIds((ids) => ids.filter((value) => value !== id));
                       setVariantGroups(previous => {
                         const next = { ...previous };

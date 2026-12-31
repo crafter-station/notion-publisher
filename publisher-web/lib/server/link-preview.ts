@@ -159,7 +159,10 @@ export async function linkPreview(request: Request) {
   const host = target.hostname.replace(/^www\./, '');
   let value: LinkPreview;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(
+    () => controller.abort(new DOMException('Link preview timed out', 'AbortError')),
+    TIMEOUT_MS,
+  );
   try {
     const result = await fetchHtml(target, controller.signal);
     if ('reason' in result) {

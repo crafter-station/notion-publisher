@@ -7,7 +7,18 @@ export type LibraryBrand = {
   handle: string;
   logo: string;
   timezone: string;
-  routes: { channel: string; provider: string; providerLabel: string; accountLabel: string; routeText: string }[];
+  routes: {
+    channel: string;
+    provider: string;
+    providerLabel: string;
+    accountLabel: string;
+    routeText: string;
+    connected?: boolean;
+  }[];
+  connectedCount?: number;
+  mappedCount?: number;
+  connectedAccounts?: number;
+  totalAccounts?: number;
 };
 export type LibraryPublication = {
   id: string; draftId: string; status: string; error: string | null; due: string | null;
@@ -31,6 +42,14 @@ type State = {
 const KEY = 'open-publisher:active-brand';
 const CACHE_KEY = 'open-publisher:active-brand-meta';
 export const UNASSIGNED_BRAND = '__unassigned__';
+export const BRANDS_UPDATED_EVENT = 'open-publisher:brands-updated';
+
+export function notifyBrandsUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(BRANDS_UPDATED_EVENT));
+  }
+  void refreshBrandLibrary(true);
+}
 
 const initial: State = { active: '', cachedBrand: null, brands: [], assignments: {}, publications: [], extraDrafts: [], loaded: false, error: '' };
 let state = initial;
@@ -166,6 +185,8 @@ function subscribe(listener: () => void) {
     window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onFocus);
     window.addEventListener('open-publisher:publications-changed', onRefresh);
+    window.addEventListener(BRANDS_UPDATED_EVENT, onFocus);
+    window.addEventListener('op-provider-accounts', onFocus);
     timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshBrandLibrary();
     }, 30000);
@@ -178,6 +199,8 @@ function subscribe(listener: () => void) {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('open-publisher:publications-changed', onRefresh);
+      window.removeEventListener(BRANDS_UPDATED_EVENT, onFocus);
+      window.removeEventListener('op-provider-accounts', onFocus);
       window.clearInterval(timer);
     }
   };

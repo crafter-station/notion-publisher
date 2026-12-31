@@ -1,4 +1,5 @@
 'use client';
+import { abortWithReason } from '../lib/abort';
 import { useTranslations, type Label } from '../lib/i18n';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -597,7 +598,7 @@ function QuickJumpModal({
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
 

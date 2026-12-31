@@ -63,6 +63,8 @@ import type { Diagnostics, Item } from './dispatch-ui';
 
 export type ChannelPreviewMedia = MediaItem & {
   fileName?: string;
+  previewUrl?: string;
+  url?: string;
 };
 
 export type ChannelPreviewProps = {
@@ -292,9 +294,11 @@ function PreviewLinkCard({
 
 function PreviewMediaGrid({
   items,
+  urls = {},
   bleed = false,
 }: {
   items: ChannelPreviewMedia[];
+  urls?: Record<string, string>;
   bleed?: boolean;
 }) {
   if (!items.length) return null;
@@ -306,18 +310,41 @@ function PreviewMediaGrid({
     >
       {shown.map((m) => {
         const isVideo = m.mime.startsWith('video/');
+        const isImage = m.mime.startsWith('image/');
         const label = m.fileName || m.id.slice(0, 8);
+        const src = m.previewUrl || m.url || urls[m.id];
         return (
-          <div key={m.id} className="op-pv-media-tile">
-            <div className="op-pv-media-tile-icon" aria-hidden="true">
-              {isVideo ? <Film size={18} /> : <ImageIcon size={18} />}
-            </div>
-            <div className="op-pv-media-tile-meta">
-              <strong title={label}>{label}</strong>
-              <small>
-                {isVideo ? 'Video' : 'Image'} · {formatBytes(m.bytes)}
-              </small>
-            </div>
+          <div key={m.id} className={`op-pv-media-tile${src && (isImage || isVideo) ? ' has-media' : ''}`}>
+            {src && isImage ? (
+              // oxlint-disable-next-line nextjs/no-img-element -- local blob:/data: preview URLs cannot use next/image
+              <img
+                className="op-pv-media-img"
+                src={src}
+                alt={label}
+                data-preview-media-image="true"
+              />
+            ) : src && isVideo ? (
+              <video
+                className="op-pv-media-video"
+                src={src}
+                muted
+                playsInline
+                preload="metadata"
+                data-preview-media-video="true"
+              />
+            ) : (
+              <>
+                <div className="op-pv-media-tile-icon" aria-hidden="true">
+                  {isVideo ? <Film size={18} /> : <ImageIcon size={18} />}
+                </div>
+                <div className="op-pv-media-tile-meta">
+                  <strong title={label}>{label}</strong>
+                  <small>
+                    {isVideo ? 'Video' : 'Image'} · {formatBytes(m.bytes)}
+                  </small>
+                </div>
+              </>
+            )}
           </div>
         );
       })}
@@ -435,6 +462,7 @@ export function ChannelPreviewCard({
   const accountHandle = suppliedAccountLabel ? null : resolvedBrand?.handle || null;
   const [liExpanded, setLiExpanded] = useState(false);
   const [igExpanded, setIgExpanded] = useState(false);
+  const [igSlideIndex, setIgSlideIndex] = useState(0);
   const routedConnector = brand && !keepConnectorRoute ? brandConnector(channelId, brand) : null;
   const effectiveConnector = routedConnector || connectorId || 'postly';
   const rawTagsSetting =
@@ -490,7 +518,11 @@ export function ChannelPreviewCard({
     (channelId === 'ProductHunt' && settings.content_type === 'launch')
       ? media.filter((m) => m.mime.startsWith('image/')).slice(0, 1)
       : [];
-  const modeCoverUrls = useMediaThumbnails(modeCoverItems);
+  const visualThumbnailItems = media.filter(
+    (m) => m.mime.startsWith('image/') || m.mime.startsWith('video/'),
+  );
+  const mediaUrls = useMediaThumbnails(visualThumbnailItems);
+  const modeCoverUrls = mediaUrls;
   const hasVideo = media.some((m) => m.mime.startsWith('video/'));
   const hasImage = media.some((m) => m.mime.startsWith('image/'));
   const selectedVideos = selectedMedia.filter((m) =>
@@ -600,7 +632,7 @@ export function ChannelPreviewCard({
                     </dl>
                   )}
                   {index === 0 && selectedMedia.length > 0 ? (
-                    <PreviewMediaGrid items={selectedMedia} />
+                    <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />
                   ) : (() => {
                     const cardUrl = extractFirstUrl(post);
                     return cardUrl ? <PreviewLinkCard url={cardUrl} variant="x" /> : null;
@@ -713,7 +745,7 @@ export function ChannelPreviewCard({
           )}
         </div>
         {selectedMedia.length > 0 ? (
-          <PreviewMediaGrid items={selectedMedia} bleed />
+          <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} bleed />
         ) : (() => {
           const cardUrl = extractFirstUrl(body);
           return cardUrl ? (
@@ -825,7 +857,7 @@ export function ChannelPreviewCard({
                     {post || 'Start writing for Threads.'}
                   </p>
                   {index === 0 && selectedMedia.length > 0 ? (
-                    <PreviewMediaGrid items={selectedMedia} />
+                    <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />
                   ) : (() => {
                     const cardUrl = extractFirstUrl(post);
                     return cardUrl ? <PreviewLinkCard url={cardUrl} variant="threads" /> : null;
@@ -918,7 +950,7 @@ export function ChannelPreviewCard({
                   {post || 'Start writing for Bluesky.'}
                 </p>
                 {index === 0 && selectedMedia.length > 0 ? (
-                  <PreviewMediaGrid items={selectedMedia} />
+                  <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />
                 ) : (() => {
                   const cardUrl = extractFirstUrl(post);
                   return cardUrl ? <PreviewLinkCard url={cardUrl} variant="bluesky" /> : null;
@@ -1014,7 +1046,7 @@ export function ChannelPreviewCard({
         <p className="op-pv-text">
           {body || 'Start writing for Mastodon.'}
         </p>
-        {selectedMedia.length > 0 && <PreviewMediaGrid items={selectedMedia} />}
+        {selectedMedia.length > 0 && <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />}
         <div className="op-pv-native-actions" aria-hidden="true">
           <span>
             <MessageCircle size={15} />
@@ -1055,15 +1087,25 @@ export function ChannelPreviewCard({
           <span className="op-pv-badge">Dev.to · Article</span>
           {routePill}
         </div>
-        <div className={`op-pv-cover${coverImage ? ' has-image' : ''}`}>
+        <div className={`op-pv-cover${coverImage ? ' has-image' : ''}${coverImage && (coverImage.previewUrl || coverImage.url || mediaUrls[coverImage.id]) ? ' has-media' : ''}`}>
           {coverImage ? (
-            <div className="op-pv-cover-ready">
-              <ImageIcon size={18} />
-              <span>
-                Cover ready · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
-                ({formatBytes(coverImage.bytes)})
-              </span>
-            </div>
+            (coverImage.previewUrl || coverImage.url || mediaUrls[coverImage.id]) ? (
+              // oxlint-disable-next-line nextjs/no-img-element -- local blob:/data: preview URLs cannot use next/image
+              <img
+                className="op-pv-cover-img"
+                src={coverImage.previewUrl || coverImage.url || mediaUrls[coverImage.id]}
+                alt={coverImage.fileName || 'Dev.to cover image'}
+                data-preview-media-image="true"
+              />
+            ) : (
+              <div className="op-pv-cover-ready">
+                <ImageIcon size={18} />
+                <span>
+                  Cover ready · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
+                  ({formatBytes(coverImage.bytes)})
+                </span>
+              </div>
+            )
           ) : (
             <div className="op-pv-cover-empty">
               <ImageIcon size={16} />
@@ -1160,6 +1202,20 @@ export function ChannelPreviewCard({
       (sum, item) => sum + item.bytes,
       0,
     );
+    const visualMedia =
+      selectedMedia.length > 0
+        ? selectedMedia
+        : media.filter(
+            (m) => m.mime.startsWith('image/') || m.mime.startsWith('video/'),
+          );
+    const activeSlideIndex = visualMedia.length
+      ? Math.min(igSlideIndex, visualMedia.length - 1)
+      : 0;
+    const activeVisual = visualMedia[activeSlideIndex];
+    const activeVisualSrc = activeVisual
+      ? activeVisual.previewUrl || activeVisual.url || mediaUrls[activeVisual.id]
+      : undefined;
+    const activeIsVideo = Boolean(activeVisual?.mime.startsWith('video/'));
     return (
       <article
         className={`op-pv op-pv-visual ${isTikTok ? 'tiktok' : 'instagram'} ${compact ? 'compact' : ''}`}
@@ -1184,22 +1240,53 @@ export function ChannelPreviewCard({
             <MoreHorizontal size={16} className="op-pv-muted-icon" aria-hidden="true" />
           </header>
         )}
-        <div className={`op-pv-visual-frame${!isTikTok ? ' op-pv-ig-square' : ''}`}>
-          <div className="op-pv-visual-meta">
-            {selectedVideos.length > 0 ? (
-              <Film size={22} />
-            ) : (
-              <ImageIcon size={22} />
-            )}
-            <strong>
-              {selectedMedia.length > 0
-                ? `${selectedMedia.length} ${selectedVideos.length ? 'video' : selectedMedia.length === 1 ? 'photo' : 'photos'} · ${formatBytes(totalSelectedBytes)}`
-                : 'No file selected'}
-            </strong>
-            <small>
-              Connector limit: {formatBytes(profile.maxBytes)} per file
-            </small>
-          </div>
+        <div
+          className={`op-pv-visual-frame${!isTikTok ? ' op-pv-ig-square' : ''}${activeVisual && activeVisualSrc ? ' has-media' : ''}`}
+          data-preview-visual-frame={channelId}
+        >
+          {activeVisual && activeVisualSrc ? (
+            <>
+              {activeIsVideo ? (
+                <video
+                  className="op-pv-visual-video"
+                  src={activeVisualSrc}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  data-preview-media-video="true"
+                />
+              ) : (
+                // oxlint-disable-next-line nextjs/no-img-element -- local blob:/data: preview URLs cannot use next/image
+                <img
+                  className="op-pv-visual-img"
+                  src={activeVisualSrc}
+                  alt={activeVisual.fileName || `${channelId} uploaded media`}
+                  data-preview-media-image="true"
+                />
+              )}
+              {visualMedia.length > 1 && (
+                <span className="op-pv-visual-count" aria-hidden="true">
+                  {activeSlideIndex + 1}/{visualMedia.length}
+                </span>
+              )}
+            </>
+          ) : (
+            <div className="op-pv-visual-meta">
+              {selectedVideos.length > 0 ? (
+                <Film size={22} />
+              ) : (
+                <ImageIcon size={22} />
+              )}
+              <strong>
+                {visualMedia.length > 0
+                  ? `${visualMedia.length} ${selectedVideos.length ? 'video' : visualMedia.length === 1 ? 'photo' : 'photos'} · ${formatBytes(totalSelectedBytes || visualMedia.reduce((sum, item) => sum + item.bytes, 0))}`
+                  : 'No file selected'}
+              </strong>
+              <small>
+                Connector limit: {formatBytes(profile.maxBytes)} per file
+              </small>
+            </div>
+          )}
         </div>
         <div className="op-row">
           <span
@@ -1240,10 +1327,18 @@ export function ChannelPreviewCard({
         </div>
         {!isTikTok && (
           <>
-            {selectedMedia.length > 1 && (
-              <div className="op-pv-ig-dots" aria-hidden="true">
-                {selectedMedia.slice(0, 6).map((m, idx) => (
-                  <span key={m.id} className={idx === 0 ? 'active' : ''} />
+            {visualMedia.length > 1 && (
+              <div className="op-pv-ig-dots" role="tablist" aria-label="Instagram carousel slides">
+                {visualMedia.slice(0, 6).map((m, idx) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === activeSlideIndex}
+                    aria-label={`Show slide ${idx + 1}`}
+                    className={idx === activeSlideIndex ? 'active' : ''}
+                    onClick={() => setIgSlideIndex(idx)}
+                  />
                 ))}
               </div>
             )}
@@ -1409,15 +1504,25 @@ export function ChannelPreviewCard({
           </div>
         </div>
         {(coverImage || channelId === 'Hashnode' || channelId === 'Ghost') && (
-          <div className={`op-pv-cover${coverImage ? ' has-image' : ''}`}>
+          <div className={`op-pv-cover${coverImage ? ' has-image' : ''}${coverImage && (coverImage.previewUrl || coverImage.url || mediaUrls[coverImage.id]) ? ' has-media' : ''}`}>
             {coverImage ? (
-              <div className="op-pv-cover-ready">
-                <ImageIcon size={18} />
-                <span>
-                  Cover · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
-                  ({formatBytes(coverImage.bytes)})
-                </span>
-              </div>
+              (coverImage.previewUrl || coverImage.url || mediaUrls[coverImage.id]) ? (
+                // oxlint-disable-next-line nextjs/no-img-element -- local blob:/data: preview URLs cannot use next/image
+                <img
+                  className="op-pv-cover-img"
+                  src={coverImage.previewUrl || coverImage.url || mediaUrls[coverImage.id]}
+                  alt={coverImage.fileName || `${channelDisplayName(channelId)} cover image`}
+                  data-preview-media-image="true"
+                />
+              ) : (
+                <div className="op-pv-cover-ready">
+                  <ImageIcon size={18} />
+                  <span>
+                    Cover · {coverImage.fileName || coverImage.id.slice(0, 10)}{' '}
+                    ({formatBytes(coverImage.bytes)})
+                  </span>
+                </div>
+              )
             ) : (
               <div className="op-pv-cover-empty">
                 <ImageIcon size={16} />
@@ -1568,7 +1673,7 @@ export function ChannelPreviewCard({
         <div className="ph-row" data-ph-feed-row="true">
           <span className="ph-thumb" aria-hidden="true">
             {selectedMedia.find((m) => m.mime.startsWith('image/')) ? (
-              <PreviewMediaGrid items={selectedMedia.filter((m) => m.mime.startsWith('image/')).slice(0, 1)} />
+              <PreviewMediaGrid items={selectedMedia.filter((m) => m.mime.startsWith('image/')).slice(0, 1)} urls={mediaUrls} />
             ) : (
               'P'
             )}
@@ -1669,7 +1774,7 @@ export function ChannelPreviewCard({
             </div>
             {title.trim() && <p className="yt-title">{title}</p>}
             <p className="yt-text">{body || 'Share a post with your community.'}</p>
-            {selectedMedia.length > 0 && <PreviewMediaGrid items={selectedMedia} />}
+            {selectedMedia.length > 0 && <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />}
             <div className="yt-actions" aria-hidden="true">
               <span><ThumbsUp size={18} /></span>
               <span><ThumbsDown size={18} /></span>

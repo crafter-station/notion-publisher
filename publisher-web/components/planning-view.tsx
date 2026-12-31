@@ -1,5 +1,6 @@
 'use client';
 import { useBrandLibrary, matchesBrand } from '../lib/active-brand';
+import { abortWithReason, isAbortError } from '../lib/abort';
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 export function PlanningView({ onOpen }: { onOpen: (id: string) => void }) {
@@ -26,12 +27,12 @@ export function PlanningView({ onOpen }: { onOpen: (id: string) => void }) {
         setItems(data.items);
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setError(error.message);
+        if (!isAbortError(error, controller.signal)) setError(error instanceof Error ? error.message : 'Could not load drafts.');
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
-    return () => controller.abort();
+    return () => abortWithReason(controller, 'Cancelled');
   }, [refresh]);
   return (
     <section className="mode-view" aria-labelledby="plan-heading">
