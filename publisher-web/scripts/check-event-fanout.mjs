@@ -92,3 +92,30 @@ for (const event of [make(), make({ venue: '', onlineUrl: 'https://example.com/l
   assert.ok(target.source.includes('https://www.meetup.com/graphql/guide/'));
 }
 console.log('Meetup endpoint tests passed.');
+
+const storedIds = await import(await load(new URL('event-identifiers.ts', root)));
+{
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const ids = { eventbriteOrganizationId: ' 12345 ', meetupGroupUrlname: 'community-builders', meetupVenueId: '67890', meetupPhotoId: '24680', accessToken: 'do-not-store' };
+  assert.equal(storedIds.saveEventIdentifiers(() => storage, ids).ok, true);
+  const expected = { eventbriteOrganizationId: '12345', meetupGroupUrlname: 'community-builders', meetupVenueId: '67890', meetupPhotoId: '24680' };
+  assert.deepEqual(JSON.parse(values.get(storedIds.EVENT_IDENTIFIERS_KEY)), expected);
+  assert.deepEqual(storedIds.loadEventIdentifiers(storage).values, expected);
+  assert.equal(storedIds.saveEventIdentifiers(() => storage, { ...expected, meetupVenueId: 'https://example.com' }).ok, false);
+  assert.deepEqual(storedIds.loadEventIdentifiers(storage).values, expected);
+  storage.setItem(storedIds.EVENT_IDENTIFIERS_KEY, '{broken');
+  assert.ok(storedIds.loadEventIdentifiers(storage).warning);
+  storage.setItem(storedIds.EVENT_IDENTIFIERS_KEY, JSON.stringify({ eventbriteOrganizationId: 5, meetupGroupUrlname: 'bad value', meetupVenueId: '67890' }));
+  assert.deepEqual(storedIds.loadEventIdentifiers(storage).values, { ...storedIds.emptyEventIdentifiers(), meetupVenueId: '67890' });
+  assert.equal(storedIds.clearEventIdentifiers(() => storage).ok, true);
+  assert.equal(values.size, 0);
+  const unavailable = () => { throw new Error('unavailable'); };
+  assert.equal(storedIds.saveEventIdentifiers(unavailable, expected).ok, false);
+  assert.equal(storedIds.clearEventIdentifiers(unavailable).ok, false);
+}
+console.log('Saved event identifier tests passed.');
