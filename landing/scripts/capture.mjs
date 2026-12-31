@@ -13,7 +13,7 @@ const browser = await chromium.launch({
 async function shoot(width, height, name, extra) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1100);
   if (extra) await extra(page);
   await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   await page.close();
@@ -24,15 +24,12 @@ await shoot(390, 844, 'landing-mobile-390');
 
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 await page.goto(base, { waitUntil: 'networkidle' });
-await page.waitForTimeout(600);
+await page.waitForTimeout(1100);
+await page.locator('#cascade').screenshot({ path: `${out}/landing-hero-reel.png` });
 
 const typefully = page.locator('#provider-list .chip', { hasText: 'Typefully' });
 await typefully.click();
 await page.locator('#coverage').screenshot({ path: `${out}/landing-map-typefully.png` });
-
-await page.locator('.family-tabs button[data-family="reel"]').click();
-await page.waitForTimeout(800);
-await page.locator('#cascade').screenshot({ path: `${out}/landing-hero-reel.png` });
 
 await page.locator('#waitlist-email').fill('studio@local.test');
 await page.locator('#waitlist-form button[type="submit"]').click();
@@ -41,17 +38,14 @@ await page.locator('#waitlist').screenshot({ path: `${out}/landing-waitlist.png`
 const marks = await page.locator('#channel-groups .channel .mark, #provider-list .chip .mark').count();
 const broken = await page.locator('img[src=""], img:not([src])').count();
 console.log(JSON.stringify({ marks, broken }, null, 2));
+await page.close();
 
 const videoPage = await browser.newPage({
   viewport: { width: 1440, height: 900 },
   recordVideo: { dir: out, size: { width: 1440, height: 900 } },
 });
 await videoPage.goto(base, { waitUntil: 'networkidle' });
-await videoPage.waitForTimeout(500);
-for (const id of ['daily', 'reel', 'launch', 'event', 'x']) {
-  await videoPage.locator(`.family-tabs button[data-family="${id}"]`).click();
-  await videoPage.waitForTimeout(900);
-}
+await videoPage.waitForTimeout(4200);
 await videoPage.close();
 
 await browser.close();
