@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Database, FilePlus2, Lock, ShieldCheck } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
+import { CHANNEL_FAMILIES, familyForChannel } from '../../lib/channel-families';
+import { ChannelsIntegrationsStudio } from '../../components/channels-integrations';
 import { connectionProviders } from '../../lib/connection-providers';
 import type { DryRunReadiness, NotionReadiness } from '../../lib/connector-readiness';
 
@@ -309,11 +311,31 @@ export default function Sources() {
     : null;
   const visible = channelCatalog.filter(
     (c) =>
-      (category === 'All' || c.category === category) &&
+      (category === 'All' || familyForChannel(c.id) === category) &&
       (route === 'All' || c.routes.some((r) => r === route)) &&
       (c.name + ' ' + c.routes.join(' '))
         .toLowerCase()
         .includes(query.toLowerCase()),
+  );
+  const connectedAccounts = connections.flatMap((item) =>
+    item.accounts.map((account) => ({
+      provider:
+        (
+          {
+            postly: 'Postly',
+            postiz: 'Postiz',
+            gumroad: 'Gumroad',
+            luma: 'Luma',
+            github: 'GitHub',
+            skool: 'MySkool',
+            typefully: 'Typefully',
+            reddit: 'Composio',
+          } as Record<string, string>
+        )[item.provider] ?? item.provider,
+      channel: account.channel,
+      name: account.name,
+      connected: Boolean(account.connected),
+    })),
   );
   const routes = [...new Set(channelCatalog.flatMap((c) => [...c.routes]))];
   const needsSignIn = [bridgeError, error].includes(SIGN_IN_REQUIRED);
@@ -676,25 +698,23 @@ export default function Sources() {
             </select>
           </label>
         </div>
-        <div className="category-tabs" aria-label="Categories">
-          {['All', 'Social', 'Events', 'Products', 'Music & podcasts'].map(
-            (c) => (
-              <button
-                key={c}
-                aria-pressed={category === c}
-                onClick={() => setCategory(c)}
-              >
-                {c}
-                <span>
-                  {
-                    channelCatalog.filter(
-                      (item) => c === 'All' || item.category === c,
-                    ).length
-                  }
-                </span>
-              </button>
-            ),
-          )}
+        <div className="category-tabs" aria-label="Families">
+          {['All', ...CHANNEL_FAMILIES].map((c) => (
+            <button
+              key={c}
+              aria-pressed={category === c}
+              onClick={() => setCategory(c)}
+            >
+              {c}
+              <span>
+                {
+                  channelCatalog.filter(
+                    (item) => c === 'All' || familyForChannel(item.id) === c,
+                  ).length
+                }
+              </span>
+            </button>
+          ))}
         </div>
         <div className="channel-grid">
           {visible.map((c) => {
@@ -728,7 +748,7 @@ export default function Sources() {
                   <ChannelLogo id={c.id} size={32} />
                   <div>
                     <h3>{c.name}</h3>
-                    <small>{c.category}</small>
+                    <small>{c.family}</small>
                   </div>
                 </div>
                 <div className="route-tags">
@@ -910,8 +930,12 @@ export default function Sources() {
           </>
         )}
       </section>
-      <section id="providers">
-        <div className="eyebrow">PROVIDERS / PUBLISHING ROUTES (reference)</div>
+      <section id="providers" data-publishing-routes="true">
+        <ChannelsIntegrationsStudio
+          mode="routes"
+          connectedAccounts={connectedAccounts}
+        />
+        <div className="eyebrow">Connected accounts</div>
         <h2>Providers and accounts</h2>
         <p>
           A route can cover multiple channels. Verifying an account does not confirm every operation.
@@ -1052,24 +1076,6 @@ export default function Sources() {
             </details>
             );
           })}
-          {[
-            [
-              'Composio',
-              'Supports integrations such as Typefully, Reddit and Eventbrite. Connections are verified per toolkit.',
-            ],
-
-            ['ONCE', 'Music distribution mapped. Integration pending.'],
-            ['Buffer', 'Planned connector. Coverage unverified.'],
-            [
-              'Hootsuite',
-              'Planned connector. Coverage unverified.',
-            ],
-          ].map(([name, note]) => (
-            <article className="settings-card" key={name}>
-              <h3>{name}</h3>
-              <p>{note}</p>
-            </article>
-          ))}
         </div>
       </section>
     </div>
