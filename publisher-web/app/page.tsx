@@ -11,7 +11,9 @@ import { AiDraftPopover } from '../components/ai-draft-popover';
 import { CoverageMeter } from '../components/coverage-meter';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields, DestinationPicker } from '../components/destination-picker';
+import { DraftLimitChecks } from '../components/draft-limit-checks';
 import { inferFamilies, parseDestinations, serializeDestinations } from '../lib/destination-formats';
+import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
 import { channelCoverageState, coverageLabels } from '../lib/coverage';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -2415,6 +2417,13 @@ export default function Home() {
                     settings={channelSettings}
                     disabled={loading || saving || role === 'approver'}
                     onChange={(key, value) => setChannelSettings((prev) => ({ ...prev, [key]: value }))}
+                  />
+                  <DraftLimitChecks
+                    destinations={parseDestinations(channelSettings.destinations)}
+                    title={title}
+                    bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
+                    settings={channelSettings}
+                    hasMedia={mediaIds.length > 0}
                   />
                   {inferFamilies(parseDestinations(channelSettings.destinations))
                     .filter((family) => parseDestinations(channelSettings.destinations).length > 0 || family !== 'social')
