@@ -603,7 +603,7 @@ try {
   await button('Today').click();
   await button('Month').click();
   await visit('/connectors');
-  assert.equal(await page.locator('.op-providers article').count(), 33);
+  assert.equal(await page.locator('.op-providers article').count(), 34);
   // Verify 3-step guided connector setup wizard on /connectors
   const wizard = page.locator('[data-setup-wizard="true"]');
   await wizard.waitFor();
@@ -662,7 +662,7 @@ try {
   await page.locator('[data-run-probe="true"]').click();
   const probeJson = await (await probeResponse).json();
   assert.equal(probeJson.liveGate, undefined);
-  assert.equal(probeJson.items.length, 33);
+  assert.equal(probeJson.items.length, 34);
   await page.locator('[data-probe-notice="true"]').waitFor();
   await page.locator('[data-probe-status]').first().waitFor();
   await page.locator('[data-missing-env="true"]').first().waitFor();
@@ -845,7 +845,7 @@ try {
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   assert.equal(
     await safetyPanel.locator('[data-connector-audit]').count(),
-    33,
+    34,
   );
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   await shoot('10-settings-safety-audit-desktop');
@@ -857,12 +857,12 @@ try {
   assert.equal(await quickJumpDialog.getAttribute('aria-modal'), 'true');
   assert.equal(
     await quickJumpDialog.locator('[data-quick-jump-route]').count(),
-    14,
-    'Quick-Jump palette must list all 14 routes',
+    15,
+    'Quick-Jump palette must list all 15 routes',
   );
   assert.deepEqual(
     (await quickJumpDialog.locator('[data-quick-jump-route]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-quick-jump-route')))).sort((a, b) => a.localeCompare(b)),
-    ['/', '/analytics', '/calendar', '/channels', '/connectors', '/events', '/formats', '/media', '/onboarding', '/providers', '/queue', '/reviews', '/settings', '/sources'],
+    ['/', '/agents', '/analytics', '/calendar', '/channels', '/connectors', '/events', '/formats', '/media', '/onboarding', '/providers', '/queue', '/reviews', '/settings', '/sources'],
     'Quick-Jump palette must include every app page',
   );
   await quickJumpDialog.locator('[data-quick-jump-action="load-demo"]').waitFor();

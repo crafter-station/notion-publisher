@@ -138,12 +138,12 @@ function assertAuditShape(payload, knownSecretValues = []) {
   assert.equal(payload.livePublishAllowed, undefined);
   assert.equal(payload.liveAllowed, undefined);
 
-  assert.equal(payload.connectors.total, 33);
+  assert.equal(payload.connectors.total, 34);
   assert.equal(
     payload.connectors.configured + payload.connectors.unconfigured,
-    33,
+    34,
   );
-  assert.equal(payload.connectors.items.length, 33);
+  assert.equal(payload.connectors.items.length, 34);
   for (const item of payload.connectors.items) {
     assert.equal(typeof item.id, 'string');
     assert.equal(typeof item.layer, 'string');
@@ -173,7 +173,8 @@ function assertAuditShape(payload, knownSecretValues = []) {
   });
 
   assert(Array.isArray(payload.webhookRoutes));
-  assert.equal(payload.webhookRoutes.length, 11);
+  assert.equal(payload.webhookRoutes.length, 12);
+  assert(payload.webhookRoutes.includes('/api/v1/webhooks/zernio'));
   assert(payload.webhookRoutes.includes('/webhooks/publish'));
   assert(payload.webhookRoutes.includes('/webhooks/draft-typefully'));
   assert(payload.webhookRoutes.includes('/webhooks/publish-postiz'));

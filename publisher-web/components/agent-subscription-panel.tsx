@@ -1,35 +1,27 @@
 'use client';
-import { useEffect, useState } from 'react';
 
-type Agent = {
-  id: 'claude' | 'codex' | 'gemini';
-  label: string;
-  command: string;
-  installed: boolean;
-  version: string | null;
-  login: 'logged-in' | 'logged-out' | 'unknown';
-  loginCheck: string;
-};
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import type { AgentCliId, AgentCliStatus } from '../lib/agent-cli-catalog';
 
 const loginLabels = { 'logged-in': 'Logged in', 'logged-out': 'Not logged in', unknown: 'Login unknown' } as const;
 
 export function AgentSubscriptionPanel() {
-  const [agents, setAgents] = useState<Agent[] | null>(null);
+  const [agents, setAgents] = useState<AgentCliStatus[] | null>(null);
   const [runtime, setRuntime] = useState('');
   const [tests, setTests] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [advanced, setAdvanced] = useState(false);
 
   async function detect() {
     const response = await fetch('/api/v1/ai/agents');
-    const data = (await response.json()) as { agents: Agent[]; runtime: string };
+    const data = (await response.json()) as { agents: AgentCliStatus[]; runtime: string };
     setAgents(data.agents);
     setRuntime(data.runtime);
   }
   useEffect(() => {
     let cancelled = false;
     fetch('/api/v1/ai/agents')
-      .then((response) => response.json() as Promise<{ agents: Agent[]; runtime: string }>)
+      .then((response) => response.json() as Promise<{ agents: AgentCliStatus[]; runtime: string }>)
       .then((data) => {
         if (cancelled) return;
         setAgents(data.agents);
@@ -43,7 +35,7 @@ export function AgentSubscriptionPanel() {
     };
   }, []);
 
-  async function test(id: Agent['id']) {
+  async function test(id: AgentCliId) {
     setBusy(id);
     try {
       const response = await fetch('/api/v1/ai/agents', {
@@ -51,10 +43,15 @@ export function AgentSubscriptionPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ agent: id }),
       });
-      const data = (await response.json()) as { ok: boolean; text: string; message: string };
-      setTests((prev) => ({ ...prev, [id]: data.ok ? 'Test passed: ' + data.text.slice(0, 80) : 'Test failed: ' + data.message }));
+      const data = (await response.json()) as { ok: boolean; text: string; message: string; latencyMs?: number; model?: string | null };
+      setTests((prev) => ({
+        ...prev,
+        [id]: data.ok
+          ? 'Ready in ' + (data.latencyMs ?? 0) + ' ms · ' + (data.model || data.text.slice(0, 40))
+          : data.message,
+      }));
     } catch {
-      setTests((prev) => ({ ...prev, [id]: 'Test failed: could not reach the local bridge.' }));
+      setTests((prev) => ({ ...prev, [id]: 'Could not reach the local agent.' }));
     } finally {
       setBusy(null);
     }
@@ -65,14 +62,14 @@ export function AgentSubscriptionPanel() {
       <div className="agent-subscription-head">
         <strong>Connect your agent subscription</strong>
         <small data-agent-runtime={runtime}>
-          {runtime === 'bridge' ? 'Local bridge connected' : runtime === 'mock' ? 'Mock detection (tests)' : runtime ? 'Bridge not running: npm run agents:bridge' : ''}
+          {runtime === 'bridge' ? 'Local bridge connected' : runtime === 'unavailable' ? 'npm run agents:bridge' : ''}
         </small>
         <button type="button" data-agent-refresh="true" onClick={() => void detect()}>
           Detect again
         </button>
       </div>
       <p className="agent-subscription-note">
-        Uses the agent CLI you already pay for (Claude Code, Codex CLI, Gemini CLI). Login state comes from each CLI status command. Credentials are never read.
+        Uses the agent CLI you already pay for (Claude Code, Codex CLI, Gemini CLI). Credentials are never read.
       </p>
       <ul className="agent-subscription-list">
         {(agents ?? []).map((a) => (
@@ -90,10 +87,9 @@ export function AgentSubscriptionPanel() {
           </li>
         ))}
       </ul>
-      <details className="agent-advanced" data-agent-advanced="true" open={advanced} onToggle={(e) => setAdvanced((e.currentTarget as HTMLDetailsElement).open)}>
-        <summary>Advanced: bring your own API key</summary>
-        <p>Gateway, OpenAI-compatible and Anthropic keys stay in the local environment and are used only when no agent subscription is connected.</p>
-      </details>
+      <p className="agent-subscription-note">
+        <Link href="/agents">Open Agents & Integrations</Link> for install commands, fallback order, and MCP config.
+      </p>
     </div>
   );
 }

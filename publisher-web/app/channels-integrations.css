@@ -59,6 +59,9 @@
   padding: 0;
   min-width: 0;
   display: inline-flex;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
   border: 1px solid var(--op-line);
   border-radius: 8px;
   overflow: hidden;

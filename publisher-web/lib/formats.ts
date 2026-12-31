@@ -187,6 +187,14 @@ export const formatMatrix: ChannelFormats[] = [
     ],
   },
   {
+    channel: 'Snapchat',
+    formats: [
+      { id: 'spotlight', label: 'Spotlight', required: ['image or video'], limits: { chars: 160, media: '1 JPEG or PNG up to 20 MB, or 1 MP4 up to 500 MB', duration: 'Video 5 to 60 seconds' }, source: 'https://docs.zernio.com/platforms/snapchat', checked: '2026-12-31', limitSources: { media: 'https://docs.zernio.com/platforms/snapchat', duration: 'https://docs.zernio.com/platforms/snapchat' }, note: 'Zernio posts Snapchat Spotlight, stories and saved stories. Description up to 160 characters for Spotlight. Title up to 45 characters for saved stories.' },
+      { id: 'story', label: 'Story', required: ['image or video'], limits: { media: '1 JPEG or PNG up to 20 MB, or 1 MP4 up to 500 MB', duration: 'Video 5 to 60 seconds' }, source: 'https://docs.zernio.com/platforms/snapchat', checked: '2026-12-31', limitSources: { media: 'https://docs.zernio.com/platforms/snapchat', duration: 'https://docs.zernio.com/platforms/snapchat' } },
+      { id: 'saved_story', label: 'Saved story', required: ['image or video', 'title'], limits: { chars: 45, media: '1 JPEG or PNG up to 20 MB, or 1 MP4 up to 500 MB', duration: 'Video 5 to 60 seconds' }, source: 'https://docs.zernio.com/platforms/snapchat', checked: '2026-12-31', limitSources: { media: 'https://docs.zernio.com/platforms/snapchat', duration: 'https://docs.zernio.com/platforms/snapchat' }, note: 'Saved story title up to 45 characters.' },
+    ],
+  },
+  {
     channel: 'WhatsApp',
     formats: [
       { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 4096, media: 'Cloud API: JPEG, PNG or static WebP images up to 5 MB; MP4 or 3GPP video up to 16 MB; audio up to 16 MB; PDF and other documents up to 100 MB' }, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages', checked: CHECKED, limitSources: { media: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media' }, note: 'Text message body maximum is 4,096 characters.', searched: { duration: ['https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media', 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages'] } },
@@ -472,13 +480,6 @@ export const formatMatrix: ChannelFormats[] = [
     channel: 'Newgrounds',
     formats: [
       { id: 'post', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://docs.gamepush.com/docs/distribution/'], media: ['https://docs.gamepush.com/docs/distribution/'], duration: ['https://docs.gamepush.com/docs/distribution/'] } },
-    ],
-  },
-  {
-    channel: 'Snapchat',
-    formats: [
-      { id: 'spotlight', label: 'Spotlight', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.snap.com/'], media: ['https://developers.snap.com/'], duration: ['https://developers.snap.com/'] } },
-      { id: 'story', label: 'Story', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.snap.com/'], media: ['https://developers.snap.com/'], duration: ['https://developers.snap.com/'] } },
     ],
   },
   {

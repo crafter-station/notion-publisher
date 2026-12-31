@@ -19,6 +19,7 @@ const names: Record<string, string> = {
   resend_email: 'Resend',
   postly: 'Postly',
   typefully: 'Typefully',
+  zernio: 'Zernio',
   skool: 'MySkool',
   restream: 'Restream',
   github: 'GitHub',

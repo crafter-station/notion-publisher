@@ -238,6 +238,7 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   GoogleBusinessProfile: fromSi(siGoogle),
   Telegram: fromSi(siTelegram),
   WhatsApp: fromSi(siWhatsapp),
+  Snapchat: fromSi(siSnapchat),
   WordPress: fromSi(siWordpress),
   Ghost: fromSi(siGhost, true),
   Hashnode: fromSi(siHashnode),
@@ -289,12 +290,12 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   Poki: CUSTOM_BRANDS.Poki,
   Newgrounds: CUSTOM_BRANDS.Newgrounds,
   EpicGames: fromSi(siEpicgames, true),
-  Snapchat: fromSi(siSnapchat),
 };
 
 const PROVIDER_BRANDS: Record<string, BrandSpec> = {
   upload_post: { src: '/brands/upload-post.png', hex: '4F46E5', tile: true },
   zernio: { src: '/brands/zernio.png', hex: 'FF3B1F', tile: true },
+  native_zernio: { src: '/brands/zernio.png', hex: 'FF3B1F', tile: true },
   buffer: { src: '/brands/buffer.png', hex: '231F20', tile: true },
   metricool: { src: '/brands/metricool.svg', hex: '6C2BD9', tile: true },
   gameshipper: { hex: '7C3AED', path: 'M4 8h16v8a3 3 0 0 1-3 3h-1l-2-2h-4l-2 2H7a3 3 0 0 1-3-3V8zm3 3v2H5v-2h2zm9 0.5a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z' },
