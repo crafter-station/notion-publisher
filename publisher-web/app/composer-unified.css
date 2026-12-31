@@ -642,13 +642,13 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 }
 .publisher .sl-header-tabs .uc-tabs button { position: relative; }
 
-/* Manage-channels button after tabs */
+/* Manage-channels button — immediately after channel tabs on the left */
 .publisher .topbar-manage-channels-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 1px dashed var(--op-strong);
   border-radius: 8px;
@@ -666,15 +666,33 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 
 .publisher .thread-post-brand-header {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+  flex: 1;
+  margin-bottom: 2px;
 }
 .publisher .thread-post-brand-name {
   font-size: 14px;
   font-weight: 600;
   color: var(--op-ink);
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.publisher .thread-post-brand-handle {
+  font-size: 13px;
+  color: var(--op-quiet);
+  white-space: nowrap;
+}
+.publisher .thread-post-counter {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--op-quiet);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .publisher .thread-channel-badge {
   display: inline-flex;
@@ -722,15 +740,173 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--op-quiet);
   cursor: pointer;
+  position: relative;
 }
 .publisher .topbar .topbar-icon-btn:hover:not(:disabled) { background: var(--op-hover); color: var(--op-ink); }
 .publisher .topbar .topbar-icon-btn:disabled { opacity: 0.4; cursor: default; }
 .publisher .topbar .topbar-icon-btn[aria-pressed='true'] { background: var(--op-hover); color: var(--op-ink); }
+
+/* ================================================================
+   #168 Pass 3 — Fix 1: Push first textarea to y ≤ 140px
+   ================================================================ */
+
+/* Hide draft-title input from above the writing area */
+.publisher .composer-shell:has(.uc-selector) .draft-title { display: none; }
+
+/* Hide publication-set-picker and quickstart above editor */
+.publisher [data-publication-set-picker='true'] { display: none; }
+.publisher .op-quickstart { display: none; }
+.publisher .op-quickstart-restore { display: none; }
+
+/* Reduce top padding so textarea starts near topbar */
+.publisher .composer-shell:has(.uc-selector) .writing-area {
+  padding-top: 12px;
+}
+
+/* Hide editor-footer word/post count bar */
+.publisher .composer-shell:has(.uc-selector) .editor-footer { display: none; }
+
+/* ================================================================
+   #168 Pass 3 — Fix 2: 2-column thread-post layout (avatar + content)
+   ================================================================ */
+
+.publisher .composer-shell:has(.uc-selector) .thread-post {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: 10px;
+  align-items: start;
+  padding: 14px 0;
+}
+
+/* Circular brand avatar in left column, spans all rows */
+.publisher .composer-shell:has(.uc-selector) .thread-post > .thread-node {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  background: var(--op-chrome);
+  color: var(--op-quiet);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Thread-post-heading in right column, row 1 */
+.publisher .composer-shell:has(.uc-selector) .thread-post > .thread-post-heading {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+/* Textarea in right column, row 2 — borderless, auto-growing */
+.publisher .composer-shell:has(.uc-selector) .thread-post > textarea {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 60px;
+  color: var(--op-ink);
+}
+
+/* Meta toolbar in right column, row 3 */
+.publisher .composer-shell:has(.uc-selector) .thread-post > .thread-post-meta {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+/* Hide thread-actions (up/down/delete) in heading — delete is in meta toolbar now */
+.publisher .composer-shell:has(.uc-selector) .thread-actions { display: none; }
+
+/* ================================================================
+   #168 Pass 3 — Fix 3: Per-post icon toolbar; hide bottom clutter
+   ================================================================ */
+
+/* Hide standalone add-thread-post, thread-stats-footer, suggest-channels, checks section */
+.publisher .composer-shell:has(.uc-selector) .add-thread-post { display: none; }
+.publisher .composer-shell:has(.uc-selector) .thread-stats-footer { display: none; }
+.publisher .composer-shell:has(.uc-selector) .fan-out { display: none; }
+.publisher .composer-shell:has(.uc-selector) .uc-secondary { display: none; }
+/* Also hide DerivedFields (channel-specific extra fields) for cleaner view */
+.publisher .composer-shell:has(.uc-selector) .uc-channel-settings { display: none; }
+
+/* ================================================================
+   #168 Pass 3 — Fix 4: Topbar — save dot, hide save-status text
+   ================================================================ */
+
+/* Hide verbose save status text; use dot indicator on save button instead */
+.publisher .topbar .save-status { display: none !important; }
+
+/* Unsaved dot indicator on save button */
+.publisher .topbar .save-button[data-unsaved='true']::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d97706;
+  pointer-events: none;
+  box-shadow: 0 0 0 1.5px var(--op-canvas);
+}
+
+/* ================================================================
+   #168 Pass 3 — Per-post icon toolbar
+   ================================================================ */
+
+.publisher .thread-post-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.publisher .post-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--op-quiet);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.publisher .post-toolbar-btn:hover:not(:disabled) {
+  background: var(--op-muted);
+  color: var(--op-ink);
+}
+
+.publisher .post-toolbar-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* thread-post-meta row: flex so toolbar stays on the right */
+.publisher .composer-shell:has(.uc-selector) .thread-post > .thread-post-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 28px;
+}

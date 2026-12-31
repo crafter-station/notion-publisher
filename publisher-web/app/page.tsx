@@ -71,7 +71,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, MessageSquare, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Save, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, ImagePlus, Maximize2, MessageSquare, Minimize2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Save, Scissors, Settings2, Smartphone, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -1562,9 +1562,6 @@ export default function Home() {
               <ConnectAppsLink compact />
             </span>
             <div className="sl-header-tabs" ref={setHeaderTabs} hidden={mode !== 'write'} />
-            {mode !== 'write' && (
-              <strong>{mode === 'plan' ? t('Plan') : t('Analyze')}</strong>
-            )}
             {mode === 'write' && (
               <button
                 type="button"
@@ -1572,12 +1569,16 @@ export default function Home() {
                 title="Manage channels"
                 aria-label="Manage channels"
                 onClick={() => {
-                  const btn = document.querySelector<HTMLButtonElement>('[data-uc-add-channel]');
+                  const btn = document.querySelector<HTMLButtonElement>('[data-uc-add-channel]') ??
+                    document.querySelector<HTMLButtonElement>('[data-channel-add]');
                   btn?.click();
                 }}
               >
                 <Plus size={14} aria-hidden="true" />
               </button>
+            )}
+            {mode !== 'write' && (
+              <strong>{mode === 'plan' ? t('Plan') : t('Analyze')}</strong>
             )}
           </div>
           <div className="topbar-actions">
@@ -1633,6 +1634,7 @@ export default function Home() {
             <button
               className="save-button topbar-icon-btn"
               disabled={saving || !dirty || !signedIn}
+              data-unsaved={dirty && !saving && !loading && signedIn ? 'true' : undefined}
               title={saving ? 'Saving…' : 'Save draft (⌘S)'}
               aria-label={saving ? 'Saving…' : 'Save draft'}
               onClick={save}
@@ -2363,9 +2365,19 @@ export default function Home() {
                                   <GripVertical size={14} />
                                 </button>
                               )}
-                              <label htmlFor={`post-${index}`}>
-                                Post {index + 1}
-                              </label>
+                              <div className="thread-post-brand-header">
+                                {(() => {
+                                  const id = record ? library.assignments[record.id] : newDraftBrand;
+                                  const brand = library.brands.find((item) => item.id === id);
+                                  return (
+                                    <>
+                                      <span className="thread-post-brand-name">{brand?.name ?? 'Your Brand'}</span>
+                                      {brand?.handle && <span className="thread-post-brand-handle">@{brand.handle}</span>}
+                                    </>
+                                  );
+                                })()}
+                                <span className="thread-post-counter">{index + 1}/{posts.length}</span>
+                              </div>
                               <AiDraftPopover
                                 postIndex={index}
                                 current={post}
@@ -2490,7 +2502,7 @@ export default function Home() {
                               )
                             }
                           />
-                          <small className="thread-post-meta">
+                          <div className="thread-post-meta" role="toolbar">
                             <CharacterCount text={post} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
                             {(() => {
                               const { charCount, maxChars } =
@@ -2509,11 +2521,54 @@ export default function Home() {
                                 </button>
                               );
                             })()}
-                            {post.trim() && (() => {
-                              const count = editorCount(channel, post, parseDestinations(channelSettings.destinations));
-                              return count.maxChars && count.charCount > count.maxChars ? <span>Shorten or split this post</span> : null;
-                            })()}
-                          </small>
+                            <span className="thread-post-toolbar">
+                              <button
+                                type="button"
+                                className="post-toolbar-btn"
+                                title="Add post to thread"
+                                aria-label="Add post to thread"
+                                disabled={loading}
+                                onClick={appendPost}
+                              >
+                                <Plus size={13} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="post-toolbar-btn op-media-attach-btn"
+                                title="Attach media"
+                                aria-label="Attach media"
+                                disabled={loading || saving || role === 'approver'}
+                                onClick={() => {
+                                  const btn = document.querySelector<HTMLButtonElement>(`[data-thread-post="${index}"] .media-picker input`);
+                                  btn?.click();
+                                }}
+                              >
+                                <ImagePlus size={13} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="post-toolbar-btn"
+                                title="AI Refine"
+                                aria-label="AI Refine"
+                                disabled={loading || role === 'approver'}
+                                onClick={() => {
+                                  const btn = document.querySelector<HTMLButtonElement>(`[data-refine-trigger="${index}"]`);
+                                  btn?.click();
+                                }}
+                              >
+                                <Sparkles size={13} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="post-toolbar-btn"
+                                title="More options"
+                                aria-label="More options"
+                                disabled={loading}
+                              >
+                                <MoreHorizontal size={13} aria-hidden="true" />
+                              </button>
+                            </span>
+                          </div>
                         </div>
                       ))}
                       <button
