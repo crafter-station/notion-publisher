@@ -213,7 +213,7 @@ export default function FormatsPage() {
                     <td>{unverified.length ? 'unverified: ' + unverified.join(', ') : 'None recorded'}</td>
                     <td>
                       <span className="formats-evidence">
-                        {c.sourceUrl ? <Sources urls={[c.sourceUrl]} /> : <span>No official source</span>}
+                        {c.sourceUrl ? <Sources urls={[c.sourceUrl, ...(c.additionalSourceUrls ?? [])]} /> : <span>No official source</span>}
                         <span>Checked <time dateTime={c.checked}>{c.checked}</time></span>
                       </span>
                     </td>
