@@ -57,7 +57,7 @@ const PROVIDERS: ProviderRow[] = [
   { key: 'github', name: 'GitHub', logo: 'github', connectors: ['github'], note: 'Releases' },
   { key: 'restream', name: 'Restream', logo: 'restream', connectors: ['restream'], note: 'Live streams' },
   { key: 'once', name: 'ONCE', logo: 'once', connectors: ['once'], note: 'Music and podcast distribution' },
-  { key: 'upload_post', name: 'Upload-Post', logo: 'upload_post', connectors: [], note: 'Social route: text posts to X, LinkedIn, Facebook, Threads, Bluesky and more. Preview adapter. Env UPLOAD_POST_API_KEY' },
+  { key: 'upload_post', name: 'Upload-Post', logo: 'upload_post', connectors: [], note: 'Social route: text posts to X, LinkedIn, Facebook, Threads, Bluesky and more. Env UPLOAD_POST_API_KEY' },
   { key: 'zernio', name: 'Zernio', logo: 'zernio', connectors: ['zernio'], note: 'Social route including Snapchat Spotlight and stories. Multi-account env ZERNIO_API_KEY, then ZERNIO_API_KEY_N for account N.' },
   { key: 'buffer', name: 'Buffer', logo: 'buffer', connectors: ['buffer'], note: 'GraphQL API. Discovers connected profiles. Env BUFFER_API_KEY. Multi-account: BUFFER_API_KEY_2' },
   { key: 'metricool', name: 'Metricool', logo: 'metricool', connectors: ['metricool'], note: 'REST scheduler. Advanced/Custom plan. Env METRICOOL_API_TOKEN + METRICOOL_USER_ID' },
@@ -68,7 +68,7 @@ const MCP_PRESETS = [
     key: 'product_hunt_mcp',
     name: 'Product Hunt MCP',
     channel: 'ProductHunt',
-    note: 'Official Product Hunt MCP preset for product launches: start_launch, update_launch, schedule_launch. The preview shows these fields without calling write tools. It does not post comments, reply or vote.',
+    note: 'Official Product Hunt MCP preset for product launches: start_launch, update_launch, schedule_launch. Does not post comments, reply, or vote.',
   },
 ];
 
@@ -365,7 +365,7 @@ export default function Onboarding() {
                   {h.missing.map((key) => <small key={key}>Missing key: {key}</small>)}
                 </div>
                 <span className={'onboarding-status is-' + (p.connectors.length === 0 ? 'missing' : h.state === 'ready' ? 'ready' : 'missing')}>
-                  {p.connectors.length === 0 ? 'Preview adapter' : report ? healthText[h.state] : 'Checking'}
+                  {p.connectors.length === 0 ? 'Coming soon' : report ? healthText[h.state] : 'Checking'}
                   {p.connectors.length > 1 && report ? ' · ' + h.ready + '/' + p.connectors.length : ''}
                 </span>
                 <button

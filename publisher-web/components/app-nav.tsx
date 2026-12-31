@@ -1,7 +1,8 @@
 'use client';
 import { LocaleContext, useTranslations, type Locale } from '../lib/i18n';
 import { LocalSession } from './local-sign-in';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -9,7 +10,6 @@ import {
   CalendarDays,
   ChevronDown,
   Command,
-  Compass,
   Moon,
   Sun,
   Images,
@@ -21,8 +21,6 @@ import {
   ClipboardCheck,
   Settings,
 } from 'lucide-react';
-import { BrandSwitcher } from './brand-switcher';
-import { setActiveBrand } from '../lib/active-brand';
 import { QuickJumpPalette } from './quick-jump-palette';
 import { OnboardingGate } from './onboarding-gate';
 import { toggleAppTheme } from '../lib/theme';
@@ -40,7 +38,6 @@ const secondaryPages = [
   ['/agents', 'Agents & Integrations', Sparkles],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],
-  ['/onboarding', 'Onboarding / Setup', Compass],
   ['/settings', 'Settings', Settings],
 ] as const;
 
@@ -112,7 +109,10 @@ function AppNav({
   const path = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [morePos, setMorePos] = useState<{ top: number; left: number } | null>(null);
   const moreRef = useRef<HTMLDivElement | null>(null);
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   const activeSecondary = secondaryPages.find(([href]) =>
     href === '/connectors'
@@ -120,15 +120,50 @@ function AppNav({
       : path === href || path.startsWith(href + '/'),
   );
 
+  const updateMorePos = useCallback(() => {
+    const btn = moreBtnRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const menuWidth = moreMenuRef.current?.offsetWidth || 224;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
+    setMorePos({ top: Math.round(rect.bottom + 6), left: Math.round(left) });
+  }, []);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [path]);
+
+  useLayoutEffect(() => {
+    if (!moreOpen) return;
+    updateMorePos();
+    const frame = window.requestAnimationFrame(updateMorePos);
+    window.addEventListener('resize', updateMorePos);
+    window.addEventListener('scroll', updateMorePos, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', updateMorePos);
+      window.removeEventListener('scroll', updateMorePos, true);
+    };
+  }, [moreOpen, updateMorePos]);
+
   useEffect(() => {
     if (!moreOpen) return;
     function onPointerDown(event: MouseEvent) {
-      if (moreRef.current && !moreRef.current.contains(event.target as Node)) {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        !moreRef.current?.contains(target) &&
+        !moreMenuRef.current?.contains(target)
+      ) {
         setMoreOpen(false);
       }
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMoreOpen(false);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMoreOpen(false);
+        moreBtnRef.current?.focus();
+      }
     }
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -171,7 +206,6 @@ function AppNav({
           </svg>
           <span>Open Publisher</span>
         </Link>
-        <BrandSwitcher compact onChange={setActiveBrand} shortcut={path !== '/'} />
         <nav aria-label={t('Sections')}>
           {primaryPages.map(([href, label, Icon]) => (
             <Link
@@ -185,56 +219,21 @@ function AppNav({
           ))}
           <div className="op-nav-more" ref={moreRef} data-nav-more="true">
             <button
+              ref={moreBtnRef}
               type="button"
               className={
                 'op-nav-more-btn' + (activeSecondary ? ' is-active' : '')
               }
               aria-expanded={moreOpen}
               aria-haspopup="menu"
-              onClick={() => setMoreOpen((open) => !open)}
+              onClick={() => {
+                if (!moreOpen) updateMorePos();
+                setMoreOpen((open) => !open);
+              }}
             >
               <span>{activeSecondary ? t(activeSecondary[1]) : 'More'}</span>
               <ChevronDown size={13} aria-hidden="true" />
             </button>
-            {moreOpen && (
-              <div className="op-nav-more-menu" role="menu">
-                {secondaryPages.map(([href, label, Icon]) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    role="menuitem"
-                    aria-current={path === href ? 'page' : undefined}
-                    onClick={() => setMoreOpen(false)}
-                  >
-                    <Icon size={14} aria-hidden="true" />
-                    <span>{t(label)}</span>
-                  </Link>
-                ))}
-                <hr className="op-nav-more-divider" />
-                <div className="op-nav-more-locale" aria-label={t('Language')}>
-                  <span>{t('Language')}</span>
-                  <div className="op-locale">
-                    <button
-                      type="button"
-                      lang="en"
-                      aria-pressed={locale === 'en'}
-                      onClick={() => onLocaleChange('en')}
-                    >
-                      EN
-                    </button>
-                    <span aria-hidden="true">/</span>
-                    <button
-                      type="button"
-                      lang="es"
-                      aria-pressed={locale === 'es'}
-                      onClick={() => onLocaleChange('es')}
-                    >
-                      ES
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         </nav>
         <div className="op-nav-actions">
@@ -261,6 +260,58 @@ function AppNav({
           </button>
         </div>
       </header>
+      {moreOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={moreMenuRef}
+            className="op-nav-more-menu"
+            role="menu"
+            data-nav-more-menu="true"
+            style={
+              morePos
+                ? { top: morePos.top, left: morePos.left }
+                : { top: 54, right: 16 }
+            }
+          >
+            {secondaryPages.map(([href, label, Icon]) => (
+              <Link
+                key={href}
+                href={href}
+                role="menuitem"
+                aria-current={path === href ? 'page' : undefined}
+                onClick={() => setMoreOpen(false)}
+              >
+                <Icon size={14} aria-hidden="true" />
+                <span>{t(label)}</span>
+              </Link>
+            ))}
+            <hr className="op-nav-more-divider" />
+            <div className="op-nav-more-locale" aria-label={t('Language')}>
+              <span>{t('Language')}</span>
+              <div className="op-locale">
+                <button
+                  type="button"
+                  lang="en"
+                  aria-pressed={locale === 'en'}
+                  onClick={() => onLocaleChange('en')}
+                >
+                  EN
+                </button>
+                <span aria-hidden="true">/</span>
+                <button
+                  type="button"
+                  lang="es"
+                  aria-pressed={locale === 'es'}
+                  onClick={() => onLocaleChange('es')}
+                >
+                  ES
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
       <QuickJumpPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </>
   );

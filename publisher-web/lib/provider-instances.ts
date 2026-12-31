@@ -33,6 +33,7 @@ export type CredentialHint = {
   envVarName: string;
   hint: string;
   source: 'vault' | 'env' | 'missing';
+  required?: boolean;
 };
 
 export type ProviderInstance = {

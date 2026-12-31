@@ -1,4 +1,5 @@
 import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
@@ -8,7 +9,7 @@ if (process.env.OPEN_PUBLISHER_TEST_DIR) {
   await verifyIsolation(base, process.env);
 }
 
-const ARTIFACTS = '/opt/cursor/artifacts';
+const ARTIFACTS = join(process.env.OPEN_PUBLISHER_TEST_DIR || tmpdir(), 'screens');
 await mkdir(ARTIFACTS, { recursive: true });
 
 const browser = await chromium.launch({

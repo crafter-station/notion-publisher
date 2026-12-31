@@ -157,6 +157,16 @@ function mockResponse(url: string, init: RequestInit): Response {
           disabled: false,
         })),
       );
+    if (host === 'backend.composio.dev' && (path.endsWith('/connected_accounts') || path.endsWith('/connectedAccounts'))) {
+      return Response.json({
+        items: [
+          { id: 'ca-mock-linkedin', toolkit: { slug: 'linkedin' }, status: 'ACTIVE', user_id: 'mock-user', name: 'Demo LinkedIn' },
+          { id: 'ca-mock-reddit', toolkit: { slug: 'reddit' }, status: 'ACTIVE', user_id: 'mock-user', name: 'u/demo_reddit' },
+          { id: 'ca-mock-telegram', toolkit: { slug: 'telegram' }, status: 'ACTIVE', user_id: 'mock-user', name: '@demo_telegram' },
+          { id: 'ca-mock-discord', toolkit: { slug: 'discord' }, status: 'ACTIVE', user_id: 'mock-user', name: 'Demo Server' },
+        ],
+      });
+    }
     if (host === 'app.metricool.com') {
       if (path.endsWith('/brands') || path.endsWith('/simpleProfiles'))
         return Response.json({ data: mockMetricoolBrands(multiple) });

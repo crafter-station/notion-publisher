@@ -1,6 +1,7 @@
 import { context, handle, respond, ApiError } from '../../../../../lib/server/context';
 import { readInput } from '../../../../../lib/server/drafts';
 import { adaptCascade, suggestChannels } from '../../../../../lib/server/composer-cascade';
+import { chatAboutDraft } from '../../../../../lib/server/composer-chat';
 import { refinePost, textInput } from '../../../../../lib/server/composer-ai';
 import { detectAgentClis, type AgentCliId } from '../../../../../lib/server/agent-cli';
 
@@ -33,6 +34,10 @@ export const POST = (request: Request) =>
       const result = action.kind === 'cascade'
         ? await adaptCascade(action, agent as AgentCliId | 'auto')
         : await suggestChannels(action, agent as AgentCliId | 'auto');
+      return respond({ ...result, agent: result.source.agent ?? null, mock: result.source.kind === 'mock' });
+    }
+    if (action.kind === 'chat') {
+      const result = await chatAboutDraft(action, agent as AgentCliId | 'auto');
       return respond({ ...result, agent: result.source.agent ?? null, mock: result.source.kind === 'mock' });
     }
     if (action.kind !== 'refine') throw new ApiError(400, 'invalid_action', 'This AI action is not supported.');

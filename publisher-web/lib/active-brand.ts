@@ -1,32 +1,34 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 
-export type LibraryBrandRoute = {
-  channel: string;
-  instanceId?: string;
-  provider: string;
-  providerLabel: string;
-  accountLabel: string;
-  envVarName?: string;
-  note?: string;
-  routeText: string;
-};
-
 export type LibraryBrand = {
   id: string;
   name: string;
   handle: string;
   logo: string;
   timezone: string;
-  routes: LibraryBrandRoute[];
+  routes: {
+    channel: string;
+    provider: string;
+    providerLabel: string;
+    accountLabel: string;
+    routeText: string;
+    connected?: boolean;
+  }[];
+  connectedCount?: number;
+  mappedCount?: number;
+  connectedAccounts?: number;
+  totalAccounts?: number;
 };
 export type LibraryPublication = {
   id: string; draftId: string; status: string; error: string | null; due: string | null;
   updated: string; channel: string; brandId: string | null;
 };
 export type LibraryView = 'drafts' | 'queue' | 'posted';
+type CachedBrand = Pick<LibraryBrand, 'id' | 'name' | 'handle' | 'logo'>;
 type State = {
   active: string;
+  cachedBrand: CachedBrand | null;
   brands: LibraryBrand[];
   assignments: Record<string, string>;
   publications: LibraryPublication[];
@@ -38,10 +40,19 @@ type State = {
   error: string;
 };
 const KEY = 'open-publisher:active-brand';
+const CACHE_KEY = 'open-publisher:active-brand-meta';
 export const UNASSIGNED_BRAND = '__unassigned__';
+export const BRANDS_UPDATED_EVENT = 'open-publisher:brands-updated';
 export const ACTIVE_BRAND_CHANGED_EVENT = 'open-publisher:active-brand-changed';
 
-const initial: State = { active: '', brands: [], assignments: {}, publications: [], extraDrafts: [], loaded: false, error: '' };
+export function notifyBrandsUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(BRANDS_UPDATED_EVENT));
+  }
+  void refreshBrandLibrary(true);
+}
+
+const initial: State = { active: '', cachedBrand: null, brands: [], assignments: {}, publications: [], extraDrafts: [], loaded: false, error: '' };
 let state = initial;
 let initialized = false;
 let sequence = 0;
@@ -56,24 +67,71 @@ function emit(next: Partial<State>) {
 function readStored() {
   try { return localStorage.getItem(KEY) ?? ''; } catch { return state.active; }
 }
+function readCachedBrand(): CachedBrand | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedBrand> | null;
+    if (parsed && typeof parsed.id === 'string' && typeof parsed.name === 'string') {
+      return {
+        id: parsed.id,
+        name: parsed.name,
+        handle: typeof parsed.handle === 'string' ? parsed.handle : '',
+        logo: typeof parsed.logo === 'string' ? parsed.logo : '',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+function writeCachedBrand(brand: CachedBrand | null) {
+  try {
+    if (brand) localStorage.setItem(CACHE_KEY, JSON.stringify(brand));
+    else localStorage.removeItem(CACHE_KEY);
+  } catch {
+    // Keep the current brand metadata in memory.
+  }
+}
+function ensureClientState() {
+  if (initialized || typeof window === 'undefined') return;
+  initialized = true;
+  const active = readStored();
+  const cached = readCachedBrand();
+  state = {
+    ...state,
+    active,
+    cachedBrand: cached && cached.id === active ? cached : null,
+  };
+}
 export function getActiveBrand() {
   if (typeof window === 'undefined') return '';
+  ensureClientState();
   return state.active;
 }
 export function setActiveBrand(active: string) {
+  ensureClientState();
+  const matched = state.brands.find((b) => b.id === active);
+  const cachedBrand = matched
+    ? { id: matched.id, name: matched.name, handle: matched.handle, logo: matched.logo }
+    : active && state.cachedBrand?.id === active
+      ? state.cachedBrand
+      : null;
   try {
     if (active) localStorage.setItem(KEY, active);
     else localStorage.removeItem(KEY);
   } catch {
     // The current session still uses the selected brand.
   }
-  emit({ active });
+  writeCachedBrand(cachedBrand);
+  emit({ active, cachedBrand });
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(ACTIVE_BRAND_CHANGED_EVENT, { detail: { active } }));
   }
 }
 
 export async function refreshBrandLibrary(includeBrands = false) {
+  ensureClientState();
   const seq = ++sequence;
   try {
     if (includeBrands || !state.brands.length) {
@@ -89,37 +147,35 @@ export async function refreshBrandLibrary(includeBrands = false) {
         const ai = order.indexOf(a.name), bi = order.indexOf(b.name);
         return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi) || a.name.localeCompare(b.name);
       });
-      emit({ brands });
+      const matched = brands.find((b) => b.id === state.active);
+      const cachedBrand = matched
+        ? { id: matched.id, name: matched.name, handle: matched.handle, logo: matched.logo }
+        : state.cachedBrand;
+      if (matched) writeCachedBrand(cachedBrand);
+      emit({ brands, cachedBrand });
     }
     const r = await fetch('/api/v1/brands/library');
     if (!r.ok) throw new Error('Could not load brand assignments.');
     const d = (await r.json()) as { assignments: Record<string, string>; publications: LibraryPublication[]; extraDrafts: State['extraDrafts'] };
     if (seq !== sequence) return;
-    const active =
-      state.active &&
-      state.active !== UNASSIGNED_BRAND &&
-      state.brands.length > 0 &&
-      !state.brands.some((b) => b.id === state.active)
-        ? ''
-        : state.active;
-    if (active !== state.active) {
-      try {
-        localStorage.removeItem(KEY);
-      } catch {
-        // ignore storage errors
-      }
-    }
-    emit({ extraDrafts: d.extraDrafts ?? [], assignments: d.assignments, publications: d.publications, loaded: true, error: '', active });
+    const active = state.active && state.active !== UNASSIGNED_BRAND && !state.brands.some((b) => b.id === state.active)
+      ? '' : state.active;
+    const matched = state.brands.find((b) => b.id === active);
+    const cachedBrand = matched
+      ? { id: matched.id, name: matched.name, handle: matched.handle, logo: matched.logo }
+      : null;
+    writeCachedBrand(cachedBrand);
+    emit({ extraDrafts: d.extraDrafts ?? [], assignments: d.assignments, publications: d.publications, loaded: true, error: '', active, cachedBrand });
   } catch (e) {
     if (seq === sequence) emit({ error: e instanceof Error ? e.message : 'Could not load brands.' });
   }
 }
 
 function onStorage(e: StorageEvent) {
-  if (e.key === KEY || e.key === null) {
+  if (e.key === KEY || e.key === CACHE_KEY || e.key === null) {
     const active = readStored();
-    emit({ active });
-    window.dispatchEvent(new CustomEvent(ACTIVE_BRAND_CHANGED_EVENT, { detail: { active } }));
+    const cached = readCachedBrand();
+    emit({ active, cachedBrand: cached && cached.id === active ? cached : null });
   }
 }
 function onRefresh() { void refreshBrandLibrary(); }
@@ -127,21 +183,14 @@ function onFocus() { void refreshBrandLibrary(true); }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  if (!initialized) {
-    initialized = true;
-    const stored = readStored();
-    if (stored !== state.active) {
-      state = { ...state, active: stored };
-      queueMicrotask(() => {
-        for (const l of listeners) l();
-      });
-    }
-  }
+  ensureClientState();
   users++;
   if (users === 1) {
     window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onFocus);
     window.addEventListener('open-publisher:publications-changed', onRefresh);
+    window.addEventListener(BRANDS_UPDATED_EVENT, onFocus);
+    window.addEventListener('op-provider-accounts', onFocus);
     timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshBrandLibrary();
     }, 30000);
@@ -154,14 +203,21 @@ function subscribe(listener: () => void) {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('open-publisher:publications-changed', onRefresh);
+      window.removeEventListener(BRANDS_UPDATED_EVENT, onFocus);
+      window.removeEventListener('op-provider-accounts', onFocus);
       window.clearInterval(timer);
     }
   };
 }
 const subscribeStore = subscribe;
 
+function getClientSnapshot() {
+  ensureClientState();
+  return state;
+}
+
 export function useBrandLibrary() {
-  return useSyncExternalStore(subscribeStore, () => state, () => initial);
+  return useSyncExternalStore(subscribeStore, getClientSnapshot, () => initial);
 }
 
 export function matchesBrand(active: string, draftId: string | null | undefined, assignments: Record<string, string>) {

@@ -1,3 +1,4 @@
+import { composioConnections } from './composio-connections';
 import { redditConnections } from './reddit-connections';
 import { postizConnections } from './postiz-connections';
 import { typefullyConnections } from './typefully-connections';
@@ -13,6 +14,7 @@ export const connectionReaders = {
       postiz: postizConnections,
       typefully: typefullyConnections,
       zernio: zernioConnections,
+      composio: composioConnections,
       reddit: redditConnections,
       gumroad: () => identityConnections('gumroad'),
       luma: () => identityConnections('luma'),

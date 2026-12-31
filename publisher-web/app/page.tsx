@@ -14,17 +14,25 @@ import { ChannelLogo } from '../components/brand-logo';
 import { ConnectAppsLink } from '../components/connect-apps-rail';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
-import { CascadeAiToolbar, CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
+import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
+import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
 import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
-import { ProviderDryRuns } from '../components/provider-dry-run';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT,
+  getSidebarCollapsedServerSnapshot,
+  getSidebarCollapsedSnapshot,
+  subscribeSidebarCollapsed,
+  syncSidebarDomAttribute,
+  toggleSidebarCollapsed,
+} from '../lib/sidebar-state';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
 import { PublicationSetPicker, type PublicationSetSnapshot } from '../components/publication-set-picker';
@@ -63,7 +71,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PenLine, Play, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -194,8 +202,18 @@ export default function Home() {
     [storedChannel, setChannel] = useState('X');
   const [copyTab, setCopyTab] = useState<{ session: number; channel: string } | null>(null);
   const [contentType, setContentType] = useState<ContentTypeId>('social');
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    getSidebarCollapsedSnapshot,
+    getSidebarCollapsedServerSnapshot,
+  );
+  const sidebar = !sidebarCollapsed;
+  const [sidebarHydrated, setSidebarHydrated] = useState(false);
+  useEffect(() => {
+    setSidebarHydrated(true);
+    syncSidebarDomAttribute(sidebarCollapsed);
+  }, [sidebarCollapsed]);
   const [versions, setVersions] = useState<Record<string, string>>({}),
-    [sidebar, setSidebar] = useState(true),
     [focusMode, setFocusMode] = useState(false),
     [mobileDraftsOpen, setMobileDraftsOpen] = useState(false),
     [threadCopied, setThreadCopied] = useState(false);
@@ -203,10 +221,8 @@ export default function Home() {
   const orchestrationRef = useRef<OrchestrationPanelHandle | null>(null);
   const [orchestrationAction, setOrchestrationAction] =
     useState<OrchestrationActionState>({
-      canPreview: false,
       canPublish: false,
       scheduled: false,
-      previewing: false,
       batch: false,
     });
   const [channelSettings, setChannelSettings] = useState<
@@ -216,6 +232,13 @@ export default function Home() {
   const [variantGroups, setVariantGroups] = useState<Record<string, string>>({});
   const [mediaIds, setMediaIds] = useState<string[]>([]);
   const [previewMedia, setPreviewMedia] = useState<ChannelPreviewMedia[]>([]);
+  const localMediaUrlsRef = useRef<Record<string, string>>({});
+  useEffect(() => {
+    const urls = localMediaUrlsRef.current;
+    return () => {
+      for (const url of Object.values(urls)) URL.revokeObjectURL(url);
+    };
+  }, []);
   const [dragPostIndex, setDragPostIndex] = useState<number | null>(null);
   const [dropPostIndex, setDropPostIndex] = useState<number | null>(null);
   const [composerFileDrag, setComposerFileDrag] = useState(false);
@@ -457,8 +480,9 @@ export default function Home() {
     let active = true;
     void Promise.all(
       mediaIds.map(async (id) => {
+        const localUrl = localMediaUrlsRef.current[id];
         const response = await fetch('/api/v1/media/' + encodeURIComponent(id));
-        if (!response.ok) return { id, bytes: 0, mime: '' };
+        if (!response.ok) return { id, bytes: 0, mime: '', previewUrl: localUrl };
         const data = (await response.json()) as {
           fileName?: string;
           declaredType: string;
@@ -471,6 +495,7 @@ export default function Home() {
           bytes: data.size,
           mime: data.declaredType,
           variantGroup: data.variantGroup,
+          previewUrl: localUrl,
         };
       }),
     )
@@ -643,9 +668,13 @@ export default function Home() {
     function onNewDraft() {
       newDraftFromPalette();
     }
+    function onToggleSidebar() {
+      toggleSidebarCollapsed();
+    }
     window.addEventListener(OPEN_PUBLISHER_SELECT_DRAFT_EVENT, onSelectDraft);
     window.addEventListener(OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT, onToggleFocus);
     window.addEventListener(OPEN_PUBLISHER_NEW_DRAFT_EVENT, onNewDraft);
+    window.addEventListener(OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT, onToggleSidebar);
     return () => {
       window.removeEventListener(
         OPEN_PUBLISHER_SELECT_DRAFT_EVENT,
@@ -656,7 +685,26 @@ export default function Home() {
         onToggleFocus,
       );
       window.removeEventListener(OPEN_PUBLISHER_NEW_DRAFT_EVENT, onNewDraft);
+      window.removeEventListener(
+        OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT,
+        onToggleSidebar,
+      );
     };
+  }, []);
+  useEffect(() => {
+    function handleSidebarShortcut(event: KeyboardEvent) {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'b'
+      ) {
+        event.preventDefault();
+        if (!event.repeat) toggleSidebarCollapsed();
+      }
+    }
+    window.addEventListener('keydown', handleSidebarShortcut);
+    return () => window.removeEventListener('keydown', handleSidebarShortcut);
   }, []);
   useEffect(() => {
     if (!mobileDraftsOpen) return;
@@ -700,6 +748,8 @@ export default function Home() {
       window.setTimeout(() => {
         window.dispatchEvent(new CustomEvent(CASCADE_AI_EVENT, { detail: command === 'ai-suggest-channels' ? 'suggest' : 'cascade' }));
       }, 120);
+    } else if (command === 'ai-chat') {
+      window.setTimeout(() => window.dispatchEvent(new Event(COMPOSER_CHAT_EVENT)), 120);
     } else if (command.startsWith('ai-')) {
       const trigger = document.querySelector<HTMLElement>('[data-ai-draft-trigger="0"]');
       const root = trigger?.closest('[data-ai-draft]');
@@ -1308,6 +1358,8 @@ export default function Home() {
     <div
       className={`publisher${sidebar ? '' : ' compact'}${focusMode && mode === 'write' ? ' focus-mode' : ''}`}
       data-focus-mode={focusMode && mode === 'write' ? 'true' : undefined}
+      data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
+      data-sidebar-hydrated={sidebarHydrated ? 'true' : undefined}
     >
       <aside className="rail">
         <div className="sl-rail-top">
@@ -1323,10 +1375,6 @@ export default function Home() {
             <button type="button" aria-label="Search & Commands" title="Search & Commands (Cmd K)"
               onClick={() => document.querySelector<HTMLButtonElement>('[data-quick-jump-trigger]')?.click()}>
               <Search size={16} aria-hidden="true" />
-            </button>
-            <button type="button" aria-label="Collapse sidebar" title="Collapse sidebar"
-              onClick={() => setSidebar(false)}>
-              <PanelLeftClose size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1487,11 +1535,16 @@ export default function Home() {
         <header className="topbar">
           <div>
             <button
-              className="icon-button"
-              aria-label="Toggle sidebar"
-              onClick={() => setSidebar(!sidebar)}
+              type="button"
+              className="icon-button sidebar-toggle-button"
+              data-sidebar-toggle="true"
+              aria-label={sidebar ? 'Collapse sidebar' : 'Expand sidebar'}
+              aria-expanded={sidebar}
+              aria-keyshortcuts="Meta+B Control+B"
+              title={sidebar ? 'Collapse sidebar (⌘B)' : 'Expand sidebar (⌘B)'}
+              onClick={() => toggleSidebarCollapsed()}
             >
-              <PanelLeftClose size={18} />
+              {sidebar ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
             </button>
             <span className="op-connect-apps-topbar">
               <ConnectAppsLink compact />
@@ -1573,35 +1626,6 @@ export default function Home() {
               >
                 <CalendarClock size={14} aria-hidden="true" />
                 <span>{t('Schedule')}</span>
-              </button>
-            )}
-            {mode === 'write' && (
-              <button
-                type="button"
-                className="topbar-preview-btn"
-                data-topbar-preview="true"
-                disabled={
-                  !orchestrationAction.canPreview ||
-                  orchestrationAction.previewing
-                }
-                title={
-                  orchestrationAction.previewing
-                    ? 'Preparing payload preview…'
-                    : !record || dirty
-                      ? 'Save the draft to preview the payload'
-                      : 'Preview the payload'
-                }
-                onClick={() => {
-                  if (focusMode) setFocusMode(false);
-                  orchestrationRef.current?.preview();
-                }}
-              >
-                <Play size={13} aria-hidden="true" />
-                <span>
-                  {orchestrationAction.previewing
-                    ? 'Preparing…'
-                    : t('Preview payload')}
-                </span>
               </button>
             )}
             {mode === 'write' && !orchestrationAction.scheduled && (
@@ -1870,7 +1894,7 @@ export default function Home() {
                 </option>
               ))}
             </select>
-            <Link href="/sources">Channels</Link>
+            <Link href="/connectors">Channels</Link>
             <Link href="/reviews">{t('Reviews')}</Link>
             <Link href="/settings">Team and agents</Link>
           </nav>
@@ -2501,12 +2525,33 @@ export default function Home() {
                         setSlotUploadQueue((queue) => queue.slice(1));
                       }
                     }}
-                    onAttach={(id) =>
+                    onAttach={(id, attached) => {
+                      if (attached?.previewUrl) {
+                        const existing = localMediaUrlsRef.current[id];
+                        if (existing && existing !== attached.previewUrl) {
+                          URL.revokeObjectURL(existing);
+                        }
+                        localMediaUrlsRef.current[id] = attached.previewUrl;
+                      }
+                      if (attached) {
+                        setPreviewMedia((previous) => [
+                          ...previous.filter((item) => item.id !== id),
+                          attached,
+                        ]);
+                      }
                       setMediaIds((ids) =>
                         ids.includes(id) ? ids : [...ids, id],
-                      )
-                    }
+                      );
+                    }}
                     onRemove={(id) => {
+                      const localUrl = localMediaUrlsRef.current[id];
+                      if (localUrl) {
+                        URL.revokeObjectURL(localUrl);
+                        delete localMediaUrlsRef.current[id];
+                      }
+                      setPreviewMedia((previous) =>
+                        previous.filter((item) => item.id !== id),
+                      );
                       setMediaIds((ids) => ids.filter((value) => value !== id));
                       setVariantGroups(previous => {
                         const next = { ...previous };
@@ -2535,24 +2580,13 @@ export default function Home() {
                   </>}
                   <details className="uc-secondary">
                     <summary>Checks and settings</summary>
-                <DraftLimitChecks
+                  <DraftLimitChecks
                     destinations={parseDestinations(channelSettings.destinations)}
                     title={title}
                     bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
                     settings={channelSettings}
                     hasMedia={mediaIds.length > 0}
                     mediaIds={mediaIds}
-                  />
-                  <ProviderDryRuns
-                    unsavedComposer
-                    defaultConnectors={connectorCatalog}
-                    draftId={record?.id ?? null}
-                    destinations={parseDestinations(channelSettings.destinations)}
-                    title={title}
-                    bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
-                    settings={channelSettings}
-                    mediaIds={mediaIds}
-                    onRestreamFileIdChange={(value) => setChannelSettings((prev) => ({ ...prev, restream_file_id: value }))}
                   />
                   {(editingOriginal ? inferFamilies(selectedDestinations) : selectedDestinations.filter((d) => d.channel === channel).map(familyForDestination))
                     .filter((family) => selectedDestinations.length > 0 || family !== 'social')
@@ -2805,7 +2839,6 @@ export default function Home() {
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
                 actionRef={orchestrationRef}
-                onPreviewed={refreshQueueCount}
                 onActionStateChange={setOrchestrationAction}
                 onSetting={(key, value) =>
                   setChannelSettings((prev) => {
@@ -3001,8 +3034,13 @@ export default function Home() {
           </section>
         )}
       {mode === 'write' && signedIn && (
-        <CascadeAiToolbar
-          key={draftSessionKey + ':' + (record?.id ?? 'new')}
+        <ComposerAssistant
+          draftId={record?.id ?? null}
+          title={title}
+          activeChannel={editingOriginal ? null : channel}
+          activeText={copy}
+          onApplyOriginal={(text) => setBase(text)}
+          key={draftSessionKey}
           original={base}
           channels={selectedDestinations
             .filter((d, i, all) => all.findIndex((other) => other.channel === d.channel) === i)

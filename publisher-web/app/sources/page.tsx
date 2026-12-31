@@ -5,6 +5,7 @@ import {
   setActiveBrand,
   useBrandLibrary,
 } from '../../lib/active-brand';
+import { abortWithReason, isAbortError } from '../../lib/abort';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ChannelLogo, ProviderLogo } from '../../components/brand-logo';
 import { useEffect, useRef, useState } from 'react';
@@ -113,6 +114,16 @@ async function readConnection(provider: string, signal: AbortSignal): Promise<Co
       throw new Error('Unexpected response from the provider.');
     return result.items[0];
   } catch (error) {
+    if (isAbortError(error, signal)) {
+      return {
+        provider,
+        state: 'read_failed',
+        checkedAt: new Date().toISOString(),
+        accounts: [],
+        groups: [],
+        message: 'Cancelled',
+      };
+    }
     return {
       provider, state: 'read_failed', checkedAt: new Date().toISOString(), accounts: [], groups: [],
       message: error instanceof Error && error.name !== 'TimeoutError'
@@ -252,15 +263,17 @@ export default function Sources() {
     const controller = new AbortController();
     void Promise.all(connectionProviders.map((provider) =>
       readConnection(provider, controller.signal).then((result) => {
-        if (!active) return;
+        if (!active || controller.signal.aborted) return;
         setConnections((previous) => [...previous.filter((item) => item.provider !== provider), result]);
         if (result.state === 'read_failed')
           setConnectionError('Some connections could not be checked. Available results are shown below.');
       }),
-    )).finally(() => { if (active) setConnectionsLoading(false); });
+    ))
+      .catch(() => undefined)
+      .finally(() => { if (active) setConnectionsLoading(false); });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
   useEffect(() => {
@@ -274,7 +287,7 @@ export default function Sources() {
         if (!response.ok) {
           throw new Error(
             result.error?.message ||
-              'Could not load the Notion bridge preview.',
+              'Could not load the Notion bridge.',
           );
         }
         if (!active) return;
@@ -283,11 +296,11 @@ export default function Sources() {
         setBridgeError('');
       })
       .catch((e) => {
-        if (!active || (e instanceof Error && e.name === 'AbortError')) return;
+        if (!active || isAbortError(e, controller.signal)) return;
         setBridgeError(
           e instanceof Error
             ? e.message
-            : 'Could not load the Notion bridge preview.',
+            : 'Could not load the Notion bridge.',
         );
       })
       .finally(() => {
@@ -295,7 +308,7 @@ export default function Sources() {
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
   useEffect(() => {
@@ -317,7 +330,7 @@ export default function Sources() {
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
   const probeById: Record<string, SourceProbeItem> = {};
@@ -539,7 +552,7 @@ export default function Sources() {
 
         {bridgeLoading && (
           <output className="op-bridge-status">
-            Loading Notion bridge preview…
+            Loading Notion bridge…
           </output>
         )}
         {bridgeError && (
@@ -690,9 +703,9 @@ export default function Sources() {
 
             <div className="op-bridge-diff-section">
               <div className="op-bridge-diff-head">
-                <h3>Preview changes</h3>
+                <h3>Field mapping</h3>
                 <span className="op-bridge-diff-meta">
-                  {activeBridgeRow.diff.diff.length} fields checked · 0 writes · human confirmation required
+                  {activeBridgeRow.diff.diff.length} fields checked · human confirmation required
                 </span>
               </div>
               <div className="op-bridge-table-wrap">

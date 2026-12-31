@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { WandSparkles, X } from 'lucide-react';
+import { abortWithReason, isAbortError } from '../lib/abort';
 import { refineActions, type ComposerAiSource } from '../lib/composer-ai';
 
 export function RefinePost({
@@ -26,11 +27,11 @@ export function RefinePost({
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
-    fetch('/api/v1/ai/actions', { signal: abort.signal })
+    void fetch('/api/v1/ai/actions', { signal: abort.signal })
       .then((r) => r.ok ? r.json() as Promise<{ agents: { id: string; label: string; installed: boolean; login: string }[] }> : null)
       .then((d) => { if (d && !abort.signal.aborted) setAgents(d.agents); })
       .catch(() => undefined);
-    return () => abort.abort();
+    return () => abortWithReason(abort, 'Cancelled');
   }, [open]);
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState('');
@@ -40,12 +41,16 @@ export function RefinePost({
   useEffect(() => {
     if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [open]);
-  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => () => {
+    abortWithReason(controller.current, 'Unmounted');
+    controller.current = null;
+  }, []);
 
   function close() {
-    controller.current?.abort();
+    const active = controller.current;
     controller.current = null;
-    dialog.current?.close();
+    abortWithReason(active, 'Cancelled');
+    if (dialog.current?.open) dialog.current.close();
     setOpen(false);
     setBusy('');
     setResult(null);
@@ -56,8 +61,10 @@ export function RefinePost({
   async function run(action: string, label: string) {
     if (busy) return;
     const original = current;
+    const previous = controller.current;
     const abort = new AbortController();
     controller.current = abort;
+    abortWithReason(previous, 'Superseded');
     setBusy(label);
     setError('');
     try {
@@ -74,8 +81,9 @@ export function RefinePost({
       }
       if (!abort.signal.aborted) setResult({ text: data.text, original, source: data.source });
     } catch (e) {
-      if (!abort.signal.aborted) setError(e instanceof Error ? e.message : 'Could not refine this post.');
+      if (!isAbortError(e, abort.signal)) setError(e instanceof Error ? e.message : 'Could not refine this post.');
     } finally {
+      if (controller.current === abort) controller.current = null;
       if (!abort.signal.aborted) setBusy('');
     }
   }

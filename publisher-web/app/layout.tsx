@@ -44,6 +44,9 @@ export default function RootLayout({
                 document.documentElement.dataset.theme = 'light';
                 document.documentElement.classList.remove('dark');
               }
+              if (localStorage.getItem('open-publisher:sidebar-collapsed') === '1') {
+                document.documentElement.dataset.sidebarCollapsed = 'true';
+              }
             } catch {}`,
           }}
         />

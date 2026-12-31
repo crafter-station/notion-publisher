@@ -3,13 +3,11 @@
 // Brand selector for a draft plus the resolved route per destination.
 // Resolution: draft -> brand -> network -> provider instance -> provider.
 import { useEffect, useState } from 'react';
-import {
-  refreshBrandLibrary,
-  useBrandLibrary,
-  type LibraryBrand,
-} from '../lib/active-brand';
+import { BRANDS_UPDATED_EVENT, refreshBrandLibrary } from '../lib/active-brand';
 import type { BrandRouteContext, BrandRouteResolution } from '../lib/destination-route';
 
+type BrandRoute = { instanceId?: string; provider?: string; channel: string; providerLabel: string; accountLabel: string; envVarName: string; note: string; routeText: string };
+type Brand = { id: string; name: string; handle: string; timezone: string; routes: BrandRoute[] };
 type Resolution = BrandRouteResolution & { note?: string };
 
 export const BRAND_CHANGED_EVENT = 'open-publisher:brand-changed';
@@ -51,7 +49,6 @@ export function getLatestBrandContext(): BrandRouteContext | null {
 export function getServerBrandContext(): BrandRouteContext | null {
   return null;
 }
-
 export function DraftBrandBar({ draftId, channels, pendingBrand = '', onPendingBrand, disabled = false }: {
   draftId: string | null;
   channels: string[];
@@ -59,14 +56,30 @@ export function DraftBrandBar({ draftId, channels, pendingBrand = '', onPendingB
   onPendingBrand?: (id: string) => void;
   disabled?: boolean;
 }) {
-  const library = useBrandLibrary();
-  const brands = library.brands;
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [brandId, setBrandId] = useState<string>('');
   const [resolutions, setResolutions] = useState<Resolution[]>([]);
   const [message, setMessage] = useState('');
   const channelKey = channels.join(',');
-  const assignedInLibrary = draftId ? library.assignments[draftId] : undefined;
-  const selectedBrandId = draftId ? (brandId || assignedInLibrary || '') : pendingBrand;
+  const selectedBrandId = draftId ? brandId : pendingBrand;
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadBrands = () => {
+      fetch('/api/v1/brands')
+        .then((r) => r.json() as Promise<{ brands?: Brand[] }>)
+        .then((d) => {
+          if (!cancelled) setBrands(d.brands ?? []);
+        })
+        .catch(() => undefined);
+    };
+    loadBrands();
+    window.addEventListener(BRANDS_UPDATED_EVENT, loadBrands);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(BRANDS_UPDATED_EVENT, loadBrands);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,19 +96,19 @@ export function DraftBrandBar({ draftId, channels, pendingBrand = '', onPendingB
     return () => {
       cancelled = true;
     };
-  }, [draftId, assignedInLibrary]);
+  }, [draftId]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!draftId || !selectedBrandId) {
-      if (draftId) publishBrandEvent({ draftId, resolutions: [] });
+    if (!draftId || !brandId) {
+      publishBrandEvent({ draftId, resolutions: [] });
       return;
     }
     const list = channelKey ? channelKey.split(',') : [];
     // Do not show the previous brand's route while a different brand is resolving.
-    if (latestBrandEvent?.draftId !== draftId || latestBrandEvent?.brandId !== selectedBrandId) {
-      const name = brands.find((b) => b.id === selectedBrandId)?.name || 'this brand';
-      publishBrandEvent({ draftId, brandId: selectedBrandId, brand: name, resolutions: [] });
+    if (latestBrandEvent?.draftId !== draftId || latestBrandEvent?.brandId !== brandId) {
+      const name = 'this brand';
+      publishBrandEvent({ draftId, brandId, brand: name, resolutions: [] });
     }
     fetch('/api/v1/brands/resolve', {
       method: 'POST',
@@ -105,18 +118,18 @@ export function DraftBrandBar({ draftId, channels, pendingBrand = '', onPendingB
       .then((r) => r.json() as Promise<{ brand?: string; handle?: string; resolutions?: Resolution[]; error?: { message: string } }>)
       .then((d) => {
         if (cancelled) return;
-        const resolved = (d.resolutions ?? []).map((r) => ({ ...r, brand: d.brand }));
+        const resolutions = (d.resolutions ?? []).map((r) => ({ ...r, brand: d.brand }));
         setResolutions(d.resolutions ?? []);
         setMessage(d.error?.message ?? '');
         publishBrandEvent({
           draftId,
-          brandId: selectedBrandId,
+          brandId,
           brand: d.brand,
           handle: d.handle,
           complete: Boolean(d.brand),
           resolutions: d.error
             ? list.map((channel) => ({ channel, resolved: false, brand: d.brand, reason: d.error?.message }))
-            : resolved,
+            : resolutions,
         });
       })
       .catch(() => {
@@ -124,14 +137,14 @@ export function DraftBrandBar({ draftId, channels, pendingBrand = '', onPendingB
         setResolutions([]);
         publishBrandEvent({
           draftId,
-          brandId: selectedBrandId,
+          brandId,
           resolutions: list.map((channel) => ({ channel, resolved: false, reason: 'Could not resolve the brand route.' })),
         });
       });
     return () => {
       cancelled = true;
     };
-  }, [draftId, selectedBrandId, channelKey, brands]);
+  }, [draftId, brandId, channelKey]);
 
   useEffect(() => {
     if (draftId) return;
@@ -202,7 +215,7 @@ export function DraftBrandBar({ draftId, channels, pendingBrand = '', onPendingB
   );
 }
 
-function listForPreview(brands: LibraryBrand[], id: string, channelKey: string): Resolution[] {
+function listForPreview(brands: Brand[], id: string, channelKey: string): Resolution[] {
   const brand = brands.find((b) => b.id === id);
   if (!brand || !channelKey) return [];
   return channelKey.split(',').map((channel) => {

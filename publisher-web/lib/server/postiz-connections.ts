@@ -1,5 +1,6 @@
 import { readPostizIntegrations } from './postiz-adapter';
 import { env } from 'cloudflare:workers';
+import { vaultOverlay } from './credential-overlay';
 import type { ConnectionInventory } from './connections';
 import { postizCoverage } from '../postiz-coverage';
 
@@ -14,9 +15,10 @@ export async function postizConnections(): Promise<ConnectionInventory> {
     accounts: [],
     groups: [],
   };
-  const discovery = await readPostizIntegrations(
-    env as unknown as Record<string, unknown>,
-  );
+  const discovery = await readPostizIntegrations({
+    ...(env as unknown as Record<string, unknown>),
+    ...vaultOverlay(),
+  });
   if (!discovery.configured) return result;
   if (discovery.failed)
     return {

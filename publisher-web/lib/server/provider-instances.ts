@@ -32,6 +32,8 @@ import { deleteVaultSecrets, listVaultHints, writeVaultSecret } from './credenti
 import { credentialPresent, envConfigured, resolveCredential } from './credential-resolver';
 import { invalidMockSecret, mockMode, providerAuthMode } from './connect-flow';
 import { discoverZernioInstanceChannels } from './zernio/discover';
+import { checkComposioAuth } from './composio-adapter';
+import { jsonRequest } from './delivery-transport';
 
 export type ProviderInstanceRow = {
   id: string;
@@ -131,15 +133,32 @@ type VaultView = { names: Set<string>; hints: Record<string, string> };
 function hintsFor(row: ProviderInstanceRow, vault: VaultView): CredentialHint[] {
   const adapter = getProviderAdapter(row.provider);
   const envBase = adapter?.envBase ?? row.env_var_name;
-  const names = instanceFieldNames(row.provider, row.env_var_name, envBase);
-  return names.map((envVarName) => {
+  const suffix = envSuffix(row.env_var_name, envBase);
+  const fields = providerAuth(row.provider, envBase).fields;
+  return fields.map((field) => {
+    const envVarName = fieldEnvName(field.envBase, suffix);
     if (vault.names.has(envVarName)) {
-      return { envVarName, hint: vault.hints[envVarName] || '', source: 'vault' as const };
+      return {
+        envVarName,
+        hint: vault.hints[envVarName] || '',
+        source: 'vault' as const,
+        required: field.required,
+      };
     }
     if (envConfigured(envVarName)) {
-      return { envVarName, hint: 'env', source: 'env' as const };
+      return {
+        envVarName,
+        hint: 'env',
+        source: 'env' as const,
+        required: field.required,
+      };
     }
-    return { envVarName, hint: '', source: 'missing' as const };
+    return {
+      envVarName,
+      hint: '',
+      source: 'missing' as const,
+      required: field.required,
+    };
   });
 }
 
@@ -155,7 +174,12 @@ export function serializeInstance(row: ProviderInstanceRow, vault: VaultView = {
         mockedChannels: storedDiscovered,
       })
     : [];
-  const configured = vault.names.has(row.env_var_name) || envConfigured(row.env_var_name);
+  const hints = hintsFor(row, vault);
+  const requiredHints = hints.filter((hint) => hint.required !== false);
+  const configured =
+    requiredHints.length > 0
+      ? requiredHints.every((hint) => hint.source !== 'missing')
+      : vault.names.has(row.env_var_name) || envConfigured(row.env_var_name);
   const status = parseStatus(row.status, configured);
   const quota = parseQuota(row.provider, row.quota_json, discovered.length || listed.length);
   return {
@@ -175,7 +199,7 @@ export function serializeInstance(row: ProviderInstanceRow, vault: VaultView = {
     quota,
     discoveredChannels: discovered,
     lastTestedAt: row.last_tested_at ?? null,
-    credentialHints: hintsFor(row, vault),
+    credentialHints: hints,
   };
 }
 
@@ -442,11 +466,27 @@ export async function discoverProviderInstance(request: Request, id: string) {
   const discovered =
     row.provider === 'zernio' && input.discoveredChannels === undefined
       ? await discoverZernioInstanceChannels(row.env_var_name, mockMode())
-      : cleanDiscovered(
-          row.provider,
-          input.discoveredChannels,
-          mockMode() || input.discoveredChannels !== undefined,
-        );
+      : row.provider === 'composio' && input.discoveredChannels === undefined && !mockMode()
+        ? await (async () => {
+            const secret = await resolveCredential(ctx.db, ctx.workspaceId, row.env_var_name);
+            if (!secret) return [];
+            const suffix = envSuffix(row.env_var_name, 'COMPOSIO_API_KEY');
+            const userId = await resolveCredential(ctx.db, ctx.workspaceId, fieldEnvName('COMPOSIO_USER_ID', suffix));
+            const auth = await checkComposioAuth(
+              jsonRequest,
+              {
+                [row.env_var_name]: secret,
+                ...(userId ? { [fieldEnvName('COMPOSIO_USER_ID', suffix)]: userId } : {}),
+              },
+              suffix,
+            );
+            return auth.discoveredChannels;
+          })()
+        : cleanDiscovered(
+            row.provider,
+            input.discoveredChannels,
+            mockMode() || input.discoveredChannels !== undefined,
+          );
   const quota = parseQuota(row.provider, row.quota_json, discovered.length);
   quota.channelsUsed = discovered.length;
   const channels = discovered.length ? discovered.map((c) => c.id) : serializeInstance(row).channels;
@@ -567,6 +607,39 @@ export async function applyTestResult(
       lastTestedAt: now,
     });
     return { status: 'invalid_key' as AccountStatus, discovered: [] as DiscoveredChannel[] };
+  }
+  if (row.provider === 'composio' && !mockMode()) {
+    const suffix = envSuffix(row.env_var_name, 'COMPOSIO_API_KEY');
+    const userId = await resolveCredential(db, workspaceId, fieldEnvName('COMPOSIO_USER_ID', suffix));
+    const auth = await checkComposioAuth(
+      jsonRequest,
+      {
+        [row.env_var_name]: secret.trim(),
+        ...(userId ? { [fieldEnvName('COMPOSIO_USER_ID', suffix)]: userId } : {}),
+      },
+      suffix,
+    );
+    const channels = auth.discoveredChannels.length
+      ? auth.discoveredChannels.map((c) => c.id)
+      : serializeInstance(row).channels;
+    const quota = parseQuota(row.provider, row.quota_json, auth.discoveredChannels.length);
+    quota.channelsUsed = auth.discoveredChannels.length;
+    await persistAccount(db, workspaceId, row.id, {
+      status: auth.status,
+      statusMessage: auth.ok ? '' : auth.message,
+      discovered: auth.discoveredChannels,
+      channels,
+      quota,
+      lastTestedAt: now,
+    });
+    if (auth.ok && row.brand_id && auth.discoveredChannels.length) {
+      try {
+        await mapDiscoveredRoutes(db, workspaceId, row.brand_id, row.id, auth.discoveredChannels.map((c) => c.id));
+      } catch {
+        // brand_routes may not exist yet
+      }
+    }
+    return { status: auth.status, discovered: auth.discoveredChannels };
   }
   const discovered = discoverForTest(row.provider, row.id, row.env_var_name);
   const channels = discovered.length ? discovered.map((c) => c.id) : serializeInstance(row).channels;
