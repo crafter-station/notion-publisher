@@ -1,6 +1,7 @@
 'use client';
 import {
   siApplemusic,
+  siApplepodcasts,
   siBlogger,
   siBluesky,
   siDeezer,
@@ -8,6 +9,7 @@ import {
   siDiscord,
   siDailydotdev,
   siDribbble,
+  siEpicgames,
   siFacebook,
   siFarcaster,
   siGhost,
@@ -20,6 +22,7 @@ import {
   siKick,
   siLemmy,
   siMastodon,
+  siMeetup,
   siMedium,
   siMewe,
   siNotion,
@@ -28,6 +31,7 @@ import {
   siProducthunt,
   siQuora,
   siReddit,
+  siSnapchat,
   siResend,
   siSpotify,
   siSteam,
@@ -151,6 +155,50 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
     darkMono: true,
     path: 'M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9zm0 4a5 5 0 1 1-5 5 5 5 0 0 1 5-5z',
   },
+  Meetup: {
+    hex: 'ED1C40',
+    path: 'M12 3a6 6 0 0 1 5.7 4.1A5 5 0 0 1 20 16.5 6.5 6.5 0 0 1 8 19.3 5.5 5.5 0 0 1 5 9.2 6 6 0 0 1 12 3z',
+  },
+  Partiful: {
+    hex: '7C5CFF',
+    path: 'M12 3l2.4 6.8H22l-5.6 4.2 2.2 6.8L12 16.6 5.4 20.8l2.2-6.8L2 9.8h7.6z',
+  },
+  Poki: {
+    hex: 'F5C518',
+    path: 'M6 4h8a6 6 0 0 1 0 12H10v4H6V4zm4 3.2v5.6h4a2.8 2.8 0 0 0 0-5.6H10z',
+  },
+  CrazyGames: {
+    hex: '7B5CFA',
+    path: 'M4 6h6l2 4 2-4h6v12h-5V12l-3 6-3-6v6H4V6z',
+  },
+  Newgrounds: {
+    hex: 'FFC82C',
+    path: 'M3 5h18v4H8v2h10v4H8v4H3V5z',
+  },
+  Transistor: {
+    hex: '3C5BFF',
+    path: 'M8 4h8v2H8V4zm-2 4h12v12H6V8zm4 3v6h2v-6h-2zm4 0v6h2v-6h-2z',
+  },
+  Buzzsprout: {
+    hex: 'F36C21',
+    path: 'M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6zm0 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  },
+  Livepush: {
+    hex: 'FF4D4D',
+    path: 'M4 10h4v8H4v-8zm6-4h4v12h-4V6zm6 6h4v6h-4v-6zM8 4l8 4-8 4V4z',
+  },
+  Hootsuite: {
+    hex: '143059',
+    path: 'M4 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm16 0a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM8 16h8v2H8v-2z',
+  },
+  Native: {
+    hex: 'A1A1AA',
+    path: 'M5 5h14v14H5V5zm2 2v10h10V7H7z',
+  },
+  Manual: {
+    hex: 'A1A1AA',
+    path: 'M7 4h10v2H7V4zm0 4h10v2H7V8zm0 4h7v2H7v-2z',
+  },
 };
 
 function fromSi(
@@ -234,6 +282,14 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   beehiiv: CUSTOM_BRANDS.Beehiiv,
   Kit: CUSTOM_BRANDS.Kit,
   Restream: CUSTOM_BRANDS.Restream,
+  Meetup: fromSi(siMeetup),
+  Partiful: CUSTOM_BRANDS.Partiful,
+  ApplePodcasts: fromSi(siApplepodcasts),
+  CrazyGames: CUSTOM_BRANDS.CrazyGames,
+  Poki: CUSTOM_BRANDS.Poki,
+  Newgrounds: CUSTOM_BRANDS.Newgrounds,
+  EpicGames: fromSi(siEpicgames, true),
+  Snapchat: fromSi(siSnapchat),
 };
 
 const PROVIDER_BRANDS: Record<string, BrandSpec> = {
@@ -270,6 +326,14 @@ const PROVIDER_BRANDS: Record<string, BrandSpec> = {
   native_substack: CHANNEL_BRANDS.Substack,
   native_producthunt: CHANNEL_BRANDS.ProductHunt,
   native_hackernews: CHANNEL_BRANDS.HackerNews,
+  native: CUSTOM_BRANDS.Native,
+  transistor: CUSTOM_BRANDS.Transistor,
+  buzzsprout: CUSTOM_BRANDS.Buzzsprout,
+  livepush: CUSTOM_BRANDS.Livepush,
+  hootsuite: CUSTOM_BRANDS.Hootsuite,
+  bring_your_own_mcp: CHANNEL_BRANDS.ProductHunt,
+  manual_handoff: CUSTOM_BRANDS.Manual,
+  resend: fromSi(siResend, true),
   composio_reddit: CHANNEL_BRANDS.Reddit,
   composio_linkedin: CHANNEL_BRANDS.LinkedIn,
   composio_telegram: CHANNEL_BRANDS.Telegram,

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChannelLogo } from '../../components/brand-logo';
 import { channelCatalog } from '../../lib/channels';
-import { formatMatrix, NO_DATA, type ChannelFormat } from '../../lib/formats';
+import { formatLimitKind, formatMatrix, NO_DATA, type ChannelFormat } from '../../lib/formats';
 import { formatLimitSources } from '../../lib/draft-limit-validation';
 import { formatLimitState, matchesDataFilter, requiredUnknown, type FormatDataFilter } from '../../lib/format-display';
 import { providerCapabilities } from '../../lib/provider-capabilities';
@@ -12,6 +12,21 @@ import './formats.css';
 
 function UnknownBadge() {
   return <span className="op-tag formats-unknown" data-format-unknown="true">{NO_DATA}</span>;
+}
+
+function KindBadge({ kind }: { kind: ReturnType<typeof formatLimitKind> }) {
+  switch (kind) {
+    case 'official':
+      return <span className="op-tag formats-kind" data-format-kind-badge="official">Official</span>;
+    case 'consensus':
+      return <span className="op-tag formats-kind formats-kind-consensus" data-format-kind-badge="consensus">Consensus</span>;
+    case 'unknown':
+      return null;
+    default: {
+      const exhaustive: never = kind;
+      throw new Error('Unhandled format limit kind: ' + String(exhaustive));
+    }
+  }
 }
 
 function sourceLinks(source: string): string[] {
@@ -42,13 +57,19 @@ function LimitValue({ kind, label, channel, format, showDetails }: {
   const unknown = display.state === 'unknown';
   const urls = display.state === 'known' ? formatLimitSources(format, kind) : [];
   const searched = format.searched?.[kind] ?? [];
+  const evidenceKind = formatLimitKind(format, kind);
   return (
-    <div className="formats-value" data-format-limit={kind} data-format-state={display.state}>
+    <div className="formats-value" data-format-limit={kind} data-format-state={display.state} data-format-kind={evidenceKind}>
       <span className="formats-value-main">
         <span className="formats-limit-label">{label}</span>
         {display.state === 'na' ? (
           <span className="op-tag" data-format-na="true">Not applicable</span>
-        ) : unknown ? <UnknownBadge /> : <strong>{typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>}
+        ) : unknown ? <UnknownBadge /> : (
+          <>
+            <strong>{typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>
+            <KindBadge kind={evidenceKind} />
+          </>
+        )}
       </span>
       {display.state === 'na' && (
         <span className="formats-evidence formats-inline">
@@ -60,6 +81,9 @@ function LimitValue({ kind, label, channel, format, showDetails }: {
       {display.state === 'known' && (
         <span className="formats-evidence formats-inline">
           {urls.length > 0 ? <Sources urls={urls} /> : <span>No official source</span>}
+          {format.conflict?.[kind] && (
+            <span className="formats-conflict" data-format-conflict={kind}>{format.conflict[kind]}</span>
+          )}
           {format.archived?.[kind] && (
             <>
               <span className="op-tag formats-unknown formats-archived" data-format-archived={kind}>archived official</span>
@@ -136,7 +160,7 @@ export default function FormatsPage() {
         <div>
           <span className="op-kicker">Channels</span>
           <h1>Channel formats and limits</h1>
-          <p>Read-only reference. Known limits come from official sources. A <span className="op-tag formats-unknown">{NO_DATA}</span> badge means no official value was found. <strong>Not applicable</strong> means the format does not contain that type of content.</p>
+          <p>Read-only reference. Known limits are labeled <strong>Official</strong> or <strong>Consensus</strong> (three or more independent 2025–2026 sources). A <span className="op-tag formats-unknown">{NO_DATA}</span> badge means fewer than three agreeing sources were found. <strong>Not applicable</strong> means the format does not contain that type of content.</p>
         </div>
         <div className="op-row formats-links">
           <Link href="/connectors" className="op-button">Connectors and channels</Link>

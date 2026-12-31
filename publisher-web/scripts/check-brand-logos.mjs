@@ -6,8 +6,9 @@ import ts from 'typescript';
 // Fails if a channel id is missing from CHANNEL_BRANDS (which renders the generic dot),
 // if a brand image file is missing, or if a surface falls back to a monogram.
 
-const channelsSource = (await readFile(new URL('../lib/postiz-integrations.ts', import.meta.url), 'utf8')) + '\n' +
-  (await readFile(new URL('../lib/channels.ts', import.meta.url), 'utf8')).replace(/^import .*;$/m, '');
+const channelsSource = (await readFile(new URL('../lib/channel-families.ts', import.meta.url), 'utf8')) + '\n' +
+  (await readFile(new URL('../lib/postiz-integrations.ts', import.meta.url), 'utf8')) + '\n' +
+  (await readFile(new URL('../lib/channels.ts', import.meta.url), 'utf8')).replace(/^import .*;$/mg, '');
 const channelsJs = ts.transpileModule(channelsSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { channelCatalog } = await import('data:text/javascript;base64,' + Buffer.from(channelsJs).toString('base64'));
 

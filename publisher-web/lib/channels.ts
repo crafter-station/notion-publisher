@@ -1,3 +1,4 @@
+import { familyForChannel } from './channel-families';
 import { postizIntegrations } from './postiz-integrations';
 const destinations = [
   {
@@ -41,6 +42,13 @@ const destinations = [
     category: 'Social',
     logo: 'tiktok.png',
     routes: ['Postly', 'Postiz', 'Buffer', 'Metricool'],
+  },
+  {
+    name: 'Snapchat',
+    category: 'Social',
+    logo: '',
+    routes: ['Zernio'],
+    availability: 'closed beta via Zernio',
   },
   {
     name: 'YouTube',
@@ -355,6 +363,54 @@ const destinations = [
     routes: [],
     availability: 'copy-ready handoff',
   },
+  {
+    name: 'Meetup',
+    category: 'Events',
+    logo: '',
+    routes: ['Open Publisher Events'],
+  },
+  {
+    name: 'Partiful',
+    category: 'Events',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'Apple Podcasts',
+    category: 'Music & podcasts',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'CrazyGames',
+    category: 'Products',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'Poki',
+    category: 'Products',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'Newgrounds',
+    category: 'Products',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
+  {
+    name: 'Epic Games',
+    category: 'Products',
+    logo: '',
+    routes: [],
+    availability: 'copy-ready handoff',
+  },
 ] as const;
 
 // These IDs are persisted in draft versions and consumed by API/MCP clients.
@@ -367,6 +423,7 @@ export const channelCatalog = destinations.map((destination) => {
   return {
     ...destination,
     id,
+    family: familyForChannel(id),
     postizIntegrations: postizIntegrations.filter(
       (integration) => integration.channelId === id,
     ),
