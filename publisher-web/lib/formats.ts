@@ -1,4 +1,4 @@
-// Run 29 and run 30: per-channel format matrix. Limits come only from official sources checked on 2026-12-30.
+// Runs 29 to 31: per-channel format matrix. Limits come only from official sources checked on 2026-12-30.
 // Unknown limits are 'no hallado'. Composer formats stay in lib/destination-formats.ts; this file documents them.
 import { formatsFor } from './destination-formats';
 
@@ -122,6 +122,271 @@ export const formatMatrix: ChannelFormats[] = [
     channel: 'Pinterest',
     formats: [
       { id: 'pin', label: 'Pin', required: ['image or video', 'board'], limits: { chars: 800 }, source: 'https://developers.pinterest.com/docs/api/v5/pins-create', checked: CHECKED, note: 'API maxLength: title 100, description 800, alt text 500.' },
+    ],
+  },
+  {
+    channel: 'Substack',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'note', label: 'Note', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'GoogleBusinessProfile',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Telegram',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 4096 }, source: 'https://core.telegram.org/bots/api#sendmessage', checked: CHECKED, note: 'Text is 1 to 4,096 characters after entity parsing.' },
+    ],
+  },
+  {
+    channel: 'WhatsApp',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 4096 }, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages', checked: CHECKED, note: 'Text message body maximum is 4,096 characters.' },
+    ],
+  },
+  {
+    channel: 'WordPress',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Ghost',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Hashnode',
+    formats: [
+      { id: 'article', label: 'Article', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Blogger',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Email',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Medium',
+    formats: [
+      { id: 'story', label: 'Story', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Discord',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 2000 }, source: 'https://docs.discord.com/developers/resources/message', checked: CHECKED, note: 'Message content is up to 2,000 characters.' },
+    ],
+  },
+  {
+    channel: 'Slack',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 40000 }, source: 'https://docs.slack.dev/reference/methods/chat.postMessage/', checked: CHECKED, note: 'Slack truncates messages over 40,000 characters and recommends limiting text to 4,000.' },
+    ],
+  },
+  {
+    channel: 'Twitch',
+    formats: [
+      { id: 'live', label: 'Live', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'LumaEventPage',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Eventbrite',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'GumroadStorefront',
+    formats: [
+      { id: 'product', label: 'Product', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'GitHubReleases',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Skool',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Spotify',
+    formats: [
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'AppleMusic',
+    formats: [
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'YouTubeMusic',
+    formats: [
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'AmazonMusic',
+    formats: [
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Tidal',
+    formats: [
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Deezer',
+    formats: [
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Pandora',
+    formats: [
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Tumblr',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'VK',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'MeWe',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Lemmy',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Whop',
+    formats: [
+      { id: 'product', label: 'Product', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Farcaster',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: 'https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md', checked: CHECKED, note: 'Protocol limit is 1,024 UTF-8 bytes for cast text; no character limit is stated.' },
+    ],
+  },
+  {
+    channel: 'Nostr',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Kick',
+    formats: [
+      { id: 'live', label: 'Live', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Dribbble',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Listmonk',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'ProductHunt',
+    formats: [
+      { id: 'launch', label: 'Launch', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Quora',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'HackerNews',
+    formats: [
+      { id: 'submission', label: 'Submission', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'LemonSqueezy',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'itchio',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Steam',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'IndieHackers',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Kit',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'beehiiv',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
     ],
   },
 ];
