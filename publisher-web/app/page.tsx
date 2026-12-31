@@ -13,7 +13,7 @@ import { ContentTypeFields, FanOutPanel } from '../components/composer-content-t
 import { DerivedFields, DestinationPicker } from '../components/destination-picker';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
 import { ProviderDryRuns } from '../components/provider-dry-run';
-import { inferFamilies, parseDestinations, serializeDestinations } from '../lib/destination-formats';
+import { inferFamilies, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
 import { channelCoverageState, coverageLabels } from '../lib/coverage';
@@ -45,11 +45,10 @@ import {
   postizVersionKey,
   channelCopy,
 } from '../lib/postiz-versions';
-import { validateChannelCaption } from '../lib/caption-validator';
+import { editorCount, splitEditorPost } from '../lib/editor-text';
 import { channelCatalog } from '../lib/channels';
 import {
   computeThreadStats,
-  splitPostIntoThread,
   threadChannels,
   threadPosts,
   threadText,
@@ -122,8 +121,8 @@ type DraftResponse = {
 const categories = [...new Set(channelCatalog.map((c) => c.category))];
 const quickChannels = ['X', 'Threads', 'LinkedIn', 'Bluesky', 'Instagram', 'Devto', 'Reddit'];
 
-function CharacterCount({ text, channel }: { text: string; channel: string }) {
-  const { charCount, maxChars } = validateChannelCaption(channel, text);
+function CharacterCount({ text, channel, destinations }: { text: string; channel: string; destinations: DestinationSelection[] }) {
+  const { charCount, maxChars, unit } = editorCount(channel, text, destinations);
   const ratio = maxChars ? charCount / maxChars : 0;
   return (
     <span className="character-count" data-tone={ratio > 1 ? 'over' : ratio >= 0.8 ? 'near' : 'normal'}>
@@ -135,7 +134,7 @@ function CharacterCount({ text, channel }: { text: string; channel: string }) {
             transform="rotate(-90 10 10)" />
         </svg>
       )}
-      {charCount}{maxChars ? ' / ' + maxChars : ''} characters
+      {charCount}{maxChars ? ' / ' + maxChars : ''} {unit ?? 'characters'}
       {maxChars && charCount > maxChars && ' · ' + (charCount - maxChars) + ' over limit'}
     </span>
   );
@@ -1016,7 +1015,7 @@ export default function Home() {
   const posts = supportsThread ? threadPosts(copy) : [copy];
   const stats = computeThreadStats(posts);
   const overLimit = posts.filter((post) => {
-    const { charCount, maxChars } = validateChannelCaption(channel, post);
+    const { charCount, maxChars } = editorCount(channel, post, parseDestinations(channelSettings.destinations));
     return maxChars && charCount > maxChars;
   }).length;
   const [queueCount, setQueueCount] = useState<number | null>(null);
@@ -1079,9 +1078,7 @@ export default function Home() {
   function splitLongPost(index: number) {
     if (loading) return;
     const current = posts[index] ?? '';
-    const { maxChars } = validateChannelCaption(channel, current);
-    if (!maxChars || Array.from(current).length <= maxChars) return;
-    const splitParts = splitPostIntoThread(current, maxChars);
+    const splitParts = splitEditorPost(channel, current, parseDestinations(channelSettings.destinations));
     if (splitParts.length < 2) return;
     const next = [...posts];
     next.splice(index, 1, ...splitParts);
@@ -2304,10 +2301,10 @@ export default function Home() {
                             }
                           />
                           <small className="thread-post-meta">
-                            <CharacterCount text={post} channel={channel} />
+                            <CharacterCount text={post} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
                             {(() => {
                               const { charCount, maxChars } =
-                                validateChannelCaption(channel, post);
+                                editorCount(channel, post, parseDestinations(channelSettings.destinations));
                               if (!maxChars || charCount <= maxChars) return null;
                               return (
                                 <button
@@ -2323,9 +2320,11 @@ export default function Home() {
                               );
                             })()}
                             <span>
-                              {post.trim()
-                                ? 'Ready'
-                                : 'Add text to this post'}
+                              {(() => {
+                                const count = editorCount(channel, post, parseDestinations(channelSettings.destinations));
+                                if (!post.trim()) return 'Add text to this post';
+                                return count.maxChars && count.charCount > count.maxChars ? 'Shorten or split this post' : 'Ready';
+                              })()}
                             </span>
                           </small>
                         </div>
@@ -2558,7 +2557,7 @@ export default function Home() {
                     {supportsThread ? (
                       <span>{posts.length} {posts.length === 1 ? 'post' : 'posts'}</span>
                     ) : (
-                      <CharacterCount text={copy} channel={channel} />
+                      <CharacterCount text={copy} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
                     )}
                     <span>Editable copy and versions</span>
                   </div>
