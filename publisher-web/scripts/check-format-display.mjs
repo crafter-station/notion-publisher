@@ -17,15 +17,18 @@ async function load(url) {
 }
 const root = new URL('../lib/', import.meta.url);
 const { formatLimitState, matchesDataFilter, displayLimitKinds } = await import(await load(new URL('format-display.ts', root)));
-const { formatMatrix, matrixFor } = await import(await load(new URL('formats.ts', root)));
+const { formatMatrix, matrixFor, formatLimitKind } = await import(await load(new URL('formats.ts', root)));
 const get = (channel, id) => matrixFor(channel).find((f) => f.id === id);
+assert.equal(formatLimitKind(get('X', 'standard'), 'chars'), 'official');
+assert.equal(formatLimitKind(get('Facebook', 'post'), 'chars'), 'consensus');
+assert.equal(formatLimitKind(get('Moltbook', 'post'), 'chars'), 'unknown');
 assert.equal(formatLimitState('TikTok', get('TikTok', 'photo'), 'duration').state, 'na');
 assert.equal(formatLimitState('LinkedIn', get('LinkedIn', 'document'), 'duration').state, 'na');
 assert.equal(formatLimitState('TikTok', get('TikTok', 'video'), 'duration').state, 'known');
 assert.equal(formatLimitState('Facebook', get('Facebook', 'post'), 'duration').state, 'unknown');
 assert.equal(formatLimitState('Substack', get('Substack', 'post'), 'duration').state, 'unknown');
 assert.equal(matchesDataFilter('TikTok', get('TikTok', 'photo'), 'duration'), false);
-assert.equal(matchesDataFilter('Facebook', get('Facebook', 'post'), 'chars'), true);
+assert.equal(matchesDataFilter('Facebook', get('Facebook', 'post'), 'chars'), false);
 assert.equal(matchesDataFilter('X', get('X', 'long'), 'archived'), true);
 assert.equal(matchesDataFilter('X', get('X', 'standard'), 'complete'), true);
 for (const c of formatMatrix) for (const f of c.formats) {

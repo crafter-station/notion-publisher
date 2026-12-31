@@ -70,6 +70,8 @@ const CHECKS = [
   'check-draft-media-validation.mjs',
   'check-composer-validation-badges.mjs',
   'check-format-display.mjs',
+  'check-consensus-limits.mjs',
+  'check-formats-consensus-badges.mjs',
   'check-provider-dry-run.mjs',
   'check-event-fanout.mjs',
   'check-restream-preview.mjs',
