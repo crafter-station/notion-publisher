@@ -1,10 +1,11 @@
 'use client';
 
 // Native events provider: one event draft fans out to Luma, Eventbrite, Meetup and Partiful. Dry-run only.
-import { useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ChannelLogo } from '../../components/brand-logo';
 import type { EventMissingIdentifier } from '../../lib/event-fanout';
+import { EVENT_IDENTIFIERS_KEY, clearEventIdentifiers, emptyEventIdentifiers, eventIdentifierKeys, loadEventIdentifiers, saveEventIdentifiers, type EventIdentifiers } from '../../lib/event-identifiers';
 import './events.css';
 
 type Target = {
@@ -48,14 +49,67 @@ const identifierFields = [
   { key: 'meetupPhotoId', label: 'Meetup photo ID' },
 ] as const;
 
+const IDENTIFIERS_CHANGED = 'op-event-identifiers-changed';
+const IDENTIFIERS_BLOCKED = 'blocked storage';
+
+function subscribeIdentifiers(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener(IDENTIFIERS_CHANGED, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(IDENTIFIERS_CHANGED, callback);
+  };
+}
+
+function identifiersSnapshot(): string | null {
+  try {
+    return window.localStorage.getItem(EVENT_IDENTIFIERS_KEY);
+  } catch {
+    return IDENTIFIERS_BLOCKED;
+  }
+}
+
 export default function EventsPage() {
-  const [form, setForm] = useState(initial);
+  const [baseForm, setBaseForm] = useState(initial);
+  const [identifierEdits, setIdentifierEdits] = useState<Partial<EventIdentifiers>>({});
+  const snapshot = useSyncExternalStore(subscribeIdentifiers, identifiersSnapshot, () => null);
+  const loadedIdentifiers = useMemo(() => loadEventIdentifiers({
+    getItem: () => {
+      if (snapshot === IDENTIFIERS_BLOCKED) throw new Error('Storage unavailable');
+      return snapshot;
+    },
+    setItem: () => {},
+    removeItem: () => {},
+  }), [snapshot]);
+  const savedIdentifiers = loadedIdentifiers.values;
+  const form = { ...baseForm, ...savedIdentifiers, ...identifierEdits };
   const [targets, setTargets] = useState<Target[]>([]);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
   const [generatedFrom, setGeneratedFrom] = useState('');
   const [pending, setPending] = useState(false);
-  const set = (k: keyof typeof initial, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
+  const [identifierNotice, setIdentifierNotice] = useState({ ok: true, message: '' });
+  const saveIdentifiers = () => {
+    const values = emptyEventIdentifiers();
+    for (const key of eventIdentifierKeys) values[key] = form[key].trim();
+    const result = saveEventIdentifiers(() => window.localStorage, values);
+    setIdentifierNotice(result);
+    if (result.ok) window.dispatchEvent(new Event(IDENTIFIERS_CHANGED));
+  };
+  const forgetIdentifiers = () => {
+    const result = clearEventIdentifiers(() => window.localStorage);
+    setIdentifierNotice(result);
+    if (result.ok) {
+      setIdentifierEdits({});
+      window.dispatchEvent(new Event(IDENTIFIERS_CHANGED));
+    }
+  };
+  const identifiersUnsaved = eventIdentifierKeys.some((key) => form[key].trim() !== savedIdentifiers[key]);
+  const set = (k: keyof typeof initial, v: string | number) => {
+    const identifier = eventIdentifierKeys.find((key) => key === k);
+    if (identifier) setIdentifierEdits((current) => ({ ...current, [identifier]: String(v) }));
+    else setBaseForm((current) => ({ ...current, [k]: v }));
+  };
 
   const fanOut = async () => {
     if (pending) return;
@@ -118,12 +172,19 @@ export default function EventsPage() {
         </div>
         <details data-event-identifiers="true" id="event-identifiers">
           <summary>Eventbrite and Meetup identifiers (optional for dry-run)</summary>
-          <p>Enter identifier values only. Do not enter access tokens. These values stay in this form for the current preview and are not saved.</p>
+          <p>Enter identifier values only. Do not enter access tokens. Select Save identifiers to remember them in this browser.</p>
           <div className="events-row">
             {identifierFields.map(({ key, label }) => (
               <label key={key}>{label}<input value={form[key]} onChange={(e) => set(key, e.target.value)} data-event-field={key} autoComplete="off" /></label>
             ))}
           </div>
+          <div className="event-identifier-actions">
+            <button type="button" data-event-save-identifiers="true" onClick={saveIdentifiers}>Save identifiers</button>
+            <button type="button" data-event-clear-identifiers="true" onClick={forgetIdentifiers}>Clear saved identifiers</button>
+          </div>
+          <output data-event-identifiers-status="true" role={identifierNotice.ok && !loadedIdentifiers.warning ? 'status' : 'alert'}>
+            {identifierNotice.message || loadedIdentifiers.warning}{identifiersUnsaved ? ' There are unsaved identifier changes.' : ''}
+          </output>
         </details>
         <button type="submit" data-event-fanout="true" disabled={pending}>{pending ? 'Generating preview…' : 'Fan out event (dry-run)'}</button>
       </form>

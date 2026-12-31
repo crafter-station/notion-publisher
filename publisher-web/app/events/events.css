@@ -41,3 +41,4 @@
 .event-setup ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 12px; }
 .event-setup li p { margin: 4px 0 8px; line-height: 1.5; }
 .event-setup a { text-decoration: underline; text-underline-offset: 3px; }
+.event-identifier-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
