@@ -2399,6 +2399,7 @@ export default function Home() {
                   />
                   <DraftBrandBar draftId={record?.id || null} channels={parseDestinations(channelSettings.destinations).map((d) => d.channel)} />
                   <DestinationPicker
+                    draftId={record?.id || null}
                     value={parseDestinations(channelSettings.destinations)}
                     disabled={loading || saving || role === 'approver'}
                     onChange={(next) => {

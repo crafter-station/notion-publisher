@@ -1,10 +1,9 @@
 'use client';
 import { ChannelLogo } from './brand-logo';
-import { routeForFormat } from '../lib/provider-capabilities';
-import { pickInstanceRoute, routeText } from '../lib/provider-instances';
+import { destinationRoute } from '../lib/destination-route';
 import { useProviderInstances } from '../lib/use-provider-instances';
-import { BRAND_CHANGED_EVENT } from './draft-brand-bar';
-import { useEffect, useState } from 'react';
+import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
+import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { channelCatalog } from '../lib/channels';
 import {
@@ -68,25 +67,16 @@ export function DestinationPicker({
   value,
   onChange,
   disabled,
+  draftId,
 }: {
   value: DestinationSelection[];
+  draftId?: string | null;
   onChange: (next: DestinationSelection[]) => void;
   disabled?: boolean;
 }) {
   const instances = useProviderInstances();
-  const [brandRoutes, setBrandRoutes] = useState<Record<string, string>>({});
-  const [brandName, setBrandName] = useState('');
-  useEffect(() => {
-    const onBrand = (event: Event) => {
-      const detail = (event as CustomEvent<{ resolutions?: { channel: string; resolved: boolean; routeText?: string; brand?: string }[] }>).detail;
-      const next: Record<string, string> = {};
-      for (const r of detail?.resolutions ?? []) if (r.resolved && r.routeText) next[r.channel] = r.routeText;
-      setBrandRoutes(next);
-      setBrandName(detail?.resolutions?.find((r) => r.resolved)?.brand ?? '');
-    };
-    window.addEventListener(BRAND_CHANGED_EVENT, onBrand);
-    return () => window.removeEventListener(BRAND_CHANGED_EVENT, onBrand);
-  }, []);
+  const brandContext = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
+  const activeBrandContext = draftId !== undefined && brandContext && brandContext.draftId !== draftId ? null : brandContext;
   const selected = new Set(value.map((d) => d.channel));
   const families = inferFamilies(value);
   const toggle = (channel: string) => {
@@ -195,8 +185,25 @@ export function DestinationPicker({
                   </small>
                 )}
                 {format.note && <small className="destination-note">{format.note}</small>}
-                {(() => { const route = routeForFormat(d.channel, format.id); return (<small className="destination-route" data-destination-route={d.channel} data-route-provider={route.provider ?? 'manual'} title={route.reason}>{route.label} · {route.reason}</small>); })()}
-                {(() => { if (brandRoutes[d.channel]) return (<small className="destination-instance-route" data-destination-instance-route={d.channel} data-route-brand={brandName} title={brandRoutes[d.channel]}>{brandRoutes[d.channel]}</small>); const picked = pickInstanceRoute(d.channel, instances); return picked ? (<small className="destination-instance-route" data-destination-instance-route={d.channel} data-route-instance={picked.instanceId} title={routeText(picked.providerLabel, picked.accountLabel)}>{routeText(picked.providerLabel, picked.accountLabel)}</small>) : null; })()}
+                {(() => {
+                  const { detail, chip, chipSource, instanceId } = destinationRoute(d.channel, format.id, activeBrandContext, instances);
+                  return (
+                    <>
+                      <small className="destination-route" data-destination-route={d.channel} data-route-provider={detail.provider ?? 'manual'} title={detail.reason}>{detail.label} · {detail.reason}</small>
+                      {chip && (
+                        <small
+                          className="destination-instance-route"
+                          data-destination-instance-route={d.channel}
+                          data-route-brand={chipSource === 'brand' ? activeBrandContext?.brand : undefined}
+                          data-route-instance={chipSource === 'instance' ? instanceId : undefined}
+                          title={chip}
+                        >
+                          {chip}
+                        </small>
+                      )}
+                    </>
+                  );
+                })()}
                 <button
                   type="button"
                   aria-label={'Remove ' + nameOf(d.channel)}

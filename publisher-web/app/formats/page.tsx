@@ -36,7 +36,10 @@ function LimitValue({ kind, label, value, format }: {
   const unknown = value === undefined || value === NO_DATA;
   const links = sourceLinks(format.source);
   let urls: string[] = [];
-  if (!unknown) {
+  const specific = format.limitSources?.[kind];
+  if (!unknown && specific) {
+    urls = sourceLinks(specific);
+  } else if (!unknown) {
     urls = links;
     if (format.source.includes(' and ') && links.length === 2) {
       urls = kind === 'media' ? [links[1]] : [links[0]];
@@ -50,6 +53,12 @@ function LimitValue({ kind, label, value, format }: {
       </span>
       <span className="formats-evidence">
         {urls.length > 0 ? <Sources urls={urls} /> : <span>No official source</span>}
+        {unknown && format.searched?.[kind] && (
+          <details className="formats-searched" data-format-searched={kind}>
+            <summary>searched: {format.searched[kind]!.length} {format.searched[kind]!.length === 1 ? 'page' : 'pages'}</summary>
+            {format.searched[kind]!.map((url) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{url}</a>)}
+          </details>
+        )}
         <span>Checked <time dateTime={format.checked}>{format.checked}</time></span>
       </span>
     </div>
@@ -156,7 +165,9 @@ export default function FormatsPage() {
                         <div className="formats-note">
                           <span>{format.note}</span>
                           <span className="formats-evidence">
-                            {sourceLinks(format.source).length > 0
+                            {format.noteSource
+                              ? <Sources urls={[...sourceLinks(format.source), ...sourceLinks(format.noteSource)]} />
+                              : sourceLinks(format.source).length > 0
                               ? <Sources urls={sourceLinks(format.source)} />
                               : <span>No official source</span>}
                             <span>Checked <time dateTime={format.checked}>{format.checked}</time></span>

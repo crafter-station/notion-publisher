@@ -51,6 +51,7 @@ const CHECKS = [
   'check-ai-draft.mjs',
   'check-provider-instances-brands.mjs',
   'check-brands-two-typefully.mjs',
+  'check-destination-route-unit.mjs',
   'check-formats-matrix.mjs',
   'check-channel-override.mjs',
 ];
