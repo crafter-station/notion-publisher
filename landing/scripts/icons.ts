@@ -111,6 +111,18 @@ const CUSTOM: Record<string, { path: string; hex: string }> = {
     hex: '7C5CFF',
     path: 'M12 3l2.4 6.8H22l-5.6 4.2 2.2 6.8L12 16.6 5.4 20.8l2.2-6.8L2 9.8h7.6z',
   },
+  Poki: {
+    hex: 'F5C518',
+    path: 'M6 4h8a6 6 0 0 1 0 12H10v4H6V4zm4 3.2v5.6h4a2.8 2.8 0 0 0 0-5.6H10z',
+  },
+  CrazyGames: {
+    hex: '7B5CFA',
+    path: 'M4 6h6l2 4 2-4h6v12h-5V12l-3 6-3-6v6H4V6z',
+  },
+  Kit: {
+    hex: '1E1E1E',
+    path: 'M5 4h4l3.2 5.2L15.6 4H20l-6.1 8.4L20 20h-4.5l-3.4-5.5L8.8 20H5l6.2-8.4L5 4z',
+  },
   Livepush: {
     hex: 'FF4D4D',
     path: 'M4 10h4v8H4v-8zm6-4h4v12h-4V6zm6 6h4v6h-4v-6zM8 4l8 4-8 4V4z',
@@ -208,6 +220,9 @@ const CHANNEL_CUSTOM: Record<string, string> = {
   Restream: 'Restream',
   Meetup: 'Meetup',
   Partiful: 'Partiful',
+  Poki: 'Poki',
+  CrazyGames: 'CrazyGames',
+  Kit: 'Kit',
   beehiiv: 'Partiful',
 };
 

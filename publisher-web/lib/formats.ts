@@ -438,6 +438,55 @@ export const formatMatrix: ChannelFormats[] = [
       { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.beehiiv.com/api-reference/posts/create'], media: ['https://developers.beehiiv.com/api-reference/posts/create'], duration: ['https://developers.beehiiv.com/api-reference/posts/create'] } },
     ],
   },
+  {
+    channel: 'Meetup',
+    formats: [
+      { id: 'post', label: 'Event', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://www.meetup.com/api/guide'], media: ['https://www.meetup.com/api/guide'], duration: ['https://www.meetup.com/api/guide'] } },
+    ],
+  },
+  {
+    channel: 'Partiful',
+    formats: [
+      { id: 'post', label: 'Event', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://partiful.com/'], media: ['https://partiful.com/'], duration: ['https://partiful.com/'] } },
+    ],
+  },
+  {
+    channel: 'ApplePodcasts',
+    formats: [
+      { id: 'podcast', label: 'Podcast episode', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://transistor.fm/features/distribution'], media: ['https://transistor.fm/features/distribution'], duration: ['https://transistor.fm/features/distribution'] } },
+    ],
+  },
+  {
+    channel: 'CrazyGames',
+    formats: [
+      { id: 'game', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://docs.gamepush.com/docs/distribution/'], media: ['https://docs.gamepush.com/docs/distribution/'], duration: ['https://docs.gamepush.com/docs/distribution/'] } },
+    ],
+  },
+  {
+    channel: 'Poki',
+    formats: [
+      { id: 'post', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://docs.gamepush.com/docs/distribution/'], media: ['https://docs.gamepush.com/docs/distribution/'], duration: ['https://docs.gamepush.com/docs/distribution/'] } },
+    ],
+  },
+  {
+    channel: 'Newgrounds',
+    formats: [
+      { id: 'post', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://docs.gamepush.com/docs/distribution/'], media: ['https://docs.gamepush.com/docs/distribution/'], duration: ['https://docs.gamepush.com/docs/distribution/'] } },
+    ],
+  },
+  {
+    channel: 'Snapchat',
+    formats: [
+      { id: 'spotlight', label: 'Spotlight', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.snap.com/'], media: ['https://developers.snap.com/'], duration: ['https://developers.snap.com/'] } },
+      { id: 'story', label: 'Story', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.snap.com/'], media: ['https://developers.snap.com/'], duration: ['https://developers.snap.com/'] } },
+    ],
+  },
+  {
+    channel: 'EpicGames',
+    formats: [
+      { id: 'game', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://www.deskifier.com/solutions/renpy'], media: ['https://www.deskifier.com/solutions/renpy'], duration: ['https://www.deskifier.com/solutions/renpy'] } },
+    ],
+  },
 ];
 
 export function matrixFor(channel: string): ChannelFormat[] {
