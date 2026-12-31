@@ -670,6 +670,7 @@ try {
     fixtureTitle,
     'Imported fixture title must populate in Composer',
   );
+  await page.locator('[data-composer-tab="X"]').click();
   assert.equal(
     await page.locator('#post-0').inputValue(),
     fixtureXPost,
@@ -688,6 +689,7 @@ try {
     fixtureTitle,
     'Imported fixture title must persist across reload',
   );
+  await page.locator('[data-composer-tab="X"]').click();
   assert.equal(
     await page.locator('#post-0').inputValue(),
     fixtureXPost,
