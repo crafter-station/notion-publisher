@@ -1,11 +1,11 @@
-// Runs 29 to 31: per-channel format matrix. Limits come only from official sources checked on 2026-12-30.
+// Runs 29 to 33: per-channel format matrix. Limits come only from official sources checked on 2026-12-30.
 // Unknown limits are 'no hallado'. Composer formats stay in lib/destination-formats.ts; this file documents them.
 import { formatsFor } from './destination-formats';
 
 export const NO_DATA = 'no hallado';
 
 export type FormatLimit = {
-  chars?: number | typeof NO_DATA;
+  chars?: number | string;
   media?: string;
   duration?: string;
 };
@@ -18,6 +18,12 @@ export type ChannelFormat = {
   source: string;
   checked: string;
   note?: string;
+  /** Official source for an individual limit when it differs from the format source. */
+  limitSources?: Partial<Record<'chars' | 'media' | 'duration', string>>;
+  /** Additional source for information in the note. */
+  noteSource?: string;
+  /** Official pages searched when no value was found. */
+  searched?: Partial<Record<'chars' | 'media' | 'duration', string[]>>;
 };
 
 export type ChannelFormats = { channel: string; formats: ChannelFormat[] };
@@ -36,56 +42,56 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'X',
     formats: [
-      { id: 'standard', label: 'Post', required: ['text or media'], limits: { chars: 280, media: NO_DATA }, source: X_COUNT, checked: CHECKED },
-      { id: 'thread', label: 'Thread', required: ['2 or more posts'], limits: { chars: 280, media: NO_DATA }, source: X_COUNT, checked: CHECKED, note: 'Per post.' },
-      { id: 'long', label: 'Long post', required: ['text'], limits: { chars: 25000 }, source: 'https://web.archive.org/web/2026/https://help.x.com/en/using-x/types-of-posts', checked: CHECKED, note: 'X Help Center, read from an archived copy because the live page refused access.' },
-      { id: 'article', label: 'Article', required: ['title', 'body'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'standard', label: 'Post', required: ['text or media'], limits: { chars: 280, media: 'Up to 20 photos, 1 animated GIF or 1 video', duration: 'Video 0.5 seconds to 20 minutes; up to 6 hours with Premium' }, source: X_COUNT, checked: CHECKED, limitSources: { media: 'https://docs.x.com/x-api/media/quickstart/best-practices', duration: 'https://docs.x.com/x-api/media/quickstart/best-practices' } },
+      { id: 'thread', label: 'Thread', required: ['2 or more posts'], limits: { chars: 280, media: 'Up to 20 photos, 1 animated GIF or 1 video per post', duration: 'Video 0.5 seconds to 20 minutes; up to 6 hours with Premium' }, source: X_COUNT, checked: CHECKED, limitSources: { media: 'https://docs.x.com/x-api/media/quickstart/best-practices', duration: 'https://docs.x.com/x-api/media/quickstart/best-practices' }, note: 'Per post.' },
+      { id: 'long', label: 'Long post', required: ['text'], limits: { chars: 25000, media: 'Up to 20 photos, 1 animated GIF or 1 video', duration: 'Video 0.5 seconds to 20 minutes; up to 6 hours with Premium' }, source: 'https://web.archive.org/web/2026/https://help.x.com/en/using-x/types-of-posts', checked: CHECKED, limitSources: { media: 'https://docs.x.com/x-api/media/quickstart/best-practices', duration: 'https://docs.x.com/x-api/media/quickstart/best-practices' }, note: 'X Help Center, read from an archived copy because the live page refused access.' },
+      { id: 'article', label: 'Article', required: ['title', 'body'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://help.x.com/en/using-x/articles', 'https://docs.x.com/x-api/articles/create-draft-article'], media: ['https://docs.x.com/x-api/media/quickstart/best-practices', 'https://docs.x.com/x-api/articles/create-draft-article'], duration: ['https://docs.x.com/x-api/media/quickstart/best-practices', 'https://docs.x.com/x-api/articles/create-draft-article'] } },
     ],
   },
   {
     channel: 'YouTube',
     formats: [
-      { id: 'video', label: 'Long video', required: ['video', 'title'], limits: { chars: 5000, duration: NO_DATA }, source: 'https://developers.google.com/youtube/v3/docs/videos', checked: CHECKED, note: 'Title max 100 characters; description max 5,000 characters; tags total 500 characters.' },
-      { id: 'short', label: 'Short', required: ['vertical or square video', 'title'], limits: { duration: 'Up to 3 minutes' }, source: YT_SHORTS, checked: CHECKED },
-      { id: 'community', label: 'Community post', required: ['text or media'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
-      { id: 'live', label: 'Live', required: ['title'], limits: { chars: 5000, duration: NO_DATA }, source: 'https://developers.google.com/youtube/v3/live/docs/liveBroadcasts', checked: CHECKED, note: 'Broadcast title max 100 characters; description max 5,000 characters.' },
+      { id: 'video', label: 'Long video', required: ['video', 'title'], limits: { chars: 5000, duration: 'Up to 15 minutes by default; verified accounts up to 12 hours', media: 'Video file up to 256 GB' }, source: 'https://developers.google.com/youtube/v3/docs/videos', checked: CHECKED, limitSources: { duration: 'https://support.google.com/youtube/answer/71673?hl=en', media: 'https://support.google.com/youtube/answer/71673?hl=en' }, note: 'Title max 100 characters; description max 5,000 characters; tags total 500 characters.' },
+      { id: 'short', label: 'Short', required: ['vertical or square video', 'title'], limits: { duration: 'Up to 3 minutes' }, source: YT_SHORTS, checked: CHECKED, searched: { chars: ['https://support.google.com/youtube/answer/71673?hl=en', 'https://support.google.com/youtube/answer/7124474?hl=en', 'https://support.google.com/youtube/answer/2907883?hl=en'], media: ['https://support.google.com/youtube/answer/71673?hl=en', 'https://support.google.com/youtube/answer/7124474?hl=en', 'https://support.google.com/youtube/answer/2907883?hl=en'] } },
+      { id: 'community', label: 'Community post', required: ['text or media'], limits: { chars: NO_DATA, media: 'Up to 10 images, 16 MB each' }, source: 'https://support.google.com/youtube/answer/7124474?hl=en', checked: CHECKED, limitSources: { media: 'https://support.google.com/youtube/answer/7124474?hl=en' }, searched: { chars: ['https://support.google.com/youtube/answer/7124474?hl=en'], duration: ['https://support.google.com/youtube/answer/71673?hl=en', 'https://support.google.com/youtube/answer/7124474?hl=en', 'https://support.google.com/youtube/answer/2907883?hl=en'] } },
+      { id: 'live', label: 'Live', required: ['title'], limits: { chars: 5000, duration: NO_DATA }, source: 'https://developers.google.com/youtube/v3/live/docs/liveBroadcasts', checked: CHECKED, note: 'Broadcast title max 100 characters; description max 5,000 characters.', searched: { duration: ['https://support.google.com/youtube/answer/2907883?hl=en', 'https://developers.google.com/youtube/v3/live/docs/liveBroadcasts'], media: ['https://support.google.com/youtube/answer/71673?hl=en', 'https://support.google.com/youtube/answer/7124474?hl=en', 'https://support.google.com/youtube/answer/2907883?hl=en'] } },
     ],
   },
   {
     channel: 'Instagram',
     formats: [
-      { id: 'post', label: 'Feed post', required: ['image or video'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
-      { id: 'carousel', label: 'Carousel', required: ['2 or more images or videos'], limits: { chars: NO_DATA, media: 'Up to 20 images, videos or a mix' }, source: IG_PUBLISH, checked: CHECKED },
-      { id: 'reel', label: 'Reel', required: ['video'], limits: { chars: NO_DATA, duration: NO_DATA }, source: NO_DATA, checked: CHECKED },
-      { id: 'story', label: 'Story', required: ['image or video'], limits: { duration: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Feed post', required: ['image or video'], limits: { chars: 2200, media: 'Image file size up to 8 MB' }, source: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', checked: CHECKED, limitSources: { chars: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', media: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media' }, note: 'Caption: maximum 2,200 characters, 30 hashtags and 20 @ mentions.', searched: { duration: ['https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', IG_PUBLISH] } },
+      { id: 'carousel', label: 'Carousel', required: ['2 or more images or videos'], limits: { chars: 2200, media: 'Up to 20 images, videos or a mix' }, source: IG_PUBLISH, checked: CHECKED, limitSources: { chars: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media' }, searched: { duration: ['https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', IG_PUBLISH] } },
+      { id: 'reel', label: 'Reel', required: ['video'], limits: { chars: 2200, duration: '3 seconds to 15 minutes', media: 'Video up to 300 MB' }, source: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', checked: CHECKED, limitSources: { chars: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', duration: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', media: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media' } },
+      { id: 'story', label: 'Story', required: ['image or video'], limits: { media: 'Image up to 8 MB; video up to 100 MB', duration: 'Video 3 to 60 seconds' }, source: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', checked: CHECKED, limitSources: { media: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', duration: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media' }, searched: { chars: ['https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media', IG_PUBLISH] } },
     ],
   },
   {
     channel: 'TikTok',
     formats: [
-      { id: 'video', label: 'Video', required: ['video'], limits: { chars: 2200, duration: NO_DATA }, source: TIKTOK_VIDEO, checked: CHECKED, note: 'Caption, max 2,200 UTF-16 runes.' },
-      { id: 'photo', label: 'Photo post', required: ['1 or more images'], limits: { chars: 4000, media: 'Up to 35 image URLs' }, source: TIKTOK_PHOTO, checked: CHECKED, note: 'Title max 90 UTF-16 runes; description max 4,000 UTF-16 runes.' },
+      { id: 'video', label: 'Video', required: ['video'], limits: { chars: 2200, media: 'Video file up to 4 GB', duration: 'Up to 10 minutes; all creators can post 3 minutes, some 5 or 10' }, source: TIKTOK_VIDEO, checked: CHECKED, limitSources: { media: 'https://developers.tiktok.com/docs/en/content-posting-api-media-requirements', duration: 'https://developers.tiktok.com/docs/en/content-posting-api-media-requirements' }, note: 'Caption, max 2,200 UTF-16 runes.' },
+      { id: 'photo', label: 'Photo post', required: ['1 or more images'], limits: { chars: 4000, media: 'Up to 35 image URLs' }, source: TIKTOK_PHOTO, checked: CHECKED, note: 'Title max 90 UTF-16 runes; description max 4,000 UTF-16 runes.', searched: { duration: ['https://developers.tiktok.com/docs/en/content-posting-api-media-requirements', TIKTOK_PHOTO] } },
     ],
   },
   {
     channel: 'LinkedIn',
     formats: [
-      { id: 'post', label: 'Post', required: ['text or media'], limits: { chars: 3000, media: NO_DATA }, source: LINKEDIN_POST, checked: CHECKED },
-      { id: 'document', label: 'Document', required: ['document file', 'title'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
-      { id: 'article', label: 'Article', required: ['title', 'body'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: ['text or media'], limits: { chars: 3000, media: 'Up to 20 photos', duration: 'Video 3 seconds to 30 minutes' }, source: LINKEDIN_POST, checked: CHECKED, limitSources: { media: 'https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en', duration: 'https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api' } },
+      { id: 'document', label: 'Document', required: ['document file', 'title'], limits: { chars: NO_DATA, media: 'Document file, up to 100 MB and 300 pages' }, source: 'https://www.linkedin.com/help/linkedin/answer/a518909', checked: CHECKED, limitSources: { media: 'https://www.linkedin.com/help/linkedin/answer/a518909' }, searched: { chars: ['https://www.linkedin.com/help/linkedin/answer/a518909'], duration: ['https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en', 'https://www.linkedin.com/help/linkedin/answer/a518909', LINKEDIN_POST] } },
+      { id: 'article', label: 'Article', required: ['title', 'body'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: [LINKEDIN_POST, 'https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api'], media: ['https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en', 'https://www.linkedin.com/help/linkedin/answer/a518909', LINKEDIN_POST], duration: ['https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en', 'https://www.linkedin.com/help/linkedin/answer/a518909', LINKEDIN_POST] } },
     ],
   },
   {
     channel: 'Bluesky',
     formats: [
-      { id: 'post', label: 'Post', required: ['text or embed'], limits: { chars: 300, media: 'Up to 4 images' }, source: BSKY_POST + ' and ' + BSKY_IMAGES, checked: CHECKED, note: '300 graphemes (maxGraphemes), 3,000 maxLength.' },
-      { id: 'thread', label: 'Thread', required: ['2 or more posts'], limits: { chars: 300 }, source: BSKY_POST, checked: CHECKED, note: 'Per post.' },
+      { id: 'post', label: 'Post', required: ['text or embed'], limits: { chars: 300, media: 'Up to 4 images', duration: 'Video up to 10 minutes' }, source: BSKY_POST + ' and ' + BSKY_IMAGES, checked: CHECKED, limitSources: { chars: BSKY_POST, media: BSKY_IMAGES, duration: 'https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts' }, note: '300 graphemes (maxGraphemes), 3,000 maxLength.' },
+      { id: 'thread', label: 'Thread', required: ['2 or more posts'], limits: { chars: 300, media: 'Up to 4 images per post', duration: 'Video up to 10 minutes' }, source: BSKY_POST, checked: CHECKED, limitSources: { media: BSKY_IMAGES, duration: 'https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts' }, note: 'Per post.' },
     ],
   },
   {
     channel: 'Threads',
     formats: [
-      { id: 'post', label: 'Post', required: ['text or media'], limits: { chars: 500, media: 'Carousel up to 20 images, videos or a mix' }, source: 'https://developers.facebook.com/docs/threads/posts', checked: CHECKED, note: 'Text posts are limited to 500 characters.' },
+      { id: 'post', label: 'Post', required: ['text or media'], limits: { chars: 500, media: 'Carousel up to 20 images, videos or a mix; video up to 1 GB', duration: 'Video up to 300 seconds (5 minutes)' }, source: 'https://developers.facebook.com/docs/threads/posts', checked: CHECKED, limitSources: { duration: 'https://developers.facebook.com/documentation/threads/posts', media: 'https://developers.facebook.com/documentation/threads/posts' }, note: 'Text posts are limited to 500 characters.' },
     ],
   },
   {
@@ -97,25 +103,25 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'Facebook',
     formats: [
-      { id: 'post', label: 'Page post', required: ['text or media'], limits: { chars: NO_DATA, media: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Page post', required: ['text or media'], limits: { chars: NO_DATA, media: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.facebook.com/documentation/pages-api/posts', 'https://www.facebook.com/business/help/1231615505304698'], media: ['https://developers.facebook.com/documentation/pages-api/posts', 'https://developers.facebook.com/docs/graph-api/reference/page/feed/'], duration: ['https://developers.facebook.com/documentation/pages-api/posts', 'https://www.facebook.com/business/help/1231615505304698'] } },
     ],
   },
   {
     channel: 'Reddit',
     formats: [
-      { id: 'post', label: 'Post', required: ['title', 'subreddit'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, note: 'Composer shows 40,000 for the body; official source not confirmed on the check date.' },
+      { id: 'post', label: 'Post', required: ['title', 'subreddit'], limits: { chars: 40000 }, source: 'https://support.reddithelp.com/hc/en-us/articles/360043034412-What-is-a-Reddit-Premium-subscription', checked: CHECKED, limitSources: { chars: 'https://support.reddithelp.com/hc/en-us/articles/360043034412-What-is-a-Reddit-Premium-subscription' }, note: 'Body: 40,000 characters for non-Premium users, 80,000 for Reddit Premium. Title: 300 characters in the archived official Reddit source.', noteSource: 'https://github.com/reddit-archive/reddit/blob/master/r2/r2/lib/validator/validator.py' },
     ],
   },
   {
     channel: 'Devto',
     formats: [
-      { id: 'article', label: 'Article', required: ['title', 'body_markdown'], limits: { chars: NO_DATA }, source: 'https://developers.forem.com/api/v1', checked: CHECKED, note: 'The Forem API lists title and body_markdown and up to 4 tags; no character limit found.' },
+      { id: 'article', label: 'Article', required: ['title', 'body_markdown'], limits: { chars: '800 KB (body bytes)' }, source: 'https://developers.forem.com/api/v1', checked: CHECKED, limitSources: { chars: 'https://github.com/forem/forem/blob/main/app/models/article.rb' }, note: 'Official Forem implementation: body_markdown maximum 800 kilobytes. This is a byte limit, not a character limit. No title character limit found.' },
     ],
   },
   {
     channel: 'dailydev',
     formats: [
-      { id: 'post', label: 'Squad post', required: ['text or link'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Squad post', required: ['text or link'], limits: { chars: 20000 }, source: 'https://api.daily.dev/public/v1/docs/json', checked: CHECKED, note: 'Public API: written post body up to 20,000 characters of markdown; title up to 250 characters; commentary on a shared link up to 250 characters.' },
     ],
   },
   {

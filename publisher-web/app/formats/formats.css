@@ -60,3 +60,7 @@
 .formats-page .formats-table th { text-align: left; font-weight: 500; }
 .formats-table tr { border-bottom: 1px solid var(--op-line); }
 .formats-table tbody tr:last-child { border-bottom: 0; }
+
+.formats-searched { max-width: 100%; overflow-wrap: anywhere; }
+.formats-searched summary { cursor: pointer; }
+.formats-searched a { display: block; margin-top: 4px; }
