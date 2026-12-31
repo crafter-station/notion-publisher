@@ -1564,6 +1564,7 @@ try {
   console.log('[Journey C] 10. Connectors wizard & bands, Queue bulk actions + payload inspector (Dark & Light), Calendar Week 390px touch');
   // 10a. /connectors setup wizard formats + Primary vs Postiz visual separation
   await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /^Connectors ·/ }).click();
   await page.locator('[data-primary-providers-band="true"]').waitFor();
   await page.locator('[data-postiz-compat-band="true"]').waitFor();
   const primaryHasTypefully = await page

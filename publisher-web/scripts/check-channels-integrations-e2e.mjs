@@ -39,6 +39,7 @@ try {
   await page.goto(base + '/signin-with-chatgpt?return_to=/connectors', { waitUntil: 'networkidle' });
 
   await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /^Connectors ·/ }).click();
   await page.locator('[data-primary-providers-band="true"]').waitFor();
   await page.getByRole('button', { name: /^Channels ·/ }).click();
   const studio = page.locator('[data-channels-integrations="true"]');
