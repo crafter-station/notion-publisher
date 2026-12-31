@@ -187,6 +187,24 @@
 .publisher .uc-directory-list button[aria-pressed='true'] { border-color: var(--op-blue); background: var(--op-chrome); }
 .publisher .uc-directory-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .publisher .uc-directory-name small { display: block; color: var(--op-quiet); font-size: 12px; }
+.publisher .uc-directory-group {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 4px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--op-line);
+}
+.publisher .uc-directory-group h3 {
+  grid-column: 1 / -1;
+  margin: 8px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--op-quiet);
+}
 .publisher .uc-tabs {
   display: flex;
   gap: 4px;

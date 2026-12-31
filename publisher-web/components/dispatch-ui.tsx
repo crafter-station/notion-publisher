@@ -53,6 +53,7 @@ export type Diagnostics = {
   fallbackApplied?: boolean;
   originalConnectorId?: string;
   fallbackReason?: 'requires_pro' | 'exceeds_upload_limit' | 'media_blocked';
+  route?: { via: string; accountLabel: string | null; explanation: string };
 };
 export type Item = {
   id?: string;
@@ -439,6 +440,11 @@ export function ItemRow({
           </span>
         ))}
       </div>
+      {d?.route?.explanation && (
+        <p className="op-route-explanation" data-publish-receipt-route="true">
+          {d.route.explanation}
+        </p>
+      )}
       {i.status === 'missing_config' && !d?.duplicateBlocked && (
         <small className="op-keys-missing-hint" data-keys-missing-hint="true">
           {(() => {

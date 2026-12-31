@@ -757,7 +757,22 @@ export function orchestrate(
       captionValidation,
       a3Status,
       duplicateWarning,
-      diagnostics: { ...diagnostics, captionValidation },
+      diagnostics: {
+        ...diagnostics,
+        captionValidation,
+        route: {
+          via: connectorId,
+          accountLabel: label,
+          explanation:
+            'Route ' +
+            target.channelId +
+            ' through ' +
+            connectorId +
+            (label ? ' · ' + label : '') +
+            (fallback ? ' after ' + String(reason) + ' on ' + originalConnectorId : '') +
+            '.',
+        },
+      },
       capabilityMode: connector.capabilityMode,
       gateReasons: [
         ...connector.gateReasons,

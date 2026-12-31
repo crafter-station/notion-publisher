@@ -7,6 +7,7 @@ import { ApiError, context, respond } from './context';
 import { readInput } from './drafts';
 import { channelCatalog } from '../channels';
 import { defaultEnvVarName, routeText } from '../provider-instances';
+import { pickRoute, routeReceipt, toRouteAccount } from '../orchestration';
 import { ensureProviderInstancesTable, loadInstances } from './provider-instances';
 
 export type Brand = {
@@ -283,23 +284,40 @@ export async function resolveDraft(request: Request) {
   if (!brand) throw new ApiError(409, 'brand_required', 'The brand of this draft no longer exists.');
   const owners = await ctx.db.prepare('SELECT id, brand_id FROM provider_instances WHERE workspace_id=?').bind(ctx.workspaceId).all<{ id: string; brand_id: string | null }>();
   const ownerOf = new Map(owners.results.map((o) => [o.id, o.brand_id]));
+  const instances = await loadInstances(ctx.db, ctx.workspaceId);
+  const accounts = instances.map(toRouteAccount);
   const resolutions = [];
   const now = new Date().toISOString();
   for (const channel of channels) {
-    const route = brand.routes.find((r) => r.channel === channel);
-    if (!route) {
+    const mapped = brand.routes.find((r) => r.channel === channel);
+    const pick = pickRoute({ brandId: brand.id, channel, preferredAccountId: mapped?.instanceId }, accounts);
+    if (!pick) {
       resolutions.push({ channel, resolved: false, reason: brand.name + ' has no account mapped for ' + channel + '. Manual handoff.' });
       continue;
     }
-    const owner = ownerOf.get(route.instanceId);
-    const mappedElsewhere = brands.some((b) => b.id !== brand.id && b.routes.some((r) => r.instanceId === route.instanceId));
+    const owner = ownerOf.get(pick.account.id);
+    const mappedElsewhere = brands.some((b) => b.id !== brand.id && b.routes.some((r) => r.instanceId === pick.account.id));
     if ((owner && owner !== brand.id) || mappedElsewhere) {
       resolutions.push({ channel, resolved: false, blocked: true, reason: 'Guard: this route points to another brand\'s account.' });
       continue;
     }
     await ctx.db.prepare('INSERT INTO publication_resolutions (id, workspace_id, draft_id, brand_id, channel_id, provider, instance_id, account_label, env_var_name, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-      .bind(crypto.randomUUID(), ctx.workspaceId, draftId, brand.id, channel, route.provider, route.instanceId, route.accountLabel, route.envVarName, now).run();
-    resolutions.push({ channel, resolved: true, brand: brand.name, provider: route.provider, providerLabel: route.providerLabel, instanceId: route.instanceId, accountLabel: route.accountLabel, envVarName: route.envVarName, routeText: routeText(route.providerLabel, brand.name), note: route.note });
+      .bind(crypto.randomUUID(), ctx.workspaceId, draftId, brand.id, channel, pick.account.provider, pick.account.id, pick.account.label, pick.account.envVarName, now).run();
+    const receipt = routeReceipt({ brandId: brand.id, channel, preferredAccountId: mapped?.instanceId }, pick);
+    resolutions.push({
+      channel,
+      resolved: true,
+      brand: brand.name,
+      provider: pick.account.provider,
+      providerLabel: pick.account.providerLabel,
+      instanceId: pick.account.id,
+      accountLabel: pick.account.label,
+      envVarName: pick.account.envVarName,
+      routeText: routeText(pick.account.providerLabel, brand.name),
+      explanation: pick.explanation,
+      receipt,
+      note: mapped?.note ?? '',
+    });
   }
   return respond({ draftId, brandId: brand.id, brand: brand.name, handle: brand.handle, resolutions, recorded: resolutions.filter((r) => r.resolved).length });
 }
