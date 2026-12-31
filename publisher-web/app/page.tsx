@@ -1,4 +1,9 @@
 'use client';
+import { BrandSwitcher } from '../components/brand-switcher';
+import { ActiveLibraryFilters, NewDraftChevron, StudioLibraryControls, type LibraryFilters } from '../components/studio-library-controls';
+import { UNASSIGNED_BRAND, draftLibraryView, matchesBrand, refreshBrandLibrary, setActiveBrand, useBrandLibrary, type LibraryPublication, type LibraryView } from '../lib/active-brand';
+import { createPortal } from 'react-dom';
+import { AlertTriangle, Search } from 'lucide-react';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { BRAND_CHANGED_EVENT, DraftBrandBar } from '../components/draft-brand-bar';
 import { pickInstanceRoute, routeText } from '../lib/provider-instances';
@@ -16,7 +21,7 @@ import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provi
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
 import { PublicationSetPicker, type PublicationSetSnapshot } from '../components/publication-set-picker';
@@ -27,6 +32,7 @@ import {
 } from '../components/orchestration-panel';
 import { MediaManager } from '../components/media-manager';
 import Link from 'next/link';
+import { formatLimaStamp } from '../lib/schedule-stagger';
 import { TypefullyExport } from '../components/typefully-export';
 import { RedditPreview } from '../components/reddit-preview';
 import { QuoraHandoff } from '../components/quora-handoff';
@@ -72,6 +78,8 @@ type DraftSummary = {
   status?: string;
   versions?: Record<string, string>;
   updated_at?: string;
+  created_at?: string;
+  channelSettings?: Record<string, string>;
 };
 
 function draftExcerpt(draft: DraftSummary): string {
@@ -87,7 +95,13 @@ function draftExcerpt(draft: DraftSummary): string {
     .trim();
 }
 
+function draftTags(draft: DraftSummary): string[] {
+  return [...new Set(String(draft.channelSettings?.shared_tags ?? '').split(',').map((v) => v.trim().replace(/^#/, '')).filter(Boolean))];
+}
+
 function draftActiveChannels(draft: DraftSummary): string[] {
+  const destinations = draft.channelSettings?.destinations;
+  if (destinations !== undefined) return parseDestinations(destinations).map((d) => d.channel);
   if (!draft.versions) return [];
   const seen = new Set<string>();
   for (const [key, value] of Object.entries(draft.versions)) {
@@ -137,6 +151,13 @@ function CharacterCount({ text, channel, destinations }: { text: string; channel
 }
 
 export default function Home() {
+  const library = useBrandLibrary();
+  const [pendingBrand, setPendingBrand] = useState<string | null>(null);
+  const [libraryView, setLibraryView] = useState<LibraryView>('drafts');
+  const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>({ sort: 'updated-desc', platform: '', tag: '' });
+  const [headerTabs, setHeaderTabs] = useState<HTMLDivElement | null>(null);
+  const activeForNew = library.active && library.active !== UNASSIGNED_BRAND ? library.active : '';
+  const newDraftBrand = pendingBrand ?? activeForNew;
   const providerInstances = useProviderInstances();
   const [brandPreviewRoutes, setBrandPreviewRoutes] = useState<{ brandId: string; routes: Record<string, string> } | null>(null);
   useEffect(() => {
@@ -399,6 +420,7 @@ export default function Home() {
         data.error?.message || 'Could not load drafts.',
       );
     setDrafts(data.items);
+    await refreshBrandLibrary();
   }
   useEffect(() => {
     void fetch('/api/v1/session')
@@ -463,13 +485,14 @@ export default function Home() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-  function newDraft() {
+  function newDraft(): boolean {
     if (
       saving ||
       (dirty &&
         !window.confirm('You have unsaved changes. Start a new draft?'))
     )
-      return;
+      return false;
+    setPendingBrand(null);
     setTitle('');
     setBase('');
     setVersions({});
@@ -498,6 +521,19 @@ export default function Home() {
     }
     setMessage('');
     setView('write');
+    return true;
+  }
+  function switchActiveBrand(id: string) {
+    if (saving || id === library.active) return;
+    if (record) {
+      const current = library.assignments[record.id] ?? '';
+      if (id && current !== (id === UNASSIGNED_BRAND ? '' : id)) {
+        if (!newDraft()) return;
+      }
+    }
+    setPendingBrand(null);
+    setActiveBrand(id);
+    setLibraryView('drafts');
   }
   const failedSave = useRef<{ id?: string; snapshot: string } | null>(null);
   async function save(): Promise<string | null> {
@@ -513,6 +549,7 @@ export default function Home() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...JSON.parse(sent),
+            ...(!record && newDraftBrand ? { brandId: newDraftBrand } : {}),
             revision: record?.revision,
             variantGroups: Object.keys(variantGroups).length ? variantGroups : undefined,
           }),
@@ -668,7 +705,7 @@ export default function Home() {
         if (!event.repeat) saveNow();
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n' && !event.altKey && !event.shiftKey) {
+      if ((event.metaKey || event.ctrlKey) && (event.key.toLowerCase() === 'n' || event.key === '.') && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) newDraftNow();
         return;
@@ -929,6 +966,7 @@ export default function Home() {
   }
   function duplicateDraft() {
     if (saving || loading || !record) return;
+    setPendingBrand(library.assignments[record.id] ?? '');
     const clonedTitle = title.trim() ? `${title.trim()} (Copy)` : 'Untitled (Copy)';
     setTitle(clonedTitle);
     setVersions({ ...versions });
@@ -1024,6 +1062,11 @@ export default function Home() {
   const channelName = destination.name;
   const isPostizCopy = postizCopy && Object.hasOwn(postizFields, channel);
   const previewInstanceRoute = (channelId: string) => {
+    const knownBrandId = record ? library.assignments[record.id] : newDraftBrand;
+    if (knownBrandId) {
+      const knownBrand = library.brands.find((b) => b.id === knownBrandId);
+      if (knownBrand) return knownBrand.routes.find((r) => r.channel === channelId)?.routeText || null;
+    }
     if (brandPreviewRoutes) return brandPreviewRoutes.routes[channelId] ?? null;
     const fallback = isPostizCopy
       ? 'postiz'
@@ -1081,9 +1124,86 @@ export default function Home() {
       .catch(() => {});
   }
   const search = query.trim().toLowerCase();
-  const matches = drafts.filter(draft =>
-    draft.title.toLowerCase().includes(search) || draft.body.toLowerCase().includes(search),
+  const publicationsByDraft = new Map<string, LibraryPublication[]>();
+  for (const publication of library.publications) {
+    const list = publicationsByDraft.get(publication.draftId) ?? [];
+    list.push(publication);
+    publicationsByDraft.set(publication.draftId, list);
+  }
+  const mergedDrafts = [...drafts];
+  for (const extra of library.extraDrafts) {
+    if (!mergedDrafts.some((d) => d.id === extra.id)) mergedDrafts.push(extra);
+  }
+  const brandedDrafts = mergedDrafts.filter((d) => matchesBrand(library.active, d.id, library.assignments));
+  const viewOf = (d: DraftSummary) => draftLibraryView(publicationsByDraft.get(d.id) ?? []);
+  const matches = brandedDrafts.filter((d) => {
+    if (viewOf(d) !== libraryView) return false;
+    if (search && !(d.title.toLowerCase().includes(search) || d.body.toLowerCase().includes(search))) return false;
+    if (libraryFilters.platform && !draftActiveChannels(d).includes(libraryFilters.platform)) return false;
+    if (libraryFilters.tag && !draftTags(d).includes(libraryFilters.tag)) return false;
+    return true;
+  }).sort((a, b) => {
+    if (libraryView === 'queue') {
+      const due = (d: DraftSummary) => (publicationsByDraft.get(d.id) ?? []).filter((p) => p.status === 'scheduled').map((p) => p.due ?? '').sort()[0] ?? '';
+      return due(a).localeCompare(due(b));
+    }
+    const key = libraryFilters.sort.startsWith('created') ? 'created_at' : 'updated_at';
+    const order = (a[key] ?? '').localeCompare(b[key] ?? '');
+    return libraryFilters.sort.endsWith('asc') ? order : -order;
+  });
+  const libraryPlatforms = [...new Set(brandedDrafts.flatMap(draftActiveChannels))]
+    .map((id) => ({ id, name: channelCatalog.find((c) => c.id === id)?.name ?? id }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const libraryTags = [...new Set(brandedDrafts.flatMap(draftTags))].sort();
+  const changeLibraryView = useCallback((next: LibraryView) => setLibraryView(next), []);
+  const libraryControls = (mobile: boolean) => (
+    <>
+      <StudioLibraryControls
+        mobile={mobile}
+        view={libraryView}
+        onView={changeLibraryView}
+        query={query}
+        onQuery={setQuery}
+        filters={libraryFilters}
+        onFilters={setLibraryFilters}
+        platforms={libraryPlatforms}
+        tags={libraryTags}
+        queueCount={library.active ? brandedDrafts.filter((d) => viewOf(d) === 'queue').length : queueCount}
+        draftCount={brandedDrafts.filter((d) => viewOf(d) === 'drafts').length}
+      />
+    </>
   );
+  function newChannelDraft(channelId: string, format: string) {
+    if (!newDraft()) return;
+    setMode('write');
+    changeDestinations([{ channel: channelId, format }]);
+    setMobileDraftsOpen(false);
+  }
+  const newDraftMenu = (
+    <NewDraftChevron
+      disabled={saving || loading || role === 'approver'}
+      items={[
+        { channel: 'X', format: 'standard', label: 'X (Twitter)' },
+        { channel: 'X', format: 'article', label: 'X Article' },
+        ...['LinkedIn', 'Threads', 'Bluesky', 'Mastodon', 'Substack'].map((id) => ({
+          id,
+        })).map(({ id }) => ({ channel: id, format: formatsFor(id)[0].id, label: channelCatalog.find((c) => c.id === id)?.name ?? id })),
+      ]}
+      onChoose={newChannelDraft}
+      onManage={() => {
+        setMobileDraftsOpen(false);
+        setMode('write');
+        window.setTimeout(() => {
+          const add = document.querySelector<HTMLButtonElement>('[data-channel-add]');
+          if (add && add.getAttribute('aria-expanded') !== 'true') add.click();
+        }, 0);
+      }}
+    />
+  );
+  const resetLibraryFilters = () => {
+    setQuery('');
+    setLibraryFilters({ sort: 'updated-desc', platform: '', tag: '' });
+  };
   function focusThreadPost(index: number, selection?: [number, number]) {
     requestAnimationFrame(() => {
       const target = document.getElementById('post-' + index) as HTMLTextAreaElement | null;
@@ -1137,21 +1257,27 @@ export default function Home() {
       data-focus-mode={focusMode && mode === 'write' ? 'true' : undefined}
     >
       <aside className="rail">
-        <ModeSwitcher
-          mode={mode}
-          onChange={setMode}
-          canNavigate={() =>
-            !dirty ||
-            window.confirm('You have unsaved changes. Leave the composer?')
-          }
-        />
-        <div className="workspace">
-          <b className="avatar">CS</b>
-          <div>
-            <strong>Crafter Station</strong>
-            <small>Publishing studio</small>
+        <div className="sl-rail-top">
+          <ModeSwitcher
+            mode={mode}
+            onChange={setMode}
+            canNavigate={() =>
+              !dirty ||
+              window.confirm('You have unsaved changes. Leave the composer?')
+            }
+          />
+          <div className="sl-rail-actions">
+            <button type="button" aria-label="Search & Commands" title="Search & Commands (Cmd K)"
+              onClick={() => document.querySelector<HTMLButtonElement>('[data-quick-jump-trigger]')?.click()}>
+              <Search size={16} aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="Collapse sidebar" title="Collapse sidebar"
+              onClick={() => setSidebar(false)}>
+              <PanelLeftClose size={16} aria-hidden="true" />
+            </button>
           </div>
         </div>
+        <BrandSwitcher onChange={switchActiveBrand} shortcut />
         {mode !== 'write' && (
           <div className="mode-rail-context">
             <strong>
@@ -1166,39 +1292,32 @@ export default function Home() {
           </div>
         )}
         <div hidden={mode !== 'write'}>
-          <div
-            className="rail-view-tabs"
-            data-rail-view-tabs="true"
-            aria-label="Studio workspace views"
-          >
-            <span className="rail-view-tab active" aria-current="page">
-              {t('Drafts')}
-              <span className="rail-view-count">{drafts.length}</span>
-            </span>
-            <Link href="/queue" className="rail-view-tab">
-              {t('Queue')}
-              {signedIn && queueCount !== null && (
-                <span className="rail-view-count">{queueCount}</span>
-              )}
-            </Link>
+          {libraryControls(false)}
+          <div className="sl-new-row">
+            <button
+              type="button"
+              className="nav-item rail-new-draft"
+              disabled={saving}
+              aria-keyshortcuts="Meta+."
+              title="New draft (Cmd .)"
+              onClick={() => { newDraft(); setLibraryView('drafts'); }}
+            >
+              + {t('New draft')}
+            </button>
+            {newDraftMenu}
           </div>
-          <button
-            type="button"
-            className="nav-item rail-new-draft"
-            disabled={saving}
-            onClick={newDraft}
-          >
-            + {t('New draft')}
-          </button>
-          <div className="draft-search">
-            <input aria-label="Search drafts" placeholder="Search drafts…"
-              value={query} onChange={event => setQuery(event.target.value)} />
-            {query && <button aria-label="Clear search" onClick={() => setQuery('')}>×</button>}
-          </div>
+          <ActiveLibraryFilters query={query} filters={libraryFilters} clear={resetLibraryFilters} />
           <div className="draft-list">
-            <div className="eyebrow">{t('Drafts')}</div>
-            {search && !matches.length && <small>No results</small>}
-            {signedIn && drafts.length === 0 && (
+            {libraryView !== 'drafts' && (
+              <div className="sl-list-heading">
+                <span>America/Lima</span>
+                <Link href={libraryView === 'queue' ? '/queue' : '/analytics'}>{libraryView === 'queue' ? 'Open queue' : 'Open analytics'}</Link>
+              </div>
+            )}
+            {!matches.length && (brandedDrafts.length > 0 || search || libraryView !== 'drafts' || library.active) && (
+              <small className="sl-empty">{search || libraryFilters.platform || libraryFilters.tag ? 'No results' : libraryView === 'queue' ? 'No scheduled drafts' : libraryView === 'posted' ? 'No posted drafts' : 'No drafts for this brand'}</small>
+            )}
+            {signedIn && drafts.length === 0 && !library.active && libraryView === 'drafts' && (
               <EmptyStateCard
                 compact
                 showComposerLink={false}
@@ -1261,34 +1380,34 @@ export default function Home() {
                         <span className="draft-card-title">{draftLabel}</span>
                         <span className="draft-card-excerpt">{excerpt}</span>
                         <span className="draft-card-meta">
-                          <span
-                            className="draft-card-status"
-                            data-status={statusMeta.tone}
-                          >
-                            {statusMeta.label}
-                          </span>
-                          <span className="draft-card-channels">
-                            {activeChannels.length > 0 ? (
-                              <>
-                                <span
-                                  className="draft-card-dots"
-                                  aria-hidden="true"
-                                >
-                                  {activeChannels.slice(0, 4).map((ch) => (
-                                    <ChannelLogo key={ch} id={ch} size={12} monochrome />
+                            {(publicationsByDraft.get(d.id) ?? []).some((pub) => pub.status === 'failed' || pub.status === 'unknown') && (
+                              <span className="sl-error" title="Publishing Failed"><AlertTriangle size={13} aria-hidden="true" /><span className="sl-sr">Publishing Failed</span></span>
+                            )}
+                            <span className="draft-card-channels">
+                              {activeChannels.length > 0 && (
+                                <span className="draft-card-dots">
+                                  {activeChannels.slice(0, 8).map((ch) => (
+                                    <span key={ch} title={channelCatalog.find((c) => c.id === ch)?.name ?? ch}><ChannelLogo id={ch} size={13} monochrome /><span className="sl-sr">{channelCatalog.find((c) => c.id === ch)?.name ?? ch}</span></span>
                                   ))}
+                                  {activeChannels.length > 8 && <span>+{activeChannels.length - 8}</span>}
                                 </span>
-                                <span>
-                                  {activeChannels.length}{' '}
-                                  {activeChannels.length === 1 ? 'ch' : 'chs'}
-                                </span>
-                              </>
-                            ) : (
-                              <span>Shared</span>
+                              )}
+                            </span>
+                            {libraryView !== 'drafts' && (
+                              <span className="sl-date">
+                                {(() => {
+                                  const pubs = publicationsByDraft.get(d.id) ?? [];
+                                  const pub = libraryView === 'queue' ? pubs.find((v) => v.status === 'scheduled') : pubs.find((v) => v.status === 'sent');
+                                  const time = libraryView === 'queue' ? pub?.due : pub?.updated;
+                                  return time ? formatLimaStamp(time) : '';
+                                })()}
+                              </span>
+                            )}
+                            {d.status && d.status !== 'draft' && (
+                              <span className="draft-card-status" data-status={statusMeta.tone}>{statusMeta.label}</span>
                             )}
                           </span>
-                        </span>
-                      </button>
+                        </button>
                       {signedIn && role !== 'approver' && (
                         <button
                           type="button"
@@ -1321,15 +1440,10 @@ export default function Home() {
             >
               <PanelLeftClose size={18} />
             </button>
-            <strong>
-              {mode === 'write'
-                ? record
-                  ? t('Edit draft')
-                  : t('New draft')
-                : mode === 'plan'
-                  ? t('Plan')
-                  : t('Analyze')}
-            </strong>
+            <div className="sl-header-tabs" ref={setHeaderTabs} hidden={mode !== 'write'} />
+            {mode !== 'write' && (
+              <strong>{mode === 'plan' ? t('Plan') : t('Analyze')}</strong>
+            )}
           </div>
           <div className="topbar-actions">
             <small className="save-status" data-saved={!!record && !dirty && !saving} aria-live="polite">
@@ -1503,6 +1617,7 @@ export default function Home() {
                   <X size={18} aria-hidden="true" />
                 </button>
               </header>
+              <BrandSwitcher onChange={switchActiveBrand} shortcut />
               <fieldset className="mobile-drafts-modes" aria-label="Studio mode">
                 {(['write', 'plan', 'analyze'] as const).map((nextMode) => (
                   <button
@@ -1529,38 +1644,27 @@ export default function Home() {
                   </button>
                 ))}
               </fieldset>
+              {libraryControls(true)}
               <div className="mobile-drafts-toolbar">
-                <button
-                  type="button"
-                  className="rail-new-draft"
-                  disabled={saving}
-                  onClick={() => {
-                    newDraft();
-                    setMobileDraftsOpen(false);
-                  }}
-                >
-                  + {t('New draft')}
-                </button>
-                <div className="draft-search">
-                  <input
-                    aria-label="Search drafts in sheet"
-                    placeholder="Search drafts…"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      aria-label="Clear draft search"
-                      onClick={() => setQuery('')}
-                    >
-                      ×
-                    </button>
-                  )}
+                <div className="sl-new-row">
+                  <button
+                    type="button"
+                    className="rail-new-draft"
+                    disabled={saving}
+                    onClick={() => {
+                      newDraft();
+                      setLibraryView('drafts');
+                      setMobileDraftsOpen(false);
+                    }}
+                  >
+                    + {t('New draft')}
+                  </button>
+                  {newDraftMenu}
                 </div>
               </div>
+              <ActiveLibraryFilters query={query} filters={libraryFilters} clear={resetLibraryFilters} />
               <div className="mobile-drafts-list">
-                {matches.length === 0 && search && <small>No matching drafts</small>}
+                {matches.length === 0 && <small className="sl-empty">{search || libraryFilters.platform || libraryFilters.tag ? 'No matching drafts' : 'No items in this view'}</small>}
                 {signedIn && drafts.length === 0 && !search && (
                   <EmptyStateCard
                     compact
@@ -1623,34 +1727,34 @@ export default function Home() {
                             <span className="draft-card-title">{draftLabel}</span>
                             <span className="draft-card-excerpt">{excerpt}</span>
                             <span className="draft-card-meta">
-                              <span
-                                className="draft-card-status"
-                                data-status={statusMeta.tone}
-                              >
-                                {statusMeta.label}
-                              </span>
-                              <span className="draft-card-channels">
-                                {activeChannels.length > 0 ? (
-                                  <>
-                                    <span
-                                      className="draft-card-dots"
-                                      aria-hidden="true"
-                                    >
-                                      {activeChannels.slice(0, 4).map((ch) => (
-                                        <i key={ch} data-ch={ch.toLowerCase()} />
-                                      ))}
-                                    </span>
-                                    <span>
-                                      {activeChannels.length}{' '}
-                                      {activeChannels.length === 1 ? 'ch' : 'chs'}
-                                    </span>
-                                  </>
-                                ) : (
-                                  <span>Shared</span>
-                                )}
-                              </span>
+                            {(publicationsByDraft.get(d.id) ?? []).some((pub) => pub.status === 'failed' || pub.status === 'unknown') && (
+                              <span className="sl-error" title="Publishing Failed"><AlertTriangle size={13} aria-hidden="true" /><span className="sl-sr">Publishing Failed</span></span>
+                            )}
+                            <span className="draft-card-channels">
+                              {activeChannels.length > 0 && (
+                                <span className="draft-card-dots">
+                                  {activeChannels.slice(0, 8).map((ch) => (
+                                    <span key={ch} title={channelCatalog.find((c) => c.id === ch)?.name ?? ch}><ChannelLogo id={ch} size={13} monochrome /><span className="sl-sr">{channelCatalog.find((c) => c.id === ch)?.name ?? ch}</span></span>
+                                  ))}
+                                  {activeChannels.length > 8 && <span>+{activeChannels.length - 8}</span>}
+                                </span>
+                              )}
                             </span>
-                          </button>
+                            {libraryView !== 'drafts' && (
+                              <span className="sl-date">
+                                {(() => {
+                                  const pubs = publicationsByDraft.get(d.id) ?? [];
+                                  const pub = libraryView === 'queue' ? pubs.find((v) => v.status === 'scheduled') : pubs.find((v) => v.status === 'sent');
+                                  const time = libraryView === 'queue' ? pub?.due : pub?.updated;
+                                  return time ? formatLimaStamp(time) : '';
+                                })()}
+                              </span>
+                            )}
+                            {d.status && d.status !== 'draft' && (
+                              <span className="draft-card-status" data-status={statusMeta.tone}>{statusMeta.label}</span>
+                            )}
+                          </span>
+                        </button>
                           {signedIn && role !== 'approver' && (
                             <button
                               type="button"
@@ -1695,7 +1799,7 @@ export default function Home() {
               }}
             >
               <option value="">{t('Drafts')}</option>
-              {drafts.map((d) => (
+              {brandedDrafts.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.title || 'Untitled'}
                 </option>
@@ -1950,9 +2054,12 @@ export default function Home() {
                 disabled={loading || saving || role === 'approver'}
                 onChange={changeDestinations}
               >
-                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} />
+                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
               </ComposerChannels>
-              <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} />
+              {headerTabs ? createPortal(
+                <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} />,
+                headerTabs,
+              ) : null}
               <div className="composer-panes" id="composer-copy-panel" role="tabpanel" aria-labelledby={'composer-tab-' + (editingOriginal ? 'original' : channel)}>
                 <div
                   hidden={view === 'preview'}
@@ -2090,7 +2197,14 @@ export default function Home() {
                             setDropPostIndex(null);
                           }}
                         >
-                          <span className="thread-node" aria-hidden="true">CS</span>
+                          <span className="thread-node" aria-hidden="true">{(() => {
+                            const id = record ? library.assignments[record.id] : newDraftBrand;
+                            const name = library.brands.find((item) => item.id === id)?.name;
+                            if (!name) return 'OP';
+                            if (name === 'TheVeller') return 'TV';
+                            if (name === 'DistilledBrew') return 'DB';
+                            return name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
+                          })()}</span>
                           <div className="thread-post-heading">
                             <div className="thread-post-title">
                               {posts.length > 1 && (
@@ -2355,6 +2469,7 @@ export default function Home() {
                     mediaIds={mediaIds}
                   />
                   <ProviderDryRuns
+                    unsavedComposer
                     defaultConnectors={connectorCatalog}
                     draftId={record?.id ?? null}
                     destinations={parseDestinations(channelSettings.destinations)}
@@ -2503,7 +2618,7 @@ export default function Home() {
                     <div className="uc-preview-item" key={previewChannel}>
                       <ChannelPreviewCard
                         channelId={previewChannel}
-                        brandDraftId={record?.id ?? null}
+                        brandDraftId={record?.id ?? 'unsaved-composer-draft'}
                         keepConnectorRoute={!editingOriginal && postiz}
                         instanceRoute={previewInstanceRoute(previewChannel)}
                         connectorId={

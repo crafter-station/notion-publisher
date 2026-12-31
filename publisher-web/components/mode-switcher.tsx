@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useId } from 'react';
 import { useTranslations } from '../lib/i18n';
 import Link from 'next/link';
 import {
@@ -34,10 +35,25 @@ export function ModeSwitcher({
 }) {
   const t = useTranslations();
   const current = modes.find((item) => item.id === mode)!;
+  const shortcutId = useId();
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!event.ctrlKey || !event.shiftKey || event.metaKey || event.altKey) return;
+      const target = event.code === 'Digit2' ? 'plan' : event.code === 'Digit3' ? 'analyze' : null;
+      if (!target) return;
+      const first = document.querySelector<HTMLElement>('[data-mode-shortcuts]');
+      if (first?.dataset.modeShortcuts !== shortcutId) return;
+      event.preventDefault();
+      if (!event.repeat && mode !== target) onChange(target);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode, onChange, canNavigate, shortcutId]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className="mode-trigger"
+        data-mode-shortcuts={shortcutId}
         aria-label={'Mode: ' + t(current.label)}
       >
         <current.Icon size={22} aria-hidden="true" />
@@ -53,6 +69,7 @@ export function ModeSwitcher({
           >
             <Icon aria-hidden="true" />
             <span>{t(label)}</span>
+            {id !== 'write' && <small className="mode-shortcut">{id === 'plan' ? 'Ctrl ⇧ 2' : 'Ctrl ⇧ 3'}</small>}
             {mode === id && (
               <Check className="mode-check" aria-label="Active mode" />
             )}
@@ -99,7 +116,7 @@ export function ModeSwitcher({
           }
         >
           <Blocks aria-hidden="true" />
-          Agents
+          Agents & Integrations
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

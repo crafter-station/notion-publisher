@@ -429,7 +429,7 @@ export function ChannelPreviewCard({
   compact = false,
 }: ChannelPreviewProps) {
   const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
-  const brand = brandDraftId && storedBrand?.draftId === brandDraftId ? storedBrand : null;
+  const brand = brandDraftId && storedBrand && (brandDraftId === 'unsaved-composer-draft' ? storedBrand.draftId === null : storedBrand.draftId === brandDraftId) ? storedBrand : null;
   const resolvedBrand = brand?.complete ? brand : null;
   const accountLabel = suppliedAccountLabel || resolvedBrand?.brand || null;
   const accountHandle = suppliedAccountLabel ? null : resolvedBrand?.handle || null;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type Ref } from 'react';
+import { matchesBrand, useBrandLibrary } from '../lib/active-brand';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import type { EventDraft } from '../lib/event-fanout';
@@ -18,6 +19,8 @@ type Plan = {
 
 type Publication = {
   id: string;
+  brandId?: string;
+  draftId?: string | null;
   channel: string;
   provider: string;
   account: string;
@@ -222,6 +225,7 @@ export function Publications({
   scheduledOnly?: boolean;
 }) {
   const { data, error, reload } = useList<Publication>('publications');
+  const library = useBrandLibrary();
   const [review, setReview] = useState<Confirmation | null>(null);
   useEffect(() => {
     window.addEventListener(changed, reload);
@@ -231,13 +235,18 @@ export function Publications({
       window.clearInterval(interval);
     };
   }, [reload]);
+  const visible = data.filter((i) => {
+    if (!library.active) return true;
+    if (i.brandId) return i.brandId === library.active;
+    return matchesBrand(library.active, i.draftId, library.assignments);
+  });
   const rows = scheduledOnly
-    ? data
+    ? visible
         .filter((i) => i.status === 'scheduled')
         .sort((a, b) =>
           (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? ''),
         )
-    : data;
+    : visible;
   return (
     <section className="op-card publications" data-publications="true">
       <h2>

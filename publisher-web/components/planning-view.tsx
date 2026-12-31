@@ -1,8 +1,10 @@
 'use client';
+import { useBrandLibrary, matchesBrand } from '../lib/active-brand';
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 export function PlanningView({ onOpen }: { onOpen: (id: string) => void }) {
   const t = useTranslations();
+  const brandLibrary = useBrandLibrary();
   const [items, setItems] = useState<
     { id: string; title: string; body: string; status: string }[]
   >([]);
@@ -65,7 +67,7 @@ export function PlanningView({ onOpen }: { onOpen: (id: string) => void }) {
               <h2>
                 {label}
                 <span>
-                  {items.filter((item) => item.status === status).length}
+                  {items.filter((item) => item.status === status && matchesBrand(brandLibrary.active, item.id, brandLibrary.assignments)).length}
                 </span>
               </h2>
               {items

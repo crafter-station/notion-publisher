@@ -3,9 +3,10 @@
 // Brand selector for a draft plus the resolved route per destination.
 // Resolution: draft -> brand -> network -> provider instance -> provider.
 import { useEffect, useState } from 'react';
+import { refreshBrandLibrary } from '../lib/active-brand';
 import type { BrandRouteContext, BrandRouteResolution } from '../lib/destination-route';
 
-type BrandRoute = { channel: string; providerLabel: string; accountLabel: string; envVarName: string; note: string; routeText: string };
+type BrandRoute = { instanceId?: string; provider?: string; channel: string; providerLabel: string; accountLabel: string; envVarName: string; note: string; routeText: string };
 type Brand = { id: string; name: string; handle: string; timezone: string; routes: BrandRoute[] };
 type Resolution = BrandRouteResolution & { note?: string };
 
@@ -48,12 +49,19 @@ export function getLatestBrandContext(): BrandRouteContext | null {
 export function getServerBrandContext(): BrandRouteContext | null {
   return null;
 }
-export function DraftBrandBar({ draftId, channels }: { draftId: string | null; channels: string[] }) {
+export function DraftBrandBar({ draftId, channels, pendingBrand = '', onPendingBrand, disabled = false }: {
+  draftId: string | null;
+  channels: string[];
+  pendingBrand?: string;
+  onPendingBrand?: (id: string) => void;
+  disabled?: boolean;
+}) {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [brandId, setBrandId] = useState<string>('');
   const [resolutions, setResolutions] = useState<Resolution[]>([]);
   const [message, setMessage] = useState('');
   const channelKey = channels.join(',');
+  const selectedBrandId = draftId ? brandId : pendingBrand;
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +79,8 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
   useEffect(() => {
     let cancelled = false;
     if (!draftId) {
-      return;
+      queueMicrotask(() => { if (!cancelled) setBrandId(''); });
+      return () => { cancelled = true; };
     }
     fetch('/api/v1/drafts/' + draftId + '/brand')
       .then((r) => r.json() as Promise<{ brandId?: string | null }>)
@@ -132,8 +141,31 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
     };
   }, [draftId, brandId, channelKey]);
 
+  useEffect(() => {
+    if (draftId) return;
+    const pending = brands.find((b) => b.id === pendingBrand);
+    if (!pending) {
+      publishBrandEvent({ draftId: null, resolutions: [] });
+      return;
+    }
+    const list = channelKey ? channelKey.split(',') : [];
+    const preview: Resolution[] = list.map((channel) => {
+      const route = pending.routes.find((r) => r.channel === channel);
+      const elsewhere = route && brands.some((b) => b.id !== pending.id && b.routes.some((r) => r.instanceId && r.instanceId === route.instanceId));
+      if (!route) return { channel, resolved: false, brand: pending.name, reason: pending.name + ' has no account mapped for ' + channel + '. Manual handoff.' };
+      if (elsewhere) return { channel, resolved: false, blocked: true, brand: pending.name, reason: "Guard: this route points to another brand's account." };
+      return { channel, resolved: true, brand: pending.name, provider: route.provider, providerLabel: route.providerLabel, routeText: route.routeText };
+    });
+    publishBrandEvent({ draftId: null, brandId: pending.id, brand: pending.name, handle: pending.handle, complete: true, resolutions: preview });
+    queueMicrotask(() => setResolutions(preview));
+  }, [draftId, pendingBrand, brands, channelKey]);
+
   const choose = async (next: string) => {
-    if (!draftId || !next) return;
+    if (!draftId) {
+      onPendingBrand?.(next);
+      return;
+    }
+    if (!next) return;
     const res = await fetch('/api/v1/drafts/' + draftId + '/brand', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
@@ -142,29 +174,30 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
     if (res.ok) {
       setBrandId(next);
       setMessage('');
+      void refreshBrandLibrary();
     } else {
       const d = (await res.json()) as { error?: { message: string } };
       setMessage(d.error?.message ?? 'Could not set brand');
     }
   };
 
-  const brand = brands.find((b) => b.id === brandId);
+  const brand = brands.find((b) => b.id === selectedBrandId);
+  const shownResolutions = draftId ? resolutions : listForPreview(brands, pendingBrand, channelKey);
   return (
     <div className="draft-brand-bar" data-draft-brand-bar="true" data-draft-brand={brand?.name ?? ''}>
       <label>
         Brand
-        <select value={brandId} onChange={(e) => void choose(e.target.value)} disabled={!draftId} data-draft-brand-select="true" aria-label="Brand for this draft">
-          <option value="">{draftId ? 'Choose a brand (required)' : 'Save the draft to choose a brand'}</option>
+        <select value={selectedBrandId} onChange={(e) => void choose(e.target.value)} disabled={disabled} data-draft-brand-select="true" aria-label="Brand for this draft">
+          <option value="">Choose a brand</option>
           {brands.map((b) => (
             <option key={b.id} value={b.id}>{b.name} {b.handle}</option>
           ))}
         </select>
       </label>
-      {draftId && !brandId && <small className="draft-brand-required" data-draft-brand-required="true">Brand required before publishing.</small>}
       {brand && (
         <details className="uc-brand-routes"><summary>Brand routes</summary>
         <ul className="draft-brand-routes" data-draft-brand-routes="true">
-          {resolutions.map((r) => (
+          {shownResolutions.map((r) => (
             <li key={r.channel} data-draft-brand-route={r.channel} data-resolved={r.resolved ? 'true' : 'false'}>
               <strong>{r.channel}</strong> {r.resolved ? r.routeText : r.reason}{r.note ? ' (' + r.note + ')' : ''}
             </li>
@@ -175,4 +208,15 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
       {message && <small role="alert">{message}</small>}
     </div>
   );
+}
+
+function listForPreview(brands: Brand[], id: string, channelKey: string): Resolution[] {
+  const brand = brands.find((b) => b.id === id);
+  if (!brand || !channelKey) return [];
+  return channelKey.split(',').map((channel) => {
+    const route = brand.routes.find((r) => r.channel === channel);
+    return route
+      ? { channel, resolved: true, routeText: route.routeText, note: route.note }
+      : { channel, resolved: false, reason: brand.name + ' has no account mapped for ' + channel + '. Manual handoff.' };
+  });
 }
