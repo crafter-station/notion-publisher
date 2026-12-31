@@ -158,9 +158,31 @@ async function ready(db: D1Database, workspaceId: string) {
   await db.prepare('INSERT OR IGNORE INTO brand_seeds VALUES (?)').bind(workspaceId).run();
 }
 
+// Add Crafter Station once, including to workspaces seeded before it existed.
+// It starts without routes so it never publishes through another brand's accounts.
+async function ensureCrafterStation(db: D1Database, workspaceId: string) {
+  await db.prepare('CREATE TABLE IF NOT EXISTS brand_seed_extensions (workspace_id text NOT NULL, name text NOT NULL, PRIMARY KEY (workspace_id, name))').run();
+  const done = await db.prepare("SELECT 1 FROM brand_seed_extensions WHERE workspace_id=? AND name='crafter-station'").bind(workspaceId).first();
+  if (done) return;
+  await db.prepare("INSERT OR IGNORE INTO brands (id, workspace_id, name, handle, logo, timezone, created_at) VALUES (?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(), workspaceId, 'Crafter Station', '', '', 'America/Lima', new Date().toISOString()).run();
+  await db.prepare("INSERT OR IGNORE INTO brand_seed_extensions VALUES (?,'crafter-station')").bind(workspaceId).run();
+}
+
+export async function validateDraftBrand(db: D1Database, workspaceId: string, role: string | undefined, value: unknown): Promise<string> {
+  if (role === 'approver') throw new ApiError(403, 'editor_required', 'Editing access required.');
+  await ready(db, workspaceId);
+  const brand = typeof value === 'string'
+    ? await db.prepare('SELECT id FROM brands WHERE workspace_id=? AND id=?').bind(workspaceId, value).first<{ id: string }>()
+    : null;
+  if (!brand) throw new ApiError(400, 'brand_required', 'Choose an existing brand for this draft.');
+  return brand.id;
+}
+
 export async function getBrands(request: Request) {
   const ctx = await context(request);
   await ready(ctx.db, ctx.workspaceId);
+  await ensureCrafterStation(ctx.db, ctx.workspaceId);
   return respond({ brands: await listBrands(ctx.db, ctx.workspaceId) });
 }
 
