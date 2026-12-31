@@ -8,6 +8,8 @@ import {
   identityConnections,
 } from '../../../../../lib/server/connections';
 import { postizConnections } from '../../../../../lib/server/postiz-connections';
+import { bufferConnections } from '../../../../../lib/server/buffer-connections';
+import { metricoolConnections } from '../../../../../lib/server/metricool-connections';
 
 export const dynamic = 'force-dynamic';
 const caveats: Record<string, string[]> = {
@@ -62,9 +64,13 @@ async function connected(id: string) {
       ? await postizConnections()
       : id === 'postly'
         ? await postlyConnections()
-        : id === 'gumroad' || id === 'luma' || id === 'github'
-          ? await identityConnections(id)
-          : null;
+        : id === 'buffer'
+          ? await bufferConnections()
+          : id === 'metricool'
+            ? await metricoolConnections()
+            : id === 'gumroad' || id === 'luma' || id === 'github'
+              ? await identityConnections(id)
+              : null;
   return (
     inventory?.state === 'read_verified' &&
     inventory.accounts.some((a) => a.connected && !a.hidden)

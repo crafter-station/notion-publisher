@@ -7,7 +7,7 @@ export const GET = (request: Request) => handle(async () => { await context(requ
 export const POST = (request: Request) => handle(async () => {
   await context(request);
   const input = (await readInput(request)) as { provider?: string; text?: string; channels?: unknown; envVarName?: string; scheduledAt?: string | null };
-  if (!input.provider || !(input.provider in socialProviderDocs)) throw new ApiError(400, 'unknown_provider', 'Choose upload_post, zernio or buffer.');
+  if (!input.provider || !(input.provider in socialProviderDocs)) throw new ApiError(400, 'unknown_provider', 'Choose upload_post, zernio, buffer or metricool.');
   const channels = Array.isArray(input.channels) ? input.channels.filter((c): c is string => typeof c === 'string') : [];
   return respond(buildSocialProviderPayload(input.provider as SocialProviderId, { text: typeof input.text === 'string' ? input.text : '', channels, envVarName: input.envVarName, scheduledAt: input.scheduledAt ?? null }));
 });

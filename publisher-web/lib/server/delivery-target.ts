@@ -2,6 +2,9 @@ import { channelCatalog } from '../channels';
 import { postizIntegrations } from '../postiz-integrations';
 import { ensureBrands, listBrands } from './brands';
 import { hashToken } from './context';
+import { BUFFER_CHANNELS } from './buffer-adapter';
+import { METRICOOL_CHANNELS } from './metricool-adapter';
+import { socialAdapter } from './social-adapter-registry';
 import {
   DeliveryError,
   setting,
@@ -42,6 +45,8 @@ const credentials: Record<string, string> = {
   native_telegram: 'TELEGRAM_BOT_TOKEN',
   native_mastodon: 'MASTODON_ACCESS_TOKEN',
   skool: 'SKOOL_API_KEY',
+  buffer: 'BUFFER_API_KEY',
+  metricool: 'METRICOOL_API_TOKEN',
 };
 const defaults: Record<string, string> = {
   X: 'typefully',
@@ -177,6 +182,13 @@ export function configuration(target: DeliveryTarget) {
     case 'meetup':
       scope = target.accountId;
       break;
+    case 'metricool':
+      scope = get('METRICOOL_USER_ID');
+      pin = get('METRICOOL_' + channel.toUpperCase() + '_ID', false);
+      break;
+    case 'buffer':
+      pin = get('BUFFER_' + channel.toUpperCase() + '_ID', false);
+      break;
   }
   return { key, scope, pin, url, suffix };
 }
@@ -295,6 +307,42 @@ async function discover(target: DeliveryTarget, selected?: string) {
     target.variant = String(
       rows.find((row) => row.id === target.accountId)?.identifier,
     );
+  } else if (provider === 'buffer' || provider === 'metricool') {
+    const adapter = socialAdapter(provider);
+    const supported =
+      provider === 'buffer' ? BUFFER_CHANNELS : METRICOOL_CHANNELS;
+    if (!adapter || !(supported as readonly string[]).includes(channel))
+      throw new DeliveryError('Unsupported ' + provider + ' channel.');
+    const discovery = await adapter.discover(
+      jsonRequest,
+      {
+        ['BUFFER_API_KEY' + suffix]: key,
+        ['METRICOOL_API_TOKEN' + suffix]: key,
+        ['METRICOOL_USER_ID' + suffix]: scope,
+        ['METRICOOL_BLOG_ID' + suffix]: setting(
+          'METRICOOL_BLOG_ID' + suffix,
+          false,
+        ),
+      },
+      suffix,
+    );
+    if (!discovery.configured)
+      throw new DeliveryError('Missing ' + adapter.docs.label + ' credentials.');
+    if (discovery.failed)
+      throw new DeliveryError(
+        adapter.docs.label + ' account lookup failed (HTTP ' + discovery.failed + ').',
+      );
+    const rows = discovery.accounts
+      .filter((account) => account.channel === channel && !account.disabled)
+      .map((account) => ({ id: account.id, type: account.type, service: account.service }));
+    const variable =
+      (provider === 'buffer' ? 'BUFFER_' : 'METRICOOL_') +
+      channel.toUpperCase() +
+      '_ID' +
+      suffix;
+    target.accountId = exact(rows, pin, variable);
+    const matched = discovery.accounts.find((account) => account.id === target.accountId);
+    target.variant = matched?.type ?? matched?.service;
   } else {
     const channelProvider =
       (channel === 'X' && provider === 'native_x') ||

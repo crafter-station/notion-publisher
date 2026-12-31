@@ -44,8 +44,57 @@ export function identifier(value: unknown) {
     : '';
 }
 
+function mockBufferChannels(multiple: boolean, orgId = 'org1') {
+  const prefix = String(orgId).replace(/[^\w-]/g, '') + '-';
+  const services = [
+    ['twitter', 'X'],
+    ['instagram', 'Instagram'],
+    ['facebook', 'Facebook'],
+    ['linkedin', 'LinkedIn'],
+    ['threads', 'Threads'],
+    ['tiktok', 'TikTok'],
+    ['youtube', 'YouTube'],
+    ['pinterest', 'Pinterest'],
+    ['googlebusiness', 'Google Business'],
+    ['mastodon', 'Mastodon'],
+    ['bluesky', 'Bluesky'],
+    ['substack', 'Substack'],
+  ] as const;
+  return services.flatMap(([service, name]) =>
+    (multiple ? [1, 2] : [1]).map((i) => ({
+      id: prefix + service + i,
+      name: 'Test ' + name + (multiple ? ' ' + i : ''),
+      service,
+      type: service === 'instagram' ? 'business' : 'page',
+      hasActiveMemberDevice: true,
+    })),
+  );
+}
+
+function mockMetricoolBrands(multiple: boolean) {
+  const network = {
+    twitterData: '@test',
+    instagramData: 'test',
+    facebookData: 'test-page',
+    linkedinData: 'test-co',
+    tiktokData: 'test',
+    pinterestData: 'test',
+    youtubeData: 'test',
+    gbpData: 'test-gbp',
+    threadsData: 'test',
+    blueskyData: 'test.bsky.social',
+  };
+  return (multiple ? [1, 2] : [1]).map((i) => ({
+    id: i,
+    label: 'Test Brand ' + i,
+    networksData: network,
+  }));
+}
+
 function mockResponse(url: string, init: RequestInit): Response {
-  const path = new URL(url).pathname;
+  const parsed = new URL(url);
+  const path = parsed.pathname;
+  const host = parsed.hostname;
   const multiple = bindings.OPEN_PUBLISHER_MOCK_MULTIPLE === '1';
   if (init.method === 'GET') {
     if (path.endsWith('/social-sets'))
@@ -101,6 +150,19 @@ function mockResponse(url: string, init: RequestInit): Response {
           disabled: false,
         })),
       );
+    if (host === 'app.metricool.com') {
+      if (path.endsWith('/brands') || path.endsWith('/simpleProfiles'))
+        return Response.json({ data: mockMetricoolBrands(multiple) });
+      const post = path.match(/\/v2\/scheduler\/posts\/([^/]+)$/);
+      if (post)
+        return Response.json({
+          data: {
+            id: Number(post[1]) || 99,
+            status: 'PUBLISHED',
+            publicUrl: 'https://x.com/test/status/1',
+          },
+        });
+    }
     return new Response(null, { status: 404 });
   }
   if (bindings.OPEN_PUBLISHER_MOCK_FAILURE === 'ambiguous')
@@ -117,6 +179,72 @@ function mockResponse(url: string, init: RequestInit): Response {
   }
   if (typeof init.body !== 'string') return new Response(null, { status: 400 });
   const body = JSON.parse(init.body) as Json;
+  if (host === 'api.buffer.com') {
+    const query = typeof body.query === 'string' ? body.query : '';
+    const organizationId = record(body.variables).organizationId;
+    if (query.includes('organizations'))
+      return Response.json({
+        data: {
+          account: {
+            organizations: multiple
+              ? [
+                  { id: 'org1', name: 'Test Org 1' },
+                  { id: 'org2', name: 'Test Org 2' },
+                ]
+              : [{ id: 'org1', name: 'Test Org' }],
+          },
+        },
+      });
+    if (query.includes('channels('))
+      return Response.json({
+        data: {
+          channels: mockBufferChannels(
+            multiple,
+            typeof organizationId === 'string' ? organizationId : 'org1',
+          ),
+        },
+      });
+    if (query.includes('createPost')) {
+      const input = record(record(body.variables).input);
+      if (typeof input.text !== 'string' || typeof input.channelId !== 'string')
+        return new Response(null, { status: 400 });
+      const scheduled = input.mode === 'customScheduled';
+      return Response.json({
+        data: {
+          createPost: {
+            post: {
+              id: 'test-buffer-post',
+              status: scheduled ? 'Scheduled' : 'Sent',
+              dueAt: input.dueAt ?? null,
+              channelId: input.channelId,
+            },
+          },
+        },
+      });
+    }
+    if (query.includes('post(') || query.includes('BufferPost'))
+      return Response.json({
+        data: {
+          post: {
+            id: record(body.variables).id ?? 'test-buffer-post',
+            status: 'Sent',
+          },
+        },
+      });
+    return Response.json({ data: {} });
+  }
+  if (host === 'app.metricool.com' && path.includes('/v2/scheduler/posts')) {
+    const providers = Array.isArray(body.providers) ? body.providers : [];
+    if (!providers.length || typeof body.text !== 'string')
+      return new Response(null, { status: 400 });
+    return Response.json({
+      data: {
+        id: 99,
+        status: 'PENDING',
+        uuid: 'test-metricool',
+      },
+    });
+  }
   if (path.endsWith('/media/upload'))
     return Response.json({
       media_id: 'test-media',

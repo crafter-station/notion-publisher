@@ -32,6 +32,8 @@ const names: Record<string, string> = {
   composio_discord: 'Composio · Discord',
   composio_youtube: 'Composio · YouTube',
   composio_linkedin: 'Composio · LinkedIn',
+  buffer: 'Buffer',
+  metricool: 'Metricool',
 };
 
 export const provider = (id: string) => names[id] ?? id;

@@ -12,12 +12,15 @@ import { redditPreview } from '../reddit-preview';
 import { restreamPreview } from '../restream-preview';
 import { resolveFirstComment } from '../channel-settings';
 import { configuration, type DeliveryTarget } from './delivery-target';
+import { socialAdapter } from './social-adapter-registry';
+import { SocialAdapterError } from '../social-adapter-contract';
 import {
   DeliveryError,
   identifier,
   jsonRequest,
   postly,
   record,
+  setting,
   typefully,
   uploadBytes,
 } from './delivery-transport';
@@ -30,6 +33,7 @@ export type DeliveryContent = {
   mediaIds: string[];
   settings?: Record<string, string>;
   event?: Record<string, unknown>;
+  scheduledAt?: string | null;
 };
 type Outcome = {
   status: 'sent' | 'failed' | 'unknown' | 'manual';
@@ -312,9 +316,12 @@ async function publish(
 ) {
   const { provider, channel, accountId } = target;
   const { title, text, settings: s = {} } = content;
-  const { key, scope, url } = configuration(target);
+  const { key, scope, url, suffix } = configuration(target);
   const headers = { Authorization: 'Bearer ' + key };
-  if (content.mediaIds.length && !['typefully', 'postly'].includes(provider))
+  if (
+    content.mediaIds.length &&
+    !['typefully', 'postly', 'buffer', 'metricool'].includes(provider)
+  )
     throw new DeliveryError(
       'Attached media is unsupported by ' + provider + '. Nothing was sent.',
     );
@@ -476,9 +483,67 @@ async function publish(
       );
       return receipt(result.id ?? record(result.data).id);
     }
+    case 'buffer':
+    case 'metricool': {
+      const adapter = socialAdapter(provider);
+      if (!adapter) throw new DeliveryError('Unsupported publishing provider.');
+      const media = publicAdapterMedia(content);
+      if (content.mediaIds.length && !media.length)
+        throw new DeliveryError(
+          adapter.docs.label +
+            ' needs a public HTTPS media URL (media_public_urls). Private library files cannot be uploaded.',
+        );
+      try {
+        const published = await adapter.publish(
+          jsonRequest,
+          {
+            ['BUFFER_API_KEY' + suffix]: key,
+            ['METRICOOL_API_TOKEN' + suffix]: key,
+            ['METRICOOL_USER_ID' + suffix]: scope,
+            ['METRICOOL_BLOG_ID' + suffix]: setting(
+              'METRICOOL_BLOG_ID' + suffix,
+              false,
+            ),
+          },
+          suffix,
+          {
+            text,
+            title,
+            channel,
+            accountId,
+            variant: target.variant,
+            scheduledAt: content.scheduledAt,
+            media,
+          },
+        );
+        const id = String(published.id ?? '').trim();
+        if (!id || id.length > 200 || /\s/.test(id))
+          throw new DeliveryError(
+            'No receipt returned. Check the provider account.',
+            true,
+          );
+        return id;
+      } catch (error) {
+        if (error instanceof SocialAdapterError)
+          throw new DeliveryError(error.message, error.unknownOutcome);
+        throw error;
+      }
+    }
     default:
       throw new DeliveryError('Unsupported publishing provider.');
   }
+}
+
+function publicAdapterMedia(content: DeliveryContent) {
+  const raw = content.settings?.media_public_urls ?? '';
+  return raw
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((url) => ({
+      url,
+      mime: /\.(mp4|mov|webm)(\?|$)/i.test(url) ? 'video/mp4' : 'image/jpeg',
+    }));
 }
 
 export async function deliver(
