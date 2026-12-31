@@ -21,7 +21,7 @@ function run(sql) {
       '--command',
       sql,
     ],
-    { stdio: 'pipe' },
+    { stdio: 'pipe', cwd: process.env.OPEN_PUBLISHER_TEST_DIR },
   );
 }
 

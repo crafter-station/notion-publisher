@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Isolated Playwright E2E functional user journey runner.
- * Starts a local vinext dev server on port 3017 with every *_PUBLISH_LIVE flag
+ * Starts a local vinext dev server on port 3020 with every *_PUBLISH_LIVE flag
  * stripped (and no live Notion token), waits until the server responds, runs
  * scripts/check-e2e-journey.mjs, tears the server down, and exits with the
  * journey script's exit status.
@@ -14,7 +14,7 @@ const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const projectDir = resolve(scriptsDir, '..');
 
 const HOST = '127.0.0.1';
-const PORT = Number(process.env.E2E_PORT || 3017);
+const PORT = Number(process.env.E2E_PORT || 3020);
 const BASE_URL = `http://${HOST}:${PORT}`;
 const STARTUP_TIMEOUT_MS = 60_000;
 const POLL_INTERVAL_MS = 400;
@@ -25,24 +25,8 @@ function sleep(ms) {
   });
 }
 
-function buildDryRunEnv(extra = {}) {
-  const cleanEnv = { ...process.env };
-  for (const key of Object.keys(cleanEnv)) {
-    if (key.endsWith('_PUBLISH_LIVE')) {
-      delete cleanEnv[key];
-    }
-  }
-  // Ensure Journey B exercises deterministic local Notion dry-run fixtures.
-  delete cleanEnv.NOTION_TOKEN;
-  delete cleanEnv.NOTION_DATABASE_ID;
-  return {
-    ...cleanEnv,
-    TEST_BASE_URL: BASE_URL,
-    OPEN_PUBLISHER_TEST_URL: BASE_URL,
-    PUBLISHER_TEST_BASE_URL: BASE_URL,
-    ...extra,
-  };
-}
+import { testServer, verifyIsolation } from './test-server.mjs';
+const isolated = testServer(projectDir, BASE_URL);
 
 function startDevServer() {
   const vinextCli = resolve(projectDir, 'node_modules/vinext/dist/cli.js');
@@ -57,8 +41,8 @@ function startDevServer() {
     process.execPath,
     [vinextCli, 'dev', '--port', String(PORT), '--hostname', HOST],
     {
-      cwd: projectDir,
-      env: buildDryRunEnv(),
+      cwd: isolated.cwd,
+      env: isolated.env,
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     },
@@ -154,7 +138,7 @@ function runJourney() {
   return new Promise((resolvePromise) => {
     const child = spawn(process.execPath, [scriptPath], {
       cwd: projectDir,
-      env: buildDryRunEnv(),
+      env: isolated.env,
       stdio: 'inherit',
     });
     child.on('error', (error) => {
@@ -169,7 +153,7 @@ function runJourney() {
 
 async function main() {
   console.log(
-    `[e2e-journey] Starting isolated vinext dev server at ${BASE_URL} (strict dry-run)...`,
+    `[e2e-journey] Starting isolated vinext dev server at ${BASE_URL} (mock transport)...`,
   );
   const server = startDevServer();
 
@@ -199,6 +183,7 @@ async function main() {
   let exitCode = 1;
   try {
     await waitForServerReady(server);
+    await verifyIsolation(BASE_URL,isolated.env);
     console.log(
       `[e2e-journey] Server ready at ${BASE_URL}. Running check-e2e-journey.mjs...\n`,
     );

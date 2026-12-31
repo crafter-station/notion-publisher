@@ -16,36 +16,32 @@ const PLACEHOLDER = 'mock-placeholder-not-a-real-key';
 
 const PRIMARY_PROVIDERS = {
   typefully: {
-    capabilityMode: 'live_gated',
-    keys: [
-      'COMPOSIO_API_KEY',
-      'COMPOSIO_USER_ID',
-      'COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID',
-    ],
+    capabilityMode: 'publish',
+    keys: ['TYPEFULLY_API_KEY'],
   },
   postly: {
-    capabilityMode: 'live_gated',
+    capabilityMode: 'publish',
     keys: ['POSTLY_API_KEY', 'POSTLY_WORKSPACE_ID'],
   },
   composio_linkedin: {
-    capabilityMode: 'live_gated',
+    capabilityMode: 'publish',
     keys: [
       'COMPOSIO_API_KEY',
       'COMPOSIO_USER_ID',
       'COMPOSIO_LINKEDIN_CONNECTED_ACCOUNT_ID',
     ],
   },
-  native_x: { capabilityMode: 'live_gated', keys: ['X_USER_ACCESS_TOKEN'] },
+  native_x: { capabilityMode: 'publish', keys: ['X_USER_ACCESS_TOKEN'] },
   native_bluesky: {
-    capabilityMode: 'live_gated',
+    capabilityMode: 'publish',
     keys: ['BLUESKY_IDENTIFIER', 'BLUESKY_APP_PASSWORD'],
   },
   native_linkedin: {
-    capabilityMode: 'live_gated',
+    capabilityMode: 'publish',
     keys: ['LINKEDIN_ACCESS_TOKEN', 'LINKEDIN_AUTHOR_URN'],
   },
   native_threads: {
-    capabilityMode: 'live_gated',
+    capabilityMode: 'publish',
     keys: ['THREADS_ACCESS_TOKEN', 'THREADS_USER_ID'],
   },
 };
@@ -97,7 +93,7 @@ assert.equal(
   'not-applicable',
 );
 assert.equal(
-  resolveDryRunReadiness({ capabilityMode: 'dry_run_only', missingEnvVars: [] }),
+  resolveDryRunReadiness({ capabilityMode: 'publish', missingEnvVars: [] }),
   'ready',
 );
 

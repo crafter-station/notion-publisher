@@ -50,7 +50,7 @@ test('file streamType requires fileId and refuses paid looping', () => {
   assert.ok(looping.missing.some(m => /paid Restream looping/.test(m)));
 });
 
-test('dry-run never calls fetch; live create is refused', async () => {
+test('preview never calls fetch and explicit creation sends once', async () => {
   let fetchCalls = 0;
   globalThis.fetch = (async () => {
     fetchCalls += 1;
@@ -68,11 +68,16 @@ test('dry-run never calls fetch; live create is refused', async () => {
   assert.equal(fetchCalls, 0);
   assert.equal(result.payload.streamType, 'studio');
 
-  await assert.rejects(
-    () => service.createEvent({ title: 'Nope' }, { dryRun: false }),
-    /dry-run only/
-  );
-  assert.equal(fetchCalls, 0);
+  globalThis.fetch = async (url, options) => {
+    fetchCalls++;
+    assert.equal(url, 'https://api.restream.io/v2/user/events/new');
+    assert.equal(options?.method, 'POST');
+    assert.equal(JSON.parse(String(options?.body)).title, 'Night');
+    return Response.json({ id: 'event-id' });
+  };
+  const created = await service.createEvent({ title: 'Night' }, { dryRun: false });
+  assert.equal(created.called_publish, true);
+  assert.equal(fetchCalls, 1);
 });
 
 test('extractRestreamContent maps Notion fields', () => {

@@ -33,7 +33,7 @@ try {
   });
   assert.equal(devtoRes.ok, true);
   assert.equal(devtoRes.data.dryRun, true);
-  assert.equal(devtoRes.data.liveAllowed, false);
+  assert.equal(devtoRes.data.liveAllowed, undefined);
   assert.equal(devtoRes.data.httpPostSent, false);
   assert.equal(devtoRes.data.agplCleanRoom, true);
   assert.equal(devtoRes.data.endpoint, '/api/public/v1/posts');
@@ -213,9 +213,9 @@ function assertNoSecrets(payload, extraSecrets = []) {
 }
 
 function assertProbeReport(report, expectedCount, extraSecrets = []) {
-  assert.equal(report.liveGate, 'dry-run');
-  assert.equal(report.liveAllowed, false);
-  assert.equal(report.dryRunEnforced, true);
+  assert.equal(report.liveGate, undefined);
+  assert.equal(report.liveAllowed, undefined);
+  assert.equal(report.dryRunEnforced, undefined);
   assert.equal(report.externalMutationsPerformed, false);
   assert.equal(report.items.length, expectedCount);
   assert.equal(report.summary.total, expectedCount);
@@ -227,8 +227,8 @@ function assertProbeReport(report, expectedCount, extraSecrets = []) {
   );
   for (const item of report.items) {
     assert(VALID_PROBE_STATUSES.has(item.status), `Invalid status: ${item.status}`);
-    assert.equal(item.liveGate, 'dry-run');
-    assert.equal(item.liveAllowed, false);
+    assert.equal(item.liveGate, undefined);
+    assert.equal(item.liveAllowed, undefined);
     assert(Array.isArray(item.requiredEnvVars));
     assert(Array.isArray(item.missingEnvVars));
     for (const envName of [...item.requiredEnvVars, ...item.missingEnvVars]) {
@@ -260,7 +260,7 @@ assert.equal(probeAll.scope, 'all');
 
 const restreamItem = probeAll.items.find((i) => i.connectorId === 'restream');
 assert(restreamItem);
-assert.equal(restreamItem.status, 'ready-dry-run');
+assert.equal(restreamItem.status, 'env-missing');
 
 const postizItem = probeAll.items.find((i) => i.connectorId === 'postiz');
 assert(postizItem);
@@ -307,7 +307,7 @@ const postizApiRes = await fetch(base + '/api/v1/postiz/dry-run', {
 assert.equal(postizApiRes.status, 200);
 const postizApiData = await postizApiRes.json();
 assert.equal(postizApiData.dryRun, true);
-assert.equal(postizApiData.liveAllowed, false);
+assert.equal(postizApiData.liveAllowed, undefined);
 assert.equal(postizApiData.httpPostSent, false);
 assert.equal(postizApiData.postizType, 'hashnode');
 assert.equal(postizApiData.schedule.utcIso, '2026-12-29T14:00:00.000Z');

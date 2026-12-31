@@ -286,11 +286,8 @@ test('queue and missing notes go to Postly Plan, not Post ID', async () => {
   assert.ok(missingProps['Postly Plan']);
 });
 
-test('queue start and missing-content notes write Postly Plan in source', () => {
-  const queue = fs.readFileSync(path.join(__dirname, 'postly-queue.service.ts'), 'utf8');
+test('missing-content notes write Postly Plan in source', () => {
   const webhook = fs.readFileSync(path.join(__dirname, '../controllers/webhooks.controller.ts'), 'utf8');
-  assert.match(queue, /postly_plan: `Auto queue started at/);
-  assert.equal(queue.includes('post_id: `Auto queue started at'), false);
   assert.match(webhook, /postly_plan: `Missing:/);
   assert.equal(webhook.includes('post_id: `Missing:'), false);
 });

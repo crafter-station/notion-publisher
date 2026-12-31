@@ -199,8 +199,8 @@ const rejected = await api(
 assert.equal(rejected.error.code, 'invalid_media');
 
 const library = await api('media');
-assert.equal(library.dryRunOnly, true);
-assert.equal(library.liveAllowed, false);
+assert.equal(library.dryRunOnly, undefined);
+assert.equal(library.liveAllowed, undefined);
 const image = library.items.find((item) => item.id === imageId);
 const kept = library.items.find((item) => item.id === keptId);
 const video = library.items.find((item) => item.id === videoId);
@@ -241,8 +241,8 @@ try {
     arguments: { kind: 'video', q: videoMarker },
   });
   assert.equal(Boolean(result.isError), false);
-  assert.equal(result.structuredContent.dryRunOnly, true);
-  assert.equal(result.structuredContent.liveAllowed, false);
+  assert.equal(result.structuredContent.dryRunOnly, undefined);
+  assert.equal(result.structuredContent.liveAllowed, undefined);
   assert.equal(result.structuredContent.items.length, 1);
   const mcpItem = result.structuredContent.items[0];
   assert.equal(mcpItem.canDelete, false);

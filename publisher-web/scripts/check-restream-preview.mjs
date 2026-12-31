@@ -25,8 +25,8 @@ const p = buildProviderDryRun(d, 'Restream', draft({ stream_title: 'Live title',
 assert.equal(p.request.url, 'https://api.restream.io/v2/user/events/new');
 assert.equal(p.request.method, 'POST');
 assert.deepEqual(p.request.body, { streamType: 'studio', title: 'Live title', description: 'Stream description', scheduledFor: '2027-01-15T00:00:00.000Z' });
-assert.equal(p.dryRunOnly, true);
-assert.equal(p.liveAllowed, false);
+assert.equal(p.dryRunOnly, undefined);
+assert.equal(p.liveAllowed, undefined);
 assert.equal(p.sent, false);
 assert.equal(buildProviderDryRun(d, 'Livepush', draft()).request, undefined);
 assert.equal(buildProviderDryRun(d, null, draft()).request, undefined);
@@ -67,7 +67,7 @@ assert.equal(pendingVideo.status, 'needs review');
 const readyVideo = buildProviderDryRun(d, 'Restream', draft(), [video, cover], 'file', storageId);
 assert.deepEqual(readyVideo.request.body, { streamType: 'file', fileId: storageId, title: 'Draft title', description: 'Stream description' });
 assert.deepEqual(readyVideo.missing, []);
-assert.equal(readyVideo.liveAllowed, false);
+assert.equal(readyVideo.liveAllowed, undefined);
 assert.equal(readyVideo.sent, false);
 assert.equal(readyVideo.request.body.loopsCount, undefined);
 
@@ -98,5 +98,5 @@ assert.throws(() => parseChannelSettings({ restream_file_id: 'x'.repeat(101) }))
 assert.ok(contentTypeById('stream').fields.some((field) => field.key === 'restream_file_id'));
 const savedPreview = buildProviderDryRun(d, 'Restream', draft(savedVideo), [video], 'file', savedVideo.restream_file_id);
 assert.equal(savedPreview.request.body.fileId, storageId);
-assert.equal(savedPreview.liveAllowed, false);
+assert.equal(savedPreview.liveAllowed, undefined);
 console.log('Restream dry-run request tests passed.');

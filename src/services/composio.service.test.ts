@@ -96,7 +96,7 @@ test('Reddit dry-run still builds REDDIT_CREATE_REDDIT_POST payload', () => {
   assert.equal(body.arguments.kind, 'self');
 });
 
-test('live Eventbrite stays dry-run without COMPOSIO_PUBLISH_LIVE', async () => {
+test('explicit composio action calls the provider once', async () => {
   let fetchCalls = 0;
   globalThis.fetch = (async () => {
     fetchCalls += 1;
@@ -115,8 +115,8 @@ test('live Eventbrite stays dry-run without COMPOSIO_PUBLISH_LIVE', async () => 
     { userId: 'u1' },
     { dryRun: false }
   );
-  assert.equal(result.dry_run, true);
-  assert.equal(fetchCalls, 0);
+  assert.equal(result.dry_run, false);
+  assert.equal(fetchCalls, 1);
 });
 
 test('toEventbriteUtc normalizes ISO timestamps', () => {

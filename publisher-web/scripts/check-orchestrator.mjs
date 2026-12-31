@@ -74,7 +74,7 @@ const restreamPayload = result.items[8].payloadPreview;
 assert.equal(restreamPayload.endpoint, '/v2/user/events/new');
 assert.equal(restreamPayload.method, 'POST');
 assert.equal(restreamPayload.body.streamType, 'encoder');
-assert.equal(restreamPayload.liveAllowed, false);
+assert.equal(restreamPayload.liveAllowed, undefined);
 for (const field of ['scheduled_for', 'cover_media_id', 'is_record_only'])
   assert.equal(field in restreamPayload, false);
 assert.equal(result.notionWritebackPlan.notionWritten, false);

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { verifyIsolation } from './test-server.mjs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 import { checkBrandDestinationRoutes } from './check-brand-destination-routes.mjs';
 
-const SCREEN_DIR = join(homedir(), 'build/open-publisher-night/screens');
+await verifyIsolation(base, process.env);
+const SCREEN_DIR = join(process.env.OPEN_PUBLISHER_TEST_DIR, 'screens');
 await mkdir(SCREEN_DIR, { recursive: true });
 
 // Minimal valid 1x1 PNG buffer (67 bytes, valid PNG signature + IHDR + IDAT + IEND).
@@ -128,7 +129,7 @@ try {
   await page.getByLabel('Internal title').fill(draftTitle);
 
   console.log('[Journey A] 3. Write a 3-post thread and assert character counts');
-  const post1Text = `Post 1 (${stamp}): Launching Open Publisher dry-run studio.`;
+  const post1Text = `Post 1 (${stamp}): Launching Open Publisher.`;
   const post2Text = `Post 2 (${stamp}): Thread blocks preserve exact order and counts.`;
   const post3Text = `Post 3 (${stamp}): Schedule slots cleanly in America/Lima.`;
 
@@ -372,7 +373,7 @@ try {
       res.url().endsWith(`/api/v1/drafts/${savedDraftId}/orchestrate`) &&
       res.request().method() === 'POST',
   );
-  await button('Simulate batch (Dry-Run)').click();
+  await button('Preview batch').click();
   const orchestrateResp = await orchestrateRespPromise;
   assert.equal(orchestrateResp.status(), 201, 'Dry-run orchestration must return 201');
   const orchestrateReqBody = orchestrateResp.request().postDataJSON();
@@ -384,7 +385,7 @@ try {
   const simulation = await orchestrateResp.json();
   await queueBadge.filter({ hasText: new RegExp('^' + (initialCount + 1) + '$') }).waitFor();
   assert.equal(simulation.run.mode, 'dry_run', 'Run mode must be strict dry_run');
-  assert.equal(simulation.run.liveAllowed, false, 'liveAllowed must be false');
+  assert.equal(simulation.run.liveAllowed, undefined, 'The old publishing gate must be absent');
   assert.equal(simulation.run.status, 'queued', 'Future scheduled run must be queued');
   assert.equal(simulation.run.scheduledAt, slot.utcIso);
   assert.equal(simulation.items.length, 2, 'Batch simulation must contain X and LinkedIn');
@@ -394,8 +395,8 @@ try {
     'Batch simulation must include both X and LinkedIn items',
   );
   assert(
-    simulation.items.every((item) => item.liveAllowed === false),
-    'Every simulated item must have liveAllowed=false',
+    simulation.items.every((item) => item.liveAllowed === undefined),
+    'Preview items must omit the old publishing gate',
   );
   const runId = simulation.run.id;
 
@@ -441,7 +442,7 @@ try {
   await page.goto(base + '/queue', { waitUntil: 'networkidle' });
   await page.reload({ waitUntil: 'networkidle' });
   const statusPills = page.locator('[data-queue-status-pill]');
-  assert.deepEqual(await statusPills.allTextContents(), ['All', 'Queued', 'Paused', 'Blocked', 'Canceled']);
+  assert.deepEqual(await statusPills.allTextContents(), ['All', 'Planned preview', 'Paused', 'Blocked', 'Canceled']);
   const statusSelect = page.getByLabel('Status', { exact: true });
   for (const value of ['blocked_by_gate', 'queued', 'canceled', 'paused', '']) {
     const pill = page.locator(`[data-queue-status-pill="${value || 'all'}"]`);
@@ -455,7 +456,7 @@ try {
   assert(queueCardText.includes(draftTitle), 'Queue card must show draft title');
   assert(queueCardText.includes('X / Twitter'), 'Queue card must show X / Twitter');
   assert(queueCardText.includes('LinkedIn'), 'Queue card must show LinkedIn');
-  assert(queueCardText.includes('Queued'), 'Queue card must show Queued dry-run status');
+  assert(queueCardText.includes('Planned preview'), 'Queue card must show planned preview status');
 
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   await button('Campaigns').click();
@@ -546,7 +547,7 @@ try {
   assert.equal(approvalPostResp.status(), 201, 'POST /api/v1/approvals must return 201');
   const approvalJson = await approvalPostResp.json();
   assert.equal(approvalJson.status, 'approved_once');
-  assert.equal(approvalJson.liveAllowed, false);
+  assert.equal(approvalJson.liveAllowed, undefined);
 
   const approvedRow = page
     .locator('.op-a3 .op-decision')
@@ -627,7 +628,7 @@ try {
   const bridge = page.locator('[data-notion-bridge="true"]');
   await bridge.waitFor();
   assert(
-    (await bridge.textContent())?.includes('Local sample · dry-run'),
+    (await bridge.textContent())?.includes('Local sample'),
     'Sources bridge must render in local dry-run fixture mode when Notion is unconfigured',
   );
   const bridgeSelect = page.getByLabel('Notion Publisher DB bridge record');
@@ -717,7 +718,7 @@ try {
   await page.locator('.rail').getByRole('button', { name: '+ New draft', exact: true }).click();
   const secondaryDraftTitle = `E2E Secondary Set ${stamp}`;
   await page.getByLabel('Internal title').fill(secondaryDraftTitle);
-  await page.locator('#post-0').fill(`Testing Publication Sets and Campaign Presets in dry-run (${stamp}).`);
+  await page.locator('#post-0').fill(`Testing Publication Sets and Campaign Presets (${stamp}).`);
   await page.locator('button.save-button').first().click();
   await waitForSaved();
   const secondaryDraftId = new URL(page.url()).searchParams.get('draft');
@@ -728,9 +729,10 @@ try {
   const setPanel = page.locator('[data-set-create-panel="true"]');
   await setPanel.waitFor();
   await setPanel.getByLabel('Set name').fill(setName);
-  await setPanel.getByLabel('Dry-run channel').selectOption('x');
+  await setPanel.getByLabel('Typefully group ID').fill('1');
+  await setPanel.getByLabel('Account channel').selectOption('x');
   await setPanel.locator('[data-set-add-account="true"]').click();
-  await setPanel.getByLabel('Dry-run channel').selectOption('linkedin');
+  await setPanel.getByLabel('Account channel').selectOption('linkedin');
   await setPanel.locator('[data-set-add-account="true"]').click();
 
   const createSetRespPromise = page.waitForResponse(
@@ -781,7 +783,7 @@ try {
   assert.equal(createPresetResp.status(), 201, 'POST /api/v1/presets must return 201');
   const createdPreset = await createPresetResp.json();
   assert.equal(createdPreset.name, customPresetName);
-  assert.equal(createdPreset.liveAllowed, false);
+  assert.equal(createdPreset.liveAllowed, undefined);
 
   await page.reload({ waitUntil: 'networkidle' });
   {
@@ -819,7 +821,7 @@ try {
       res.url().endsWith(`/api/v1/drafts/${secondaryDraftId}/orchestrate`) &&
       res.request().method() === 'POST',
   );
-  await button('Simulate batch (Dry-Run)').click();
+  await button('Preview batch').click();
   const setOrchResp = await setOrchPromise;
   assert.equal(setOrchResp.status(), 201);
   const setSim = await setOrchResp.json();
@@ -896,7 +898,7 @@ try {
   const mdExportResp = await mdExportPromise;
   assert.equal(mdExportResp.status(), 200);
   const mdExportText = await mdExportResp.text();
-  assert(mdExportText.includes('DRY-RUN ONLY') && mdExportText.includes('America/Lima'));
+  assert(mdExportText.includes('Campaign Preview Handoff Checklist') && mdExportText.includes('America/Lima'));
 
   const jsonExportPromise = page.waitForResponse(
     (res) =>
@@ -908,8 +910,8 @@ try {
   const jsonExportResp = await jsonExportPromise;
   assert.equal(jsonExportResp.status(), 200);
   const jsonExportBody = await jsonExportResp.json();
-  assert.equal(jsonExportBody.dryRunOnly, true);
-  assert.equal(jsonExportBody.liveAllowed, false);
+  assert.equal(jsonExportBody.dryRunOnly, undefined);
+  assert.equal(jsonExportBody.liveAllowed, undefined);
   assert.equal(jsonExportBody.timezone, 'America/Lima');
   assert(
     jsonExportBody.runs.some((r) => r.id === setRunId),
@@ -1013,7 +1015,6 @@ try {
   await page.goto(base + '/settings', { waitUntil: 'networkidle' });
   const safetyPanel = page.locator('[data-safety-audit="true"]');
   await safetyPanel.waitFor();
-  await safetyPanel.locator('[data-live-gate-pill="off"]').waitFor();
   await safetyPanel.locator('[data-safety-notion-invariants="true"]').waitFor();
   await safetyPanel.locator('[data-mcp-snippet="true"] pre').waitFor();
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
@@ -1304,8 +1305,8 @@ try {
   assert.equal(deleteDraftResp.status(), 200, 'DELETE /api/v1/drafts/:id must return 200');
   const deleteDraftJson = await deleteDraftResp.json();
   assert.equal(deleteDraftJson.deleted, true);
-  assert.equal(deleteDraftJson.dryRunOnly, true);
-  assert.equal(deleteDraftJson.liveAllowed, false);
+  assert.equal(deleteDraftJson.dryRunOnly, undefined);
+  assert.equal(deleteDraftJson.liveAllowed, undefined);
   await page.locator(`[data-draft-row="${splitDraftId}"]`).waitFor({ state: 'detached' });
 
   await page.reload({ waitUntil: 'networkidle' });

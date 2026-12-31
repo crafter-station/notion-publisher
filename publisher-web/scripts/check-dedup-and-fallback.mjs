@@ -88,7 +88,7 @@ try {
   assert.equal(item.diagnostics.fallbackReason, 'requires_pro');
   assert.equal(item.mediaPreflight.status, 'ok');
   assert.deepEqual(item.mediaPreflight.selectedIds, [claim.id]);
-  assert.equal(item.liveAllowed, false);
+  assert.equal(item.liveAllowed, undefined);
   assert.deepEqual(
     (await api('queue/' + switched.run.id)).items[0].diagnostics,
     item.diagnostics,

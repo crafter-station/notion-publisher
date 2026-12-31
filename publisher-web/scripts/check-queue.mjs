@@ -67,7 +67,7 @@ assert.deepEqual(
   largePage.items.slice(0, defaultPage.items.length).map((item) => item.id),
   defaultPage.items.map((item) => item.id),
 );
-assert(largePage.items.every((item) => item.liveAllowed === false));
+assert(largePage.items.every((item) => item.liveAllowed === undefined));
 await api('queue?limit=501', 'GET', undefined, 400);
 await api('queue?limit=0', 'GET', undefined, 400);
 

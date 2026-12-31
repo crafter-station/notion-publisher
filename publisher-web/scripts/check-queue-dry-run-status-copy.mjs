@@ -3,8 +3,8 @@ import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 import { api, draftInput } from './dispatch-fixture.mjs';
 
-// Run 15: dry-run simulations whose only gate is missing provider keys must read
-// as "Simulated · keys missing" in /queue, not as a scary "Blocked" state.
+// Run 15: previews whose only issue is missing provider keys must read
+// as "Missing keys" in /queue, not as a scary "Blocked" state.
 // Real blocks (duplicate policy block) must keep the "Blocked" label.
 
 async function simulate(title, channels, preferredConnectors, extra = {}) {
@@ -19,9 +19,9 @@ const dupTitle = 'Run15 duplicate block ' + stamp;
 
 const native = await simulate(nativeTitle, ['LinkedIn', 'Threads'], { LinkedIn: 'native_linkedin', Threads: 'native_threads' });
 assert.equal(native.run.mode, 'dry_run');
-assert.equal(native.run.liveAllowed, false);
+assert.equal(native.run.liveAllowed, undefined);
 assert(native.items.every((i) => i.status === 'missing_config'), 'Native items without keys must be missing_config');
-assert(native.items.every((i) => i.liveAllowed === false));
+assert(native.items.every((i) => i.liveAllowed === undefined));
 assert(['blocked_by_gate', 'queued'].includes(native.run.status), 'Stored run status stays blocked_by_gate (or queued when scheduled)');
 
 const typefully = await simulate(typefullyTitle, ['X'], { X: 'typefully' });
@@ -62,14 +62,14 @@ try {
     const header = card.locator('header').first();
     const headerText = (await header.innerText()).replace(/\s+/g, ' ');
     assert(!/\bBlocked\b/.test(headerText), title + ' run header must not say Blocked (got: ' + headerText + ')');
-    assert.equal(await card.locator('[data-run-display-status="simulated_keys_missing"]').count(), 1, title + ' run must show the simulated keys-missing badge');
+    assert.equal(await card.locator('[data-run-display-status="simulated_keys_missing"]').count(), 1, title + ' run must show the missing-keys badge');
     const itemBadges = card.locator('[data-dry-run-keys-missing="true"]');
-    assert((await itemBadges.count()) >= 1, title + ' items must show Simulated · keys missing');
+    assert((await itemBadges.count()) >= 1, title + ' items must show Missing keys');
     const cardText = (await card.innerText()).replace(/\s+/g, ' ');
     assert(!cardText.includes('Setup required'), title + ' must not show Setup required');
     const hints = await card.locator('[data-keys-missing-hint="true"]').allInnerTexts();
     assert(hints.length >= 1, title + ' must show a keys-missing hint');
-    assert(hints.every((h) => h.includes('Dry-run only')), 'Hint must say dry-run only');
+    assert(hints.every((h) => h.includes('Missing key:')), 'Hint must identify missing keys');
     if (keys) {
       for (const key of keys) assert(hints.some((h) => h.includes(key)), 'Native hint must name ' + key);
       assert(cardText.includes('Account from env'), 'Native items without label must say Account from env');
@@ -82,7 +82,7 @@ try {
   assert(/\bBlocked\b/.test(dupHeader), 'Duplicate-blocked run must keep the Blocked label (got: ' + dupHeader + ')');
   assert.equal(await dupCard.locator('[data-run-display-status="simulated_keys_missing"]').count(), 0);
 
-  console.log('[check-queue-dry-run-status-copy] PASS - missing-key dry-run simulations (native LinkedIn/Threads and Typefully) show "Simulated · keys missing" with env var names; duplicate blocks stay "Blocked".');
+  console.log('[check-queue-dry-run-status-copy] PASS - previews with missing keys show "Missing keys" with env var names; duplicate blocks stay "Blocked".');
 } finally {
   await browser.close();
 }

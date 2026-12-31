@@ -72,8 +72,8 @@ assert.equal(groupCampaigns([]).length, 0);
 assert.equal((await fetch(base + '/api/v1/media')).status, 401);
 await api('media?kind=audio', 'GET', undefined, 400);
 const before = await api('media');
-assert.equal(before.liveAllowed, false);
-assert.equal(before.dryRunOnly, true);
+assert.equal(before.liveAllowed, undefined);
+assert.equal(before.dryRunOnly, undefined);
 const demo = await api('demo-seed');
 const seed = await api('demo-seed', 'POST', {}, demo.seeded ? 200 : 201);
 try {

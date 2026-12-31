@@ -89,7 +89,7 @@ try {
     201,
   );
   assert.equal(created.status, 'pending');
-  assert.equal(created.liveAllowed, false);
+  assert.equal(created.liveAllowed, undefined);
   assert.equal(created.stale, false);
 
   const approved = await api('approvals/' + created.id, 'PATCH', {
@@ -99,7 +99,7 @@ try {
   assert.equal(approved.status, 'approved_once');
   assert.equal(approved.note, 'Slice 21 approve note');
   assert.equal(approved.usable, true);
-  assert.equal(approved.liveAllowed, false);
+  assert.equal(approved.liveAllowed, undefined);
   assert.equal(approved.stale, false);
 
   const revoked = await api('approvals/' + created.id, 'PATCH', {
@@ -109,14 +109,14 @@ try {
   assert.equal(revoked.status, 'revoked');
   assert.equal(revoked.note, 'Slice 21 revoke note');
   assert.equal(revoked.usable, false);
-  assert.equal(revoked.liveAllowed, false);
+  assert.equal(revoked.liveAllowed, undefined);
 
   const revokedList = await api(
     'approvals?draftId=' + draft.id + '&channelId=X&status=revoked',
   );
   const revokedRow = revokedList.items.find((item) => item.id === created.id);
   assert.equal(revokedRow?.note, 'Slice 21 revoke note');
-  assert.equal(revokedRow?.liveAllowed, false);
+  assert.equal(revokedRow?.liveAllowed, undefined);
 
   const threads = await api(
     'approvals',
@@ -131,7 +131,7 @@ try {
   );
   assert.equal(threads.status, 'pending');
   assert.equal(threads.draftRevision, 1);
-  assert.equal(threads.liveAllowed, false);
+  assert.equal(threads.liveAllowed, undefined);
 
   const bumped = await api('drafts/' + draft.id, 'PATCH', {
     ...draftInput,
@@ -151,7 +151,7 @@ try {
   assert.equal(stale?.usable, false);
   assert.equal(stale?.draftRevision, 1);
   assert.equal(stale?.currentRevision, 2);
-  assert.equal(stale?.liveAllowed, false);
+  assert.equal(stale?.liveAllowed, undefined);
 
   const conflict = await api(
     'approvals/' + threads.id,

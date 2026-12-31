@@ -13,12 +13,14 @@ const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const projectDir = resolve(scriptsDir, '..');
 
 const HOST = '127.0.0.1';
-const PORT = Number(process.env.VERIFICATION_PORT || 3015);
+const PORT = Number(process.env.VERIFICATION_PORT || 3018);
 const BASE_URL = `http://${HOST}:${PORT}`;
 const STARTUP_TIMEOUT_MS = 60_000;
 const POLL_INTERVAL_MS = 400;
 
 const CHECKS = [
+  'check-delivery.mjs',
+  'check-publications.mjs',
   'check-calendar-and-stagger.mjs',
   'check-copy-adapter-and-presets.mjs',
   'check-analytics.mjs',
@@ -72,26 +74,8 @@ function sleep(ms) {
   });
 }
 
-function buildDryRunEnv(extra = {}) {
-  const cleanEnv = { ...process.env };
-  // Enforce strict dry-run: never forward any *_PUBLISH_LIVE toggle.
-  for (const key of Object.keys(cleanEnv)) {
-    if (key.endsWith('_PUBLISH_LIVE')) {
-      delete cleanEnv[key];
-    }
-  }
-  return {
-    ...cleanEnv,
-    TEST_BASE_URL: BASE_URL,
-    OPEN_PUBLISHER_TEST_URL: BASE_URL,
-    PUBLISHER_TEST_BASE_URL: BASE_URL,
-    OPEN_PUBLISHER_AI_MOCK: '1',
-    AI_GATEWAY_API_KEY: '',
-    OPENAI_API_KEY: '',
-    ANTHROPIC_API_KEY: '',
-    ...extra,
-  };
-}
+import { testServer, verifyIsolation } from './test-server.mjs';
+const isolated = testServer(projectDir, BASE_URL);
 
 function startDevServer() {
   const vinextCli = resolve(projectDir, 'node_modules/vinext/dist/cli.js');
@@ -106,8 +90,8 @@ function startDevServer() {
     process.execPath,
     [vinextCli, 'dev', '--port', String(PORT), '--hostname', HOST],
     {
-      cwd: projectDir,
-      env: buildDryRunEnv(),
+      cwd: isolated.cwd,
+      env: isolated.env,
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     },
@@ -209,7 +193,7 @@ function runCheck(scriptName) {
 
     const child = spawn(process.execPath, ['--import', 'tsx', scriptPath], {
       cwd: projectDir,
-      env: buildDryRunEnv(),
+      env: isolated.env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
@@ -246,7 +230,7 @@ function runCheck(scriptName) {
 
 async function main() {
   console.log(
-    `[verify-suite] Starting isolated vinext dev server at ${BASE_URL} (strict dry-run)...`,
+    `[verify-suite] Starting isolated vinext dev server at ${BASE_URL} (mock transport)...`,
   );
   const server = startDevServer();
 
@@ -277,8 +261,9 @@ async function main() {
 
   try {
     await waitForServerReady(server);
+    await verifyIsolation(BASE_URL,isolated.env);
     console.log(
-      `[verify-suite] Server ready at ${BASE_URL}. Running ${CHECKS.length} Slice 8-27 dry-run checks...\n`,
+      `[verify-suite] Server ready at ${BASE_URL}. Running ${CHECKS.length} Slice 8-27 checks...\n`,
     );
 
     for (const scriptName of CHECKS) {

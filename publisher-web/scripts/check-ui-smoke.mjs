@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { verifyIsolation } from './test-server.mjs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 
-const folder = join(homedir(), 'build/open-publisher-night/screens');
+await verifyIsolation(base, process.env);
+const folder = join(process.env.OPEN_PUBLISHER_TEST_DIR, 'screens');
 await mkdir(folder, { recursive: true });
 const desktop = { width: 1440, height: 900 },
   mobile = { width: 390, height: 844 };
@@ -129,8 +130,8 @@ try {
     );
     const body = await response.json();
     assert.equal(body.seeded, true);
-    assert.equal(body.dryRunOnly, true);
-    assert.equal(body.liveAllowed, false);
+    assert.equal(body.dryRunOnly, undefined);
+    assert.equal(body.liveAllowed, undefined);
     assert.equal(body.externalCallsMade, 0);
     assert.equal(body.xAndThreadsSeparate, true);
     return body;
@@ -150,7 +151,7 @@ try {
     await page.evaluate(() => Boolean(document.querySelector('main#main-content'))),
     'Main landmark must carry id="main-content"',
   );
-  // Verify Slice 17 Dry-Run Quickstart checklist banner on Composer
+  // Verify Slice 17 Publishing quickstart checklist banner on Composer
   const quickstart = page.locator('[data-quickstart-banner="true"]');
   await quickstart.waitFor();
   assert.equal(await quickstart.locator('[data-quickstart-step]').count(), 4);
@@ -280,7 +281,7 @@ try {
   await button('Save draft').click();
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll('.op-panel button')).some(
-      (b) => b.textContent.includes('Simulate orchestration') && !b.disabled,
+      (b) => b.textContent.includes('Preview payload') && !b.disabled,
     ),
   );
   const cover = Buffer.from(
@@ -397,7 +398,7 @@ try {
   const response = page.waitForResponse((r) =>
     r.url().endsWith('/orchestrate'),
   );
-  await button('Simulate batch (Dry-Run)').click();
+  await button('Preview batch').click();
   const simulation = await response;
   const options = simulation.request().postDataJSON();
   assert.equal(options.dedupPolicy, 'block');
@@ -429,7 +430,7 @@ try {
   const card = page.locator('#run-' + run.id);
   // Large local histories require several paginated requests before the queue renders.
   await card.waitFor({ timeout: 45000 });
-  await page.getByLabel('Search simulations').fill(title);
+  await page.getByLabel('Search previews').fill(title);
   assert.equal(await page.locator('.op-kpi dd').count(), 4);
   await button('Pending A3').click();
   await card.waitFor();
@@ -457,7 +458,7 @@ try {
   const handoffResp = await handoffRespPromise;
   assert.equal(handoffResp.status(), 200);
   const handoffMd = await handoffResp.text();
-  assert(handoffMd.includes('DRY-RUN ONLY'));
+  assert(handoffMd.includes('Campaign Preview Handoff Checklist'));
   assert(handoffMd.includes('America/Lima'));
   assert(handoffMd.includes(title));
   await shoot('02-queue-desktop');
@@ -576,7 +577,7 @@ try {
   await button('Month').click();
   await visit('/connectors');
   assert.equal(await page.locator('.op-providers article').count(), 31);
-  // Verify 3-step guided dry-run setup wizard on /connectors
+  // Verify 3-step guided connector setup wizard on /connectors
   const wizard = page.locator('[data-setup-wizard="true"]');
   await wizard.waitFor();
   await wizard.locator('[data-wizard-pane="1"]').waitFor();
@@ -606,7 +607,7 @@ try {
   await button('Copy .env.local template').click();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), envTemplateText);
   await wizard
-    .getByRole('button', { name: /Continue to dry-run probe/ })
+    .getByRole('button', { name: /Continue to connection check/ })
     .click();
   await wizard.locator('[data-wizard-pane="3"]').waitFor();
   const wizardProbeResp = page.waitForResponse(
@@ -616,10 +617,10 @@ try {
   );
   await wizard.locator('[data-wizard-run-probe="true"]').click();
   const wizardProbeJson = await (await wizardProbeResp).json();
-  assert.equal(wizardProbeJson.liveGate, 'dry-run');
+  assert.equal(wizardProbeJson.liveGate, undefined);
   assert(
     wizardProbeJson.items.some((item) => item.connectorId === 'postly'),
-    'Wizard Step 3 probe must check selected provider in dry-run mode',
+    'Wizard Step 3 probe must check the selected provider',
   );
   await wizard.locator('[data-wizard-probe-summary="true"]').waitFor();
   const wizardComposerLink = wizard.locator('[data-wizard-open-composer="true"]');
@@ -633,13 +634,12 @@ try {
   );
   await page.locator('[data-run-probe="true"]').click();
   const probeJson = await (await probeResponse).json();
-  assert.equal(probeJson.liveGate, 'dry-run');
+  assert.equal(probeJson.liveGate, undefined);
   assert.equal(probeJson.items.length, 31);
   await page.locator('[data-probe-notice="true"]').waitFor();
   await page.locator('[data-probe-status]').first().waitFor();
   await page.locator('[data-missing-env="true"]').first().waitFor();
   await page.locator('[data-fallback-route="true"]').first().waitFor();
-  await page.locator('[data-live-gate="dry-run"]').first().waitFor();
   await page.locator('.op-routing-editor').waitFor();
   assert.deepEqual(
     (await page.locator('.op-readiness-title').allTextContents()).map((title) => title.trim()),
@@ -782,10 +782,36 @@ try {
     path: join(folder, '09-sources-notion-bridge-desktop.png'),
     animations: 'disabled',
   });
+  await visit('/events');
+  const commands = [];
+  page.on('request', (req) => {
+    if (req.url() === base + '/api/v1/publications' && req.method() === 'POST') {
+      commands.push(req.postDataJSON().action);
+    }
+  });
+  await page.locator('[data-event-field="start"]').fill('2099-01-14T19:00');
+  await page.locator('[data-event-field="end"]').fill('2099-01-14T21:00');
+  await button('Preview event').click();
+  const luma = page.locator('[data-event-target="LumaEventPage"]');
+  await luma.waitFor();
+  assert.deepEqual(commands, [], 'Preview must not request publication');
+  assert.equal(await page.locator('[data-event-target="Partiful"] [data-publication-prepare]').count(), 0);
+  const review = page.getByRole('dialog', { name: 'Confirm publish' });
+  await luma.getByRole('button', { name: 'Publish' }).click();
+  await review.waitFor();
+  const target = await review.innerText();
+  for (const label of ['Account:', 'Brand:', 'Luma']) assert(target.includes(label));
+  await review.getByRole('button', { name: 'Cancel' }).click();
+  assert.deepEqual(commands, ['prepare']);
+  await luma.getByRole('button', { name: 'Publish' }).click();
+  await review.locator('[data-publication-confirm]').click();
+  const status = process.env.OPEN_PUBLISHER_MOCK_KEYS === '0' ? 'failed' : 'sent';
+  await luma.locator('[data-publication-status="' + status + '"]').waitFor();
+  assert.deepEqual(commands, ['prepare', 'prepare', 'confirm']);
+
   await visit('/settings');
   const safetyPanel = page.locator('[data-safety-audit="true"]');
   await safetyPanel.waitFor();
-  await safetyPanel.locator('[data-live-gate-pill="off"]').waitFor();
   await safetyPanel.locator('[data-safety-notion-invariants="true"]').waitFor();
   await safetyPanel.locator('[data-mcp-snippet="true"] pre').waitFor();
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
@@ -860,8 +886,8 @@ try {
   );
   await quickJumpDialog.locator('[data-quick-jump-action="load-demo"]').click();
   const demoSeedJson = await (await demoSeedResp).json();
-  assert.equal(demoSeedJson.dryRunOnly, true);
-  assert.equal(demoSeedJson.liveAllowed, false);
+  assert.equal(demoSeedJson.dryRunOnly, undefined);
+  assert.equal(demoSeedJson.liveAllowed, undefined);
   assert.equal(demoSeedJson.externalCallsMade, 0);
   await quickJumpDialog.locator('[data-quick-jump-feedback="true"]').waitFor();
   const demoClearResp = page.waitForResponse(
@@ -980,12 +1006,12 @@ try {
       assert.equal(
         mobileBarMetrics.quickstartMobileExpanded,
         'false',
-        'Dry-Run guide must collapse to a slim row by default on 390x844 mobile',
+        'Publishing guide must collapse to a slim row by default on 390x844 mobile',
       );
       assert.equal(
         mobileBarMetrics.quickstartStepCount,
         4,
-        'All 4 Dry-Run quickstart steps must remain in the DOM on mobile',
+        'All 4 Publishing quickstart steps must remain in the DOM on mobile',
       );
       assert(
         mobileBarMetrics.textareaTop !== null &&

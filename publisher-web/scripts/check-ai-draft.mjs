@@ -32,7 +32,7 @@ const gen = await fetch(base + '/api/v1/ai/draft', { method: 'POST', headers, bo
 assert.equal(gen.status, 200);
 const generated = await gen.json();
 assert.equal(generated.externalCallsMade, 0);
-assert.equal(generated.liveAllowed, false);
+assert.equal(generated.liveAllowed, undefined);
 assert.ok(generated.text.includes('Dry-run drafts'));
 assert.equal(status.active.kind, 'mock', 'tests must run against the mock provider');
 assert.ok(generated.text.startsWith('[mock generate]'));

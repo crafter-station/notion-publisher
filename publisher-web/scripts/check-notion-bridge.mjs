@@ -14,7 +14,7 @@ assert.equal(bridge.collection, COLLECTION_ID);
 assert.equal(bridge.previewOnly, true);
 assert.equal(bridge.notionWritten, false);
 assert.equal(bridge.requiresConfirmation, true);
-assert.equal(bridge.liveAllowed, false);
+assert.equal(bridge.liveAllowed, undefined);
 assert.equal(bridge.schemaMutationsAllowed, false);
 assert.deepEqual(bridge.invariants, {
   'X Post': true,
@@ -63,7 +63,7 @@ for (const row of bridge.fixtures) {
   assert.equal(row.diff.collection, COLLECTION_ID);
   assert.equal(row.diff.notionWritten, false);
   assert.equal(row.diff.previewOnly, true);
-  assert.equal(row.diff.liveAllowed, false);
+  assert.equal(row.diff.liveAllowed, undefined);
   assert.deepEqual(row.diff.properties, {});
   assert.equal(row.diff.diff.length, 6);
 

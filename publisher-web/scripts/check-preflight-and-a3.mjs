@@ -101,7 +101,7 @@ for (const [id, mode] of Object.entries({
 })) {
   const c = connectors.find((item) => item.id === id);
   assert.equal(c.capabilityMode, mode);
-  assert.equal(c.liveAllowed, false);
+  assert.equal(c.liveAllowed, undefined);
 }
 const { id } = await api('drafts', 'POST', draftInput, 201);
 const input = {
@@ -132,7 +132,7 @@ const inspect = async () =>
   (await api(path + 'preflight', 'POST', options)).items[0];
 const first = await inspect();
 assert.equal(first.a3Status, 'approved_once');
-assert.equal(first.liveAllowed, false);
+assert.equal(first.liveAllowed, undefined);
 assert.deepEqual(first.fallbackConnectors, ['postly', 'native_x', 'postiz']);
 assert.equal(first.duplicateWarning, null);
 const run = await api(path + 'orchestrate', 'POST', options, 201);

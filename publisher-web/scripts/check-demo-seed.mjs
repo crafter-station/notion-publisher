@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { base } from './local-test-url.mjs';
 
-const DEMO_TAG = '[DRY-RUN DEMO]';
+const DEMO_TAG = '[DEMO]';
 const EXPECTED_CHANNELS = [
   'X',
   'Threads',
@@ -142,8 +142,8 @@ try {
   assert.equal(firstSeed.seeded, true);
   assert.equal(firstSeed.created, true);
   assert.equal(firstSeed.alreadySeeded, false);
-  assert.equal(firstSeed.dryRunOnly, true);
-  assert.equal(firstSeed.liveAllowed, false);
+  assert.equal(firstSeed.dryRunOnly, undefined);
+  assert.equal(firstSeed.liveAllowed, undefined);
   assert.equal(firstSeed.externalCallsMade, 0);
   assert.equal(firstSeed.demoTag, DEMO_TAG);
   assert.equal(firstSeed.timezone, 'America/Lima');
@@ -191,14 +191,14 @@ try {
   assert.equal(runRes.status, 200);
   const runDetail = await runRes.json();
   assert.equal(runDetail.run.mode, 'dry_run');
-  assert.equal(runDetail.run.liveAllowed, false);
+  assert.equal(runDetail.run.liveAllowed, undefined);
   assert.equal(runDetail.run.notionWritebackStatus, 'preview_only');
   assert.equal(runDetail.items.length, 6);
   for (const item of runDetail.items) {
     assert(item.scheduledAt, 'Each demo dispatch item must have scheduledAt');
     assert(
-      item.gateReasons.includes('global_live_gate_off'),
-      'Global live gate must remain off on every demo item',
+      !item.gateReasons.includes('global_live_gate_off'),
+      'Preview must not carry obsolete gate reasons',
     );
   }
 
@@ -234,7 +234,7 @@ try {
   assert.equal(approvals.length, 1);
   assert.equal(approvals[0].id, firstSeed.ids.approvalId);
   assert.equal(approvals[0].status, 'pending');
-  assert.equal(approvals[0].liveAllowed, false);
+  assert.equal(approvals[0].liveAllowed, undefined);
   assert(approvals[0].campaignLabel.startsWith(DEMO_TAG));
 
   // 7. Second POST /api/v1/demo-seed must be strictly idempotent (no duplicates)
@@ -287,9 +287,9 @@ try {
   const auditRes = await fetch(base + '/api/v1/safety-audit', { headers });
   assert.equal(auditRes.status, 200);
   const audit = await auditRes.json();
-  assert.equal(audit.dryRunEnforced, true);
-  assert.equal(audit.globalLiveGate, 'off');
-  assert.equal(audit.livePublishAllowed, false);
+  assert.equal(audit.dryRunEnforced, undefined);
+  assert.equal(audit.globalLiveGate, undefined);
+  assert.equal(audit.livePublishAllowed, undefined);
 
   // 9. DELETE /api/v1/demo-seed cleanly removes only demo-tagged records
   const deleteRes = await fetch(base + '/api/v1/demo-seed', {
@@ -299,8 +299,8 @@ try {
   assert.equal(deleteRes.status, 200);
   const deleted = await deleteRes.json();
   assert.equal(deleted.deleted, true);
-  assert.equal(deleted.dryRunOnly, true);
-  assert.equal(deleted.liveAllowed, false);
+  assert.equal(deleted.dryRunOnly, undefined);
+  assert.equal(deleted.liveAllowed, undefined);
   assert.equal(deleted.externalCallsMade, 0);
   assert.equal(deleted.removed.drafts, 1);
   assert.equal(deleted.removed.dispatchRuns, 1);
@@ -381,5 +381,5 @@ try {
 }
 
 console.log(
-  'Demo seeder checks passed (idempotent POST + DELETE, [DRY-RUN DEMO] tagging, X/Threads separation, sentinel preservation, zero live-publish side effects).',
+  'Demo seeder checks passed (idempotent POST + DELETE, [DEMO] tagging, X/Threads separation, sentinel preservation, zero live-publish side effects).',
 );

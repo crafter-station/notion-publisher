@@ -229,7 +229,7 @@ try {
   assert.equal(response.status(), 201);
   const simulation = await response.json();
   assert.equal(simulation.run.mode, 'dry_run');
-  assert.equal(simulation.run.liveAllowed, false);
+  assert.equal(simulation.run.liveAllowed, undefined);
   const liItem = simulation.items.find((item) => item.connectorId === 'native_linkedin');
   const thItem = simulation.items.find((item) => item.connectorId === 'native_threads');
   assert(liItem, 'Simulation must include native_linkedin');
@@ -246,7 +246,7 @@ try {
     thSteps.some((step) => step.body && step.body.reply_control === 'mentioned_only'),
     'Threads container must carry reply_control mentioned_only',
   );
-  assert(simulation.items.every((item) => item.liveAllowed === false));
+  assert(simulation.items.every((item) => item.liveAllowed === undefined));
 
   assert.equal(errors.length, 0, 'Unexpected browser errors:\n' + errors.join('\n'));
   console.log('[check-native-composer-options] PASS - native LinkedIn/Threads Composer options show only for native routes, validate inline, persist, and reach dry-run payloads.');

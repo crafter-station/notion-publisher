@@ -40,7 +40,7 @@ const distilledDraft = await draftFor(distilled, 'DistilledBrew two Typefully ' 
 
 const rv = await call('POST', 'brands/resolve', { draftId: vellerDraft, channels: ['X', 'Threads', 'Bluesky', 'Mastodon'] });
 assert.equal(rv.status, 200);
-assert.equal(rv.data.liveAllowed, false);
+assert.equal(rv.data.liveAllowed, undefined);
 for (const r of rv.data.resolutions) {
   assert.equal(r.resolved, true, 'TheVeller ' + r.channel);
   assert.equal(r.instanceId, tfDefault.id, 'TheVeller ' + r.channel + ' uses Typefully default');

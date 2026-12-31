@@ -133,10 +133,10 @@ assert.equal(apiRes.status, 200);
 const audit = await apiRes.json();
 
 function assertAuditShape(payload, knownSecretValues = []) {
-  assert.equal(payload.dryRunEnforced, true);
-  assert.equal(payload.globalLiveGate, 'off');
-  assert.equal(payload.livePublishAllowed, false);
-  assert.equal(payload.liveAllowed, false);
+  assert.equal(payload.dryRunEnforced, undefined);
+  assert.equal(payload.globalLiveGate, undefined);
+  assert.equal(payload.livePublishAllowed, undefined);
+  assert.equal(payload.liveAllowed, undefined);
 
   assert.equal(payload.connectors.total, 31);
   assert.equal(
@@ -172,11 +172,11 @@ function assertAuditShape(payload, knownSecretValues = []) {
     untouchedFields: ['X Post', 'Twitter Post', 'Postly Plan'],
   });
 
-  assert(Array.isArray(payload.webhookDryRunGuarantee));
-  assert.equal(payload.webhookDryRunGuarantee.length, 11);
-  assert(payload.webhookDryRunGuarantee.includes('/webhooks/publish'));
-  assert(payload.webhookDryRunGuarantee.includes('/webhooks/draft-typefully'));
-  assert(payload.webhookDryRunGuarantee.includes('/webhooks/publish-postiz'));
+  assert(Array.isArray(payload.webhookRoutes));
+  assert.equal(payload.webhookRoutes.length, 11);
+  assert(payload.webhookRoutes.includes('/webhooks/publish'));
+  assert(payload.webhookRoutes.includes('/webhooks/draft-typefully'));
+  assert(payload.webhookRoutes.includes('/webhooks/publish-postiz'));
 
   assert.deepEqual(payload.mcp, {
     endpoint: '/api/v1/mcp',

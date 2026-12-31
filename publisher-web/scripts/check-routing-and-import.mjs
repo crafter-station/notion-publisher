@@ -17,7 +17,7 @@ assert.equal(
 
 // 2. Custom routing rules (D1 + orchestrator priority + explicit override + reset)
 const initialRules = await api('routing-rules');
-assert.equal(initialRules.liveAllowed, false);
+assert.equal(initialRules.liveAllowed, undefined);
 assert.equal(initialRules.defaults.Telegram[0], 'composio_telegram');
 
 const draft = await api('drafts', 'POST', draftInput, 201);
@@ -69,7 +69,7 @@ try {
     'composio_telegram',
     'postly',
   ]);
-  assert.equal(saved.liveAllowed, false);
+  assert.equal(saved.liveAllowed, undefined);
 
   const afterSave = await api('routing-rules');
   const rule = afterSave.items.find((r) => r.channelId === 'Telegram');
@@ -92,7 +92,7 @@ try {
   );
   assert.equal(customRun.run.mode, 'dry_run');
   assert.equal(customRun.items[0].connectorId, 'native_telegram');
-  assert.equal(customRun.items[0].liveAllowed, false);
+  assert.equal(customRun.items[0].liveAllowed, undefined);
 
   // Per-request preferredConnectors still wins over workspace rule
   const explicitOverride = await api(
@@ -144,7 +144,7 @@ const jsonBatch = await api(
 assert.equal(jsonBatch.format, 'json');
 assert.equal(jsonBatch.importedCount, 2);
 assert.equal(jsonBatch.orchestratedCount, 2);
-assert.equal(jsonBatch.liveAllowed, false);
+assert.equal(jsonBatch.liveAllowed, undefined);
 assert.equal(jsonBatch.items.length, 2);
 assert.deepEqual(jsonBatch.items[0].channels, ['X', 'LinkedIn']);
 assert.equal(jsonBatch.items[0].mode, 'dry_run');
@@ -155,7 +155,7 @@ const fetchedDraft = await api('drafts/' + jsonBatch.items[0].draftId);
 assert.equal(fetchedDraft.title, 'Campaign Batch JSON 1');
 const inspectedRun = await api('queue/' + jsonBatch.items[0].runId);
 assert.equal(inspectedRun.run.mode, 'dry_run');
-assert.equal(inspectedRun.run.liveAllowed, false);
+assert.equal(inspectedRun.run.liveAllowed, undefined);
 
 // Reject live mode or invalid payload
 await api(
@@ -186,7 +186,7 @@ const csvBatch = await api(
 assert.equal(csvBatch.format, 'csv');
 assert.equal(csvBatch.importedCount, 2);
 assert.equal(csvBatch.orchestratedCount, 2);
-assert.equal(csvBatch.liveAllowed, false);
+assert.equal(csvBatch.liveAllowed, undefined);
 assert.deepEqual(csvBatch.items[0].channels, ['Bluesky', 'Threads']);
 assert.deepEqual(csvBatch.items[1].channels, ['Email']);
 assert.equal(csvBatch.items[0].mode, 'dry_run');

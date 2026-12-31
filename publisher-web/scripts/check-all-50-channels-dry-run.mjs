@@ -4,7 +4,7 @@ import { api, draftInput } from './dispatch-fixture.mjs';
 const { items: connectorList } = await api('connectors');
 assert.equal(connectorList.length, 31, 'Expected 31 connectors');
 for (const c of connectorList) {
-  assert.equal(c.liveAllowed, false, 'Connector ' + c.id + ' must have liveAllowed=false');
+  assert.equal(c.liveAllowed, undefined, 'Connector ' + c.id + ' must have liveAllowed=false');
   assert(Array.isArray(c.configKeys) && (c.configKeys.length > 0 || c.id === 'manual_quora'), 'Connector ' + c.id + ' missing configKeys');
 }
 
@@ -45,7 +45,7 @@ const connectorById = new Map(connectorList.map((c) => [c.id, c]));
 for (const chId of allChannelIds) {
   const item = orch.items.find((i) => i.channelId === chId);
   assert(item, 'Missing dry-run item for channel ' + chId);
-  assert.equal(item.liveAllowed, false, 'Live gate must stay off for ' + chId);
+  assert.equal(item.liveAllowed, undefined, 'Live gate must stay off for ' + chId);
   assert.equal(item.externalRef, null, 'Dry-run must not produce externalRef for ' + chId);
   assert(item.payloadPreview && typeof item.payloadPreview === 'object', 'Missing payloadPreview for ' + chId);
   assert.notEqual(item.payloadPreview.operation, 'none', 'Channel ' + chId + ' still returns stub operation: none');

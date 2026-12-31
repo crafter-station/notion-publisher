@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { processNextPostlyQueueItem } from './postly-queue.service';
 
-test('Postly queue dry-runs and does not call Postly when the live gate is closed', async () => {
+test('legacy Postly queue cannot deliver unconfirmed Notion rows', async () => {
   const originalFetch = globalThis.fetch;
   let fetchCalls = 0;
   globalThis.fetch = (async () => {
@@ -11,7 +11,7 @@ test('Postly queue dry-runs and does not call Postly when the live gate is close
   }) as typeof fetch;
   try {
     const result = await processNextPostlyQueueItem();
-    assert.equal(result.status, 'dry-run');
+    assert.equal(result.status, 'skipped');
     assert.equal(result.called_publish, false);
     assert.equal(typeof result.reason, 'string');
     assert.equal(fetchCalls, 0);

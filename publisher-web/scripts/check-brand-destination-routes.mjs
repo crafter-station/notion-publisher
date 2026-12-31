@@ -24,7 +24,7 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
       assert(brand, name + ' exists');
       const made = await call('POST', 'drafts', {
         title: name + ' route consistency ' + Date.now().toString(36),
-        body: 'Brand route consistency check, dry-run only.',
+        body: 'Brand route consistency check.',
         versions: {},
       });
       assert([200, 201].includes(made.status));
@@ -97,7 +97,7 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
         const tools = page.locator('[data-inspector-tools="true"]');
         const wasOpen = await tools.evaluate((el) => el.open);
         if (!wasOpen) await tools.locator(':scope > summary').click();
-        const panel = page.locator('[data-simulation-panel="true"]');
+        const panel = page.locator('[data-publication-panel="true"]');
         await panel.getByRole('button', { name: 'Multi-channel batch', exact: true }).click();
         const choices = panel.locator('.op-choices').first();
         for (const [channel, label] of [['X', 'X / Twitter'], ['LinkedIn', 'LinkedIn'], ['Facebook', 'Facebook']]) {

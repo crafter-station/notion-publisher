@@ -94,8 +94,8 @@ await api('media/' + claim.id, 'POST');
 const plan = await api(
   'media/' + claim.id + '/variant-plan?channels=x,threads,tiktok,devto',
 );
-assert.equal(plan.dryRunOnly, true);
-assert.equal(plan.liveAllowed, false);
+assert.equal(plan.dryRunOnly, undefined);
+assert.equal(plan.liveAllowed, undefined);
 assert.equal(plan.serverTranscode, false);
 assert.deepEqual(
   plan.channels.map((entry) => entry.channel),
@@ -131,7 +131,7 @@ try {
   });
   assert.equal(Boolean(result.isError), false);
   assert.equal(result.structuredContent.serverTranscode, false);
-  assert.equal(result.structuredContent.dryRunOnly, true);
+  assert.equal(result.structuredContent.dryRunOnly, undefined);
   assert.equal(result.structuredContent.channels[0].channel, 'x');
   assert.equal(result.structuredContent.channels[1].channel, 'threads');
   assert.notEqual(
