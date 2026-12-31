@@ -1,9 +1,13 @@
 import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
+import { vaultOverlay } from './credential-overlay';
 import type { ConnectionInventory } from './connections';
 
 export async function redditConnections(): Promise<ConnectionInventory> {
-  const config = env as unknown as {
+  const config = {
+    ...(env as unknown as Record<string, string | undefined>),
+    ...vaultOverlay(),
+  } as {
     COMPOSIO_API_KEY?: string;
     COMPOSIO_USER_ID?: string;
     COMPOSIO_REDDIT_CONNECTED_ACCOUNT_ID?: string;

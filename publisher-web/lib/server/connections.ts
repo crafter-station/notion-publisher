@@ -1,5 +1,6 @@
 import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
+import { vaultOverlay } from './credential-overlay';
 import type { PostizCoverage } from '../postiz-coverage';
 export type ConnectionInventory = {
   provider: string;
@@ -21,7 +22,10 @@ export type ConnectionInventory = {
   groups: { id: string; name: string; channelIds: string[] }[];
 };
 export async function postlyConnections(): Promise<ConnectionInventory> {
-  const config = env as unknown as {
+  const config = {
+    ...(env as unknown as Record<string, string | undefined>),
+    ...vaultOverlay(),
+  } as {
     POSTLY_API_KEY?: string;
     POSTLY_WORKSPACE_ID?: string;
   };
@@ -101,7 +105,10 @@ export async function postlyConnections(): Promise<ConnectionInventory> {
 export async function identityConnections(
   provider: 'gumroad' | 'luma' | 'github' | 'skool',
 ): Promise<ConnectionInventory> {
-  const config = env as unknown as Record<string, string | undefined>;
+  const config: Record<string, string | undefined> = {
+    ...(env as unknown as Record<string, string | undefined>),
+    ...vaultOverlay(),
+  };
   const keys = {
     gumroad: 'GUMROAD_TOKEN',
     luma: 'LUMA_API_KEY',
