@@ -5,6 +5,7 @@ import { pickInstanceRoute, routeText } from '../lib/provider-instances';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { BRAND_CHANGED_EVENT } from './draft-brand-bar';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { channelCatalog } from '../lib/channels';
 import {
   derivedFields,
@@ -103,6 +104,7 @@ export function DestinationPicker({
         <span className="destination-inferred" data-inferred-panels={families.join(',')}>
           {value.length ? 'Panel: ' + families.map(familyLabel).join(' + ') : ''}
         </span>
+        <Link href="/formats" className="op-inline-link" data-formats-link="true">Formats and limits</Link>
       </header>
       <fieldset className="destination-bundles" aria-label="Destination bundles">
         {destinationBundles.map((b) => (

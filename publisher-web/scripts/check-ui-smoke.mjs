@@ -802,8 +802,8 @@ try {
   assert.equal(await quickJumpDialog.getAttribute('aria-modal'), 'true');
   assert.equal(
     await quickJumpDialog.locator('[data-quick-jump-route]').count(),
-    9,
-    'Quick-Jump palette must list all 9 routes',
+    10,
+    'Quick-Jump palette must list all 10 routes',
   );
   await quickJumpDialog.locator('[data-quick-jump-action="load-demo"]').waitFor();
   await quickJumpDialog

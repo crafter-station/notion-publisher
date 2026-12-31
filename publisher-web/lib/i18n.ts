@@ -11,6 +11,7 @@ const spanish = {
   Calendar: 'Calendario',
   Media: 'Medios',
   Connectors: 'Conectores',
+  'Channel formats': 'Formatos de canales',
   Analytics: 'Analítica',
   Sources: 'Fuentes',
   Reviews: 'Revisiones',
