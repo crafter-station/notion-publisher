@@ -16,7 +16,6 @@ import {
   type ConnectedAccount,
   type MappingStatus,
 } from '../lib/publishing-routes';
-import { providerCatalog } from '../lib/provider-catalog';
 import type { Connector } from './dispatch-ui';
 import { routes as connectorRoutes, provider as providerLabel } from './dispatch-ui';
 
@@ -109,7 +108,7 @@ export function ChannelsIntegrationsStudio({
             View channel formats and limits
           </Link>
           {' · '}
-          <Link href="/providers" className="op-inline-link">
+          <Link href="/connectors" className="op-inline-link">
             Connect apps
           </Link>
         </div>

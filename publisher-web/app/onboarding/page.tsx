@@ -255,7 +255,7 @@ export default function Onboarding() {
           })}
         </ul>
         <p className="onboarding-footnote">
-          Open <Link href="/providers">Connect apps</Link> to paste a key or finish OAuth. More detail per connector on <Link href="/connectors">Connectors</Link>.
+          Open <Link href="/connectors">Connect apps</Link> to paste a key or finish OAuth.
         </p>
       </section>
 

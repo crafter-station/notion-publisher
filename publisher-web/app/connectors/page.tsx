@@ -8,7 +8,6 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   ShieldCheck,
-  Plug,
   ArrowUp,
   ArrowDown,
   ArrowRight,
@@ -26,6 +25,7 @@ import {
 } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { ChannelsIntegrationsStudio } from '../../components/channels-integrations';
+import { ConnectAppsCatalog } from '../../components/connect-apps-catalog';
 import { CoverageMeter } from '../../components/coverage-meter';
 import { postizIntegrations } from '../../lib/postiz-integrations';
 import {
@@ -39,10 +39,11 @@ import {
   Badge,
   provider,
   channel,
-  routes,
   useList,
   type Connector,
 } from '../../components/dispatch-ui';
+import { envVarHumanLabel } from '../../lib/env-labels';
+import { readinessLabel } from '../../lib/connect-status';
 
 const reasons: Record<string, string> = {
   missing_config: 'Missing variables',
@@ -233,11 +234,9 @@ type RoutingResponse = {
   defaults: Record<string, string[]>;
 };
 type ProbeStatus = 'ready-dry-run' | 'env-missing' | 'configured-gated';
-const probeLabels: Record<ProbeStatus, string> = {
-  'ready-dry-run': 'Configured',
-  'env-missing': 'Missing variables',
-  'configured-gated': 'Configured',
-};
+function probeCardLabel(_status: ProbeStatus, missingCount: number): string {
+  return readinessLabel(missingCount, missingCount === 0);
+}
 const dryRunReadinessLabels: Record<DryRunReadiness, string> = {
   ready: 'Configured',
   'missing-config': 'Missing variables',
@@ -399,7 +398,7 @@ export default function Connectors() {
   }, []);
 
   const catalog = useList<Connector>('connectors');
-  const [view, setView] = useState('Connectors');
+  const [view, setView] = useState('Apps');
 
   // Interactive Clean-Room Postiz Preview Payload Inspector state
   const [postizVariantId, setPostizVariantId] = useState<string>('x');
@@ -630,8 +629,9 @@ export default function Connectors() {
     [...wizardMeta.fallbackEnvVars];
   const wizardMissingEnvVars = activeWizardProbe?.missingEnvVars ?? wizardRequiredEnvVars;
   const activeWizardReadiness: DryRunReadiness =
-    activeWizardProbe?.dryRunReadiness ??
-    (wizardMissingEnvVars.length === 0 ? 'ready' : 'missing-config');
+    wizardMissingEnvVars.length > 0
+      ? 'missing-config'
+      : activeWizardProbe?.dryRunReadiness ?? 'ready';
   const getGroupReadiness = (groupId: WizardProviderId) => {
     const groupProbes = Object.values(probeMap).filter((entry) =>
       groupId === 'native'
@@ -642,12 +642,13 @@ export default function Connectors() {
     const picked =
       groupProbes.find((entry) => entry.connectorId === (wizardSubConnector[groupId] ?? defaultId)) ??
       groupProbes[0];
-    const readiness: DryRunReadiness =
-      picked?.dryRunReadiness ??
-      (picked && picked.missingEnvVars.length === 0 ? 'ready' : 'missing-config');
     const missingCount = picked
       ? picked.missingEnvVars.length
       : wizardProviderMeta[groupId].fallbackEnvVars.length;
+    const readiness: DryRunReadiness =
+      missingCount > 0
+        ? 'missing-config'
+        : picked?.dryRunReadiness ?? 'ready';
     return { picked, readiness, missingCount };
   };
   const wizardEnvTemplate =
@@ -714,8 +715,8 @@ export default function Connectors() {
         data-connector-tier={tier}
       >
         <div className="op-between">
-          <div className="op-row">
-            <Plug size={17} />
+          <div className="op-row op-provider-heading">
+            <ProviderLogo id={c.id} size={20} />
             <h3>{provider(c.id)}</h3>
           </div>
           <button
@@ -738,7 +739,7 @@ export default function Connectors() {
               className={'op-probe-pill ' + probe.status}
               data-probe-status={probe.status}
             >
-              {probeLabels[probe.status]}
+              {probeCardLabel(probe.status, probe.missingEnvVars.length)}
             </span>
           )}
           <Badge value={c.capabilityMode} />
@@ -759,9 +760,10 @@ export default function Connectors() {
             <div className="op-env-pill-row" data-missing-env="true">
               {probe.missingEnvVars.length > 0 ? (
                 probe.missingEnvVars.map((envKey) => (
-                  <code key={envKey} className="op-env-pill missing">
-                    Missing key: {envKey}
-                  </code>
+                  <span key={envKey} className="op-env-pill missing">
+                    Missing key: {envVarHumanLabel(envKey)}
+                    <code>{envKey}</code>
+                  </span>
                 ))
               ) : (
                 <span className="op-env-pill ok">All variables set</span>
@@ -828,25 +830,26 @@ export default function Connectors() {
       <div className="op-heading op-between">
         <div>
           <span className="op-kicker">Distribution</span>
-          <h1>{t('Connectors')}</h1>
+          <h1>{t('Channels & integrations')}</h1>
           <p>
-            Check credentials and choose a route for each channel without publishing.{' '}
-            <Link href="/providers">Connect apps</Link> is where you paste keys or finish OAuth.
+            Connect an app to paste keys or finish OAuth. Wizard, probes and routing stay on Connectors.
           </p>
         </div>
         <div className="op-row">
-          {['Connectors', 'Channels'].map((v, i) => (
+          {(['Apps', 'Connectors', 'Channels'] as const).map((v) => (
             <button
               type="button"
               key={v}
               aria-pressed={view === v}
               onClick={() => setView(v)}
             >
-              {v} · {i ? channelCatalog.length : catalog.data.length}
+              {v === 'Apps' ? v : v + ' · ' + (v === 'Channels' ? channelCatalog.length : catalog.data.length)}
             </button>
           ))}
         </div>
       </div>
+
+      {view === 'Apps' && <ConnectAppsCatalog embedded />}
 
       {view === 'Connectors' && (
       <>
@@ -896,17 +899,11 @@ export default function Connectors() {
                 const isSelected = wizardProvider === id;
                 const groupStatus = getGroupReadiness(id);
                 const pillTone =
-                  groupStatus.readiness === 'ready'
-                    ? 'ready-dry-run'
-                    : groupStatus.readiness === 'missing-config'
-                      ? 'env-missing'
+                  groupStatus.missingCount > 0
+                    ? 'env-missing'
+                    : groupStatus.readiness === 'ready'
+                      ? 'ready-dry-run'
                       : 'configured-gated';
-                const pillText =
-                  groupStatus.readiness === 'ready'
-                    ? 'Configured'
-                    : groupStatus.missingCount > 0
-                      ? `${groupStatus.missingCount} missing var${groupStatus.missingCount === 1 ? '' : 's'}`
-                      : dryRunReadinessLabels[groupStatus.readiness];
                 return (
                   <button
                     key={id}
@@ -921,7 +918,7 @@ export default function Connectors() {
                     }}
                   >
                     <strong className="op-provider-heading">
-                      <ProviderLogo id={id === 'native' ? 'native_x' : id} size={16} />
+                      <ProviderLogo id={id === 'native' ? 'native_x' : id} size={20} />
                       {name}
                     </strong>
                     <small>{meta.summary}</small>
@@ -930,7 +927,7 @@ export default function Connectors() {
                       data-wizard-provider-readiness={id}
                     >
                       <span className={'op-probe-pill ' + pillTone}>
-                        {pillText}
+                        {readinessLabel(groupStatus.missingCount, groupStatus.readiness === 'ready')}
                       </span>
                     </span>
                   </button>
@@ -1045,9 +1042,7 @@ export default function Connectors() {
                   }
                   data-wizard-env-readiness={activeWizardReadiness}
                 >
-                  {activeWizardReadiness === 'ready'
-                    ? 'Configured'
-                    : `${wizardMissingEnvVars.length} missing var${wizardMissingEnvVars.length === 1 ? '' : 's'}`}
+                  {readinessLabel(wizardMissingEnvVars.length, activeWizardReadiness === 'ready')}
                 </span>
                 <span className="op-tag approved_once" data-wizard-no-secrets="true">
                   No secret values
@@ -1074,7 +1069,10 @@ export default function Connectors() {
                 const isCopied = copiedEnvKey === envKey;
                 return (
                   <li key={envKey} className="op-wizard-env-item">
-                    <code>{envKey}</code>
+                    <div className="op-wizard-env-copy">
+                      <strong>{envVarHumanLabel(envKey)}</strong>
+                      <code title={envKey}>{envKey}</code>
+                    </div>
                     <div className="op-row op-wizard-env-item-meta">
                       <span className={isMissing ? 'op-env-pill missing' : 'op-env-pill ok'}>
                         {isMissing ? 'Missing in runtime' : 'Set in runtime'}
@@ -1310,7 +1308,7 @@ export default function Connectors() {
                       className={'op-probe-pill ' + item.status}
                       data-probe-status={item.status}
                     >
-                      {probeLabels[item.status]}
+                      {probeCardLabel(item.status, item.missingEnvVars.length)}
                     </span>
                   </div>
                   {accounts.length > 1 && (
