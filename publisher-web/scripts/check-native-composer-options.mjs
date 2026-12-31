@@ -1,3 +1,4 @@
+import { chooseComposerChannels } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -84,8 +85,8 @@ try {
   await page.locator('#post-0').fill('Native LinkedIn and Threads composer options dry-run check.');
 
   console.log('[native-composer-options] 2. LinkedIn default route hides native options');
-  await page.locator('.more-channels > summary').click();
-  await page.locator('#destination-channel').selectOption('LinkedIn');
+  await page.locator('[data-destination-chip="LinkedIn"]').click();
+  await page.locator('[data-composer-tab="LinkedIn"]').click();
   {
     const tools = page.locator('[data-inspector-tools="true"]');
     if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
@@ -122,8 +123,9 @@ try {
   assert.equal(await liVisibility.inputValue(), 'CONNECTIONS');
 
   console.log('[native-composer-options] 4. native_threads shows user ID and reply control');
-  await page.locator('.more-channels > summary').click();
-  await page.locator('#destination-channel').selectOption('Threads');
+  await page.locator('[data-destination-chip="LinkedIn"]').click();
+  await page.locator('[data-destination-chip="Threads"]').click();
+  await page.locator('[data-composer-tab="Threads"]').click();
   {
     const tools = page.locator('[data-inspector-tools="true"]');
     if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
@@ -152,11 +154,9 @@ try {
       await tools.locator(':scope > summary').click();
     }
   }
-  await page.getByRole('button', { name: 'Multi-channel batch', exact: true }).click();
-  const choices = page.locator('.op-panel .op-choices').first();
-  for (const name of ['LinkedIn', 'Threads']) {
-    const box = choices.getByLabel(name, { exact: true });
-    if (!(await box.isChecked())) await box.check();
+  for (const channel of ['LinkedIn', 'Threads']) {
+    const choice = page.locator('[data-destination-chip="' + channel + '"]');
+    if ((await choice.getAttribute('aria-pressed')) !== 'true') await choice.click();
   }
   const liCard = page.locator('.op-check').filter({ has: page.locator('[data-native-options="linkedin"]') });
   // Ensure both channels route natively inside the batch.
@@ -203,12 +203,7 @@ try {
       await tools.locator(':scope > summary').click();
     }
   }
-  await page.getByRole('button', { name: 'Multi-channel batch', exact: true }).click();
-  const reloadChoices = page.locator('.op-panel .op-choices').first();
-  for (const name of ['LinkedIn', 'Threads']) {
-    const box = reloadChoices.getByLabel(name, { exact: true });
-    if (!(await box.isChecked())) await box.check();
-  }
+  await chooseComposerChannels(page, ['LinkedIn', 'Threads']);
   const checks2 = page.locator('.op-check');
   const count2 = await checks2.count();
   for (let i = 0; i < count2; i++) {
