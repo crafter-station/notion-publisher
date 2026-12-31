@@ -40,7 +40,7 @@ Dry-run payloads: `POST /api/v1/provider-payloads` with `{ provider, text, chann
 
 ## Native events provider
 
-Open Publisher is the events provider. `/events` takes title, description, start, end, timezone, venue, online URL, cover and tickets, and fans out to Luma, Eventbrite (API v3) and Meetup (GraphQL `createEvent`) as native dry-run requests, plus Partiful as copy-ready manual handoff. API: `POST /api/v1/events/fanout`.
+Open Publisher is the events provider. `/events` takes title, description, start, end, timezone, venue, online URL, cover and tickets, and fans out to Luma, Eventbrite (API v3) and Meetup (GraphQL `createEvent`) as native dry-run requests, plus Partiful as copy-ready manual handoff. API: `POST /api/v1/events/fanout`. Event times are interpreted in the selected event timezone. The API rejects missing times, invalid timezones and events that end before they start. Luma requests use POST /v1/events/create (https://docs.luma.com/reference/post_v1-events-create, checked 2026-12-31). If a repeated local time occurs when daylight saving time ends, the earlier occurrence is used.
 
 ## Games provider stubs
 

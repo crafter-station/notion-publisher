@@ -59,6 +59,7 @@ const CHECKS = [
   'check-draft-media-validation.mjs',
   'check-format-display.mjs',
   'check-provider-dry-run.mjs',
+  'check-event-fanout.mjs',
 ];
 
 function sleep(ms) {

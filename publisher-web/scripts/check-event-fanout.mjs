@@ -1,0 +1,45 @@
+// Run 34: every provider capability claim has official evidence or is explicitly unverified.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+
+const cache = new Map();
+async function load(url) {
+  if (cache.has(url.href)) return cache.get(url.href);
+  const source = await readFile(url, 'utf8');
+  let js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  for (const match of js.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+    const dep = await load(new URL(match[1] + '.ts', url));
+    js = js.replace(match[0], 'from ' + JSON.stringify(dep));
+  }
+  const data = 'data:text/javascript;base64,' + Buffer.from(js).toString('base64');
+  cache.set(url.href, data);
+  return data;
+}
+const root = new URL('../lib/', import.meta.url);
+const { fanOutEvent, normalizeEvent, eventErrors } = await import(await load(new URL('event-fanout.ts', root)));
+const make = (extra = {}) => normalizeEvent({ title: 'Event', description: 'Description', start: '2027-01-14T19:00', end: '2027-01-14T21:30', timezone: 'Asia/Tokyo', venue: 'Hall', ...extra });
+const [luma, eventbrite, meetup, partiful] = fanOutEvent(make());
+assert.equal(luma.request.url, 'https://public-api.luma.com/v1/events/create');
+assert.equal(luma.request.body.start_at, '2027-01-14T19:00:00+09:00');
+assert.deepEqual(luma.request.body.geo_address_json, { type: 'manual', address: 'Hall' });
+assert.equal(eventbrite.request.body.event.start.utc, '2027-01-14T10:00:00.000Z');
+assert.equal(meetup.request.body.variables.input.duration, 'PT2H30M');
+assert.ok(partiful.handoffText.includes('Ends: 2027-01-14T21:30 (Asia/Tokyo)'));
+const dst = fanOutEvent(make({ timezone: 'America/New_York', start: '2027-03-14T01:30', end: '2027-03-14T03:30' }));
+assert.equal(dst[0].request.body.start_at, '2027-03-14T01:30:00-05:00');
+assert.equal(dst[0].request.body.end_at, '2027-03-14T03:30:00-04:00');
+assert.equal(dst[2].request.body.variables.input.duration, 'PT1H');
+assert.ok(eventErrors(make({ timezone: 'America/New_York', start: '2027-03-14T02:30', end: '2027-03-14T04:00' })).length);
+assert.ok(eventErrors(make({ timezone: 'Invalid/Zone' })).length);
+assert.ok(eventErrors(make({ start: '' })).length);
+assert.ok(eventErrors(make({ end: '2027-01-14T18:00' })).length);
+assert.deepEqual(eventErrors(make()), []);
+assert.equal(fanOutEvent(make({ start: '' }))[2].request.body.variables.input.duration, undefined);
+const hybrid = fanOutEvent(make({ onlineUrl: 'https://example.com/live' }))[0].request.body;
+assert.equal(hybrid.meeting_url, undefined);
+assert.ok(hybrid.description_md.includes('https://example.com/live'));
+assert.equal(fanOutEvent(make({ venue: '', onlineUrl: 'https://example.com/live' }))[0].request.body.meeting_url, 'https://example.com/live');
+assert.equal(make({ tickets: [null] }).tickets.length, 0);
+assert.equal(fanOutEvent(make({ timezone: 'Asia/Kolkata' }))[0].request.body.start_at, '2027-01-14T19:00:00+05:30');
+console.log('Event dry-run timezone and payload tests passed.');
