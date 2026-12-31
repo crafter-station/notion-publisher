@@ -1,0 +1,227 @@
+'use client';
+
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
+import { Check, Plus, X } from 'lucide-react';
+import { ChannelLogo } from './brand-logo';
+import { destinationBundles } from './destination-picker';
+import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
+import { channelCatalog } from '../lib/channels';
+import { formatFor, formatsFor, type DestinationSelection } from '../lib/destination-formats';
+import { destinationRoute, unbrandedDestinationRoute } from '../lib/destination-route';
+import type { DefaultConnector } from '../lib/default-provider-route';
+import { useProviderInstances } from '../lib/use-provider-instances';
+import { findMatrixFormat, formatLimitSources, knownLimit } from '../lib/draft-limit-validation';
+
+const defaults = ['X', 'LinkedIn', 'Threads', 'Instagram', 'YouTube', 'TikTok'];
+type Brand = { id: string; name: string; handle: string; logo?: string; routes: { channel: string; accountLabel: string; providerLabel: string }[] };
+export const channelLabel = (id: string) => channelCatalog.find((c) => c.id === id)?.name ?? id;
+
+function useBrand(draftId: string | null) {
+  const stored = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
+  return stored && stored.draftId === draftId ? stored : null;
+}
+
+function AccountAvatar({ id, brand }: { id: string; brand: Brand | null }) {
+  const mapped = brand?.routes.find((r) => r.channel === id);
+  return (
+    <span className={'uc-avatar' + (mapped ? ' uc-account-avatar' : '')} data-account-brand={mapped && brand ? brand.name : undefined}>
+      <ChannelLogo id={id} size={18} />
+    </span>
+  );
+}
+
+export function ComposerChannels({
+  value, onChange, disabled, draftId, children,
+}: {
+  value: DestinationSelection[];
+  onChange: (next: DestinationSelection[]) => void;
+  disabled?: boolean;
+  draftId: string | null;
+  children?: React.ReactNode;
+}) {
+  const brandContext = useBrand(draftId);
+  const [brands, setBrands] = useState<Brand[]>([]);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/brands')
+      .then((r) => r.ok ? r.json() as Promise<{ brands?: Brand[] }> : { brands: [] })
+      .then((d) => { if (active) setBrands(d.brands ?? []); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [brandContext?.brandId]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [open]);
+  const brand = brandContext ? brands.find((b) => b.id === brandContext.brandId) ?? null : null;
+  const selected = new Set(value.map((d) => d.channel));
+  const mapped = brand?.routes.map((r) => r.channel).filter((id) => channelCatalog.some((c) => c.id === id)) ?? [];
+  const primary = (mapped.length ? [...mapped, ...defaults].filter((id, i, all) => all.indexOf(id) === i) : defaults).slice(0, Math.max(6, Math.min(8, mapped.length)));
+  const visible = [...primary, ...value.map((d) => d.channel).filter((id) => !primary.includes(id))];
+  const toggle = (id: string) => {
+    if (selected.has(id)) onChange(value.filter((d) => d.channel !== id));
+    else onChange([...value, { channel: id, format: formatsFor(id)[0].id }]);
+  };
+  const account = (id: string) => {
+    if (!brand) return '';
+    const route = brand.routes.find((r) => r.channel === id);
+    return route ? brand.name + (brand.handle ? ' ' + brand.handle : '') + ' · ' + route.providerLabel : 'Manual handoff';
+  };
+  const matches = channelCatalog.filter((c) => (c.name + ' ' + c.id + ' ' + account(c.id)).toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <section className="uc-selector" data-destination-picker="true" aria-label="Channel accounts">
+      <div className="uc-selector-row">
+        {children}
+        <fieldset className="uc-accounts" aria-label="Select channels">
+          {visible.map((id) => (
+            <button key={id} type="button" className="uc-account" data-destination-chip={id}
+              aria-pressed={selected.has(id)} disabled={disabled}
+              aria-label={'Select ' + channelLabel(id)}
+              title={channelLabel(id) + (account(id) ? ' · ' + account(id) : '')}
+              onClick={() => toggle(id)}>
+              <AccountAvatar id={id} brand={brand} />
+              {selected.has(id) && <span className="uc-check" aria-hidden="true"><Check size={10} /></span>}
+            </button>
+          ))}
+          <button type="button" className="uc-add" data-channel-add="true" aria-expanded={open}
+            aria-controls="composer-channel-directory" onClick={() => setOpen(!open)}>
+            {open ? <X size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+            <span>Channels</span>
+          </button>
+        </fieldset>
+      </div>
+      {open && (
+        <div className="uc-directory" id="composer-channel-directory">
+          <div className="uc-directory-head">
+            <input type="search" aria-label="Search channels" placeholder="Search channels" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <fieldset className="uc-bundles" aria-label="Channel bundles">
+              {destinationBundles.map((b) => (
+                <button key={b.id} type="button" data-destination-bundle={b.id} disabled={disabled}
+                  onClick={() => {
+                    const next = [...value];
+                    for (const item of b.items) {
+                      const at = next.findIndex((d) => d.channel === item.channel);
+                      if (at >= 0) next[at] = item;
+                      else next.push(item);
+                    }
+                    onChange(next);
+                    setOpen(false);
+                  }}>{b.label}</button>
+              ))}
+            </fieldset>
+          </div>
+          <div className="uc-directory-list">
+            {matches.map((c) => (
+              <button key={c.id} type="button" data-directory-channel={c.id} aria-pressed={selected.has(c.id)}
+                disabled={disabled} onClick={() => toggle(c.id)}>
+                <AccountAvatar id={c.id} brand={brand} />
+                <span className="uc-directory-name">{c.name}{account(c.id) && <small>{account(c.id)}</small>}</span>
+                {selected.has(c.id) && <Check size={15} aria-hidden="true" />}
+              </button>
+            ))}
+            {!matches.length && <p>No matching channels.</p>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function ComposerTabs({
+  channels, original, channel, versions, onChange,
+}: {
+  channels: string[];
+  original: boolean;
+  channel: string;
+  versions: Record<string, string>;
+  onChange: (id: string | null) => void;
+}) {
+  const ids: (string | null)[] = [null, ...channels];
+  return (
+    <div className="uc-tabs" role="tablist" tabIndex={-1} aria-label="Edit copy" onKeyDown={(e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const current = original ? 0 : Math.max(0, ids.indexOf(channel));
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1
+        : (current + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
+      onChange(ids[next]);
+      const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+      buttons[next]?.focus();
+    }}>
+      {ids.map((id) => {
+        const active = id === null ? original : !original && channel === id;
+        return (
+          <button key={id ?? 'original'} type="button" role="tab" id={'composer-tab-' + (id ?? 'original')}
+            data-composer-tab={id ?? 'original'} aria-selected={active} tabIndex={active ? 0 : -1}
+            aria-controls="composer-copy-panel" onClick={() => onChange(id)}>
+            {id === null ? 'All/Original' : <><ChannelLogo id={id} size={14} /><span>{channelLabel(id)}</span>
+              {(versions[id] !== undefined || versions['postiz_' + id] !== undefined) && <span className="uc-custom-dot" aria-label="Custom copy" />}</>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ComposerChannelSettings({
+  destination, draftId, defaultConnectors, disabled, custom, onFormat, onRestore, onRemove,
+}: {
+  destination: DestinationSelection;
+  draftId: string | null;
+  defaultConnectors?: DefaultConnector[];
+  disabled?: boolean;
+  custom: boolean;
+  onFormat: (format: string) => void;
+  onRestore: () => void;
+  onRemove: () => void;
+}) {
+  const instances = useProviderInstances();
+  const brand = useBrand(draftId);
+  const id = destination.channel;
+  const formats = formatsFor(id);
+  const format = formatFor(id, destination.format);
+  const { detail, chip, chipSource, instanceId } = brand
+    ? destinationRoute(id, format.id, brand, instances)
+    : unbrandedDestinationRoute(id, format.id, instances, defaultConnectors);
+  const documented = findMatrixFormat(destination);
+  const limit = documented?.limits.chars;
+  return (
+    <div className="uc-channel-settings" data-destination-row={id} data-destination-format={format.id}>
+      <div className="uc-channel-options">
+        {formats.length > 1 ? (
+          <select aria-label={'Format for ' + channelLabel(id)} data-destination-format-select={id}
+            disabled={disabled} value={format.id} onChange={(e) => onFormat(e.target.value)}>
+            {formats.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </select>
+        ) : <span>{format.label}</span>}
+        <details className="uc-route-details">
+          <summary>
+            <span data-destination-route={id} data-route-provider={detail.provider ?? 'manual'}>{chip ?? detail.label}</span>
+          </summary>
+          <div>
+            <p>{detail.reason}</p>
+            {chip && <p data-destination-instance-route={id} data-route-brand={chipSource === 'brand' ? brand?.brand : undefined}
+              data-route-instance={chipSource === 'instance' ? instanceId : undefined}>{chip}</p>}
+            <p data-destination-limit={id}>
+              {!documented || !knownLimit(limit) || !formatLimitSources(documented, 'chars').length
+                ? 'Text limit: no hallado'
+                : (typeof limit === 'number' ? limit.toLocaleString('en-US') + ' chars' : limit) + (documented.archived?.chars ? ' (archived official)' : '')}
+            </p>
+            {format.note && <p>{format.note}</p>}
+            <Link href="/formats" data-formats-link="true">Formats and limits</Link>
+          </div>
+        </details>
+        <button type="button" className="uc-text-button" disabled={disabled} onClick={onRemove} aria-label={'Remove ' + channelLabel(id)}>Remove</button>
+      </div>
+      <div className="uc-copy-state">
+        <span>{custom ? 'Custom copy' : 'Uses original copy'}</span>
+        {custom && <button type="button" className="uc-text-button" disabled={disabled} onClick={onRestore}>Restore original</button>}
+      </div>
+    </div>
+  );
+}

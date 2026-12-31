@@ -6,19 +6,16 @@ import { defaultInstanceRoute } from '../lib/destination-route';
 import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
-import { MoreChannels } from '../components/more-channels';
-import { ChannelMenu } from '../components/channel-menu';
 import { AiDraftPopover } from '../components/ai-draft-popover';
-import { CoverageMeter } from '../components/coverage-meter';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
-import { DerivedFields, DestinationPicker } from '../components/destination-picker';
+import { DerivedFields } from '../components/destination-picker';
+import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
 import { ProviderDryRuns } from '../components/provider-dry-run';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
-import { inferFamilies, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
+import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
-import { channelCoverageState, coverageLabels } from '../lib/coverage';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
@@ -119,8 +116,6 @@ type DraftResponse = {
   items: DraftSummary[];
   error?: { message: string };
 };
-const categories = [...new Set(channelCatalog.map((c) => c.category))];
-const quickChannels = ['X', 'Threads', 'LinkedIn', 'Bluesky', 'Instagram', 'Devto', 'Reddit'];
 
 function CharacterCount({ text, channel, destinations }: { text: string; channel: string; destinations: DestinationSelection[] }) {
   const { charCount, maxChars, unit } = editorCount(channel, text, destinations);
@@ -170,7 +165,8 @@ export default function Home() {
   const [mode, setMode] = useState<PublisherMode>('write');
   const [title, setTitle] = useState(''),
     [base, setBase] = useState(''),
-    [channel, setChannel] = useState('X');
+    [storedChannel, setChannel] = useState('X');
+  const [copyTab, setCopyTab] = useState<{ session: number; channel: string } | null>(null);
   const [contentType, setContentType] = useState<ContentTypeId>('social');
   const [versions, setVersions] = useState<Record<string, string>>({}),
     [sidebar, setSidebar] = useState(true),
@@ -625,7 +621,7 @@ export default function Home() {
     if (command === 'add-destination') {
       const picker = document.querySelector<HTMLElement>('[data-destination-picker]');
       picker?.scrollIntoView({ block: 'center' });
-      document.querySelector<HTMLElement>('[data-destination-more]')?.focus();
+      document.querySelector<HTMLElement>('[data-channel-add]')?.focus();
     } else if (command === 'next-format') {
       const select = document.querySelector('[data-destination-format-select]') as HTMLSelectElement | null;
       if (select && select.options.length > 1) {
@@ -1003,7 +999,28 @@ export default function Home() {
       setSaving(false);
     }
   }
-  const destination = channelCatalog.find((c) => c.id === channel)!;
+  const selectedDestinations = parseDestinations(channelSettings.destinations);
+  const legacyChannels = channelSettings.destinations === undefined
+    ? channelCatalog.filter((c) => versions[c.id] !== undefined || versions[postizVersionKey(c.id)] !== undefined).map((c) => c.id)
+    : [];
+  const tabChannels = [...new Set([...selectedDestinations.map((d) => d.channel), ...legacyChannels])];
+  const editingOriginal = !copyTab || copyTab.session !== draftSessionKey || !tabChannels.includes(copyTab.channel);
+  const channel = editingOriginal ? (selectedDestinations[0]?.channel ?? storedChannel) : copyTab!.channel;
+  function selectCopyTab(id: string | null) {
+    setCopyTab(id === null ? null : { session: draftSessionKey, channel: id });
+    if (id !== null) setChannel(id);
+  }
+  function changeDestinations(next: DestinationSelection[]) {
+    const families = inferFamilies(next);
+    setChannelSettings((prev) => ({ ...prev, destinations: serializeDestinations(next), content_type: families[0] }));
+    setContentType(families[0]);
+    if (!editingOriginal && !next.some((d) => d.channel === channel)) setCopyTab(null);
+  }
+  function addSuggestedChannel(id: string) {
+    if (channelCatalog.some((c) => c.id === id) && !selectedDestinations.some((d) => d.channel === id))
+      changeDestinations([...selectedDestinations, { channel: id, format: formatsFor(id)[0].id }]);
+  }
+  const destination = channelCatalog.find((c) => c.id === channel) ?? channelCatalog.find((c) => c.id === 'X')!;
   const channelName = destination.name;
   const isPostizCopy = postizCopy && Object.hasOwn(postizFields, channel);
   const previewInstanceRoute = (channelId: string) => {
@@ -1016,9 +1033,9 @@ export default function Home() {
     return picked ? routeText(picked.providerLabel, picked.accountLabel) : null;
   };
   const versionKey = isPostizCopy ? postizVersionKey(channel) : channel;
-  const custom = versions[versionKey] !== undefined,
-    copy = channelCopy(versions, base, channel, isPostizCopy);
-  const supportsThread = threadChannels.includes(channel);
+  const custom = !editingOriginal && versions[versionKey] !== undefined,
+    copy = editingOriginal ? base : channelCopy(versions, base, channel, isPostizCopy);
+  const supportsThread = editingOriginal || threadChannels.includes(channel);
   const posts = supportsThread ? threadPosts(copy) : [copy];
   const stats = computeThreadStats(posts);
   const overLimit = posts.filter((post) => {
@@ -1110,29 +1127,9 @@ export default function Home() {
     if (keepFocus) focusThreadPost(to, selection);
   }
   function updatePosts(next: string[]) {
-    // Thread edits always create a channel version; keep shared copy in sync
-    // only when shared copy is empty or mirrors this thread, never overwriting
-    // distinct shared copy (such as Notion-imported captions).
     const nextThread = threadText(next);
-    setVersions({ ...versions, [versionKey]: nextThread });
-    if (!isPostizCopy) {
-      const previousParagraphs = posts
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .join('\n\n');
-      if (
-        !base.trim() ||
-        base === previousParagraphs ||
-        base === threadText(posts)
-      ) {
-        setBase(
-          next
-            .map((part) => part.trim())
-            .filter(Boolean)
-            .join('\n\n'),
-        );
-      }
-    }
+    if (editingOriginal) setBase(nextThread);
+    else setVersions((prev) => ({ ...prev, [versionKey]: nextThread }));
   }
   return (
     <div
@@ -1765,11 +1762,11 @@ export default function Home() {
                       <span>{t('Duplicate')}</span>
                     </button>
                   )}
-                  <output data-thread-preflight-pill="true" data-over-limit={overLimit > 0}>
+                  <output className={overLimit === 0 ? 'sr-only' : undefined} data-thread-preflight-pill="true" data-over-limit={overLimit > 0}>
                     {posts.length} {posts.length === 1 ? 'post' : 'posts'} ·{' '}
                     {overLimit ? `${overLimit} over limit` : 'All within limit'}
                   </output>
-                  <div className="segmented">
+                  <div className="segmented uc-mobile-view">
                     <button
                       aria-pressed={!preview}
                       onClick={() => setView('write')}
@@ -1786,6 +1783,7 @@ export default function Home() {
                       {t('Split preview')}
                     </button>
                   </div>
+
                 </div>
               </div>
               {notion && (
@@ -1946,111 +1944,16 @@ export default function Home() {
                   )}
                 </div>
               )}
-              <div className="composer-channel-strip">
-                <fieldset className="quick-channels" aria-label="Main channels">
-                  {quickChannels.map(id => (
-                    <button
-                      key={id}
-                      type="button"
-                      data-quick-channel={id}
-                      aria-pressed={channel === id}
-                      onClick={() => setChannel(id)}
-                      data-custom={!!(versions[id]?.trim() || versions[postizVersionKey(id)]?.trim())}
-                      data-other-type={contentTypeById(contentType).channels.includes(id) ? undefined : 'true'}
-                    >
-                      <ChannelLogo id={id} size={14} />
-                      <span>{id === 'Devto' ? 'Dev.to' : id}</span>
-                    </button>
-                  ))}
-                  {!quickChannels.includes(channel) && (
-                    <button
-                      type="button"
-                      data-quick-channel={channel}
-                      aria-pressed="true"
-                      onClick={() => setChannel(channel)}
-                    >
-                      <ChannelLogo id={channel} size={14} />
-                      <span>{destination.name}</span>
-                    </button>
-                  )}
-                </fieldset>
-                <MoreChannels>
-                  <ChannelMenu
-                    items={channelCatalog.map((c) => ({
-                      id: c.id,
-                      name: c.name,
-                      custom: versions[c.id] !== undefined,
-                      otherType: !contentTypeById(contentType).channels.includes(c.id),
-                    }))}
-                    value={channel}
-                    onSelect={(id) => {
-                      setChannel(id);
-                      const menu = document.querySelector<HTMLDetailsElement>('.more-channels');
-                      if (menu) {
-                        menu.open = false;
-                        menu.querySelector('summary')?.focus();
-                      }
-                    }}
-                  />
-                  <label htmlFor="destination-channel" className="sr-only">Destination channel</label>
-                  <select
-                    className="sr-only channel-menu-native"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    id="destination-channel"
-                    aria-label="Destination channel"
-                    value={channel}
-                    onChange={(e) => {
-                      setChannel(e.target.value);
-                      const menu = e.currentTarget.closest('details');
-                      if (menu) {
-                        menu.open = false;
-                        menu.querySelector('summary')?.focus();
-                      }
-                    }}
-                  >
-                    {categories.map((category) => (
-                      <optgroup key={category} label={category}>
-                        {channelCatalog
-                          .filter((c) => c.category === category)
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                              {versions[c.id] !== undefined
-                                ? ' · Custom copy'
-                                : ''}
-                              {contentTypeById(contentType).channels.includes(c.id)
-                                ? ''
-                                : ' · Other type'}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ))}
-                  </select>
-
-
-                  <details className="channel-context more-channels-context">
-                    <summary>Channel routes and availability</summary>
-                    <small>
-                      {destination.category} · Routes:{' '}
-                      {destination.routes.join(' / ')}
-                      {channelCoverageState(destination) !== 'covered' && (
-                        <>
-                          {' · '}
-                          <span className="gap-label" data-gap-label={channelCoverageState(destination)}>
-                            {coverageLabels[channelCoverageState(destination)]}
-                          </span>
-                        </>
-                      )}
-                    </small>
-                    <small>
-                      Write your copy here. Publishing fields and native previews for this channel are still in development.
-                    </small>
-                  </details>
-                </MoreChannels>
-                <CoverageMeter compact />
-              </div>
-              <div className="composer-panes">
+              <ComposerChannels
+                draftId={record?.id || null}
+                value={selectedDestinations}
+                disabled={loading || saving || role === 'approver'}
+                onChange={changeDestinations}
+              >
+                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} />
+              </ComposerChannels>
+              <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} />
+              <div className="composer-panes" id="composer-copy-panel" role="tabpanel" aria-labelledby={'composer-tab-' + (editingOriginal ? 'original' : channel)}>
                 <div
                   hidden={view === 'preview'}
                   className="writing-area"
@@ -2096,21 +1999,32 @@ export default function Home() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
-                  <FanOutPanel
-                    title={title}
-                    body={base}
-                    contentType={contentType}
-                    onAccept={(channelId, variant) =>
-                      setVersions((prev) => ({ ...prev, [channelId]: variant }))
-                    }
-                  />
+                  {!editingOriginal && (
+                    <ComposerChannelSettings
+                      destination={selectedDestinations.find((d) => d.channel === channel) ?? { channel, format: formatsFor(channel)[0].id }}
+                      draftId={record?.id || null}
+                      defaultConnectors={connectorCatalog}
+                      disabled={loading || saving || role === 'approver'}
+                      custom={custom}
+                      onFormat={(format) => changeDestinations(selectedDestinations.some((d) => d.channel === channel)
+                        ? selectedDestinations.map((d) => d.channel === channel ? { ...d, format } : d)
+                        : [...selectedDestinations, { channel, format }])}
+                      onRestore={() => setVersions((prev) => {
+                        const next = { ...prev };
+                        delete next[versionKey];
+                        return next;
+                      })}
+                      onRemove={() => {
+                        changeDestinations(selectedDestinations.filter((d) => d.channel !== channel));
+                        setCopyTab(null);
+                      }}
+                    />
+                  )}
                   <label
                     htmlFor={supportsThread ? 'post-0' : 'copy'}
-                    className={custom ? 'copy-scope-label' : 'sr-only'}
+                    className="sr-only"
                   >
-                    {custom
-                      ? `Copy for ${channelName}${isPostizCopy ? ' · Postiz' : ''}`
-                      : 'Shared copy'}
+                    {editingOriginal ? 'Original copy' : 'Copy for ' + channelName + (isPostizCopy ? ' · Postiz' : '')}
                   </label>
                   {supportsThread ? (
                     <div
@@ -2216,9 +2130,10 @@ export default function Home() {
                                 onApply={(text) =>
                                   updatePosts(posts.map((value, i) => (i === index ? text : value)))
                                 }
-                                onExpand={(channelId, variant) =>
-                                  setVersions((prev) => ({ ...prev, [channelId]: variant }))
-                                }
+                                onExpand={(channelId, variant) => {
+                                  setVersions((prev) => ({ ...prev, [channelId]: variant }));
+                                  addSuggestedChannel(channelId);
+                                }}
                               />
                             </div>
                             {posts.length > 1 && (
@@ -2338,13 +2253,10 @@ export default function Home() {
                                 </button>
                               );
                             })()}
-                            <span>
-                              {(() => {
-                                const count = editorCount(channel, post, parseDestinations(channelSettings.destinations));
-                                if (!post.trim()) return 'Add text to this post';
-                                return count.maxChars && count.charCount > count.maxChars ? 'Shorten or split this post' : 'Ready';
-                              })()}
-                            </span>
+                            {post.trim() && (() => {
+                              const count = editorCount(channel, post, parseDestinations(channelSettings.destinations));
+                              return count.maxChars && count.charCount > count.maxChars ? <span>Shorten or split this post</span> : null;
+                            })()}
                           </small>
                         </div>
                       ))}
@@ -2374,14 +2286,10 @@ export default function Home() {
                       placeholder="What would you like to share?"
                       readOnly={loading}
                       value={copy}
-                      onChange={(e) =>
-                        custom || isPostizCopy
-                          ? setVersions({
-                              ...versions,
-                              [versionKey]: e.target.value,
-                            })
-                          : setBase(e.target.value)
-                      }
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setVersions((prev) => ({ ...prev, [versionKey]: value }));
+                      }}
                     />
                   )}
                   <MediaManager
@@ -2418,27 +2326,27 @@ export default function Home() {
                       });
                     }}
                   />
-                  <DraftBrandBar draftId={record?.id || null} channels={parseDestinations(channelSettings.destinations).map((d) => d.channel)} />
-                  <DestinationPicker
-                    defaultConnectors={connectorCatalog}
-                    draftId={record?.id || null}
-                    value={parseDestinations(channelSettings.destinations)}
-                    disabled={loading || saving || role === 'approver'}
-                    onChange={(next) => {
-                      const serialized = serializeDestinations(next);
-                      const families = inferFamilies(next);
-                      setChannelSettings((prev) => ({ ...prev, destinations: serialized, content_type: families[0] }));
-                      setContentType(families[0]);
-                      if (next.length && channel !== next[0].channel && next.some((d) => channelCatalog.some((c) => c.id === d.channel))) setChannel(next[0].channel);
+                  <FanOutPanel
+                    title={title}
+                    body={base}
+                    contentType={contentType}
+                    onAccept={(channelId, variant) => {
+                      setVersions((prev) => ({ ...prev, [channelId]: variant }));
+                      addSuggestedChannel(channelId);
                     }}
                   />
-                  <DerivedFields
-                    destinations={parseDestinations(channelSettings.destinations)}
+
+                  {(selectedDestinations.length > 0 || !editingOriginal) && <>
+                <DerivedFields
+                    destinations={editingOriginal ? selectedDestinations : selectedDestinations.filter((d) => d.channel === channel)}
                     settings={channelSettings}
                     disabled={loading || saving || role === 'approver'}
                     onChange={(key, value) => setChannelSettings((prev) => ({ ...prev, [key]: value }))}
                   />
-                  <DraftLimitChecks
+                  </>}
+                  <details className="uc-secondary">
+                    <summary>Checks and settings</summary>
+                <DraftLimitChecks
                     destinations={parseDestinations(channelSettings.destinations)}
                     title={title}
                     bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
@@ -2456,8 +2364,8 @@ export default function Home() {
                     mediaIds={mediaIds}
                     onRestreamFileIdChange={(value) => setChannelSettings((prev) => ({ ...prev, restream_file_id: value }))}
                   />
-                  {inferFamilies(parseDestinations(channelSettings.destinations))
-                    .filter((family) => parseDestinations(channelSettings.destinations).length > 0 || family !== 'social')
+                  {(editingOriginal ? inferFamilies(selectedDestinations) : selectedDestinations.filter((d) => d.channel === channel).map(familyForDestination))
+                    .filter((family) => selectedDestinations.length > 0 || family !== 'social')
                     .map((family) => (
                       <div key={family} data-inferred-family={family}>
                   <ContentTypeFields
@@ -2491,6 +2399,8 @@ export default function Home() {
                     />
                         </div>
                     ))}
+
+                  </details>
                   {channel === 'Reddit' && !isPostizCopy && (
                     <fieldset className="reddit-fields">
                       <legend>Reddit options · Composio</legend>
@@ -2582,117 +2492,60 @@ export default function Home() {
                     ) : (
                       <CharacterCount text={copy} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
                     )}
-                    <span>Editable copy and versions</span>
                   </div>
                 </div>
-              {preview && (
-                <div className="preview-area">
-                  <div className="op-pv-channel-bar">
-                    <div
-                      className="op-pv-tabs"
-                      role="toolbar"
-                      aria-label="Switch preview channel"
-                    >
-                      {[
-                        'X',
-                        'LinkedIn',
-                        'Threads',
-                        'Bluesky',
-                        'Mastodon',
-                        'Devto',
-                        'Hashnode',
-                        'Medium',
-                        'Ghost',
-                        'Substack',
-                        'ProductHunt',
-                        'HackerNews',
-                        'Instagram',
-                        'TikTok',
-                        'Reddit',
-                        'Email',
-                      ].map((id) => (
-                        <button
-                          type="button"
-                          key={id}
-                          aria-pressed={channel === id}
-                          onClick={() => setChannel(id)}
-                        >
-                          {channelCatalog.find((c) => c.id === id)?.name ?? id}
-                        </button>
-                      ))}
+              <div className="preview-area uc-preview">
+                <div className="uc-preview-head">Preview</div>
+                {(editingOriginal && selectedDestinations.length ? selectedDestinations.map((d) => d.channel) : [channel]).map((previewChannel) => {
+                  const postiz = postizCopy && Object.hasOwn(postizFields, previewChannel);
+                  const body = channelCopy(versions, base, previewChannel, !editingOriginal && postiz);
+                  return (
+                    <div className="uc-preview-item" key={previewChannel}>
+                      <ChannelPreviewCard
+                        channelId={previewChannel}
+                        brandDraftId={record?.id ?? null}
+                        keepConnectorRoute={!editingOriginal && postiz}
+                        instanceRoute={previewInstanceRoute(previewChannel)}
+                        connectorId={
+                          !editingOriginal && postiz
+                            ? 'postiz'
+                            : defaultConnectorFromCatalog(connectorCatalog, previewChannel, defaultFormat(previewChannel, channelSettings.destinations))
+                        }
+                        title={title}
+                        body={body}
+                        settings={channelSettings}
+                        media={
+                          mediaIds.length
+                            ? previewMedia
+                                .filter((m) => mediaIds.includes(m.id))
+                                .map((m) => ({
+                                  ...m,
+                                  variantGroup: variantGroups[m.id] ?? m.variantGroup,
+                                }))
+                            : []
+                        }
+                      />
+                      {previewChannel === 'Quora' && (
+                        <QuoraHandoff
+                          title={title}
+                          body={body}
+                          getDraftId={async () => record && !dirty ? record.id : await save()}
+                        />
+                      )}
+                      {previewChannel === 'Reddit' && !(!editingOriginal && postiz) && (
+                        <RedditPreview
+                          title={title}
+                          body={body}
+                          settings={channelSettings}
+                          linked={!!notion}
+                          signedIn={signedIn === true}
+                          inherited={versions[previewChannel] === undefined}
+                        />
+                      )}
                     </div>
-                    {view === 'preview' && (
-                      <label className="op-pv-all-channels">
-                        <span className="sr-only">All preview channels</span>
-                        <select
-                          aria-label="All preview channels"
-                          value={channel}
-                          onChange={(e) => setChannel(e.target.value)}
-                        >
-                          {categories.map((category) => (
-                            <optgroup key={category} label={category}>
-                              {channelCatalog
-                                .filter((c) => c.category === category)
-                                .map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.name}
-                                    {versions[c.id] !== undefined
-                                      ? ' · Custom'
-                                      : ''}
-                                  </option>
-                                ))}
-                            </optgroup>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                  </div>
-                  <ChannelPreviewCard
-                    channelId={channel}
-                    brandDraftId={record?.id ?? null}
-                    keepConnectorRoute={isPostizCopy}
-                    instanceRoute={previewInstanceRoute(channel)}
-                    connectorId={
-                      isPostizCopy
-                        ? 'postiz'
-                        : defaultConnectorFromCatalog(connectorCatalog, channel, defaultFormat(channel, channelSettings.destinations))
-                    }
-                    title={title}
-                    body={copy}
-                    settings={channelSettings}
-                    media={
-                      mediaIds.length
-                        ? previewMedia
-                            .filter((m) => mediaIds.includes(m.id))
-                            .map((m) => ({
-                              ...m,
-                              variantGroup:
-                                variantGroups[m.id] ?? m.variantGroup,
-                            }))
-                        : []
-                    }
-                  />
-                  {channel === 'Quora' && (
-                    <QuoraHandoff
-                      title={title}
-                      body={copy}
-                      getDraftId={async () =>
-                        record && !dirty ? record.id : await save()
-                      }
-                    />
-                  )}
-                  {channel === 'Reddit' && !isPostizCopy && (
-                    <RedditPreview
-                      title={title}
-                      body={copy}
-                      settings={channelSettings}
-                      linked={!!notion}
-                      inherited={!custom}
-                      signedIn={signedIn === true}
-                    />
-                  )}
-                </div>
-              )}
+                  );
+                })}
+              </div>
               </div>
               <output className="draft-notice">
                 {message ||
@@ -2702,58 +2555,6 @@ export default function Home() {
               </output>
             </section>
             <aside className="inspector">
-              {view === 'write' && (
-                <div className="inspector-preview" data-inspector-preview="true">
-                  <div className="inspector-preview-head">
-                    <ChannelLogo id={channel} size={14} />
-                    <span>{channelName} preview</span>
-                  </div>
-  <ChannelPreviewCard
-    channelId={channel}
-    brandDraftId={record?.id ?? null}
-    keepConnectorRoute={isPostizCopy}
-    instanceRoute={previewInstanceRoute(channel)}
-    connectorId={
-      isPostizCopy
-        ? 'postiz'
-        : defaultConnectorFromCatalog(connectorCatalog, channel, defaultFormat(channel, channelSettings.destinations))
-    }
-    title={title}
-    body={copy}
-    settings={channelSettings}
-    media={
-      mediaIds.length
-        ? previewMedia
-            .filter((m) => mediaIds.includes(m.id))
-            .map((m) => ({
-              ...m,
-              variantGroup:
-                variantGroups[m.id] ?? m.variantGroup,
-            }))
-        : []
-    }
-  />
-  {channel === 'Quora' && (
-    <QuoraHandoff
-      title={title}
-      body={copy}
-      getDraftId={async () =>
-        record && !dirty ? record.id : await save()
-      }
-    />
-  )}
-  {channel === 'Reddit' && !isPostizCopy && (
-    <RedditPreview
-      title={title}
-      body={copy}
-      settings={channelSettings}
-      linked={!!notion}
-      inherited={!custom}
-      signedIn={signedIn === true}
-    />
-  )}
-                </div>
-              )}
               <details className="inspector-tools" data-inspector-tools="true">
                 <summary>Tools</summary>
               <h2>

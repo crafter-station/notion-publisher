@@ -1,6 +1,6 @@
 'use client';
 import { PublishAction } from './publications';
-import { parseDestinations } from '../lib/destination-formats';
+import { formatsFor, parseDestinations, serializeDestinations } from '../lib/destination-formats';
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { brandConnector, draftBatchSelection } from '../lib/destination-route';
@@ -193,7 +193,7 @@ export function OrchestrationPanel({
     onActionStateChangeRef.current = onActionStateChange;
   }, [onActionStateChange]);
   const [initializedBatch, setInitializedBatch] = useState<string | null>(null);
-  const [batch, toggle] = useState(false),
+  const [legacyBatch, toggle] = useState(false),
     [selected, select] = useState<string[]>([channel]),
     [labels, setLabels] = useState<Record<string, string>>({}),
     [overrides, choose] = useState<Record<string, string>>({}),
@@ -273,9 +273,14 @@ export function OrchestrationPanel({
   const custom = destinations.filter(
     (id) => versions[id]?.trim() || versions['postiz_' + id]?.trim(),
   );
-  const channels = batch
-    ? selected.filter((id) => destinations.includes(id))
-    : [channel];
+  const unified = settings.destinations !== undefined;
+  const batch = unified || legacyBatch;
+  const unifiedRequested = parseDestinations(settings.destinations).map((d) => d.channel);
+  const channels = unified
+    ? draftBatchSelection(unifiedRequested, destinations, brand, Boolean(publicationSet)).selected
+    : batch
+      ? selected.filter((id) => destinations.includes(id))
+      : [channel];
   const connectorFor = (id: string) => {
     const options = eligible(id);
     return (
@@ -405,6 +410,11 @@ export function OrchestrationPanel({
       }
     }
     select(nextChannels);
+    if (unified) {
+      const current = parseDestinations(settings.destinations);
+      onSetting('destinations', serializeDestinations(nextChannels.map((id) =>
+        current.find((d) => d.channel === id) ?? { channel: id, format: formatsFor(id)[0].id })));
+    }
     choose(nextOverrides);
     setStaggerMode(preset.staggerMode);
     set(null);
@@ -855,9 +865,20 @@ export function OrchestrationPanel({
     <section className="op op-panel op-card op-form" data-publication-panel="true">
       <h2>
         <Workflow size={17} />
-        {batch ? 'Batch publishing' : 'Channel publishing'}
+        {unified ? 'Publishing' : batch ? 'Batch publishing' : 'Channel publishing'}
       </h2>
       {catalog.error && <p role="alert">{catalog.error}</p>}
+      {unified ? (
+        <div className="uc-publish-targets" data-publish-targets="true">
+          <strong>Publishing to</strong>
+          <span>{unifiedRequested.length ? unifiedRequested.map(displayName).join(', ') : 'No channels selected'}</span>
+          {unifiedRequested.some((id) => !destinations.includes(id)) && (
+            <small>No connector available: {unifiedRequested.filter((id) => !destinations.includes(id)).map(displayName).join(', ')}</small>
+          )}
+        </div>
+      ) : (
+        <details className="uc-secondary">
+          <summary>Other publishing targets</summary>
       <div className="op-row">
         {['Active channel', 'Multi-channel batch'].map((name, i) => (
           <button
@@ -880,12 +901,17 @@ export function OrchestrationPanel({
           </button>
         ))}
       </div>
+
+        </details>
+      )}
       {catalog.busy ? (
         'Checking routes…'
       ) : (
         <>
           {batch && (
             <>
+              <details className="uc-secondary">
+                <summary>Campaign presets</summary>
               <div className="op-presets-box" data-presets-panel="true">
                 <div className="op-presets-head">
                   <label>
@@ -987,6 +1013,8 @@ export function OrchestrationPanel({
                 {presetNotice && <small className="op-ok">{presetNotice}</small>}
                 {presetsError && <p role="alert">{presetsError}</p>}
               </div>
+              </details>
+              {!unified && <>
               <div className="op-actions">
                 {requestedDestinations.length > 0 && (
                   <button
@@ -1043,6 +1071,7 @@ export function OrchestrationPanel({
                   {draftBatch.omitted.map(displayName).join(', ')}.
                 </small>
               )}
+              </>}
               <strong>{channels.length} {channels.length === 1 ? 'channel' : 'channels'} selected</strong>
             </>
           )}
@@ -1853,7 +1882,10 @@ export function OrchestrationPanel({
               plan={() => ({
                 draftId: record.id,
                 revision: record.revision,
-                targets: channels.map((id) => ({ channel: id, provider: connectorFor(id) })),
+                targets: (unified ? unifiedRequested : channels).map((id) => {
+                  const provider = channels.includes(id) ? connectorFor(id) : undefined;
+                  return provider ? { channel: id, provider } : { channel: id };
+                }),
                 scheduledAt: schedule ? limaLocalInputToUtcIso(schedule) : null,
               })} />
           )}
