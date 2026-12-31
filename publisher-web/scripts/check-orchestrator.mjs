@@ -70,6 +70,13 @@ assert.equal(result.items[2].payloadPreview.text, 'Community copy');
 assert.equal(result.items[3].payloadPreview.priceCents, 500);
 assert.equal(result.items[4].payloadPreview.repo, 'TheVeller/example');
 assert.equal(result.items[5].payloadPreview.location, 'Lima');
+const restreamPayload = result.items[8].payloadPreview;
+assert.equal(restreamPayload.endpoint, '/v2/user/events/new');
+assert.equal(restreamPayload.method, 'POST');
+assert.equal(restreamPayload.body.streamType, 'encoder');
+assert.equal(restreamPayload.liveAllowed, false);
+for (const field of ['scheduled_for', 'cover_media_id', 'is_record_only'])
+  assert.equal(field in restreamPayload, false);
 assert.equal(result.notionWritebackPlan.notionWritten, false);
 assert(result.notionWritebackPlan.untouched.includes('Postly Plan'));
 assert(!result.notionWritebackPlan.fields.includes('Postly Plan'));
