@@ -55,25 +55,25 @@ const FOREM = 'https://github.com/forem/forem/blob/main/app/models/article.rb';
 
 // Field-specific values transcribed from the sourced format matrix.
 const special: Record<string, TextRules> = {
-  'X:long': { body: 'inline' },
-  'YouTube:video': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
-  'YouTube:live': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
-  'YouTube:short': { title: { max: 100 } },
-  'TikTok:video': { body: { max: 2200, unit: 'UTF-16 units' } },
-  'TikTok:photo': { body: { max: 4000, unit: 'UTF-16 units' }, title: { max: 90, unit: 'UTF-16 units' }, description: { max: 4000, unit: 'UTF-16 units' } },
-  'Bluesky:post': { body: { max: 300, unit: 'graphemes' } },
-  'Bluesky:thread': { body: { max: 300, unit: 'graphemes' } },
-  'Mastodon:post': { body: { max: 500, unit: 'Mastodon characters', note: 'Default server limit; server admins can change it. Each link counts as 23 characters.' } },
-  'Reddit:post': { body: { max: 40000, note: 'Standard account limit; Reddit Premium allows 80,000 characters.' }, title: { max: 300, source: REDDIT_TITLE } },
-  'Devto:article': { body: { max: 800 * 1024, unit: 'UTF-8 bytes' }, title: { max: 128, source: FOREM, excludeWhitespace: true, note: 'Whitespace is not counted.' } },
-  'dailydev:post': { body: 'inline', title: { max: 250 } },
-  'Pinterest:pin': { body: 'description', title: { max: 100 }, description: { max: 800 } },
-  'Slack:post': { body: { max: 40000, note: 'Slack truncates longer messages and recommends up to 4,000 characters.' } },
-  'Twitch:live': { title: { max: 140 } },
-  'Lemmy:post': { body: { max: 50000, unit: 'UTF-16 units' }, title: { max: 200, trim: true } },
-  'Whop:product': { body: 'description', title: { max: 80 }, description: { max: 1500 } },
-  'Farcaster:post': { body: { max: 1024, unit: 'UTF-8 bytes' } },
-  'ProductHunt:launch': { body: 'description', title: { max: 40, label: 'Product name' }, description: { max: 500 }, tagline: { max: 60, label: 'Tagline' } },
+  'X/long': { body: 'inline' },
+  'YouTube/video': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
+  'YouTube/live': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
+  'YouTube/short': { title: { max: 100 } },
+  'TikTok/video': { body: { max: 2200, unit: 'UTF-16 units' } },
+  'TikTok/photo': { body: { max: 4000, unit: 'UTF-16 units' }, title: { max: 90, unit: 'UTF-16 units' }, description: { max: 4000, unit: 'UTF-16 units' } },
+  'Bluesky/post': { body: { max: 300, unit: 'graphemes' } },
+  'Bluesky/thread': { body: { max: 300, unit: 'graphemes' } },
+  'Mastodon/post': { body: { max: 500, unit: 'Mastodon characters', note: 'Default server limit; server admins can change it. Each link counts as 23 characters.' } },
+  'Reddit/post': { body: { max: 40000, note: 'Standard account limit; Reddit Premium allows 80,000 characters.' }, title: { max: 300, source: REDDIT_TITLE } },
+  'Devto/article': { body: { max: 800 * 1024, unit: 'UTF-8 bytes' }, title: { max: 128, source: FOREM, excludeWhitespace: true, note: 'Whitespace is not counted.' } },
+  'dailydev/post': { body: 'inline', title: { max: 250 } },
+  'Pinterest/pin': { body: 'description', title: { max: 100 }, description: { max: 800 } },
+  'Slack/post': { body: { max: 40000, note: 'Slack truncates longer messages and recommends up to 4,000 characters.' } },
+  'Twitch/live': { title: { max: 140 } },
+  'Lemmy/post': { body: { max: 50000, unit: 'UTF-16 units' }, title: { max: 200, trim: true } },
+  'Whop/product': { body: 'description', title: { max: 80 }, description: { max: 1500 } },
+  'Farcaster/post': { body: { max: 1024, unit: 'UTF-8 bytes' } },
+  'ProductHunt/launch': { body: 'description', title: { max: 40, label: 'Product name' }, description: { max: 500 }, tagline: { max: 60, label: 'Tagline' } },
 };
 
 export function countText(text: string, rule: Pick<Rule, 'unit' | 'excludeWhitespace' | 'trim'> = {}): number {
@@ -115,7 +115,7 @@ export function findMatrixFormat(d: DestinationSelection): ChannelFormat | undef
 
 export function textRulesFor(d: DestinationSelection): { body?: Rule; title?: Rule; description?: Rule; tagline?: Rule } {
   const f = findMatrixFormat(d);
-  const s = special[d.channel + ':' + d.format];
+  const s = special[d.channel + '/' + d.format];
   if (!f) return {};
   const inline = typeof f.limits.chars === 'number' && formatLimitSources(f, 'chars').length > 0
     ? { max: f.limits.chars }
@@ -176,7 +176,7 @@ export function validateDraftText(destinations: DestinationSelection[], draft: T
       bodyRule = { max: 1024, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages', note: 'Caption limit for an image message.' };
     }
     let bodyLabel = parts.length > 1 ? 'Thread posts' : 'Text';
-    const s = special[d.channel + ':' + d.format];
+    const s = special[d.channel + '/' + d.format];
     if (s?.body === 'description') bodyLabel = 'Text (description)';
     if (d.channel === 'Eventbrite') {
       add('body', 'Text', parts, undefined, 'body');
