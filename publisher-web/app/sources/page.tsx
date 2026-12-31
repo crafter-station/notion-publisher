@@ -1,5 +1,6 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
+import { abortWithReason, isAbortError } from '../../lib/abort';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ProviderLogo } from '../../components/brand-logo';
 import { useEffect, useRef, useState } from 'react';
@@ -71,7 +72,38 @@ async function readInventory(cursor?: string) {
     throw new Error(result.error?.message || 'Could not reach Notion.');
   return result;
 }
+<<<<<<< HEAD
 
+=======
+async function readConnection(provider: string, signal: AbortSignal): Promise<ConnectionInventory> {
+  try {
+    const response = await fetch('/api/v1/connections?provider=' + provider, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
+    });
+    const result = await response.json() as {items: ConnectionInventory[]; error?: {message: string}};
+    if (!response.ok) throw new Error(result.error?.message || 'Could not load accounts.');
+    if (!Array.isArray(result.items) || result.items.length !== 1 || result.items[0].provider !== provider)
+      throw new Error('Unexpected response from the provider.');
+    return result.items[0];
+  } catch (error) {
+    if (isAbortError(error, signal)) {
+      return {
+        provider,
+        state: 'read_failed',
+        checkedAt: new Date().toISOString(),
+        accounts: [],
+        groups: [],
+        message: 'Cancelled',
+      };
+    }
+    return {
+      provider, state: 'read_failed', checkedAt: new Date().toISOString(), accounts: [], groups: [],
+      message: error instanceof Error && error.name !== 'TimeoutError'
+        ? error.message : 'Request timed out. Reload connections to try again.',
+    };
+  }
+}
+>>>>>>> origin/main
 export default function Sources() {
   const t = useTranslations();
   const [importing, setImporting] = useState<string | null>(null);
@@ -181,7 +213,28 @@ export default function Sources() {
       setBusy(false);
     }
   }
+<<<<<<< HEAD
 
+=======
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    void Promise.all(connectionProviders.map((provider) =>
+      readConnection(provider, controller.signal).then((result) => {
+        if (!active || controller.signal.aborted) return;
+        setConnections((previous) => [...previous.filter((item) => item.provider !== provider), result]);
+        if (result.state === 'read_failed')
+          setConnectionError('Some connections could not be checked. Available results are shown below.');
+      }),
+    ))
+      .catch(() => undefined)
+      .finally(() => { if (active) setConnectionsLoading(false); });
+    return () => {
+      active = false;
+      abortWithReason(controller, 'Cancelled');
+    };
+  }, []);
+>>>>>>> origin/main
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -202,7 +255,7 @@ export default function Sources() {
         setBridgeError('');
       })
       .catch((e) => {
-        if (!active || (e instanceof Error && e.name === 'AbortError')) return;
+        if (!active || isAbortError(e, controller.signal)) return;
         setBridgeError(
           e instanceof Error
             ? e.message
@@ -214,7 +267,7 @@ export default function Sources() {
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
 
@@ -237,7 +290,7 @@ export default function Sources() {
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
 

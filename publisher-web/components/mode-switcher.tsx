@@ -9,7 +9,8 @@ import {
   ChevronDown,
   Check,
   Settings2,
-  Blocks,
+  Share2,
+  Sparkles,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -92,20 +93,22 @@ export function ModeSwitcher({
         </DropdownMenuItem>
         <DropdownMenuItem
           className="mode-menu-item"
+          data-mode-link="channels"
           render={
             <Link
-              href="/sources"
+              href="/connectors"
               onClick={(event) => {
                 if (!canNavigate()) event.preventDefault();
               }}
             />
           }
         >
-          <Blocks aria-hidden="true" />
+          <Share2 aria-hidden="true" data-mode-icon="channels" />
           Channels and integrations
         </DropdownMenuItem>
         <DropdownMenuItem
           className="mode-menu-item"
+          data-mode-link="agents"
           render={
             <Link
               href="/agents"
@@ -115,7 +118,7 @@ export function ModeSwitcher({
             />
           }
         >
-          <Blocks aria-hidden="true" />
+          <Sparkles aria-hidden="true" data-mode-icon="agents" />
           Agents & Integrations
         </DropdownMenuItem>
       </DropdownMenuContent>
