@@ -1211,7 +1211,7 @@ try {
   const longXPost =
     `Sentence one (${stamp}): Open Publisher keeps every channel in strict dry-run mode while validating limits before you schedule anything. ` +
     'Sentence two: When a single X post grows past 280 characters, the studio surfaces a calm inline action right beside the character ring. ' +
-    'Sentence three: Clicking Split into thread breaks the text on clean sentence and word boundaries so every resulting post fits neatly within the X character limit and saves automatically.';
+    'Sentence three: Clicking Auto-split breaks the text on clean sentence and word boundaries so every resulting post fits neatly within the X character limit and saves automatically.';
   assert(Array.from(longXPost).length > 280, 'Test input must exceed 280 characters for X');
   await page.locator('#post-0').fill(longXPost);
 
@@ -1220,8 +1220,8 @@ try {
   await splitBtn.waitFor();
   assert.equal(
     (await splitBtn.textContent())?.trim(),
-    'Split into thread',
-    'Inline auto-split button must read "Split into thread"',
+    'Auto-split',
+    'Inline auto-split button must read "Auto-split"',
   );
   await splitBtn.click();
   await waitForSaved();
@@ -1229,7 +1229,7 @@ try {
   const splitCount = await page.locator('[data-thread-post]').count();
   assert(
     splitCount >= 2,
-    `Split into thread must produce at least 2 posts (got ${splitCount})`,
+    `Auto-split must produce at least 2 posts (got ${splitCount})`,
   );
   const splitValues = [];
   for (let idx = 0; idx < splitCount; idx += 1) {
