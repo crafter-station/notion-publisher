@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Open Publisher is the local publishing studio for the age of agents. Write once. Publish everywhere. Locally."
+    />
+    <meta name="theme-color" content="#0F1011" />
+    <title>Open Publisher. Write once. Publish everywhere. Locally.</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="grain" aria-hidden="true"></div>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <div class="nav-inner">
+        <a class="wordmark" href="#top" aria-label="Open Publisher">
+          <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 19c4.2-1.2 6.8-4.4 7.8-8.6C13.8 6.2 16.4 3 21 2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+            <path
+              d="M5 19c5.5-.4 9.2-3.2 11.4-7.8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              opacity="0.55"
+            />
+            <path
+              d="M5 19c6.2 1.1 11.4-.4 16-4.4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              opacity="0.3"
+            />
+            <circle cx="5" cy="19" r="1.4" fill="currentColor" />
+          </svg>
+          <span>Open Publisher</span>
+        </a>
+        <p class="chip-amber">Mac app coming</p>
+        <nav class="nav-links" aria-label="Page">
+          <a href="#pillars">Pillars</a>
+          <a href="#coverage">Coverage</a>
+          <a href="#pricing">Pricing</a>
+        </nav>
+        <div class="nav-cta">
+          <a class="btn inverse" href="https://github.com/crafter-station/openpublisher">Star on GitHub</a>
+          <a class="btn accent" href="#waitlist">Join waitlist</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <p class="eyebrow reveal">Local publishing studio for agents</p>
+        <h1 class="display reveal">
+          Write once.<br />
+          Publish everywhere.<br />
+          Locally.
+        </h1>
+        <p class="lede reveal">
+          Open Publisher is the local publishing studio for the age of agents. You write one piece, your own AI
+          agent adapts it to every channel, and it publishes through every provider and account you connect, from
+          your computer, with your keys.
+        </p>
+        <div class="cta-row reveal">
+          <a class="btn accent lg" href="#waitlist">Join the waitlist</a>
+          <a class="btn inverse lg" href="https://github.com/crafter-station/openpublisher">Star on GitHub</a>
+        </div>
+        <p class="meta-line reveal">
+          <span class="tabular">{{CHANNEL_COUNT}}</span> channels
+          <span class="dot" aria-hidden="true"></span>
+          <span class="tabular">{{PROVIDER_COUNT}}</span> providers
+          <span class="dot" aria-hidden="true"></span>
+          CLI and MCP for agents
+        </p>
+
+        <div class="stage-wrap reveal" id="cascade">
+          <div class="stage" data-family="x">
+            <div class="stage-bar">
+              <span class="traffic" aria-hidden="true"></span>
+              <span class="stage-title">Cascade</span>
+              <span class="stage-hint" id="cascade-hint">Primary X, five native copies</span>
+            </div>
+            <div class="stage-body">
+              <article class="source" id="cascade-source">
+                <p class="kicker">Primary · X</p>
+                <p class="source-title">Shipping the local studio</p>
+                <p>
+                  One draft. Native copies for every channel you actually use. Synced tabs stay in lockstep until
+                  you unsync them.
+                </p>
+                <p class="source-meta"><span class="tabular">214</span> · draft</p>
+              </article>
+              <div class="spine" aria-hidden="true">
+                <span class="spine-line"></span>
+              </div>
+              <ul class="fans" id="cascade-fans"></ul>
+            </div>
+            <div class="family-tabs" role="tablist" aria-label="Cascade examples">
+              <button type="button" role="tab" aria-selected="true" data-family="x">X</button>
+              <button type="button" role="tab" aria-selected="false" data-family="daily">daily.dev</button>
+              <button type="button" role="tab" aria-selected="false" data-family="reel">Instagram reel</button>
+              <button type="button" role="tab" aria-selected="false" data-family="launch">Launch</button>
+              <button type="button" role="tab" aria-selected="false" data-family="event">Event</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pillars" id="pillars">
+        <header class="section-head">
+          <p class="eyebrow">Four pillars</p>
+          <h2>A studio that stays on your machine.</h2>
+        </header>
+        <ul class="pillar-grid">
+          <li class="card">
+            <p class="kicker">01</p>
+            <h3>Private and local</h3>
+            <p>Drafts, keys and strategy never leave your Mac. No server of ours sits in between.</p>
+          </li>
+          <li class="card">
+            <p class="kicker">02</p>
+            <h3>AI on your subscription</h3>
+            <p>
+              Uses the Claude Code, Codex or Gemini CLI you already pay for. No extra AI bill. No API keys to
+              paste.
+            </p>
+          </li>
+          <li class="card">
+            <p class="kicker">03</p>
+            <h3>More channels than anyone</h3>
+            <p>
+              Orchestrates Typefully, Buffer, Zernio, Metricool, Postly and more. Many accounts per provider. Stack
+              free tiers. Snapchat included via Zernio.
+            </p>
+          </li>
+          <li class="card">
+            <p class="kicker">04</p>
+            <h3>One piece, the whole cascade</h3>
+            <p>
+              Write for X, daily.dev or an Instagram reel. It is natively rewritten per channel with a real
+              preview. daily.dev to Dev.to, Lemmy, subreddits, Hashnode. An IG reel to YouTube Shorts, Facebook
+              Reels, TikTok, Snapchat Spotlight, Pinterest.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="coverage" id="coverage">
+        <header class="section-head">
+          <p class="eyebrow">Coverage map</p>
+          <h2>Every provider. Every channel.</h2>
+          <p class="lede">
+            Generated at build from the Open Publisher catalog. Select a provider to see the channels it reaches.
+            Select a channel to see who can send it. Nothing here is hand-copied.
+          </p>
+        </header>
+        <div class="map">
+          <div class="map-col">
+            <div class="map-head">
+              <h3>Providers</h3>
+              <p class="count-line"><span class="tabular">{{PROVIDER_COUNT}}</span></p>
+            </div>
+            <ul class="chip-list" id="provider-list">
+              <!--inject-providers-->
+            </ul>
+          </div>
+          <div class="map-col">
+            <div class="map-head">
+              <h3>Channels</h3>
+              <p class="count-line"><span class="tabular" id="channel-visible">{{CHANNEL_COUNT}}</span> of {{CHANNEL_COUNT}}</p>
+            </div>
+            <div class="channel-groups" id="channel-groups">
+              <!--inject-channels-->
+            </div>
+          </div>
+        </div>
+        <p class="map-status" id="map-status" aria-live="polite">Showing all {{CHANNEL_COUNT}} channels.</p>
+      </section>
+
+      <section class="coming" id="mac">
+        <div class="coming-inner card">
+          <p class="kicker">Surfaces</p>
+          <h2>Native Mac app, CLI, and MCP.</h2>
+          <p>
+            A Tauri Mac app is coming: signed, local, with auto-updates on Pro. Until then the workspace, the CLI,
+            and MCP give agents the same actions a person has in the editor. Free is the local app, the editor, a
+            basic cascade, and one provider per type.
+          </p>
+        </div>
+      </section>
+
+      <section class="pricing" id="pricing">
+        <header class="section-head">
+          <p class="eyebrow">Open core</p>
+          <h2>Free to run. Pro when you want the orchestrator.</h2>
+        </header>
+        <div class="price-grid">
+          <article class="card">
+            <p class="kicker">Free</p>
+            <h3>Open source</h3>
+            <ul class="ticks">
+              <li>Local app and editor</li>
+              <li>Basic cascade</li>
+              <li>One provider per type</li>
+              <li>Your keys, on your machine</li>
+            </ul>
+            <a class="btn inverse" href="https://github.com/crafter-station/openpublisher">Star on GitHub</a>
+          </article>
+          <article class="card featured">
+            <p class="kicker">Pro</p>
+            <h3>License, one-time or yearly</h3>
+            <ul class="ticks">
+              <li>Signed Mac app with auto-updates</li>
+              <li>Multi-account orchestrator with quota routing</li>
+              <li>Saved cascades, planning and analytics</li>
+              <li>MCP and CLI agent access</li>
+              <li>Priority support</li>
+            </ul>
+            <p class="price-soon">Pricing soon</p>
+            <a class="btn accent" href="#waitlist">Join the waitlist</a>
+          </article>
+        </div>
+      </section>
+
+      <section class="waitlist-block" id="waitlist">
+        <header class="section-head">
+          <p class="eyebrow">Waitlist</p>
+          <h2>Be first when Pro is ready.</h2>
+          <p class="lede">
+            This form stays in your browser. We do not send it anywhere. Star the repo if you want a public signal.
+          </p>
+        </header>
+        <form class="waitlist" id="waitlist-form" novalidate>
+          <label class="sr-only" for="waitlist-email">Email</label>
+          <input
+            id="waitlist-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            placeholder="you@studio.local"
+            required
+          />
+          <button class="btn accent lg" type="submit">Join the waitlist</button>
+        </form>
+        <p class="form-note" id="waitlist-note">Stored only on this device. No backend.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="foot-inner">
+        <p>Open Publisher. Write once. Publish everywhere. Locally.</p>
+        <p>
+          <a href="https://github.com/crafter-station/openpublisher">GitHub</a>
+          <span class="dot"></span>
+          Catalog built {{GENERATED_AT}}
+        </p>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
