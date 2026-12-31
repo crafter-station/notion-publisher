@@ -34,7 +34,7 @@ export const AGENT_CATALOG: AgentCliCatalogEntry[] = [
     label: 'Claude Code',
     bin: 'claude',
     statusArgs: ['auth', 'status'],
-    generateArgs: (p) => ['-p', p],
+    generateArgs: (p) => ['-p', p, '--setting-sources', 'local', '--output-format', 'text'],
     installCommand: 'npm install -g @anthropic-ai/claude-code',
     loginCommand: 'claude auth login',
     mockModel: 'claude-opus-4-5',

@@ -25,7 +25,15 @@ import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provi
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT,
+  getSidebarCollapsedServerSnapshot,
+  getSidebarCollapsedSnapshot,
+  subscribeSidebarCollapsed,
+  syncSidebarDomAttribute,
+  toggleSidebarCollapsed,
+} from '../lib/sidebar-state';
 import { ModeSwitcher, type PublisherMode } from '../components/mode-switcher';
 import { PlanningView } from '../components/planning-view';
 import { PublicationSetPicker, type PublicationSetSnapshot } from '../components/publication-set-picker';
@@ -64,7 +72,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PenLine, Play, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Play, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -195,8 +203,18 @@ export default function Home() {
     [storedChannel, setChannel] = useState('X');
   const [copyTab, setCopyTab] = useState<{ session: number; channel: string } | null>(null);
   const [contentType, setContentType] = useState<ContentTypeId>('social');
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    getSidebarCollapsedSnapshot,
+    getSidebarCollapsedServerSnapshot,
+  );
+  const sidebar = !sidebarCollapsed;
+  const [sidebarHydrated, setSidebarHydrated] = useState(false);
+  useEffect(() => {
+    setSidebarHydrated(true);
+    syncSidebarDomAttribute(sidebarCollapsed);
+  }, [sidebarCollapsed]);
   const [versions, setVersions] = useState<Record<string, string>>({}),
-    [sidebar, setSidebar] = useState(true),
     [focusMode, setFocusMode] = useState(false),
     [mobileDraftsOpen, setMobileDraftsOpen] = useState(false),
     [threadCopied, setThreadCopied] = useState(false);
@@ -217,6 +235,13 @@ export default function Home() {
   const [variantGroups, setVariantGroups] = useState<Record<string, string>>({});
   const [mediaIds, setMediaIds] = useState<string[]>([]);
   const [previewMedia, setPreviewMedia] = useState<ChannelPreviewMedia[]>([]);
+  const localMediaUrlsRef = useRef<Record<string, string>>({});
+  useEffect(() => {
+    const urls = localMediaUrlsRef.current;
+    return () => {
+      for (const url of Object.values(urls)) URL.revokeObjectURL(url);
+    };
+  }, []);
   const [dragPostIndex, setDragPostIndex] = useState<number | null>(null);
   const [dropPostIndex, setDropPostIndex] = useState<number | null>(null);
   const [composerFileDrag, setComposerFileDrag] = useState(false);
@@ -458,8 +483,9 @@ export default function Home() {
     let active = true;
     void Promise.all(
       mediaIds.map(async (id) => {
+        const localUrl = localMediaUrlsRef.current[id];
         const response = await fetch('/api/v1/media/' + encodeURIComponent(id));
-        if (!response.ok) return { id, bytes: 0, mime: '' };
+        if (!response.ok) return { id, bytes: 0, mime: '', previewUrl: localUrl };
         const data = (await response.json()) as {
           fileName?: string;
           declaredType: string;
@@ -472,6 +498,7 @@ export default function Home() {
           bytes: data.size,
           mime: data.declaredType,
           variantGroup: data.variantGroup,
+          previewUrl: localUrl,
         };
       }),
     )
@@ -626,9 +653,13 @@ export default function Home() {
     function onNewDraft() {
       newDraftFromPalette();
     }
+    function onToggleSidebar() {
+      toggleSidebarCollapsed();
+    }
     window.addEventListener(OPEN_PUBLISHER_SELECT_DRAFT_EVENT, onSelectDraft);
     window.addEventListener(OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT, onToggleFocus);
     window.addEventListener(OPEN_PUBLISHER_NEW_DRAFT_EVENT, onNewDraft);
+    window.addEventListener(OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT, onToggleSidebar);
     return () => {
       window.removeEventListener(
         OPEN_PUBLISHER_SELECT_DRAFT_EVENT,
@@ -639,7 +670,26 @@ export default function Home() {
         onToggleFocus,
       );
       window.removeEventListener(OPEN_PUBLISHER_NEW_DRAFT_EVENT, onNewDraft);
+      window.removeEventListener(
+        OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT,
+        onToggleSidebar,
+      );
     };
+  }, []);
+  useEffect(() => {
+    function handleSidebarShortcut(event: KeyboardEvent) {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'b'
+      ) {
+        event.preventDefault();
+        if (!event.repeat) toggleSidebarCollapsed();
+      }
+    }
+    window.addEventListener('keydown', handleSidebarShortcut);
+    return () => window.removeEventListener('keydown', handleSidebarShortcut);
   }, []);
   useEffect(() => {
     if (!mobileDraftsOpen) return;
@@ -1293,6 +1343,8 @@ export default function Home() {
     <div
       className={`publisher${sidebar ? '' : ' compact'}${focusMode && mode === 'write' ? ' focus-mode' : ''}`}
       data-focus-mode={focusMode && mode === 'write' ? 'true' : undefined}
+      data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
+      data-sidebar-hydrated={sidebarHydrated ? 'true' : undefined}
     >
       <aside className="rail">
         <div className="sl-rail-top">
@@ -1308,10 +1360,6 @@ export default function Home() {
             <button type="button" aria-label="Search & Commands" title="Search & Commands (Cmd K)"
               onClick={() => document.querySelector<HTMLButtonElement>('[data-quick-jump-trigger]')?.click()}>
               <Search size={16} aria-hidden="true" />
-            </button>
-            <button type="button" aria-label="Collapse sidebar" title="Collapse sidebar"
-              onClick={() => setSidebar(false)}>
-              <PanelLeftClose size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1472,11 +1520,16 @@ export default function Home() {
         <header className="topbar">
           <div>
             <button
-              className="icon-button"
-              aria-label="Toggle sidebar"
-              onClick={() => setSidebar(!sidebar)}
+              type="button"
+              className="icon-button sidebar-toggle-button"
+              data-sidebar-toggle="true"
+              aria-label={sidebar ? 'Collapse sidebar' : 'Expand sidebar'}
+              aria-expanded={sidebar}
+              aria-keyshortcuts="Meta+B Control+B"
+              title={sidebar ? 'Collapse sidebar (⌘B)' : 'Expand sidebar (⌘B)'}
+              onClick={() => toggleSidebarCollapsed()}
             >
-              <PanelLeftClose size={18} />
+              {sidebar ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
             </button>
             <span className="op-connect-apps-topbar">
               <ConnectAppsLink compact />
@@ -1855,7 +1908,7 @@ export default function Home() {
                 </option>
               ))}
             </select>
-            <Link href="/sources">Channels</Link>
+            <Link href="/connectors">Channels</Link>
             <Link href="/reviews">{t('Reviews')}</Link>
             <Link href="/settings">Team and agents</Link>
           </nav>
@@ -2486,12 +2539,33 @@ export default function Home() {
                         setSlotUploadQueue((queue) => queue.slice(1));
                       }
                     }}
-                    onAttach={(id) =>
+                    onAttach={(id, attached) => {
+                      if (attached?.previewUrl) {
+                        const existing = localMediaUrlsRef.current[id];
+                        if (existing && existing !== attached.previewUrl) {
+                          URL.revokeObjectURL(existing);
+                        }
+                        localMediaUrlsRef.current[id] = attached.previewUrl;
+                      }
+                      if (attached) {
+                        setPreviewMedia((previous) => [
+                          ...previous.filter((item) => item.id !== id),
+                          attached,
+                        ]);
+                      }
                       setMediaIds((ids) =>
                         ids.includes(id) ? ids : [...ids, id],
-                      )
-                    }
+                      );
+                    }}
                     onRemove={(id) => {
+                      const localUrl = localMediaUrlsRef.current[id];
+                      if (localUrl) {
+                        URL.revokeObjectURL(localUrl);
+                        delete localMediaUrlsRef.current[id];
+                      }
+                      setPreviewMedia((previous) =>
+                        previous.filter((item) => item.id !== id),
+                      );
                       setMediaIds((ids) => ids.filter((value) => value !== id));
                       setVariantGroups(previous => {
                         const next = { ...previous };

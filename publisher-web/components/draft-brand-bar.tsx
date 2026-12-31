@@ -3,7 +3,7 @@
 // Brand selector for a draft plus the resolved route per destination.
 // Resolution: draft -> brand -> network -> provider instance -> provider.
 import { useEffect, useState } from 'react';
-import { refreshBrandLibrary } from '../lib/active-brand';
+import { BRANDS_UPDATED_EVENT, refreshBrandLibrary } from '../lib/active-brand';
 import type { BrandRouteContext, BrandRouteResolution } from '../lib/destination-route';
 
 type BrandRoute = { instanceId?: string; provider?: string; channel: string; providerLabel: string; accountLabel: string; envVarName: string; note: string; routeText: string };
@@ -65,14 +65,19 @@ export function DraftBrandBar({ draftId, channels, pendingBrand = '', onPendingB
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/v1/brands')
-      .then((r) => r.json() as Promise<{ brands?: Brand[] }>)
-      .then((d) => {
-        if (!cancelled) setBrands(d.brands ?? []);
-      })
-      .catch(() => undefined);
+    const loadBrands = () => {
+      fetch('/api/v1/brands')
+        .then((r) => r.json() as Promise<{ brands?: Brand[] }>)
+        .then((d) => {
+          if (!cancelled) setBrands(d.brands ?? []);
+        })
+        .catch(() => undefined);
+    };
+    loadBrands();
+    window.addEventListener(BRANDS_UPDATED_EVENT, loadBrands);
     return () => {
       cancelled = true;
+      window.removeEventListener(BRANDS_UPDATED_EVENT, loadBrands);
     };
   }, []);
 

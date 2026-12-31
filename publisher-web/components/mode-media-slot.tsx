@@ -1,54 +1,86 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Upload, X } from 'lucide-react';
+import { abortWithReason } from '../lib/abort';
 
-export type ModeMediaItem = { id: string; fileName?: string; mime: string };
+export type ModeMediaItem = {
+  id: string;
+  fileName?: string;
+  mime: string;
+  previewUrl?: string;
+  url?: string;
+};
 
-// Loads a private media file as an object URL for thumbnails.
+// Loads private media files as object URLs for thumbnails, reusing any direct local/remote URLs immediately.
 export function useMediaThumbnails(items: ModeMediaItem[]) {
-  const [urls, setUrls] = useState<Record<string, string>>({});
-  const latest = useRef(items);
+  const [fetched, setFetched] = useState<{
+    key: string;
+    urls: Record<string, string>;
+  }>({ key: '', urls: {} });
+  const directUrls = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const item of items) {
+      const direct = item.previewUrl || item.url;
+      if (direct) map[item.id] = direct;
+    }
+    return map;
+  }, [items]);
+  const toFetch = useMemo(
+    () =>
+      items.filter(
+        (m) =>
+          !(m.previewUrl || m.url) &&
+          (m.mime.startsWith('image/') || m.mime.startsWith('video/')),
+      ),
+    [items],
+  );
+  const latest = useRef(toFetch);
   useEffect(() => {
-    latest.current = items;
+    latest.current = toFetch;
   });
-  const key = items.map((m) => m.id + ':' + m.mime).join(',');
+  const key = toFetch.map((m) => m.id + ':' + m.mime).join(',');
   useEffect(() => {
+    if (!key) return;
     let cancelled = false;
+    const controller = new AbortController();
     const created: string[] = [];
     void Promise.all(
-      latest.current
-        .filter((m) => m.mime.startsWith('image/') || m.mime.startsWith('video/'))
-        .map(async (m) => {
-          try {
-            const response = await fetch('/api/v1/media/' + encodeURIComponent(m.id) + '?download=1');
-            if (!response.ok) return null;
-            const buffer = await response.arrayBuffer();
-            const url = URL.createObjectURL(new Blob([buffer], { type: m.mime }));
-            created.push(url);
-            return [m.id, url] as const;
-          } catch {
-            return null;
-          }
-        }),
+      latest.current.map(async (m) => {
+        try {
+          const response = await fetch(
+            '/api/v1/media/' + encodeURIComponent(m.id) + '?download=1',
+            { signal: controller.signal },
+          );
+          if (!response.ok) return null;
+          const buffer = await response.arrayBuffer();
+          if (cancelled || controller.signal.aborted) return null;
+          const url = URL.createObjectURL(new Blob([buffer], { type: m.mime }));
+          created.push(url);
+          return [m.id, url] as const;
+        } catch {
+          return null;
+        }
+      }),
     ).then((pairs) => {
-      if (cancelled) return;
+      if (cancelled || controller.signal.aborted) {
+        for (const url of created) URL.revokeObjectURL(url);
+        return;
+      }
       const next: Record<string, string> = {};
       for (const pair of pairs) if (pair) next[pair[0]] = pair[1];
-      setUrls(next);
+      setFetched({ key, urls: next });
     });
     return () => {
       cancelled = true;
+      abortWithReason(controller, 'Cancelled');
+      for (const url of created) URL.revokeObjectURL(url);
     };
   }, [key]);
-  const live = useRef<string[]>([]);
-  useEffect(() => {
-    live.current = Object.values(urls);
-  }, [urls]);
-  useEffect(() => () => {
-    for (const url of live.current) URL.revokeObjectURL(url);
-  }, []);
-  return urls;
+  return useMemo(
+    () => ({ ...(fetched.key === key ? fetched.urls : {}), ...directUrls }),
+    [fetched, key, directUrls],
+  );
 }
 
 export function ModeMediaSlot({

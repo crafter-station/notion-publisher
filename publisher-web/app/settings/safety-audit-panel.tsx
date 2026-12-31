@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Webhook,
 } from 'lucide-react';
+import { abortWithReason, isAbortError } from '../../lib/abort';
 import type { SafetyAuditReport } from '../../lib/server/safety-audit';
 
 const subscribe = () => () => {};
@@ -53,7 +54,7 @@ export function SafetyAuditPanel() {
         }
       })
       .catch((e) => {
-        if (!active || (e instanceof Error && e.name === 'AbortError')) return;
+        if (!active || isAbortError(e, controller.signal)) return;
         setError(
           e instanceof Error
             ? e.message
@@ -65,7 +66,7 @@ export function SafetyAuditPanel() {
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
 

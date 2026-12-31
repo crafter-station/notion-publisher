@@ -1,4 +1,5 @@
 'use client';
+import { abortWithReason } from '../lib/abort';
 import { useTranslations, type Label } from '../lib/i18n';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,6 +19,7 @@ import {
   Layers3,
   Maximize2,
   Moon,
+  PanelLeft,
   PenLine,
   Plug,
   Search,
@@ -31,6 +33,7 @@ import {
 } from 'lucide-react';
 import { getAppTheme, toggleAppTheme, type AppTheme } from '../lib/theme';
 import { triggerDemoClear, triggerDemoSeed } from './empty-state-card';
+import { OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT } from '../lib/sidebar-state';
 
 export const OPEN_PUBLISHER_SELECT_DRAFT_EVENT = 'open-publisher:select-draft';
 export const OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT = 'open-publisher:toggle-focus';
@@ -48,6 +51,7 @@ type DraftSearchEntry = {
 
 type ActionId =
   | 'new-draft'
+  | 'toggle-sidebar'
   | 'toggle-focus'
   | 'toggle-theme'
   | 'load-demo'
@@ -126,6 +130,12 @@ const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
     id: 'shortcut-sheet',
     keys: ['?'],
     description: 'Open keyboard shortcuts sheet',
+    scope: 'Global',
+  },
+  {
+    id: 'shortcut-toggle-sidebar',
+    keys: ['⌘B', 'Ctrl+B'],
+    description: 'Toggle sidebar',
     scope: 'Global',
   },
   {
@@ -329,6 +339,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     keywords: 'new draft create compose blank borrador nuevo',
     actionId: 'new-draft',
     icon: FilePlus2,
+  },
+  {
+    id: 'action-toggle-sidebar',
+    group: 'actions',
+    label: 'Toggle sidebar',
+    hint: '⌘B',
+    keywords: 'sidebar rail collapse expand hide show toggle barra lateral',
+    actionId: 'toggle-sidebar',
+    icon: PanelLeft,
   },
   {
     id: 'action-toggle-focus',
@@ -590,7 +609,7 @@ function QuickJumpModal({
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
 
@@ -729,6 +748,16 @@ function QuickJumpModal({
       const next = toggleAppTheme();
       setTheme(next);
       onClose();
+      return;
+    }
+
+    if (item.actionId === 'toggle-sidebar') {
+      onClose();
+      if (pathname === '/') {
+        window.dispatchEvent(new CustomEvent(OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT));
+        return;
+      }
+      router.push('/');
       return;
     }
 
