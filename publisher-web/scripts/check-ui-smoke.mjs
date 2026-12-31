@@ -802,8 +802,13 @@ try {
   assert.equal(await quickJumpDialog.getAttribute('aria-modal'), 'true');
   assert.equal(
     await quickJumpDialog.locator('[data-quick-jump-route]').count(),
-    10,
-    'Quick-Jump palette must list all 10 routes',
+    13,
+    'Quick-Jump palette must list all 13 routes',
+  );
+  assert.deepEqual(
+    (await quickJumpDialog.locator('[data-quick-jump-route]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-quick-jump-route')))).sort(),
+    ['/', '/analytics', '/calendar', '/channels', '/connectors', '/events', '/formats', '/media', '/onboarding', '/queue', '/reviews', '/settings', '/sources'],
+    'Quick-Jump palette must include every app page',
   );
   await quickJumpDialog.locator('[data-quick-jump-action="load-demo"]').waitFor();
   await quickJumpDialog
