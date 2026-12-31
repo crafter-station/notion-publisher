@@ -75,7 +75,17 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
         await page.locator('[data-destination-row="' + channel + '"]').waitFor();
       }
       results[name] = {};
-      for (const channel of channels) results[name][channel] = await check(brand, channel);
+      for (const channel of channels) {
+        results[name][channel] = await check(brand, channel);
+        const fits = await page.locator('[data-destination-row="' + channel + '"]').evaluate((row) => {
+          const picker = row.closest('[data-destination-picker]').getBoundingClientRect();
+          return [...row.querySelectorAll('[data-destination-route], [data-destination-instance-route]')].every((item) => {
+            const box = item.getBoundingClientRect();
+            return box.left >= picker.left - 1 && box.right <= picker.right + 1;
+          });
+        });
+        assert(fits, channel + ' route details and chip must fit inside the destination picker');
+      }
 
       if (shots) {
         // Keep the two reported destinations in view for readable evidence.
