@@ -2,7 +2,7 @@
 import { parseDestinations } from '../lib/destination-formats';
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import { brandConnector } from '../lib/destination-route';
+import { brandConnector, draftBatchSelection } from '../lib/destination-route';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
 import Link from 'next/link';
@@ -187,6 +187,7 @@ export function OrchestrationPanel({
   useEffect(() => {
     onActionStateChangeRef.current = onActionStateChange;
   }, [onActionStateChange]);
+  const [initializedBatch, setInitializedBatch] = useState<string | null>(null);
   const [batch, toggle] = useState(false),
     [selected, select] = useState<string[]>([channel]),
     [labels, setLabels] = useState<Record<string, string>>({}),
@@ -281,6 +282,9 @@ export function OrchestrationPanel({
       options[0]?.id
     );
   };
+  const requestedDestinations = parseDestinations(settings.destinations).map((d) => d.channel);
+  const draftBatch = draftBatchSelection(requestedDestinations, destinations, brand, Boolean(publicationSet));
+  const draftBatchKey = JSON.stringify([settings.destinations ?? '', brand?.brand ?? null, publicationSet?.id ?? null]);
   const activePreset =
     presets.find((preset) => preset.id === selectedPresetId) ?? null;
 
@@ -839,6 +843,10 @@ export function OrchestrationPanel({
             aria-pressed={batch === !!i}
             disabled={busy}
             onClick={() => {
+              if (i && !batch && requestedDestinations.length && catalog.data.length && initializedBatch !== draftBatchKey) {
+                select(draftBatch.selected);
+                setInitializedBatch(draftBatchKey);
+              }
               toggle(!!i);
               set(null);
               fail('');
@@ -958,6 +966,19 @@ export function OrchestrationPanel({
                 {presetsError && <p role="alert">{presetsError}</p>}
               </div>
               <div className="op-actions">
+                {requestedDestinations.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setSelectedPresetId('');
+                      setInitializedBatch(draftBatchKey);
+                      change(draftBatch.selected);
+                    }}
+                  >
+                    Use draft destinations
+                  </button>
+                )}
                 <button
                   disabled={!custom.length || busy}
                   onClick={() => change(custom)}
@@ -994,6 +1015,12 @@ export function OrchestrationPanel({
                   </label>
                 ))}
               </div>
+              {initializedBatch === draftBatchKey && draftBatch.omitted.length > 0 && (
+                <small data-batch-omitted="true">
+                  Not preselected because these destinations need manual handoff or are unavailable:{' '}
+                  {draftBatch.omitted.map(displayName).join(', ')}.
+                </small>
+              )}
               <strong>{channels.length} {channels.length === 1 ? 'channel' : 'channels'} selected</strong>
             </>
           )}
