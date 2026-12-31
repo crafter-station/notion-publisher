@@ -264,7 +264,7 @@ export async function resolveDraft(request: Request) {
       .bind(crypto.randomUUID(), ctx.workspaceId, draftId, brand.id, channel, route.provider, route.instanceId, route.accountLabel, route.envVarName, now).run();
     resolutions.push({ channel, resolved: true, brand: brand.name, provider: route.provider, providerLabel: route.providerLabel, instanceId: route.instanceId, accountLabel: route.accountLabel, envVarName: route.envVarName, routeText: routeText(route.providerLabel, brand.name), note: route.note });
   }
-  return respond({ draftId, brandId: brand.id, brand: brand.name, resolutions, recorded: resolutions.filter((r) => r.resolved).length, dryRunOnly: true, liveAllowed: false });
+  return respond({ draftId, brandId: brand.id, brand: brand.name, handle: brand.handle, resolutions, recorded: resolutions.filter((r) => r.resolved).length, dryRunOnly: true, liveAllowed: false });
 }
 
 export async function listResolutions(request: Request) {

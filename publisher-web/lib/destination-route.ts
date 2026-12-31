@@ -15,6 +15,8 @@ export type BrandRouteResolution = {
 export type BrandRouteContext = {
   draftId?: string | null;
   brand: string;
+  handle?: string;
+  complete?: boolean;
   resolutions: Record<string, BrandRouteResolution>;
 };
 
@@ -84,4 +86,21 @@ export function destinationRoute(
     };
   }
   return { detail: routeForFormat(channel, format), chip: null, chipSource: null };
+}
+
+export type BrandPreviewRouteLabel = { text: string; title: string };
+
+/** Visible route label for visual previews of a branded draft. */
+export function brandPreviewRouteLabel(channel: string, context: BrandRouteContext): BrandPreviewRouteLabel {
+  const r = context.resolutions[channel];
+  if (!r) return { text: 'Resolving route', title: 'Waiting for ' + context.brand + ' route for ' + channel + '.' };
+  if (!r.resolved || r.blocked || !r.routeText) {
+    return {
+      text: r.blocked ? 'Blocked' : 'Manual handoff',
+      title: r.reason || (context.brand + ' has no account mapped for ' + channel + '. Manual handoff.'),
+    };
+  }
+  const parsed = r.routeText.startsWith('via ') ? r.routeText.slice(4).split(' · ')[0] : r.routeText;
+  const provider = r.providerLabel || r.provider || parsed;
+  return { text: 'Route · ' + provider + ' · ' + (r.brand || context.brand), title: 'Route · ' + provider + ' · ' + r.routeText };
 }

@@ -11,7 +11,7 @@ type Resolution = BrandRouteResolution & { note?: string };
 
 export const BRAND_CHANGED_EVENT = 'open-publisher:brand-changed';
 
-type BrandEventDetail = { draftId: string | null; brandId?: string; brand?: string; resolutions: Resolution[] };
+type BrandEventDetail = { draftId: string | null; brandId?: string; brand?: string; handle?: string; complete?: boolean; resolutions: Resolution[] };
 let latestBrandEvent: BrandEventDetail | null = null;
 
 function publishBrandEvent(detail: BrandEventDetail) {
@@ -22,6 +22,8 @@ function publishBrandEvent(detail: BrandEventDetail) {
     latestBrandContext = {
       draftId: detail.draftId,
       brand: detail.brand || detail.resolutions.find((r) => r.brand)?.brand || 'this brand',
+      handle: detail.handle,
+      complete: detail.complete,
       resolutions,
     };
   } else {
@@ -98,7 +100,7 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ draftId, channels: list }),
     })
-      .then((r) => r.json() as Promise<{ brand?: string; resolutions?: Resolution[]; error?: { message: string } }>)
+      .then((r) => r.json() as Promise<{ brand?: string; handle?: string; resolutions?: Resolution[]; error?: { message: string } }>)
       .then((d) => {
         if (cancelled) return;
         const resolutions = (d.resolutions ?? []).map((r) => ({ ...r, brand: d.brand }));
@@ -108,6 +110,8 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
           draftId,
           brandId,
           brand: d.brand,
+          handle: d.handle,
+          complete: Boolean(d.brand),
           resolutions: d.error
             ? list.map((channel) => ({ channel, resolved: false, brand: d.brand, reason: d.error?.message }))
             : resolutions,

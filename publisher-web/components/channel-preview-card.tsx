@@ -1,6 +1,6 @@
 'use client';
 import { ModePreviewCover, useMediaThumbnails } from './mode-media-slot';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   AlertTriangle,
   ArrowBigDown,
@@ -57,6 +57,8 @@ import {
   provider as providerName,
 } from '../lib/channel-labels';
 import { ChannelLogo } from './brand-logo';
+import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
+import { brandPreviewRouteLabel } from '../lib/destination-route';
 import type { Diagnostics, Item } from './dispatch-ui';
 
 export type ChannelPreviewMedia = MediaItem & {
@@ -67,6 +69,8 @@ export type ChannelPreviewProps = {
   channelId: string;
   connectorId?: string;
   accountLabel?: string | null;
+  brandDraftId?: string | null;
+  keepConnectorRoute?: boolean;
   instanceRoute?: string | null;
   title?: string;
   body: string;
@@ -413,7 +417,9 @@ function FirstCommentBlock({
 export function ChannelPreviewCard({
   channelId,
   connectorId,
-  accountLabel,
+  accountLabel: suppliedAccountLabel,
+  brandDraftId,
+  keepConnectorRoute = false,
   instanceRoute,
   title = '',
   body,
@@ -422,6 +428,11 @@ export function ChannelPreviewCard({
   diagnostics,
   compact = false,
 }: ChannelPreviewProps) {
+  const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
+  const brand = brandDraftId && storedBrand?.draftId === brandDraftId ? storedBrand : null;
+  const resolvedBrand = brand?.complete ? brand : null;
+  const accountLabel = suppliedAccountLabel || resolvedBrand?.brand || null;
+  const accountHandle = suppliedAccountLabel ? null : resolvedBrand?.handle || null;
   const [liExpanded, setLiExpanded] = useState(false);
   const [igExpanded, setIgExpanded] = useState(false);
   const effectiveConnector = connectorId || 'postly';
@@ -491,7 +502,12 @@ export function ChannelPreviewCard({
     [title, body, settings.devto_tags ?? ''].join('\n'),
   );
 
-  const routePill = (
+  const brandRoute = brand && !keepConnectorRoute ? brandPreviewRouteLabel(channelId, brand) : null;
+  const routePill = brandRoute ? (
+    <span className="op-tag route" title={brandRoute.title} data-preview-brand-route={channelId}>
+      {brandRoute.text}
+    </span>
+  ) : (
     <span className="op-tag route" title={'Route · ' + providerName(effectiveConnector) + (instanceRoute ? ' · ' + instanceRoute : '')}>
       Route · {providerName(effectiveConnector)}
       {instanceRoute ? (
@@ -503,7 +519,7 @@ export function ChannelPreviewCard({
   if (channelId === 'X') {
     const posts = threadPosts(body);
     const displayName = accountLabel || 'Crafter Station';
-    const handle = handleFrom(accountLabel, 'crafterstation');
+    const handle = handleFrom(accountHandle || accountLabel, 'crafterstation');
     const avatarText = initialsFrom(accountLabel, 'CS');
     return (
       <div
@@ -639,7 +655,7 @@ export function ChannelPreviewCard({
               <span className="op-pv-li-degree">· 1st</span>
             </div>
             <small className="op-pv-li-headline">
-              Publishing Studio · Crafter Station
+              {resolvedBrand && !suppliedAccountLabel ? 'Publishing Studio · ' + resolvedBrand.brand : 'Publishing Studio · Crafter Station'}
             </small>
             <small className="op-pv-li-time">
               Just now · <Globe size={11} aria-hidden="true" />
@@ -720,7 +736,7 @@ export function ChannelPreviewCard({
   if (channelId === 'Threads') {
     const posts = threadPosts(body);
     const autoVariant = mediaCheck.status === 'auto_selected_variant';
-    const handle = handleFrom(accountLabel, 'crafterstation');
+    const handle = handleFrom(accountHandle || accountLabel, 'crafterstation');
     const avatarText = initialsFrom(accountLabel, 'CS');
     return (
       <article
@@ -827,7 +843,7 @@ export function ChannelPreviewCard({
     const posts = threadPosts(body);
     const autoVariant = mediaCheck.status === 'auto_selected_variant';
     const displayName = accountLabel || 'Crafter Station';
-    const handle = handleFrom(accountLabel, 'crafter');
+    const handle = handleFrom(accountHandle || accountLabel, 'crafter');
     const avatarText = initialsFrom(accountLabel, 'CS');
     return (
       <article
@@ -939,7 +955,7 @@ export function ChannelPreviewCard({
       direct: 'Direct',
     };
     const displayName = accountLabel || 'Crafter Station';
-    const handle = handleFrom(accountLabel, 'crafter');
+    const handle = handleFrom(accountHandle || accountLabel, 'crafter');
     return (
       <article
         className={`op-pv op-pv-micro mastodon ${compact ? 'compact' : ''}`}
@@ -1144,7 +1160,7 @@ export function ChannelPreviewCard({
               <span className="op-pv-avatar op-pv-avatar-ig" aria-hidden="true">
                 {initialsFrom(accountLabel, 'CS')}
               </span>
-              <strong>{handleFrom(accountLabel, 'crafterstation')}</strong>
+              <strong>{handleFrom(accountHandle || accountLabel, 'crafterstation')}</strong>
             </div>
             <MoreHorizontal size={16} className="op-pv-muted-icon" aria-hidden="true" />
           </header>
@@ -1224,7 +1240,7 @@ export function ChannelPreviewCard({
         )}
         {(() => {
           const igFold = !isTikTok ? splitFold(body, 125) : { above: body, below: '' };
-          const igHandle = handleFrom(accountLabel, 'crafterstation');
+          const igHandle = handleFrom(accountHandle || accountLabel, 'crafterstation');
           return (
             <p className="op-pv-text op-pv-ig-caption">
               {!isTikTok && <strong className="op-pv-ig-caption-handle">{igHandle} </strong>}
