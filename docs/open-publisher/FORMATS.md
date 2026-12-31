@@ -88,3 +88,7 @@ Run 31 added the remaining channels in publisher-web/lib/channels.ts, so every c
 ## Remaining unsourced limits from run 31
 
 Checked on 2026-12-30: Facebook post text, Reddit title and body, daily.dev post, dev.to title and body, and YouTube community post remain no hallado. The Forem implementation limits body size in bytes, but the Forem API reference does not state a character limit.
+
+## In-app page
+
+The read-only /formats page shows this matrix, with source links and check dates for each limit. Search and filter by channel or category. Open it from the composer Destinations panel, Connectors > Channels, /channels, or Cmd+K (Channel formats).
