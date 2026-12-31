@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import type { AgentCliId } from './agent-cli-catalog';
 import type { OnboardingStatusPayload } from './onboarding';
+import { isCancelledError } from './abort';
 
 export const ONBOARDING_CHANGED_EVENT = 'open-publisher:onboarding-changed';
 export const PROVIDER_INSTANCES_CHANGED_EVENT = 'open-publisher:provider-instances-changed';
@@ -24,6 +25,7 @@ const initial: StoreState = {
 let state: StoreState = initial;
 let sequence = 0;
 let inFlight: Promise<OnboardingStatusPayload | null> | null = null;
+let currentAbort: AbortController | null = null;
 const listeners = new Set<() => void>();
 
 function emit(next: Partial<StoreState>) {
@@ -33,10 +35,13 @@ function emit(next: Partial<StoreState>) {
 
 export async function refreshOnboardingStatus(force = false): Promise<OnboardingStatusPayload | null> {
   if (!force && inFlight) return inFlight;
+  currentAbort?.abort();
+  const abort = new AbortController();
+  currentAbort = abort;
   const seq = ++sequence;
   const promise = (async () => {
     try {
-      const response = await fetch('/api/v1/onboarding', { cache: 'no-store' });
+      const response = await fetch('/api/v1/onboarding', { cache: 'no-store', signal: abort.signal });
       if (seq !== sequence) return state.status;
       if (response.status === 401) {
         emit({ unauthorized: true, loaded: false, error: '' });
@@ -51,6 +56,7 @@ export async function refreshOnboardingStatus(force = false): Promise<Onboarding
       emit({ status: data, loaded: true, unauthorized: false, error: '' });
       return data;
     } catch (err) {
+      if (isCancelledError(err, abort.signal)) return null;
       if (seq === sequence) {
         emit({
           loaded: true,
@@ -59,7 +65,10 @@ export async function refreshOnboardingStatus(force = false): Promise<Onboarding
       }
       return null;
     } finally {
-      if (seq === sequence) inFlight = null;
+      if (seq === sequence) {
+        inFlight = null;
+        if (currentAbort === abort) currentAbort = null;
+      }
     }
   })();
   inFlight = promise;
@@ -92,7 +101,7 @@ export async function saveOnboardingAction(patch: {
 let users = 0;
 
 function onExternalChange() {
-  void refreshOnboardingStatus(true);
+  void refreshOnboardingStatus(true).catch(() => undefined);
 }
 
 function subscribe(listener: () => void) {
@@ -105,9 +114,13 @@ function subscribe(listener: () => void) {
   return () => {
     listeners.delete(listener);
     users--;
-    if (users === 0 && typeof window !== 'undefined') {
-      window.removeEventListener(ONBOARDING_CHANGED_EVENT, onExternalChange);
-      window.removeEventListener(PROVIDER_INSTANCES_CHANGED_EVENT, onExternalChange);
+    if (users === 0) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(ONBOARDING_CHANGED_EVENT, onExternalChange);
+        window.removeEventListener(PROVIDER_INSTANCES_CHANGED_EVENT, onExternalChange);
+      }
+      currentAbort?.abort();
+      currentAbort = null;
     }
   };
 }

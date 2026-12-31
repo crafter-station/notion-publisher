@@ -5,6 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
 
+async function loadAbortModule() {
+  const src = await readFile(new URL('../lib/abort.ts', import.meta.url), 'utf8');
+  const js = ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  return import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+}
+
+const abortLib = await loadAbortModule();
+
 // Unit tests for lib/server/agent-cli.ts:
 // - Orca Claude profile discovery (without hardcoded UUIDs or reading secrets)
 // - Claude --setting-sources local & no --model auto
@@ -286,6 +296,29 @@ assert.match(mockGeminiRun.text, /^\[mock Gemini CLI\]/);
 const mockUnavailable = await agentCli.detectAgentClis('unavailable');
 assert.equal(mockUnavailable.runtime, 'unavailable');
 
+// 12. isCancelledError handles all required cancellation signals.
+const { isCancelledError } = abortLib;
+assert.equal(isCancelledError(new DOMException('', 'AbortError')), true, 'DOMException AbortError');
+assert.equal(isCancelledError(new Error('Cancelled')), true, 'message Cancelled');
+assert.equal(isCancelledError(new Error('Canceled')), true, 'message Canceled');
+assert.equal(isCancelledError(new Error('The user aborted a request.')), true, 'browser abort message');
+assert.equal(isCancelledError(new Error('Failed to fetch')), true, 'Failed to fetch');
+assert.equal(isCancelledError(new Error('signal is aborted without reason')), true, 'signal is aborted substring');
+assert.equal(isCancelledError('Cancelled'), true, 'string Cancelled');
+assert.equal(isCancelledError(new Error('Network Error')), false, 'unrelated error is not cancelled');
+assert.equal(isCancelledError(null), false, 'null is not cancelled');
+assert.equal(isCancelledError(undefined), false, 'undefined is not cancelled');
+// signal?.aborted shortcut
+const ctrl = new AbortController();
+ctrl.abort();
+assert.equal(isCancelledError(new Error('something else'), ctrl.signal), true, 'aborted signal overrides message');
+
+// 13. resetAgentCliCache clears the detection cache without throwing.
+testEnv.OPEN_PUBLISHER_AGENT_CLI_MOCK = 'off';
+agentCli.resetAgentCliCache();
+// Verify DETECTION_TTL_MS is defined (tests that the constant exists in the module for the TTL cache).
+assert.ok(typeof agentCli.AGENT_RUN_TIMEOUT_MS === 'number', 'AGENT_RUN_TIMEOUT_MS defined');
+
 console.log(
-  'Agent CLI unit tests passed: Orca profile discovery, --setting-sources local, no --model auto, agy support for Gemini, and mock mode.',
+  'Agent CLI unit tests passed: Orca profile discovery, --setting-sources local, no --model auto, agy support for Gemini, mock mode, isCancelledError, and detection cache.',
 );

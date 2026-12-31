@@ -27,6 +27,11 @@ const resolvedBackend = new Map<AgentCliId, string>();
 const BRIDGE = 'http://127.0.0.1:3119';
 const MOCK_HEADER = 'x-open-publisher-agent-cli-mock';
 
+const DETECTION_TTL_MS = 45_000;
+type DetectionResult = { agents: AgentCliStatus[]; runtime: 'node' | 'mock' | 'unavailable' | 'bridge' };
+let detectionCache: { result: DetectionResult; expiresAt: number } | null = null;
+let detectionInFlight: Promise<DetectionResult> | null = null;
+
 export type RunnerResult = { code: number; out: string };
 export type Runner = (
   bin: string,
@@ -45,33 +50,10 @@ export type AgentCliRuntimeDeps = {
 export function resetAgentCliCache(): void {
   resolved.clear();
   resolvedBackend.clear();
+  detectionCache = null;
+  detectionInFlight = null;
 }
 
-
-
-function firstJsonObject(text: string): string | null {
-  const start = text.indexOf('{');
-  if (start < 0) return null;
-  let depth = 0;
-  let inString = false;
-  let escape = false;
-  for (let i = start; i < text.length; i++) {
-    const ch = text[i];
-    if (inString) {
-      if (escape) escape = false;
-      else if (ch === String.fromCharCode(92)) escape = true;
-      else if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') inString = true;
-    else if (ch === '{') depth++;
-    else if (ch === '}') {
-      depth--;
-      if (depth === 0) return text.slice(start, i + 1);
-    }
-  }
-  return null;
-}
 
 export function parseAgyOutput(out: string): { text: string; error: string; status: string; reason: string } {
   const trimmed = out.trim();
@@ -101,7 +83,7 @@ export function agyGenerateArgs(prompt: string): string[] {
     '--model',
     AGY_MODEL,
     '--output-format',
-    'json',
+    'text',
     '--print-timeout',
     '75s',
     '--disable-slash-commands',
@@ -282,15 +264,9 @@ function runtimeHome(deps?: AgentCliRuntimeDeps): string {
   return runtimeEnv?.HOME || '';
 }
 
-export async function detectAgentClis(
-  override?: string | null,
-  deps?: AgentCliRuntimeDeps,
-): Promise<{ agents: AgentCliStatus[]; runtime: 'node' | 'mock' | 'unavailable' | 'bridge' }> {
-  const scenario = mockScenario(override);
-  if (scenario) {
-    const mocked = mockAgentDetection(scenario);
-    return { agents: mocked.agents, runtime: mocked.runtime === 'unavailable' ? 'unavailable' : 'mock' };
-  }
+async function detectAgentClisCore(
+  deps: AgentCliRuntimeDeps | undefined,
+): Promise<DetectionResult> {
   const bridge = deps?.bridge ?? fromBridge;
   const bridged = await bridge(null);
   if (bridged) {
@@ -403,6 +379,31 @@ export async function detectAgentClis(
     });
   }
   return { agents, runtime: 'node' };
+}
+
+export async function detectAgentClis(
+  override?: string | null,
+  deps?: AgentCliRuntimeDeps,
+): Promise<DetectionResult> {
+  const scenario = mockScenario(override);
+  if (scenario) {
+    const mocked = mockAgentDetection(scenario);
+    return { agents: mocked.agents, runtime: mocked.runtime === 'unavailable' ? 'unavailable' : 'mock' };
+  }
+  if (deps === undefined) {
+    if (detectionCache && Date.now() < detectionCache.expiresAt) return detectionCache.result;
+    if (detectionInFlight) return detectionInFlight;
+    detectionInFlight = detectAgentClisCore(undefined).then((result) => {
+      detectionCache = { result, expiresAt: Date.now() + DETECTION_TTL_MS };
+      detectionInFlight = null;
+      return result;
+    }).catch((err: unknown) => {
+      detectionInFlight = null;
+      throw err;
+    });
+    return detectionInFlight;
+  }
+  return detectAgentClisCore(deps);
 }
 
 export async function runAgentCli(

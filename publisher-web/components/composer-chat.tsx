@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, X } from 'lucide-react';
 import { CascadeAiToolbar } from './cascade-ai-toolbar';
 import type { ComposerAiSource } from '../lib/composer-ai';
+import { isCancelledError } from '../lib/abort';
 import { channelCatalog } from '../lib/channels';
 
 type Message = { role: 'user' | 'assistant'; content: string; source?: string; createdAt: string };
@@ -161,12 +162,12 @@ export function ComposerAssistant({
       setInput('');
       persist(draftRef.current, reply);
     } catch (e) {
-      if (!abort.signal.aborted) {
+      if (!isCancelledError(e, abort.signal)) {
         update(before);
         setError(e instanceof Error ? e.message : 'Could not get a reply.');
       }
     } finally {
-      if (!abort.signal.aborted) setBusy(false);
+      if (!isCancelledError(undefined, abort.signal)) setBusy(false);
     }
   }
 

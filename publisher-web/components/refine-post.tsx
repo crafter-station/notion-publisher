@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { WandSparkles, X } from 'lucide-react';
-import { abortWithReason, isAbortError } from '../lib/abort';
+import { abortWithReason, isCancelledError } from '../lib/abort';
 import { refineActions, type ComposerAiSource } from '../lib/composer-ai';
 
 export function RefinePost({
@@ -81,7 +81,7 @@ export function RefinePost({
       }
       if (!abort.signal.aborted) setResult({ text: data.text, original, source: data.source });
     } catch (e) {
-      if (!isAbortError(e, abort.signal)) setError(e instanceof Error ? e.message : 'Could not refine this post.');
+      if (!isCancelledError(e, abort.signal)) setError(e instanceof Error ? e.message : 'Could not refine this post.');
     } finally {
       if (controller.current === abort) controller.current = null;
       if (!abort.signal.aborted) setBusy('');

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { AgentCliId, AgentCliStatus } from '../lib/agent-cli-catalog';
+import { isCancelledError } from '../lib/abort';
 
 const loginLabels = { 'logged-in': 'Logged in', 'logged-out': 'Not logged in', unknown: 'Login unknown' } as const;
 
@@ -28,21 +29,19 @@ export function AgentSubscriptionPanel({
     onDetected?.(data.agents, data.runtime);
   }
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/v1/ai/agents', { cache: 'no-store' })
+    const abort = new AbortController();
+    fetch('/api/v1/ai/agents', { cache: 'no-store', signal: abort.signal })
       .then((response) => response.json() as Promise<{ agents: AgentCliStatus[]; runtime: string }>)
       .then((data) => {
-        if (cancelled) return;
+        if (abort.signal.aborted) return;
         setAgents(data.agents);
         setRuntime(data.runtime);
         onDetected?.(data.agents, data.runtime);
       })
-      .catch(() => {
-        if (!cancelled) setAgents([]);
+      .catch((err) => {
+        if (!isCancelledError(err, abort.signal)) setAgents([]);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => abort.abort();
   }, [onDetected]);
 
   async function test(id: AgentCliId) {
