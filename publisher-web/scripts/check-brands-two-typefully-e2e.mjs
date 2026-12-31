@@ -1,3 +1,4 @@
+import { selectComposerCopy } from './composer-test-helpers.mjs';
 // Run 28 brand model B, browser e2e: destination chips of a TheVeller draft and a DistilledBrew draft.
 // TheVeller X -> via Typefully · TheVeller (instance "default"), DistilledBrew X -> via Typefully · DistilledBrew (instance "distilledbrew").
 // Dry-run only. Usage: OPEN_PUBLISHER_TEST_URL=http://127.0.0.1:3014 node scripts/check-brands-two-typefully-e2e.mjs [screenshotDir]
@@ -31,10 +32,10 @@ for (const [name, expected] of [['TheVeller', 'via Typefully · TheVeller'], ['D
     const btn = page.locator('[data-destination-chip="' + channel + '"]');
     if ((await btn.getAttribute('aria-pressed')) !== 'true') await btn.click();
   }
-  await page.locator('[data-composer-tab="LinkedIn"]').click();
+  await selectComposerCopy(page, 'LinkedIn');
   await page.locator('[data-destination-row="LinkedIn"] .uc-route-details').evaluate((el) => { el.open = true; });
   const linkedInRoute = (await page.locator('[data-destination-instance-route="LinkedIn"]').innerText()).trim();
-  await page.locator('[data-composer-tab="X"]').click();
+  await selectComposerCopy(page, 'X');
   await page.locator('[data-destination-row="X"] .uc-route-details').evaluate((el) => { el.open = true; });
   await page.waitForSelector('[data-destination-instance-route="X"]', { timeout: 15000 });
   await page.waitForTimeout(1500);

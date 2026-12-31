@@ -1,3 +1,4 @@
+import { selectComposerCopy } from './composer-test-helpers.mjs';
 // Browser e2e: two Zernio accounts on one brand, discovered channels, quota router, Providers screen.
 // Dry-run only. Usage: OPEN_PUBLISHER_TEST_URL=http://127.0.0.1:3018 node scripts/check-orchestration-quota-e2e.mjs [screenshotDir]
 import assert from 'node:assert/strict';
@@ -63,7 +64,7 @@ await page.locator('[data-channel-add="true"]').click();
 const xChip = page.locator('[data-destination-chip="X"]');
 await xChip.waitFor();
 if ((await xChip.getAttribute('aria-pressed')) !== 'true') await xChip.click();
-await page.locator('[data-composer-tab="X"]').click();
+await selectComposerCopy(page, 'X');
 await page.waitForSelector('[data-destination-row="X"]');
 await page.locator('[data-destination-row="X"] .uc-route-details').evaluate((el) => { el.open = true; });
 await page.waitForSelector('[data-destination-instance-route="X"]', { timeout: 15000 });

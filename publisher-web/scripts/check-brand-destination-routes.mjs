@@ -1,3 +1,4 @@
+import { selectComposerCopy } from './composer-test-helpers.mjs';
 // Run 33 browser regression: every destination detail matches its brand route chip.
 import assert from 'node:assert/strict';
 
@@ -39,7 +40,7 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
       await page.waitForTimeout(1500);
 
       const check = async (expectedBrand, channel) => {
-        await page.locator('[data-composer-tab="' + channel + '"]').click();
+        await selectComposerCopy(page, '' + channel + '');
         await page.locator('[data-destination-row="' + channel + '"] .uc-route-details').evaluate((el) => { el.open = true; });
         const mapped = expectedBrand.routes.find((r) => r.channel === channel);
         const detail = page.locator('[data-destination-route="' + channel + '"]');
@@ -78,7 +79,7 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
       for (const channel of channels) {
         const option = page.locator('[data-directory-channel="' + channel + '"]');
         if ((await option.getAttribute('aria-pressed')) !== 'true') await option.click();
-        await page.locator('[data-composer-tab="' + channel + '"]').waitFor();
+        await page.locator('[data-composer-tab="' + channel + '"]').waitFor({ state: 'attached' });
       }
       await page.locator('[data-channel-add]').click();
 

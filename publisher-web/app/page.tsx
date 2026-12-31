@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, Search } from 'lucide-react';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { BRAND_CHANGED_EVENT, DraftBrandBar } from '../components/draft-brand-bar';
+import { useComposerAxis } from '../hooks/use-composer-axis';
 import { pickInstanceRoute, routeText } from '../lib/provider-instances';
 import { defaultInstanceRoute } from '../lib/destination-route';
 import { useTranslations } from '../lib/i18n';
@@ -18,7 +19,7 @@ import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
 import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
-import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
+import { ComposerChannels, ComposerChannelSettings, ComposerCopyMenu } from '../components/composer-channels';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
@@ -172,7 +173,9 @@ export default function Home() {
   const [pendingBrand, setPendingBrand] = useState<string | null>(null);
   const [libraryView, setLibraryView] = useState<LibraryView>('drafts');
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>({ sort: 'updated-desc', platform: '', tag: '' });
-  const [headerTabs, setHeaderTabs] = useState<HTMLDivElement | null>(null);
+  const [headerChannels, setHeaderChannels] = useState<HTMLDivElement | null>(null);
+  const [composerShell, setComposerShell] = useState<HTMLDivElement | null>(null);
+  useComposerAxis(composerShell);
   const activeForNew = library.active && library.active !== UNASSIGNED_BRAND ? library.active : '';
   const newDraftBrand = pendingBrand ?? activeForNew;
   const providerInstances = useProviderInstances();
@@ -1192,6 +1195,18 @@ export default function Home() {
     ]),
   );
   const hasBlockingErrors = Object.values(channelValidation).some((result) => result.blocking);
+  const postBrand = library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand));
+  const postBrandInitials = !postBrand?.name ? 'OP'
+    : postBrand.name === 'TheVeller' ? 'TV'
+    : postBrand.name === 'DistilledBrew' ? 'DB'
+    : postBrand.name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
+  // #182: the copy switcher sits in the post header (thread post 1, or the single
+  // per-channel copy) so it stays reachable whichever copy is being edited.
+  const copyMenu = tabChannels.length > 0 ? (
+    <div className="uc-edit-tabs" data-composer-edit-tabs="true">
+      <ComposerCopyMenu channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} />
+    </div>
+  ) : null;
   const [queueCount, setQueueCount] = useState<number | null>(null);
   const [queueRevision, setQueueRevision] = useState(0);
   function refreshQueueCount() {
@@ -1562,22 +1577,7 @@ export default function Home() {
             <span className="op-connect-apps-topbar">
               <ConnectAppsLink compact />
             </span>
-            <div className="sl-header-tabs" ref={setHeaderTabs} hidden={mode !== 'write'} />
-            {mode === 'write' && (
-              <button
-                type="button"
-                className="topbar-manage-channels-btn"
-                title="Manage channels"
-                aria-label="Manage channels"
-                onClick={() => {
-                  const btn = document.querySelector<HTMLButtonElement>('[data-uc-add-channel]') ??
-                    document.querySelector<HTMLButtonElement>('[data-channel-add]');
-                  btn?.click();
-                }}
-              >
-                <Plus size={14} aria-hidden="true" />
-              </button>
-            )}
+            <div className="sl-header-channels" ref={setHeaderChannels} hidden={mode !== 'write'} />
             {mode !== 'write' && (
               <strong>{mode === 'plan' ? t('Plan') : t('Analyze')}</strong>
             )}
@@ -1953,7 +1953,7 @@ export default function Home() {
             />
           )}
           {signedIn && <PublicationSetPicker value={publicationSet} onChange={setPublicationSet} onBusyChange={busy => {setSaving(busy); setSetOperation(busy);}} disabled={saving} canEdit={role === 'administrator' || role === 'editor'} />}
-          <div className="composer-shell" data-view={view}>
+          <div className="composer-shell uc-shell" data-view={view} ref={setComposerShell}>
             <section className="composer">
               {focusMode && (
                 <div className="focus-mode-bar" data-focus-mode-bar="true">
@@ -2183,19 +2183,19 @@ export default function Home() {
                   )}
                 </div>
               )}
-              <ComposerChannels
-                draftId={record?.id || null}
-                value={selectedDestinations}
-                disabled={loading || saving || role === 'approver'}
-                onChange={changeDestinations}
-              >
-                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
-              </ComposerChannels>
-              {headerTabs ? createPortal(
-                <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} iconOnly />,
-                headerTabs,
+              {headerChannels ? createPortal(
+                <ComposerChannels
+                  draftId={record?.id || null}
+                  value={selectedDestinations}
+                  disabled={loading || saving || role === 'approver'}
+                  onChange={changeDestinations}
+                />,
+                headerChannels,
               ) : null}
-              <div className="composer-panes" id="composer-copy-panel" role="tabpanel" aria-labelledby={'composer-tab-' + (editingOriginal ? 'original' : channel)}>
+              <div className="uc-brand-slot" hidden>
+                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
+              </div>
+              <div className="composer-panes" id="composer-copy-panel">
                 <div
                   hidden={view === 'preview'}
                   className="writing-area"
@@ -2332,14 +2332,7 @@ export default function Home() {
                             setDropPostIndex(null);
                           }}
                         >
-                          <span className="thread-node" aria-hidden="true">{(() => {
-                            const id = record ? library.assignments[record.id] : newDraftBrand;
-                            const name = library.brands.find((item) => item.id === id)?.name;
-                            if (!name) return 'OP';
-                            if (name === 'TheVeller') return 'TV';
-                            if (name === 'DistilledBrew') return 'DB';
-                            return name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
-                          })()}</span>
+                          <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
                           <div className="thread-post-heading">
                             <div className="thread-post-title">
                               {posts.length > 1 && (
@@ -2367,18 +2360,11 @@ export default function Home() {
                                 </button>
                               )}
                               <div className="thread-post-brand-header">
-                                {(() => {
-                                  const id = record ? library.assignments[record.id] : newDraftBrand;
-                                  const brand = library.brands.find((item) => item.id === id);
-                                  return (
-                                    <>
-                                      <span className="thread-post-brand-name">{brand?.name ?? 'Your Brand'}</span>
-                                      {brand?.handle && <span className="thread-post-brand-handle">@{brand.handle}</span>}
-                                    </>
-                                  );
-                                })()}
+                                <span className="thread-post-brand-name">{postBrand?.name ?? 'Your Brand'}</span>
+                                {postBrand?.handle && <span className="thread-post-brand-handle">@{postBrand.handle}</span>}
                                 <span className="thread-post-counter">{index + 1}/{posts.length}</span>
                               </div>
+                              {index === 0 && copyMenu}
                               <AiDraftPopover
                                 postIndex={index}
                                 current={post}
@@ -2593,16 +2579,28 @@ export default function Home() {
                       </div>
                     </div>
                   ) : (
-                    <textarea
-                      id="copy"
-                      placeholder="What would you like to share?"
-                      readOnly={loading}
-                      value={copy}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setVersions((prev) => ({ ...prev, [versionKey]: value }));
-                      }}
-                    />
+                    <div className="thread-post single-copy-post" data-single-copy={channel}>
+                      <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
+                      <div className="thread-post-heading">
+                        <div className="thread-post-title">
+                          <div className="thread-post-brand-header">
+                            <span className="thread-post-brand-name">{postBrand?.name ?? 'Your Brand'}</span>
+                            {postBrand?.handle && <span className="thread-post-brand-handle">@{postBrand.handle}</span>}
+                          </div>
+                          {copyMenu}
+                        </div>
+                      </div>
+                      <textarea
+                        id="copy"
+                        placeholder="What would you like to share?"
+                        readOnly={loading}
+                        value={copy}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setVersions((prev) => ({ ...prev, [versionKey]: value }));
+                        }}
+                      />
+                    </div>
                   )}
                   <MediaManager
                     key={draftSessionKey}
@@ -2881,12 +2879,11 @@ export default function Home() {
                 })}
               </div>
               </div>
-              <output className="draft-notice">
-                {message ||
-                  (record
-                    ? 'Team draft · Version ' + record.revision
-                    : 'Save your draft to continue on another device.')}
-              </output>
+              {message && (
+                <output className="composer-status" data-composer-status="true" aria-live="polite">
+                  {message}
+                </output>
+              )}
             </section>
             <aside className="inspector">
               <details className="inspector-tools" data-inspector-tools="true">
@@ -3058,10 +3055,6 @@ export default function Home() {
               </details>
             </aside>
           </div>
-          <footer className="desk-footer">
-            <span>Fewer tabs. More room to write.</span>
-            <span>Open Publisher / Crafter Station</span>
-          </footer>
           <div className="mobile-action-bar" data-mobile-action-bar="true" role="toolbar" aria-label="Composer actions">
             <button
               type="button"

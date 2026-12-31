@@ -1,4 +1,4 @@
-import { installLoadedNavigation, chooseComposerChannels, openComposerPresets } from './composer-test-helpers.mjs';
+import { installLoadedNavigation, chooseComposerChannels, openComposerPresets, selectComposerCopy } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -671,7 +671,7 @@ try {
     fixtureTitle,
     'Imported fixture title must populate in Composer',
   );
-  await page.locator('[data-composer-tab="X"]').click();
+  await selectComposerCopy(page, 'X');
   assert.equal(
     await page.locator('#post-0').inputValue(),
     fixtureXPost,
@@ -690,7 +690,7 @@ try {
     fixtureTitle,
     'Imported fixture title must persist across reload',
   );
-  await page.locator('[data-composer-tab="X"]').click();
+  await selectComposerCopy(page, 'X');
   assert.equal(
     await page.locator('#post-0').inputValue(),
     fixtureXPost,
