@@ -206,9 +206,9 @@ export function DryRunQuickstart({
     },
     {
       id: 'orchestrate',
-      label: 'Simulate',
+      label: 'Preview',
       num: '03',
-      title: 'Simulate delivery and check the queue',
+      title: 'Preview delivery and check the queue',
       detail:
         'Stagger posts in Lima time and review each one in the queue.',
       done: Boolean(prefs.checked.orchestrate || demoLoaded),
@@ -221,7 +221,7 @@ export function DryRunQuickstart({
       num: '04',
       title: 'Review safety settings',
       detail:
-        'Check that publishing is off, credentials are hidden, and Notion is protected.',
+        'Check credentials and review Notion safeguards.',
       done: Boolean(prefs.checked.audit),
       href: '/settings#safety-audit',
       hrefLabel: 'View settings',
@@ -239,7 +239,7 @@ export function DryRunQuickstart({
           onClick={() => updateDismissed(false)}
         >
           <Rocket size={13} aria-hidden="true" />
-          Show Dry-Run guide ({completedCount}/4)
+          Show Publishing guide ({completedCount}/4)
         </button>
       </div>
     );
@@ -250,11 +250,11 @@ export function DryRunQuickstart({
       className="op-quickstart"
       data-quickstart-banner="true"
       data-mobile-expanded={mobileExpanded ? 'true' : 'false'}
-      aria-label="Dry-Run steps"
+      aria-label="Publishing steps"
     >
       <span className="op-quickstart-badge">
         <ShieldCheck size={14} aria-hidden="true" />
-        {t('Dry-Run guide')} · {completedCount}/4
+        {t('Publishing guide')} · {completedCount}/4
       </span>
       <ol className="op-quickstart-steps" hidden={guideCollapsed}>
         {steps.map((step) => (
@@ -308,8 +308,8 @@ export function DryRunQuickstart({
           aria-expanded={!guideCollapsed}
           aria-label={
             guideCollapsed
-              ? 'Expand Dry-Run guide'
-              : 'Collapse Dry-Run guide'
+              ? 'Expand Publishing guide'
+              : 'Collapse Publishing guide'
           }
           onClick={() => {
             if (
@@ -331,7 +331,7 @@ export function DryRunQuickstart({
         <button
           type="button"
           className="op-quickstart-icon-btn"
-          aria-label="Hide Dry-Run guide"
+          aria-label="Hide Publishing guide"
           onClick={() => updateDismissed(true)}
         >
           <X size={15} aria-hidden="true" />

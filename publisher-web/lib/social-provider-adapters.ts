@@ -33,15 +33,13 @@ export type DryRunRequest = {
   supportedChannels: string[];
   unsupportedChannels: string[];
   source: string;
-  dryRunOnly: true;
-  liveAllowed: false;
   sent: false;
 };
 
 export function buildSocialProviderPayload(provider: SocialProviderId, input: { text: string; channels: string[]; profile?: string; envVarName?: string; scheduledAt?: string | null }): DryRunRequest {
   const docs = socialProviderDocs[provider];
   const envName = input.envVarName ?? (provider === 'upload_post' ? 'UPLOAD_POST_API_KEY' : provider === 'zernio' ? 'ZERNIO_API_KEY' : 'BUFFER_API_KEY');
-  const base = { provider, providerLabel: docs.label, method: 'POST' as const, source: docs.source + ', checked ' + docs.checked, dryRunOnly: true as const, liveAllowed: false as const, sent: false as const };
+  const base = { provider, providerLabel: docs.label, method: 'POST' as const, source: docs.source + ', checked ' + docs.checked, sent: false as const };
   if (provider === 'upload_post') {
     const supported = input.channels.filter((c) => uploadPostPlatforms[c]);
     return {

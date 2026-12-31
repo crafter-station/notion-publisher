@@ -8726,7 +8726,7 @@ html[data-theme='light'] .op-bar-seg.muted {
    Slice N2-16: Fresh-Eyes Typefully Parity & Visual Critic Fixes
    ========================================================================== */
 
-/* 1. Typefully-style Top-Right Studio CTAs in Composer (Schedule amber + Simulate sky blue) */
+/* 1. Typefully-style Top-Right Studio CTAs in Composer (Schedule amber + Publish sky blue) */
 .publisher .topbar {
   padding: 0 24px;
 }
@@ -8737,7 +8737,8 @@ html[data-theme='light'] .op-bar-seg.muted {
 .publisher .focus-toggle-button,
 .publisher .topbar .save-button,
 .publisher .topbar-schedule-btn,
-.publisher .topbar-simulate-btn {
+.publisher .topbar-preview-btn,
+.publisher .topbar-publish-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -8785,48 +8786,48 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:hover:not(:disabled) {
   background: #D46C14;
   border-color: transparent;
 }
-.publisher .topbar-simulate-btn,
-.publisher .topbar-simulate-btn span {
+.publisher .topbar-publish-btn,
+.publisher .topbar-publish-btn span {
   color: #FFFFFF;
 }
-.publisher .topbar-simulate-btn {
+.publisher .topbar-publish-btn {
   background: #1D9BF0;
   border: 1px solid transparent;
   font-weight: 640;
 }
-.publisher .topbar-simulate-btn:hover:not(:disabled),
-.publisher .topbar-simulate-btn:hover:not(:disabled) span {
+.publisher .topbar-publish-btn:hover:not(:disabled),
+.publisher .topbar-publish-btn:hover:not(:disabled) span {
   color: #FFFFFF;
 }
-.publisher .topbar-simulate-btn:hover:not(:disabled) {
+.publisher .topbar-publish-btn:hover:not(:disabled) {
   background: #1A8CD8;
   border-color: transparent;
 }
-html[data-theme='light'] .publisher .topbar-simulate-btn,
-html[data-theme='light'] .publisher .topbar-simulate-btn span {
+html[data-theme='light'] .publisher .topbar-publish-btn,
+html[data-theme='light'] .publisher .topbar-publish-btn span {
   color: #FFFFFF;
 }
-html[data-theme='light'] .publisher .topbar-simulate-btn {
+html[data-theme='light'] .publisher .topbar-publish-btn {
   background: #0E8BF1;
   border: 1px solid transparent;
   font-weight: 640;
 }
-html[data-theme='light'] .publisher .topbar-simulate-btn:hover:not(:disabled),
-html[data-theme='light'] .publisher .topbar-simulate-btn:hover:not(:disabled) span {
+html[data-theme='light'] .publisher .topbar-publish-btn:hover:not(:disabled),
+html[data-theme='light'] .publisher .topbar-publish-btn:hover:not(:disabled) span {
   color: #FFFFFF;
 }
-html[data-theme='light'] .publisher .topbar-simulate-btn:hover:not(:disabled) {
+html[data-theme='light'] .publisher .topbar-publish-btn:hover:not(:disabled) {
   background: #0B78D1;
   border-color: transparent;
 }
-.publisher .topbar-simulate-btn:disabled,
-.publisher .topbar-simulate-btn:disabled span,
-html[data-theme='light'] .publisher .topbar-simulate-btn:disabled,
-html[data-theme='light'] .publisher .topbar-simulate-btn:disabled span {
+.publisher .topbar-publish-btn:disabled,
+.publisher .topbar-publish-btn:disabled span,
+html[data-theme='light'] .publisher .topbar-publish-btn:disabled,
+html[data-theme='light'] .publisher .topbar-publish-btn:disabled span {
   color: var(--op-quiet);
 }
-.publisher .topbar-simulate-btn:disabled,
-html[data-theme='light'] .publisher .topbar-simulate-btn:disabled {
+.publisher .topbar-publish-btn:disabled,
+html[data-theme='light'] .publisher .topbar-publish-btn:disabled {
   background: var(--op-hover);
   border: 1px solid var(--op-strong);
   opacity: 1;
@@ -12780,8 +12781,8 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
   max-width: 100%;
 }
 
-/* Mobile composer: keep the simulation panel below the top controls. */
-[data-simulation-panel="true"] {
+/* Mobile composer: keep the publication panel below the top controls. */
+[data-publication-panel="true"] {
   scroll-margin-top: 16px;
 }
 
@@ -13083,3 +13084,31 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
     grid-column: 1 / -1;
   }
 }
+
+.publication-dialog {
+  width: min(460px, 92vw);
+  max-height: 85dvh;
+  overflow: auto;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--op-line);
+  border-radius: 14px;
+  background: var(--op-surface);
+  color: var(--op-ink);
+}
+.publication-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.publication-dialog .op-row { justify-content: flex-end; margin-top: 16px; }
+.publication-target {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.publication-target b { text-transform: capitalize; }
+.publication-target [role="alert"] { color: var(--op-amber); }
+.publications { padding: 16px; min-width: 0; }
+.publication-list { max-height: 42vh; overflow: auto; }
+.publication-list > div { flex-wrap: wrap; border-top: 1px solid var(--op-line); }

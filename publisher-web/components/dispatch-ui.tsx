@@ -39,6 +39,7 @@ export type Connector = {
   capabilityMode: string;
   configured: boolean;
   configKeys: string[];
+  missingEnvVars?: string[];
   gateReasons: string[];
   mediaLimits: Record<string, { maxBytes: number }>;
 };
@@ -100,7 +101,7 @@ export type Detail = {
     properties: Record<string, unknown>;
   };
 };
-export type Simulation = {
+export type PayloadPreview = {
   run: Run;
   items: (Item & Diagnostics & { payloadPreview: unknown })[];
   notionWritebackPlan: Detail['notionWritebackPlan'];
@@ -115,19 +116,21 @@ export function routes(catalog: Connector[], id: string) {
     );
 }
 export const states: Record<string, string> = {
-  queued: 'Queued',
+  queued: 'Planned preview',
   paused: 'Paused',
   blocked_by_gate: 'Blocked',
   partial_stub: 'Limited routes',
-  dry_run_verified: 'Dry-Run verified',
+  dry_run_verified: 'Preview verified',
   canceled: 'Canceled',
   missing_config: 'Setup required',
-  dry_run_ready: 'Ready for Dry-Run',
-  stub_only: 'Stub only',
-  dry_run_only: 'Dry-Run only',
+  dry_run_ready: 'Preview ready',
+  stub_only: 'Manual handoff',
+  dry_run_only: 'Preview',
   discover_only: 'Read-only',
-  dry_run: 'Publishing blocked',
-  live_gated: 'Publishing blocked',
+  dry_run: 'Preview',
+  manual: 'Manual handoff',
+  publish: 'Publish',
+  live_gated: 'Preview history',
   pending: 'Pending',
   approved_once: 'Approved once',
   consumed: 'Used',
@@ -140,10 +143,8 @@ export const mode = (id: string) =>
   (
     ({
       once: 'stub_only',
-      skool: 'dry_run_only',
-      restream: 'dry_run_only',
-      native_dailydev: 'dry_run_only',
-      manual_quora: 'dry_run_only',
+      manual_quora: 'manual',
+      native_hackernews: 'manual',
     }) as Record<string, string>
   )[id];
 export function Badge({
@@ -160,8 +161,6 @@ export function Badge({
     </span>
   );
 }
-// Run 15: a dry-run simulation whose only gate is missing provider keys is not a
-// real block. The payload preview was still built, so show it as simulated.
 export function isKeysMissingDryRun(run: { status: string; items: { status: string }[] }) {
   return (
     run.status === 'blocked_by_gate' &&
@@ -175,7 +174,7 @@ export function missingKeyNames(connectorIds: string[], catalog: Connector[]) {
   const names = new Set<string>();
   for (const id of connectorIds) {
     const c = catalog.find((entry) => entry.id === id);
-    if (c && !c.configured) for (const key of c.configKeys) names.add(key);
+    if (c && !c.configured) for (const key of c.missingEnvVars ?? c.configKeys) names.add(key);
   }
   return [...names];
 }
@@ -200,15 +199,17 @@ export async function request<T>(
   }
   const res = await fetch('/api/v1/' + path, init);
   if (!res.ok) {
-    const code = (
+    const apiError = (
       (await res.json().catch(() => null)) as {
-        error?: { code: string };
+        error?: { code: string; message?: string };
       } | null
-    )?.error?.code;
+    )?.error;
+    if (path === 'publications' && apiError?.message) throw new Error(apiError.message);
+    const code = apiError?.code;
     throw new Error(
       (
         {
-          media_in_use: 'A draft or simulation uses this file. Refresh the list.',
+          media_in_use: 'A draft or preview uses this file. Refresh the list.',
           invalid_schedule: 'Choose a future date.',
           invalid_target:
             'This channel is unavailable for the selected route or set.',
@@ -216,7 +217,7 @@ export async function request<T>(
             'A request is open or the draft changed. Refresh the list.',
           invalid_approval:
             'Check the campaign, channel, and expiration date.',
-          run_changed: 'The simulation changed. Refresh the queue.',
+          run_changed: 'The preview changed. Refresh the queue.',
           invalid_routing_rule:
             'Check the channel and connector order.',
           incompatible_connector:
@@ -379,13 +380,13 @@ export function ItemRow({
               Duplicate blocked.{' '}
               {d.existingRunId && (
                 <Link href={'/queue#run-' + d.existingRunId}>
-                  View previous simulation
+                  View previous preview
                   {d.existingConnectorId && ` with ${provider(d.existingConnectorId)}`}
                 </Link>
               )}
             </span>
           ) : (
-            'Possible duplicate. A simulation is already active for this account and channel.'
+            'Possible duplicate. A preview is already active for this account and channel.'
           )}
         </div>
       )}
@@ -409,7 +410,7 @@ export function ItemRow({
             data-item-status="missing_config"
             data-dry-run-keys-missing="true"
           >
-            Simulated · keys missing
+            Missing keys
           </span>
         ) : (
           <Badge
@@ -440,12 +441,11 @@ export function ItemRow({
       </div>
       {i.status === 'missing_config' && !d?.duplicateBlocked && (
         <small className="op-keys-missing-hint" data-keys-missing-hint="true">
-          Dry-run only: the payload preview was built and nothing was sent.
           {(() => {
             const keys = missingKeyNames([i.connectorId], catalog);
             return keys.length
-              ? ' To go live later, set ' + keys.join(' + ') + ' in the local environment.'
-              : ' Provider keys are not set in the local environment.';
+              ? keys.map((key) => 'Missing key: ' + key).join(' · ')
+              : 'Review the current configuration before publishing.';
           })()}
         </small>
       )}
@@ -483,9 +483,9 @@ export function Preview({
   const [bridge, update] = useState<Bridge | null>(null);
   const [payloadChannel, setPayloadChannel] = useState<string>('all');
   const [payloadCopied, setPayloadCopied] = useState(false);
-  const runId = id ?? (detail as Simulation | undefined)?.run?.id;
+  const runId = id ?? (detail as PayloadPreview | undefined)?.run?.id;
   const effectiveTitle =
-    draftTitle ?? (detail as Simulation | undefined)?.run?.draftTitle ?? '';
+    draftTitle ?? (detail as PayloadPreview | undefined)?.run?.draftTitle ?? '';
   return (
     <details
       className="op-preview"
@@ -571,9 +571,9 @@ export function Preview({
                   <>
                     <div className="op-between op-payload-head">
                       <div className="op-row">
-                        <b>Dry-Run payload</b>
+                        <b>Payload preview</b>
                         <span className="op-tag approved_once">
-                          Dry-Run only · no live request
+                          No request sent
                         </span>
                       </div>
                       {mcpCalls.length > 0 && (
@@ -646,7 +646,7 @@ export function Preview({
                   ? 'Linked'
                   : 'Unlinked'}
               </b>
-              <p>This simulation leaves Notion unchanged.</p>
+              <p>This preview leaves Notion unchanged.</p>
               {bridge ? (
                 <>
                   {bridge.source === 'unavailable' && (
@@ -704,7 +704,7 @@ export function Preview({
           </div>
         </div>
       ) : error ? (
-        'Could not load the simulation.'
+        'Could not load the preview.'
       ) : (
         'Loading…'
       )}
@@ -760,7 +760,7 @@ export function RunCard({
       <header className="op-between">
         <div className="op-run-title-wrap">
           {onToggleSelect && (
-            <label className="op-run-select" title="Select simulation for bulk action">
+            <label className="op-run-select" title="Select preview for bulk action">
               <input
                 type="checkbox"
                 checked={Boolean(selected)}
@@ -801,9 +801,9 @@ export function RunCard({
             <span
               className="op-tag dry_run_ready"
               data-run-display-status="simulated_keys_missing"
-              title="Dry-run simulation completed. Provider keys are missing, so nothing can go live."
+              title="Configure the missing keys before publishing."
             >
-              Simulated · keys missing
+              Missing keys
             </span>
           ) : (
             <Badge value={isPaused ? 'paused' : run.status} />
@@ -855,7 +855,7 @@ export function RunCard({
             data-queue-cancel={run.id}
             disabled={busy}
             onClick={() => {
-              if (confirm('Cancel this simulation?'))
+              if (confirm('Cancel this preview?'))
                 void change({ status: 'canceled' });
             }}
           >

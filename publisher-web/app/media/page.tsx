@@ -206,7 +206,7 @@ function AssetCard({
               disabled={planning}
               onClick={() => void planVariants()}
             >
-              {planning ? 'Calculating…' : 'Variant plan (Dry-Run)'}
+              {planning ? 'Calculating…' : 'Variant plan'}
             </button>
           </div>
         </div>
@@ -255,7 +255,7 @@ function AssetCard({
               {asset.attached
                 ? 'Attached to a draft'
                 : used
-                  ? 'In a simulation'
+                  ? 'In a preview'
                   : 'Unused'}
             </small>
             <Link href={'/?draft=' + encodeURIComponent(asset.draftId)}>
@@ -276,7 +276,7 @@ function AssetCard({
         </div>
         {asset.channels.length > 0 && (
           <small>
-            Simulation channels · {asset.channels.map(channel).join(', ')}
+            Preview channels · {asset.channels.map(channel).join(', ')}
           </small>
         )}
         {error && <p role="alert">{error}</p>}
@@ -386,7 +386,7 @@ export default function MediaLibrary() {
       }
       setUploadProgress(100);
       setUploadNotice(
-        `Uploaded "${file.name}" privately in dry-run mode. Attach it to any draft in Composer.`,
+        `Uploaded "${file.name}" privately. Attach it to any draft in Composer.`,
       );
       reload();
     } catch (err) {
@@ -424,7 +424,7 @@ export default function MediaLibrary() {
           <span className="op-kicker">Content</span>
           <h1>{t('Media')}</h1>
           <p>
-            Check file usage and channel compatibility before running a simulation.
+            Check file usage and channel compatibility before publishing.
           </p>
         </div>
         <div className="op-row">

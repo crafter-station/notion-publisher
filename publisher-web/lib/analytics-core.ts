@@ -80,8 +80,6 @@ export type PublisherAnalyticsReport = {
   range: AnalyticsRange;
   timezone: 'America/Lima';
   generatedAt: string;
-  liveAllowed: false;
-  dryRunOnly: true;
   summary: AnalyticsSummary;
   a3Funnel: AnalyticsA3Funnel;
   preflight: AnalyticsPreflight;
@@ -504,8 +502,6 @@ export function aggregatePublisherAnalytics(
     range: input.range,
     timezone: 'America/Lima',
     generatedAt: now.toISOString(),
-    liveAllowed: false,
-    dryRunOnly: true,
     summary: {
       totalRuns: filteredRuns.length,
       totalItems: filteredItems.length,

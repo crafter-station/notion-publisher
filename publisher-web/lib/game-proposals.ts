@@ -1,7 +1,7 @@
 // Games publishing proposal. Not a source of truth: a read-only search on
 // 30 Dec 2026 found no earlier mapping from Ignacio (see DAY-PLAN-2026-12-30).
 // These entries are proposals only. They have no route, no connector and no
-// dry-run adapter, and they are not counted in channel coverage.
+// preview adapter, and they are not counted in channel coverage.
 
 export type GameProposal = {
   id: string;

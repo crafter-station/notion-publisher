@@ -12,7 +12,7 @@ export type PostizDryRunInput = {
   date?: string;
 };
 
-// Clean-room local dry-run payload compiler targeting Postiz's public REST API
+// Clean-room local preview payload compiler targeting Postiz's public REST API
 // draft schema. Never copies AGPL source code, never performs network writes,
 // and never substitutes private media URLs.
 export function compilePostizDryRunPayload({

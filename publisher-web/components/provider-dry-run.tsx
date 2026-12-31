@@ -46,7 +46,7 @@ function ProviderPreview({ destination, defaultConnectors, draftId, mediaIds, on
   async function copy() {
     try {
       await navigator.clipboard.writeText(json);
-      setMessage('Copied dry-run preview.');
+      setMessage('Copied preview.');
     } catch {
       setMessage('Clipboard unavailable. Select the preview text and copy it manually.');
     }
@@ -55,10 +55,10 @@ function ProviderPreview({ destination, defaultConnectors, draftId, mediaIds, on
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'dry-run-' + destination.channel + '-' + destination.format + '.json';
+    a.download = 'preview-' + destination.channel + '-' + destination.format + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMessage('Downloaded dry-run preview.');
+    setMessage('Downloaded preview.');
   }
 
   return (
@@ -102,11 +102,11 @@ function ProviderPreview({ destination, defaultConnectors, draftId, mediaIds, on
                 autoComplete="off"
                 maxLength={100}
               />
-              {onRestreamFileIdChange && <small>Saved with this draft and also used by Restream dispatch dry-runs.</small>}
+              {onRestreamFileIdChange && <small>Saved with this draft and also used by Restream previews.</small>}
             </label>
           )}
           {onRestreamFileIdChange && restreamStorageFileId.trim() && restreamSource !== 'file' && (
-            <p className="provider-dry-run-warning">This draft has a saved Restream file ID, so Restream dispatch dry-runs use Pre-recorded video. Clear that ID in the Stream fields to preview a live stream in dispatch.</p>
+            <p className="provider-dry-run-warning">This draft has a saved Restream file ID, so Restream previews use Pre-recorded video. Clear that ID in the Stream fields to preview a live stream in dispatch.</p>
           )}
           <p data-provider-request="true">
             {preview.request.method} {preview.request.url}. {' '}
@@ -149,7 +149,7 @@ function ProviderPreview({ destination, defaultConnectors, draftId, mediaIds, on
         {preview.status === 'needs review' ? 'Needs review' : 'Preview prepared'} · {preview.warnings.length} {preview.warnings.length === 1 ? 'warning' : 'warnings'} · {preview.unknownChecks.length} unknown {preview.unknownChecks.length === 1 ? 'check' : 'checks'}
       </output>
       <details>
-        <summary>View dry-run preview</summary>
+        <summary>View preview</summary>
         <pre data-provider-dry-run-json="true">{json}</pre>
       </details>
       <div className="provider-dry-run-actions">
@@ -166,7 +166,7 @@ export function ProviderDryRuns({ destinations, ...props }: Props & { destinatio
   const [open, setOpen] = useState(false);
   return (
     <details className="provider-dry-runs" data-provider-dry-runs="true" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Provider dry-run previews ({destinations.length})</summary>
+      <summary>Provider previews ({destinations.length})</summary>
       {open && destinations.length === 0 && <p className="provider-dry-run-empty">Select a destination to prepare a provider preview.</p>}
       {open && (
         <div className="provider-dry-runs-list">

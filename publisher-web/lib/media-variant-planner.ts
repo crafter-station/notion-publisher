@@ -176,7 +176,7 @@ function planChannel(asset: VariantAssetInput, channel: string): MediaVariantPla
     return item(channel, 'unsupported', [
       SEPARATE_ALIASES.has(channel)
         ? 'X and Threads stay separate. X Post and Twitter Post are not media channels.'
-        : 'This channel has no dry-run variant profile.',
+        : 'This channel has no variant profile.',
     ], fallback, spec?.maxBytes ?? POSTLY_MAX_BYTES, null, '');
   }
   const kind = mediaKind(asset);

@@ -18,7 +18,6 @@ import {
   Database,
   ClipboardCheck,
   Settings,
-  ShieldCheck,
 } from 'lucide-react';
 import { QuickJumpPalette } from './quick-jump-palette';
 import { toggleAppTheme } from '../lib/theme';
@@ -243,10 +242,6 @@ function AppNav({
             <Command size={13} aria-hidden="true" />
             <kbd>⌘K</kbd>
           </button>
-          <span className="op-safe" title={t('No live publishing')}>
-            <ShieldCheck size={14} aria-hidden="true" />
-            <span>{t('Dry-Run')}</span>
-          </span>
         </div>
       </header>
       <QuickJumpPalette open={paletteOpen} onOpenChange={setPaletteOpen} />

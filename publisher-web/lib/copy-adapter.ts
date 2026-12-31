@@ -828,7 +828,7 @@ export function adaptCopyForChannel(
 
   if (OTHER_PLACEHOLDER_RE.test([adaptedText, title].join('\n'))) {
     warnings.push(
-      'Replace remaining placeholders ([todo], [tbd], [link] or {{...}}) before simulating.',
+      'Replace remaining placeholders ([todo], [tbd], [link] or {{...}}) before previewing.',
     );
   }
 

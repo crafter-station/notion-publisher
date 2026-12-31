@@ -42,8 +42,6 @@ type PreviewSlot = {
 
 type PreviewBody = {
   slots: PreviewSlot[];
-  dryRunOnly: true;
-  liveAllowed: false;
   externalCallsMade: number;
 };
 
@@ -94,8 +92,6 @@ function WindowEditor({
           endHour,
           maxPerDay,
           quietHoursNote: window.quietHoursNote,
-          dryRunOnly: true,
-          liveAllowed: false,
         },
       );
       onSaved(saved.window);
@@ -237,8 +233,6 @@ export function EvergreenWindowsPanel({
         cooldownDays,
         preferredHourLima,
         active: true,
-        dryRunOnly: true,
-        liveAllowed: false,
       });
       setRules((current) => [created.rule, ...current]);
       setTitle('');
@@ -255,7 +249,7 @@ export function EvergreenWindowsPanel({
       const updated = await request<{ rule: RuleRow }>(
         'evergreen/' + encodeURIComponent(rule.id),
         'PATCH',
-        { active: !rule.active, dryRunOnly: true, liveAllowed: false },
+        { active: !rule.active },
       );
       setRules((current) =>
         current.map((item) => (item.id === rule.id ? updated.rule : item)),
@@ -280,13 +274,11 @@ export function EvergreenWindowsPanel({
     }
   }
 
-  async function simulate(rule: RuleRow) {
+  async function previewRule(rule: RuleRow) {
     setPreviewError((current) => ({ ...current, [rule.id]: '' }));
     try {
       const preview = await request<PreviewBody>('evergreen/preview', 'POST', {
         ruleId: rule.id,
-        dryRunOnly: true,
-        liveAllowed: false,
       });
       setPreviews((current) => ({ ...current, [rule.id]: preview }));
     } catch (cause) {
@@ -302,7 +294,7 @@ export function EvergreenWindowsPanel({
       <div className="op-evergreen-head">
         <h2 id="evergreen-heading">Scheduling windows (Lima) and evergreen queue</h2>
         <p>
-          Set channel hours in America/Lima and schedule recurring simulations. X and Threads use separate schedules.
+          Set channel hours in America/Lima and preview recurring slots. X and Threads use separate schedules.
         </p>
       </div>
       {loadError && <p className="op-evergreen-error">{loadError}</p>}
@@ -437,8 +429,8 @@ export function EvergreenWindowsPanel({
                 <button type="button" onClick={() => void toggleActive(rule)}>
                   {rule.active ? 'Pause' : 'Activate'}
                 </button>
-                <button type="button" onClick={() => void simulate(rule)}>
-                  Simulate schedule
+                <button type="button" onClick={() => void previewRule(rule)}>
+                  Preview schedule
                 </button>
                 <button type="button" onClick={() => void removeRule(rule)}>
                   Delete
@@ -449,7 +441,7 @@ export function EvergreenWindowsPanel({
               )}
               {preview && (
                 <div className="op-slot-list">
-                  <p className="op-dry-badge">DRY-RUN ONLY · A3 required</p>
+                  <p>Preview · A3 required</p>
                   {preview.slots.map((slot) => (
                     <div key={slot.dedupKey} className="op-slot">
                       <b>

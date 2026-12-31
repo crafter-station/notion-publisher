@@ -187,7 +187,7 @@ export function dispatchWritePlan(
 
 export const publisherCollection =
   'collection://23bda243-5b46-81f8-9470-000b99ae1182';
-// No provider receipt is trusted in dry-run. Preserve the raw rich text,
+// No provider receipt is trusted. Preserve the raw rich text,
 // including unknown network keys, until a successful fresh read and delivery.
 export function publisherDiff(properties?: Record<string, NotionProperty>) {
   const read = (name: string) => {
@@ -247,7 +247,6 @@ export function publisherDiff(properties?: Record<string, NotionProperty>) {
     previewOnly: true,
     notionWritten: false,
     requiresConfirmation: true,
-    liveAllowed: false,
     diff,
     untouched,
     invariants,

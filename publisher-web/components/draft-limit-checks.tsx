@@ -40,7 +40,7 @@ export function LimitChecksView({ results }: { results: DestinationChecks[] }) {
         </output>
         <Link href="/formats" className="op-inline-link">Formats and limits</Link>
       </header>
-      <p className="draft-limit-intro">Checks use official sources only. Warnings do not block saving or dry-run. Unknown limits are not checked.</p>
+      <p className="draft-limit-intro">Checks use official sources only. Warnings do not block saving or previewing. Unknown limits are not checked.</p>
       {results.map((r) => {
         const visible = r.checks.filter((c) => c.status === 'warning' || c.status === 'ok');
         const other = r.checks.filter((c) => c.status === 'unknown' || c.status === 'na');

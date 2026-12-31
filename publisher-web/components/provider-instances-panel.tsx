@@ -1,7 +1,7 @@
 'use client';
 
 // Multi-instance provider accounts: add another account, rename, edit channels, remove, health per instance.
-// Shows env var NAMES only, never values. Dry-run only.
+// Shows env var NAMES only, never values.
 import { useCallback, useEffect, useState } from 'react';
 import {
   defaultEnvVarName,
@@ -77,7 +77,7 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
       <header className="provider-instances-head">
         <div>
           <h2>Provider accounts</h2>
-          <p>Connect several accounts of the same provider. Each account has its own label, environment variable name and channels. Only names are stored, never values. Dry-run only.</p>
+          <p>Connect several accounts of the same provider. Each account has its own label, environment variable name and channels. Only names are stored, never values.</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={busy}>Refresh health</button>
       </header>
@@ -128,7 +128,7 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
               )}
               <code data-provider-instance-env="true">{inst.envVarName}</code>
               <span className={'provider-instance-health is-' + inst.health} data-provider-instance-health={inst.health}>
-                {inst.health === 'configured' ? 'Configured' : 'Env missing'}
+                {inst.health === 'configured' ? 'Configured' : inst.health === 'missing_env' ? 'Missing key: ' + inst.envVarName : 'Unchecked'}
               </span>
               <span className="provider-instances-actions">
                 <button type="button" onClick={() => { setEditing(inst.id); setEditLabel(inst.label); }} data-provider-instance-rename="true">Rename</button>

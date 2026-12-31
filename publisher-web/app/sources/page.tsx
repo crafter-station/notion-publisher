@@ -15,11 +15,8 @@ type SourceProbeItem = {
   dryRunReadiness?: DryRunReadiness;
   requiredEnvVars: string[];
   missingEnvVars: string[];
-  liveGate: 'dry-run';
 };
 type SourceProbeReport = {
-  liveGate: 'dry-run';
-  liveAllowed: false;
   dryRunSummary?: {
     ready: number;
     'missing-config': number;
@@ -186,7 +183,7 @@ export default function Sources() {
       if (!response.ok || !result.id) {
         throw new Error(
           result.error?.message ||
-            'Could not import this Notion record into a dry-run draft.',
+            'Could not import this Notion record into a local draft.',
         );
       }
       setLocalDraftId(result.id);
@@ -372,7 +369,7 @@ export default function Sources() {
             <span className="op-bridge-pill mode">
               {bridge?.mode === 'live_read_only'
                 ? 'Notion connected'
-                : 'Local sample · dry-run'}
+                : 'Local sample'}
             </span>
           </div>
         </div>
@@ -392,11 +389,8 @@ export default function Sources() {
                 data-dry-run-readiness={probeReport.notion.dryRunReadiness}
               >
                 {probeReport.notion.dryRunReadiness === 'ready'
-                  ? 'Ready for dry-run'
+                  ? 'Configured'
                   : `Missing ${probeReport.notion.missingEnvVars.length} vars`}
-              </span>
-              <span className="op-probe-gate" data-live-gate="dry-run">
-                Live gate off · writeback blocked
               </span>
             </div>
             <div className="op-sources-env-pills">
@@ -521,7 +515,7 @@ export default function Sources() {
                       <FilePlus2 size={15} aria-hidden="true" />
                       {loadingLocalDraft
                         ? 'Importing draft…'
-                        : t('Load as local draft (dry-run)')}
+                        : t('Load as local draft')}
                     </button>
                   </>
                 )}
@@ -929,13 +923,10 @@ export default function Sources() {
           >
             <div className="op-sources-readiness-pills">
               <span className="op-probe-pill ready-dry-run">
-                {probeReport.dryRunSummary.ready} · ready for dry-run
+                {probeReport.dryRunSummary.ready} · configured
               </span>
               <span className="op-probe-pill env-missing">
                 {probeReport.dryRunSummary['missing-config']} · missing vars
-              </span>
-              <span className="op-probe-gate" data-live-gate="dry-run">
-                Live gate off
               </span>
             </div>
             <Link href="/connectors" className="op-inline-link">
@@ -974,7 +965,7 @@ export default function Sources() {
                       luma: 'Luma',
                       github: 'GitHub',
                       skool: 'MySkool',
-                      typefully: 'Typefully via Composio',
+                      typefully: 'Typefully',
                       reddit: 'Reddit via Composio',
                     } as Record<string, string>
                   )[c.provider] || c.provider}
@@ -1005,13 +996,10 @@ export default function Sources() {
                     }
                   >
                     {readiness === 'ready'
-                      ? 'Ready for dry-run'
+                      ? 'Configured'
                       : readiness === 'missing-config'
                         ? `Missing ${probeItem.missingEnvVars.length} var${probeItem.missingEnvVars.length === 1 ? '' : 's'}`
                         : 'Unavailable'}
-                  </span>
-                  <span className="op-probe-gate" data-live-gate="dry-run">
-                    Live gate off
                   </span>
                   {probeItem.missingEnvVars.length > 0 && (
                     <div className="op-sources-env-pills">

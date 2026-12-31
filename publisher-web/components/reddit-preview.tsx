@@ -59,7 +59,7 @@ export function RedditPreview({
   return (
     <div className="reddit-preview" aria-label="Reddit preview">
       <p className="reddit-preview-label">
-        Reddit · {post.kind === 'link' ? 'Link' : 'Text'} · Simulation
+        Reddit · {post.kind === 'link' ? 'Link' : 'Text'} · Preview
       </p>
       <article className="reddit-post">
         <header className="reddit-post-author">

@@ -9,25 +9,26 @@ export type ProviderDefinition = {
   envBase: string;
   channels: string[];
   kind: 'social' | 'events' | 'games' | 'other';
-  status: 'existing' | 'dry-run adapter' | 'stub';
+  status: 'existing' | 'preview adapter' | 'stub';
 };
 
 const social = ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon'];
 
 export const providerDefinitions: ProviderDefinition[] = [
+  { id: 'native_dailydev', label: 'daily.dev', envBase: 'DAILY_DEV_TOKEN', channels: ['dailydev'], kind: 'social', status: 'existing' },
   { id: 'postly', label: 'Postly', envBase: 'POSTLY_API_KEY', channels: ['X', 'LinkedIn', 'Instagram', 'Facebook', 'Threads', 'TikTok', 'YouTube', 'Pinterest', 'Bluesky', 'Mastodon', 'GoogleBusinessProfile', 'Telegram'], kind: 'social', status: 'existing' },
   { id: 'typefully', label: 'Typefully', envBase: 'TYPEFULLY_API_KEY', channels: [...social, 'Substack'], kind: 'social', status: 'existing' },
   { id: 'postiz', label: 'Postiz', envBase: 'POSTIZ_API_KEY', channels: ['X', 'LinkedIn', 'Instagram', 'Facebook', 'Threads', 'TikTok', 'YouTube', 'Pinterest', 'Bluesky', 'Mastodon', 'Discord', 'Slack', 'Telegram', 'Reddit', 'Skool'], kind: 'social', status: 'existing' },
   { id: 'composio', label: 'Composio', envBase: 'COMPOSIO_API_KEY', channels: ['Reddit', 'LinkedIn', 'Telegram', 'Discord', 'YouTube', 'Eventbrite'], kind: 'other', status: 'existing' },
-  { id: 'upload_post', label: 'Upload-Post', envBase: 'UPLOAD_POST_API_KEY', channels: ['TikTok', 'Instagram', 'YouTube', 'Facebook', 'LinkedIn', 'X', 'Threads', 'Pinterest', 'Bluesky', 'Reddit', 'GoogleBusinessProfile', 'Discord', 'Telegram'], kind: 'social', status: 'dry-run adapter' },
-  { id: 'zernio', label: 'Zernio', envBase: 'ZERNIO_API_KEY', channels: ['X', 'Instagram', 'TikTok', 'LinkedIn', 'Facebook', 'YouTube', 'Threads', 'Pinterest', 'Bluesky', 'Reddit', 'Telegram', 'WhatsApp', 'GoogleBusinessProfile'], kind: 'social', status: 'dry-run adapter' },
-  { id: 'buffer', label: 'Buffer', envBase: 'BUFFER_API_KEY', channels: ['Facebook', 'Instagram', 'TikTok', 'LinkedIn', 'Threads', 'Bluesky', 'YouTube', 'Pinterest', 'GoogleBusinessProfile', 'Mastodon', 'X', 'Substack'], kind: 'social', status: 'dry-run adapter' },
+  { id: 'upload_post', label: 'Upload-Post', envBase: 'UPLOAD_POST_API_KEY', channels: ['TikTok', 'Instagram', 'YouTube', 'Facebook', 'LinkedIn', 'X', 'Threads', 'Pinterest', 'Bluesky', 'Reddit', 'GoogleBusinessProfile', 'Discord', 'Telegram'], kind: 'social', status: 'preview adapter' },
+  { id: 'zernio', label: 'Zernio', envBase: 'ZERNIO_API_KEY', channels: ['X', 'Instagram', 'TikTok', 'LinkedIn', 'Facebook', 'YouTube', 'Threads', 'Pinterest', 'Bluesky', 'Reddit', 'Telegram', 'WhatsApp', 'GoogleBusinessProfile'], kind: 'social', status: 'preview adapter' },
+  { id: 'buffer', label: 'Buffer', envBase: 'BUFFER_API_KEY', channels: ['Facebook', 'Instagram', 'TikTok', 'LinkedIn', 'Threads', 'Bluesky', 'YouTube', 'Pinterest', 'GoogleBusinessProfile', 'Mastodon', 'X', 'Substack'], kind: 'social', status: 'preview adapter' },
   { id: 'myskool', label: 'MySkool', envBase: 'SKOOL_API_KEY', channels: ['Skool'], kind: 'other', status: 'existing' },
-  { id: 'restream', label: 'Restream', envBase: 'RESTREAM_ACCESS_TOKEN', channels: ['YouTube', 'Twitch', 'Kick', 'Facebook', 'LinkedIn', 'X', 'TikTok', 'Instagram'], kind: 'other', status: 'existing' },
+  { id: 'restream', label: 'Restream', envBase: 'RESTREAM_ACCESS_TOKEN', channels: ['Restream', 'YouTube', 'Twitch', 'Kick', 'Facebook', 'LinkedIn', 'X', 'TikTok', 'Instagram'], kind: 'other', status: 'existing' },
   { id: 'once', label: 'ONCE', envBase: 'ONCE_API_KEY', channels: ['Spotify', 'AppleMusic', 'YouTubeMusic', 'AmazonMusic', 'Tidal', 'Deezer'], kind: 'other', status: 'stub' },
   { id: 'gumroad', label: 'Gumroad', envBase: 'GUMROAD_TOKEN', channels: ['GumroadStorefront'], kind: 'other', status: 'existing' },
   { id: 'luma', label: 'Luma', envBase: 'LUMA_API_KEY', channels: ['LumaEventPage'], kind: 'events', status: 'existing' },
-  { id: 'open_publisher_events', label: 'Open Publisher Events', envBase: 'EVENTBRITE_API_TOKEN', channels: ['LumaEventPage', 'Eventbrite'], kind: 'events', status: 'dry-run adapter' },
+  { id: 'open_publisher_events', label: 'Open Publisher Events', envBase: 'EVENTBRITE_API_TOKEN', channels: ['LumaEventPage', 'Eventbrite'], kind: 'events', status: 'preview adapter' },
   { id: 'gameshipper', label: 'Gameshipper', envBase: 'GAMESHIPPER_API_KEY', channels: ['Steam', 'itchio', 'GitHubReleases'], kind: 'games', status: 'stub' },
   { id: 'gamepush', label: 'GamePush', envBase: 'GAMEPUSH_API_KEY', channels: [], kind: 'games', status: 'stub' },
   { id: 'deskifier', label: 'Deskifier', envBase: 'DESKIFIER_API_KEY', channels: ['Steam', 'itchio'], kind: 'games', status: 'stub' },

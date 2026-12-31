@@ -1,4 +1,5 @@
 'use client';
+import { PublishAction } from './publications';
 import { parseDestinations } from '../lib/destination-formats';
 import { useTranslations } from '../lib/i18n';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -71,7 +72,7 @@ import {
   mode,
   type Connector,
   type Run,
-  type Simulation,
+  type PayloadPreview,
 } from './dispatch-ui';
 
 type CampaignPreset = {
@@ -117,13 +118,16 @@ type AdaptationPreview = {
 };
 
 export type OrchestrationPanelHandle = {
-  simulate: () => void;
+  preview: () => void;
+  publish: () => void;
   focusSchedule: () => void;
 };
 
 export type OrchestrationActionState = {
-  canSimulate: boolean;
-  simulating: boolean;
+  canPreview: boolean;
+  canPublish: boolean;
+  scheduled: boolean;
+  previewing: boolean;
   batch: boolean;
 };
 
@@ -146,7 +150,7 @@ type Props = {
     nextSettings?: Record<string, string>,
   ) => void;
   actionRef?: RefObject<OrchestrationPanelHandle | null>;
-  onSimulated?: () => void;
+  onPreviewed?: () => void;
   onActionStateChange?: (state: OrchestrationActionState) => void;
 };
 
@@ -175,14 +179,15 @@ export function OrchestrationPanel({
   onApplyAdaptedCopy,
   actionRef,
   onActionStateChange,
-  onSimulated,
+  onPreviewed,
 }: Props) {
   const t = useTranslations();
   const catalog = useList<Connector>('connectors');
   const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
   const brand = record && storedBrand?.draftId === record.id ? storedBrand : null;
   const scheduleInputRef = useRef<HTMLInputElement | null>(null);
-  const simulateFnRef = useRef<() => void>(() => {});
+  const publishRef = useRef<HTMLButtonElement | null>(null);
+  const previewFnRef = useRef<() => void>(() => {});
   const onActionStateChangeRef = useRef(onActionStateChange);
   useEffect(() => {
     onActionStateChangeRef.current = onActionStateChange;
@@ -232,12 +237,12 @@ export function OrchestrationPanel({
     [busy, lock] = useState(false),
     [resultState, setResultState] = useState<{
       revision?: number;
-      value: Simulation | null;
+      value: PayloadPreview | null;
     }>({ value: null });
   const error = errorState.revision === record?.revision ? errorState.text : '';
   const result =
     resultState.revision === record?.revision ? resultState.value : null;
-  const set = (value: Simulation | null) =>
+  const set = (value: PayloadPreview | null) =>
     setResultState({ revision: record?.revision, value });
   const fail = (text: string) =>
     setErrorState({ revision: record?.revision, text });
@@ -725,7 +730,7 @@ export function OrchestrationPanel({
     }
   }
 
-  async function simulate() {
+  async function previewPayload() {
     if (!record || disabled || busy) return;
     let scheduledIso: string | null = null;
     if (schedule) {
@@ -744,7 +749,7 @@ export function OrchestrationPanel({
     set(null);
     try {
       set(
-        await request<Simulation>(
+        await request<PayloadPreview>(
           'drafts/' + record.id + '/orchestrate',
           'POST',
           {
@@ -772,7 +777,7 @@ export function OrchestrationPanel({
           },
         ),
       );
-      onSimulated?.();
+      onPreviewed?.();
     } catch (e) {
       fail((e as Error).message);
     } finally {
@@ -787,7 +792,7 @@ export function OrchestrationPanel({
       title.trim() ||
       channels.some((id) => versions[id]?.trim() || versions['postiz_' + id]?.trim()),
   );
-  const canSimulate = Boolean(
+  const canPreview = Boolean(
     channels.length &&
       !channels.some((id) => !connectorFor(id)) &&
       record &&
@@ -798,21 +803,32 @@ export function OrchestrationPanel({
   );
 
   useEffect(() => {
-    simulateFnRef.current = () => {
-      void simulate();
+    previewFnRef.current = () => {
+      void previewPayload();
     };
   });
 
   useEffect(() => {
+    function reveal(node: HTMLElement | null) {
+      for (let el = node?.parentElement; el; el = el.parentElement) {
+        if (el instanceof HTMLDetailsElement) el.open = true;
+      }
+      node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     if (!actionRef) return;
     actionRef.current = {
-      simulate: () => {
-        simulateFnRef.current();
+      publish: () => {
+        reveal(publishRef.current);
+        publishRef.current?.click();
+      },
+      preview: () => {
+        reveal(scheduleInputRef.current);
+        previewFnRef.current();
       },
       focusSchedule: () => {
         const input = scheduleInputRef.current;
         if (!input) return;
-        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        reveal(input);
         input.focus({ preventScroll: true });
       },
     };
@@ -821,19 +837,25 @@ export function OrchestrationPanel({
     };
   }, [actionRef]);
 
+  const previewOptions = Boolean(autoFallback || blockDuplicates ||
+    (batch && schedule && staggerMode !== 'same') || channels.some((id) =>
+      ['native_x', 'native_telegram'].includes(connectorFor(id)) && labels[id]?.trim()));
+  const canPublish = canPreview && !previewOptions && hasAnyCopy;
   useEffect(() => {
     onActionStateChangeRef.current?.({
-      canSimulate,
-      simulating: busy,
+      canPreview,
+      canPublish,
+      scheduled: Boolean(schedule),
+      previewing: busy,
       batch,
     });
-  }, [canSimulate, busy, batch]);
+  }, [canPreview, canPublish, schedule, busy, batch]);
 
   return (
-    <section className="op op-panel op-card op-form" data-simulation-panel="true">
+    <section className="op op-panel op-card op-form" data-publication-panel="true">
       <h2>
         <Workflow size={17} />
-        {batch ? 'Batch simulation' : 'Channel simulation'}
+        {batch ? 'Batch publishing' : 'Channel publishing'}
       </h2>
       {catalog.error && <p role="alert">{catalog.error}</p>}
       <div className="op-row">
@@ -1449,7 +1471,7 @@ export function OrchestrationPanel({
                 {connector === 'postiz' && id === 'TikTok' && (
                   <>
                     <label>
-                      Simulated method
+                      Delivery method
                       <select
                         value={settings.tiktok_method ?? ''}
                         onChange={(e) =>
@@ -1477,7 +1499,7 @@ export function OrchestrationPanel({
                       </select>
                     </label>
                     <small>
-                      Inbox delivery ignores privacy settings. This test does not transfer files.
+                      Inbox delivery ignores privacy settings.
                     </small>
                   </>
                 )}
@@ -1567,7 +1589,7 @@ export function OrchestrationPanel({
                     </label>
                     <small>
                       Optional. An empty author uses the LINKEDIN_AUTHOR_URN
-                      placeholder in the dry-run payload.
+                      placeholder in the preview payload.
                     </small>
                   </fieldset>
                 )}
@@ -1626,7 +1648,7 @@ export function OrchestrationPanel({
                     </label>
                     <small>
                       Optional. An empty user ID uses the THREADS_USER_ID
-                      placeholder in the dry-run payload.
+                      placeholder in the preview payload.
                     </small>
                   </fieldset>
                 )}
@@ -1789,6 +1811,7 @@ export function OrchestrationPanel({
               })()}
             </div>
           )}
+          <small>Preview options</small>
           <div className="op-choices">
             <label>
               <input
@@ -1816,17 +1839,29 @@ export function OrchestrationPanel({
             </label>
           </div>
           <button
-            className="op-primary op-schedule"
-            disabled={!canSimulate}
-            onClick={simulate}
+            className="op-schedule"
+            disabled={!canPreview}
+            onClick={previewPayload}
           >
             <Play size={14} />
             {busy
-              ? 'Simulating…'
-              : `${batch ? t('Simulate batch') : t('Simulate orchestration')} (${t('Dry-Run')})`}
+              ? 'Preparing…'
+              : batch ? t('Preview batch') : t('Preview payload')}
           </button>
+          {record && (
+            <PublishAction buttonRef={publishRef} disabled={!canPublish} scheduled={Boolean(schedule)}
+              plan={() => ({
+                draftId: record.id,
+                revision: record.revision,
+                targets: channels.map((id) => ({ channel: id, provider: connectorFor(id) })),
+                scheduledAt: schedule ? limaLocalInputToUtcIso(schedule) : null,
+              })} />
+          )}
+          {previewOptions && (
+            <small>Custom account labels, staggered times, duplicate checks and fallback routes apply to previews only. Clear those options to publish to the confirmed accounts.</small>
+          )}
           {(!record || disabled) && (
-            <small>Save the draft before running a simulation.</small>
+            <small>Save the draft before previewing or publishing.</small>
           )}
           {error && <p role="alert">{error}</p>}
           {result && !disabled && (
@@ -1858,7 +1893,7 @@ export function OrchestrationPanel({
                 </div>
               )}
               <Link href={'/queue#run-' + result.run.id}>
-                View simulation in queue →
+                View preview in queue →
               </Link>
               {result.items.map((item, i) => (
                 <ItemRow key={i} item={item} catalog={catalog.data} />

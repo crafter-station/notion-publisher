@@ -16,8 +16,6 @@ export type DemoSeedResult = {
   seeded: boolean;
   alreadySeeded: boolean;
   created: boolean;
-  dryRunOnly: boolean;
-  liveAllowed: boolean;
   externalCallsMade: number;
   demoTag: string;
   ids: {
@@ -38,8 +36,6 @@ export type DemoSeedResult = {
 
 export type DemoClearResult = {
   deleted: boolean;
-  dryRunOnly: boolean;
-  liveAllowed: boolean;
   externalCallsMade: number;
   demoTag: string;
 };
@@ -132,7 +128,7 @@ export function EmptyStateCard({
     try {
       await triggerDemoClear();
       setSeededId(null);
-      setNotice('[DRY-RUN DEMO] Demo data cleared.');
+      setNotice('[DEMO] Demo data cleared.');
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not clear demo data.',
@@ -155,7 +151,7 @@ export function EmptyStateCard({
         <div className="op-empty-card-copy">
           <span className="op-empty-pill">
             <ShieldCheck size={12} aria-hidden="true" />
-            Local Dry-Run
+            Local workspace
           </span>
           <h3>{title}</h3>
           <p>{description}</p>

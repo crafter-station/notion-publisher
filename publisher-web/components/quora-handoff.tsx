@@ -4,7 +4,7 @@ import { quoraAnswerText } from '../lib/quora-answer';
 
 // Run 23: Quora copy-ready handoff.
 // Shows the Quora-formatted answer, copies it, opens Quora, and logs the
-// handoff in the queue as a manual dry-run item. Nothing is posted.
+// handoff in the queue as a manual preview item. Nothing is posted.
 export function QuoraHandoff({
   title,
   body,

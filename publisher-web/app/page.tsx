@@ -181,8 +181,10 @@ export default function Home() {
   const orchestrationRef = useRef<OrchestrationPanelHandle | null>(null);
   const [orchestrationAction, setOrchestrationAction] =
     useState<OrchestrationActionState>({
-      canSimulate: false,
-      simulating: false,
+      canPreview: false,
+      canPublish: false,
+      scheduled: false,
+      previewing: false,
       batch: false,
     });
   const [channelSettings, setChannelSettings] = useState<
@@ -1379,13 +1381,17 @@ export default function Home() {
                 type="button"
                 className="topbar-schedule-btn"
                 data-topbar-schedule="true"
-                title="Jump to schedule slot picker (America/Lima)"
+                title={orchestrationAction.scheduled ? 'Review scheduled publication' : 'Choose a time in America/Lima'}
                 onClick={() => {
                   if (focusMode) setFocusMode(false);
                   if (view === 'preview') setView('write');
                   requestAnimationFrame(() => {
                     requestAnimationFrame(() => {
-                      orchestrationRef.current?.focusSchedule();
+                      if (orchestrationAction.scheduled && orchestrationAction.canPublish) {
+                        orchestrationRef.current?.publish();
+                      } else {
+                        orchestrationRef.current?.focusSchedule();
+                      }
                     });
                   });
                 }}
@@ -1397,31 +1403,39 @@ export default function Home() {
             {mode === 'write' && (
               <button
                 type="button"
-                className="topbar-simulate-btn"
-                data-topbar-simulate="true"
+                className="topbar-preview-btn"
+                data-topbar-preview="true"
                 disabled={
-                  !orchestrationAction.canSimulate ||
-                  orchestrationAction.simulating
+                  !orchestrationAction.canPreview ||
+                  orchestrationAction.previewing
                 }
                 title={
-                  orchestrationAction.simulating
-                    ? 'Running dry-run simulation...'
+                  orchestrationAction.previewing
+                    ? 'Preparing payload preview…'
                     : !record || dirty
-                      ? 'Save draft before running a dry-run simulation'
-                      : 'Run strict dry-run simulation (never publishes live)'
+                      ? 'Save the draft to preview the payload'
+                      : 'Preview the payload'
                 }
                 onClick={() => {
                   if (focusMode) setFocusMode(false);
-                  orchestrationRef.current?.simulate();
+                  orchestrationRef.current?.preview();
                 }}
               >
                 <Play size={13} aria-hidden="true" />
                 <span>
-                  {orchestrationAction.simulating
-                    ? 'Simulating…'
-                    : t('Simulate')}
+                  {orchestrationAction.previewing
+                    ? 'Preparing…'
+                    : t('Preview payload')}
                 </span>
               </button>
+            )}
+            {mode === 'write' && !orchestrationAction.scheduled && (
+              <button type="button" data-topbar-publish="true" className="topbar-publish-btn"
+                disabled={!orchestrationAction.canPublish}
+                onClick={() => {
+                  if (focusMode) setFocusMode(false);
+                  orchestrationRef.current?.publish();
+                }}>{t('Publish')}</button>
             )}
           </div>
         </header>
@@ -2070,7 +2084,7 @@ export default function Home() {
                   {composerFileDrag && (
                     <output className="composer-file-drop-banner" data-composer-drop-banner="true">
                       <Upload size={15} aria-hidden="true" />
-                      <span>Drop images or video to attach in dry-run</span>
+                      <span>Drop images or video to attach</span>
                     </output>
                   )}
 
@@ -2558,7 +2572,7 @@ export default function Home() {
                         />
                       </label>
                       <p>
-                        These settings are saved with your draft. For linked records, you can compare and save them in Notion. Publishing from this app is unavailable.
+                        These settings are saved with your draft. For linked records, you can compare and save them in Notion.
                       </p>
                     </fieldset>
                   )}
@@ -2760,7 +2774,7 @@ export default function Home() {
               )}
               {isPostizCopy && (
                 <p>
-                  Postiz uses the default channel copy until you customize it. This does not connect or publish to Postiz.
+                  Postiz uses the default channel copy until you customize it.
                 </p>
               )}
               <p>Keep the shared copy or tailor it to this channel.</p>
@@ -2800,7 +2814,7 @@ export default function Home() {
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
                 actionRef={orchestrationRef}
-                onSimulated={refreshQueueCount}
+                onPreviewed={refreshQueueCount}
                 onActionStateChange={setOrchestrationAction}
                 onSetting={(key, value) =>
                   setChannelSettings((prev) => {
@@ -2936,7 +2950,7 @@ export default function Home() {
             <button
               type="button"
               className="mobile-action-btn"
-              data-mobile-simulate-btn="true"
+              data-mobile-publish-btn="true"
               onClick={() => {
                 if (view === 'preview') setView('write');
                 if (focusMode) setFocusMode(false);
@@ -2944,7 +2958,7 @@ export default function Home() {
                   requestAnimationFrame(() => {
                     const tools = document.querySelector<HTMLDetailsElement>('[data-inspector-tools="true"]');
                     if (tools) tools.open = true;
-                    const panel = document.querySelector<HTMLElement>('[data-simulation-panel="true"]');
+                    const panel = document.querySelector<HTMLElement>('[data-publication-panel="true"]');
                     for (let parent = panel?.parentElement; parent; parent = parent.parentElement) {
                       if (parent instanceof HTMLDetailsElement) parent.open = true;
                     }
@@ -2955,7 +2969,7 @@ export default function Home() {
               }}
             >
               <CalendarClock size={16} aria-hidden="true" />
-              <span>Simulate</span>
+              <span>{t('Publish')}</span>
             </button>
             <button
               type="button"

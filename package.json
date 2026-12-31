@@ -1,7 +1,7 @@
 {
   "name": "open-publisher",
   "version": "1.0.0",
-  "description": "Open Publisher: publishes to the most channels through providers. Sources (Notion, RSS) to providers to channels, dry-run by default",
+  "description": "Open Publisher previews, publishes and schedules content across channels with explicit confirmation.",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",

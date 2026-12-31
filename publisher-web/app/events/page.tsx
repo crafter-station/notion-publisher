@@ -1,6 +1,7 @@
 'use client';
+import { PublishAction } from '../../components/publications';
 
-// Native events provider: one event draft fans out to Luma, Eventbrite, Meetup and Partiful. Dry-run only.
+// Native events provider: one event draft fans out to Luma, Eventbrite, Meetup and Partiful.
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ChannelLogo } from '../../components/brand-logo';
@@ -36,6 +37,7 @@ const initial = {
   coverUrl: '',
   ticketName: 'General admission',
   ticketPrice: 0,
+  ticketQuantity: 100,
   eventbriteOrganizationId: '',
   meetupGroupUrlname: '',
   meetupVenueId: '',
@@ -111,6 +113,22 @@ export default function EventsPage() {
     else setBaseForm((current) => ({ ...current, [k]: v }));
   };
 
+  const eventDraft = {
+    title: form.title,
+    description: form.description,
+    start: form.start,
+    end: form.end,
+    timezone: form.timezone,
+    venue: form.venue,
+    onlineUrl: form.onlineUrl,
+    coverUrl: form.coverUrl,
+    eventbriteOrganizationId: form.eventbriteOrganizationId,
+    meetupGroupUrlname: form.meetupGroupUrlname,
+    meetupVenueId: form.meetupVenueId,
+    meetupPhotoId: form.meetupPhotoId,
+    tickets: [{ name: form.ticketName, price: Number(form.ticketPrice) || 0, currency: 'USD', quantity: form.ticketQuantity }],
+  };
+
   const fanOut = async () => {
     if (pending) return;
     setPending(true);
@@ -120,21 +138,7 @@ export default function EventsPage() {
       const res = await fetch('/api/v1/events/fanout', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          title: form.title,
-          description: form.description,
-          start: form.start,
-          end: form.end,
-          timezone: form.timezone,
-          venue: form.venue,
-          onlineUrl: form.onlineUrl,
-          coverUrl: form.coverUrl,
-          eventbriteOrganizationId: form.eventbriteOrganizationId,
-          meetupGroupUrlname: form.meetupGroupUrlname,
-          meetupVenueId: form.meetupVenueId,
-          meetupPhotoId: form.meetupPhotoId,
-          tickets: [{ name: form.ticketName, price: Number(form.ticketPrice) || 0, currency: 'USD', quantity: null }],
-        }),
+        body: JSON.stringify(eventDraft),
       });
       const data = (await res.json()) as { targets?: Target[]; error?: { message: string } };
       if (!res.ok) { setTargets([]); setError(data.error?.message ?? 'Fan-out failed'); }
@@ -152,7 +156,7 @@ export default function EventsPage() {
     <main className="events-page" data-events-page="true">
       <p><Link href="/">Back to composer</Link></p>
       <h1>Events</h1>
-      <p className="events-lead">Open Publisher is the events provider. One event draft fans out to Luma, Eventbrite and Meetup through native dry-run adapters, and to Partiful as a copy-ready manual handoff. Nothing is sent.</p>
+      <p className="events-lead">Preview your event, then confirm publication separately for Luma, Eventbrite or Meetup. Copy the handoff text for Partiful.</p>
       <form className="events-form" data-event-form="true" onSubmit={(e) => { e.preventDefault(); void fanOut(); }}>
         <label>Title<input value={form.title} onChange={(e) => set('title', e.target.value)} data-event-field="title" /></label>
         <label>Description<textarea value={form.description} onChange={(e) => set('description', e.target.value)} rows={3} data-event-field="description" /></label>
@@ -168,10 +172,12 @@ export default function EventsPage() {
         </div>
         <div className="events-row">
           <label>Ticket name<input value={form.ticketName} onChange={(e) => set('ticketName', e.target.value)} data-event-field="ticketName" /></label>
+          <label>Eventbrite ticket quantity<input type="number" min={1} step={1} required value={form.ticketQuantity} onChange={(e) => set('ticketQuantity', Number(e.target.value))} data-event-field="ticketQuantity" /></label>
           <label>Ticket price (USD)<input type="number" min={0} value={form.ticketPrice} onChange={(e) => set('ticketPrice', Number(e.target.value))} data-event-field="ticketPrice" /></label>
         </div>
         <details data-event-identifiers="true" id="event-identifiers">
-          <summary>Eventbrite and Meetup identifiers (optional for dry-run)</summary>
+          <summary>Eventbrite and Meetup identifiers (optional for previews)</summary>
+          <p>Eventbrite supports online events without a venue or cover URL. Luma and Meetup support free tickets.</p>
           <p>Enter identifier values only. Do not enter access tokens. Select Save identifiers to remember them in this browser.</p>
           <div className="events-row">
             {identifierFields.map(({ key, label }) => (
@@ -186,7 +192,7 @@ export default function EventsPage() {
             {identifierNotice.message || loadedIdentifiers.warning}{identifiersUnsaved ? ' There are unsaved identifier changes.' : ''}
           </output>
         </details>
-        <button type="submit" data-event-fanout="true" disabled={pending}>{pending ? 'Generating preview…' : 'Fan out event (dry-run)'}</button>
+        <button type="submit" data-event-fanout="true" disabled={pending}>{pending ? 'Generating preview…' : 'Preview event'}</button>
       </form>
       {error && <p role="alert">{error}</p>}
       {targets.length > 0 && generatedFrom !== JSON.stringify(form) && (
@@ -232,9 +238,13 @@ export default function EventsPage() {
               </div>
             )}
             <small className="event-route">via {t.provider}{t.envVarNames.length ? ' · env ' + t.envVarNames.join(', ') : ''}</small>
+            {t.request && generatedFrom === JSON.stringify(form) && (
+              <PublishAction key={generatedFrom} disabled={pending}
+                plan={() => ({ event: eventDraft, targets: [{ channel: t.channel }] })} />
+            )}
             {t.request && (
               <details>
-                <summary>Dry-run request: {t.request.method} {t.request.url}</summary>
+                <summary>Request preview: {t.request.method} {t.request.url}</summary>
                 <pre data-event-payload={t.channel}>{JSON.stringify(t.request.body, null, 2)}</pre>
               </details>
             )}

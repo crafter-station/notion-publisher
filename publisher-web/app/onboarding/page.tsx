@@ -41,7 +41,9 @@ type ProviderRow = {
 };
 
 const PROVIDERS: ProviderRow[] = [
-  { key: 'typefully', name: 'Typefully via Composio', logo: 'typefully', connectors: ['typefully'], note: 'X, LinkedIn, Threads, Bluesky, Mastodon' },
+  { key: 'typefully', name: 'Typefully', logo: 'typefully', connectors: ['typefully'], note: 'X, LinkedIn, Threads, Bluesky, Mastodon' },
+  { key: 'native_dailydev', name: 'daily.dev', logo: 'dailydev', connectors: ['native_dailydev'], note: 'Publish links or articles' },
+  { key: 'postiz', name: 'Postiz', logo: 'postiz', connectors: ['postiz'], note: 'Connected social integrations' },
   { key: 'postly', name: 'Postly', logo: 'postly', connectors: ['postly'], note: 'Social networks, blogs and email' },
   { key: 'composio', name: 'Composio', logo: 'composio', connectors: ['composio_reddit', 'composio_linkedin', 'composio_telegram', 'composio_discord', 'composio_youtube', 'composio_eventbrite'], note: 'Reddit, LinkedIn, Telegram, Discord, YouTube, Eventbrite' },
   { key: 'skool', name: 'MySkool', logo: 'skool', connectors: ['skool'], note: 'Skool community posts' },
@@ -50,9 +52,9 @@ const PROVIDERS: ProviderRow[] = [
   { key: 'github', name: 'GitHub', logo: 'github', connectors: ['github'], note: 'Releases' },
   { key: 'restream', name: 'Restream', logo: 'restream', connectors: ['restream'], note: 'Live streams' },
   { key: 'once', name: 'ONCE', logo: 'once', connectors: ['once'], note: 'Music and podcast distribution' },
-  { key: 'upload_post', name: 'Upload-Post', logo: 'upload_post', connectors: [], note: 'Social route: text posts to X, LinkedIn, Facebook, Threads, Bluesky and more. Dry-run adapter. Env UPLOAD_POST_API_KEY' },
-  { key: 'zernio', name: 'Zernio', logo: 'zernio', connectors: [], note: 'Social route (ex Late): several platforms in one request. Dry-run adapter. Env ZERNIO_API_KEY' },
-  { key: 'buffer', name: 'Buffer', logo: 'buffer', connectors: [], note: 'Social route: Buffer GraphQL API. Dry-run adapter. Env BUFFER_API_KEY' },
+  { key: 'upload_post', name: 'Upload-Post', logo: 'upload_post', connectors: [], note: 'Social route: text posts to X, LinkedIn, Facebook, Threads, Bluesky and more. Preview adapter. Env UPLOAD_POST_API_KEY' },
+  { key: 'zernio', name: 'Zernio', logo: 'zernio', connectors: [], note: 'Social route (ex Late): several platforms in one request. Preview adapter. Env ZERNIO_API_KEY' },
+  { key: 'buffer', name: 'Buffer', logo: 'buffer', connectors: [], note: 'Social route: Buffer GraphQL API. Preview adapter. Env BUFFER_API_KEY' },
 ];
 
 const MCP_PRESETS = [
@@ -60,7 +62,7 @@ const MCP_PRESETS = [
     key: 'product_hunt_mcp',
     name: 'Product Hunt MCP',
     channel: 'ProductHunt',
-    note: 'Official Product Hunt MCP preset for product launches: start_launch, update_launch, schedule_launch. Dry-run only mirrors these fields and never calls write tools. It does not post comments, reply or vote.',
+    note: 'Official Product Hunt MCP preset for product launches: start_launch, update_launch, schedule_launch. The preview shows these fields without calling write tools. It does not post comments, reply or vote.',
   },
 ];
 
@@ -78,7 +80,7 @@ type HealthState = 'ready' | 'keys_missing' | 'stub';
 function providerHealth(report: ProbeReport | null, ids: string[]): { state: HealthState; missing: string[]; ready: number } {
   if (!report) return { state: 'keys_missing', missing: [], ready: 0 };
   const items = report.items.filter((i) => ids.includes(i.connectorId));
-  const ready = items.filter((i) => i.missingEnvVars.length === 0).length;
+  const ready = items.filter((i) => i.dryRunReadiness === 'ready').length;
   const missing = [...new Set(items.flatMap((i) => i.missingEnvVars))];
   if (items.length && items.every((i) => i.dryRunReadiness === 'not-applicable') && ready === 0)
     return { state: 'stub', missing, ready };
@@ -86,9 +88,9 @@ function providerHealth(report: ProbeReport | null, ids: string[]): { state: Hea
 }
 
 const healthText: Record<HealthState, string> = {
-  ready: 'Ready for dry-run',
+  ready: 'Configured',
   keys_missing: 'Keys missing',
-  stub: 'Stub only',
+  stub: 'Manual handoff',
 };
 
 export default function Onboarding() {
@@ -141,7 +143,7 @@ export default function Onboarding() {
           : prev;
       });
       const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      setTested((prev) => ({ ...prev, [key]: 'Tested ' + time + ' · dry-run, no publish' }));
+      setTested((prev) => ({ ...prev, [key]: 'Tested ' + time }));
     } catch (e) {
       setTested((prev) => ({ ...prev, [key]: 'Test failed: ' + (e instanceof Error ? e.message : String(e)) }));
     } finally {
@@ -154,12 +156,12 @@ export default function Onboarding() {
 
   function channelHealth(channelId: string, state: CoverageState) {
     if (state !== 'covered') return coverageLabels[state];
-    if (channelId === 'ProductHunt') return 'MCP preset, dry-run payload only';
+    if (channelId === 'ProductHunt') return 'MCP preset, preview payload only';
     if (!report) return 'Checking';
     const items = report.items.filter((i) => i.channels.includes(channelId) && i.connectorId !== 'postiz');
     if (!items.length) return 'No provider route';
-    if (items.some((i) => i.missingEnvVars.length === 0)) return 'Ready for dry-run';
-    if (items.every((i) => i.dryRunReadiness === 'not-applicable')) return 'Stub only';
+    if (items.some((i) => i.dryRunReadiness === 'ready')) return 'Configured';
+    if (items.every((i) => i.dryRunReadiness === 'not-applicable')) return 'Manual handoff';
     return 'Keys missing';
   }
 
@@ -170,7 +172,7 @@ export default function Onboarding() {
         <div>
           <span className="op-kicker">Setup</span>
           <h1>Connect your sources and providers</h1>
-          <p>Pick what you use. Every check runs in dry-run and never publishes.</p>
+          <p>Choose your providers. Checks never publish.</p>
         </div>
         <div className="onboarding-coverage" data-coverage-meter="true" data-coverage-covered={summary.covered} data-coverage-total={summary.total}>
           <span className="coverage-meter-label">
@@ -203,7 +205,7 @@ export default function Onboarding() {
               <small>{report?.notion?.requiredEnvVars.join(', ') ?? 'NOTION_TOKEN, NOTION_DATABASE_ID'}</small>
             </div>
             <span className={'onboarding-status ' + (notionReady ? 'is-ready' : 'is-missing')}>
-              {notionReady ? 'Ready for dry-run' : 'Keys missing'}
+              {notionReady ? 'Configured' : 'Keys missing'}
             </span>
             <button type="button" className="onboarding-test" disabled={testing === 'notion'} onClick={() => void test('notion')}>
               {testing === 'notion' ? 'Testing…' : 'Test'}
@@ -231,9 +233,10 @@ export default function Onboarding() {
                 <div className="onboarding-row-main">
                   <strong>{p.name}</strong>
                   <small>{p.note}</small>
+                  {h.missing.map((key) => <small key={key}>Missing key: {key}</small>)}
                 </div>
                 <span className={'onboarding-status is-' + (p.connectors.length === 0 ? 'missing' : h.state === 'ready' ? 'ready' : 'missing')}>
-                  {p.connectors.length === 0 ? 'Dry-run adapter' : report ? healthText[h.state] : 'Checking'}
+                  {p.connectors.length === 0 ? 'Preview adapter' : report ? healthText[h.state] : 'Checking'}
                   {p.connectors.length > 1 && report ? ' · ' + h.ready + '/' + p.connectors.length : ''}
                 </span>
                 <button
@@ -323,7 +326,7 @@ export default function Onboarding() {
           <span className="onboarding-step-num">5</span>
           <div>
             <h2>Channel health</h2>
-            <p>Each channel, its route and its dry-run status.</p>
+            <p>Review each channel and its configuration.</p>
           </div>
           <button type="button" className="onboarding-test" disabled={testing === 'all'} onClick={() => void test('all')}>
             {testing === 'all' ? 'Testing…' : 'Test all'}
