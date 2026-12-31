@@ -108,6 +108,10 @@ export function ChannelsIntegrationsStudio({
           <Link href="/formats" className="op-inline-link" data-formats-link="true">
             View channel formats and limits
           </Link>
+          {' · '}
+          <Link href="/providers" className="op-inline-link">
+            Connect apps
+          </Link>
         </div>
         <div className="op-channels-studio-counts" aria-label="Family counts">
           {counts.map((item) => (

@@ -7,7 +7,7 @@ export type AdapterKind = 'social' | 'events' | 'games' | 'other';
 
 export type AdapterImplementation = 'existing' | 'preview adapter' | 'stub';
 
-export type AccountStatus = 'connected' | 'error' | 'missing_env' | 'disconnected';
+export type AccountStatus = 'connected' | 'error' | 'missing_env' | 'disconnected' | 'invalid_key';
 
 export type QuotaPeriod = 'plan' | 'day' | 'month';
 
