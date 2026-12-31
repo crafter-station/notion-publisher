@@ -1,4 +1,4 @@
-import { providerCapabilities, routeForFormat, type RouteDecision } from './provider-capabilities';
+import { capabilityVerified, providerCapabilities, routeForFormat, type RouteDecision } from './provider-capabilities';
 import { pickInstanceRoute, routeText, type ProviderInstance } from './provider-instances';
 
 export type BrandRouteResolution = {
@@ -31,10 +31,12 @@ function selectedDetail(channel: string, format: string, provider: string, provi
   const ids = new Set([normalize(provider), normalize(providerLabel)]);
   const capability = providerCapabilities.find((c) => c.channel === channel && ids.has(normalize(c.provider)));
   let support: string;
-  if (capability && capability.formats.includes(format)) {
-    support = providerLabel + ' supports ' + channel + ' ' + format + (capability.verified ? '' : ' (unverified)') + '.';
+  if (capability && capabilityVerified(capability, format)) {
+    support = providerLabel + ' supports ' + channel + ' ' + format + '.';
+  } else if (capability) {
+    support = 'Unverified: ' + providerLabel + ' support for ' + channel + ' ' + format + ' is not confirmed by the recorded provider documentation.';
   } else {
-    support = providerLabel + ' support for ' + channel + ' ' + format + ' is not verified.';
+    support = 'Unverified: no capability is recorded for ' + providerLabel + ' on ' + channel + ' ' + format + '.';
   }
   return { provider: providerLabel, label: 'Route: ' + providerLabel, reason: selection + ' ' + support };
 }

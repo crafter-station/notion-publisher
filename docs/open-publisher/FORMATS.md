@@ -1,15 +1,15 @@
 # Per-channel format matrix
 
-Run 29, extended in runs 30, 31 and 33. Data file: `publisher-web/lib/formats.ts`. Sources checked on 30 December 2026. A limit without an official source on that date is marked `no hallado`. Nothing here is invented.
+Run 29, extended in runs 30, 31, 33 and 34. Data file: `publisher-web/lib/formats.ts`. Sources checked on 30 December 2026. A limit without an official source on that date is marked `no hallado`. Nothing here is invented.
 
 | Channel | Format | Required | Chars | Media | Duration | Source |
 | --- | --- | --- | --- | --- | --- | --- |
 | X | Post | text or media | 280 | Up to 20 photos, 1 animated GIF or 1 video | Video 0.5 seconds to 20 minutes; up to 6 hours with Premium | [X counting characters](https://docs.x.com/fundamentals/counting-characters), [additional source](https://docs.x.com/x-api/media/quickstart/best-practices) |
 | X | Thread | 2 or more posts | 280 per post | Up to 20 photos, 1 animated GIF or 1 video per post | Video 0.5 seconds to 20 minutes; up to 6 hours with Premium | [X counting characters](https://docs.x.com/fundamentals/counting-characters), [additional source](https://docs.x.com/x-api/media/quickstart/best-practices) |
-| X | Long post | text | 25,000 | Up to 20 photos, 1 animated GIF or 1 video | Video 0.5 seconds to 20 minutes; up to 6 hours with Premium | [X Help Center, archived copy](https://web.archive.org/web/2026/https://help.x.com/en/using-x/types-of-posts) (live page refused access), [additional source](https://docs.x.com/x-api/media/quickstart/best-practices) |
+| X | Long post | text | 25,000 (archived official) | Up to 20 photos, 1 animated GIF or 1 video | Video 0.5 seconds to 20 minutes; up to 6 hours with Premium | [X Help Center, archived official](https://web.archive.org/web/2026/https://help.x.com/en/using-x/types-of-posts) (live page refused access), [additional source](https://docs.x.com/x-api/media/quickstart/best-practices) **Archived official:** no current X source was found on 2026-12-30; may no longer be current. |
 | X | Article | title, body | no hallado | | | no hallado |
 | YouTube | Long video | video, title | title 100, description 5,000, tags 500 total | Video file up to 256 GB | Up to 15 minutes by default; verified accounts up to 12 hours | [YouTube Data API videos](https://developers.google.com/youtube/v3/docs/videos), [additional source](https://support.google.com/youtube/answer/71673?hl=en) |
-| YouTube | Short | vertical or square video, title | | | up to 3 minutes | [YouTube Help](https://support.google.com/youtube/answer/15424877) |
+| YouTube | Short | vertical or square video, title | title 100 |  | up to 3 minutes | [YouTube Help](https://support.google.com/youtube/answer/15424877), [YouTube Help on Shorts](https://support.google.com/youtube/answer/10059070?hl=en) |
 | YouTube | Community post | text or media | no hallado | Up to 10 images, 16 MB each | | [official source](https://support.google.com/youtube/answer/7124474?hl=en) |
 | YouTube | Live | title | title 100, description 5,000 | | no hallado | [YouTube LiveBroadcasts](https://developers.google.com/youtube/v3/live/docs/liveBroadcasts) |
 | Instagram | Feed post | image or video | 2,200 (caption) | Image file size up to 8 MB | | [official source](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) |
@@ -20,14 +20,14 @@ Run 29, extended in runs 30, 31 and 33. Data file: `publisher-web/lib/formats.ts
 | TikTok | Photo post | 1 or more images | title 90, description 4,000 (UTF-16 runes) | up to 35 image URLs | | [TikTok Photo Post](https://developers.tiktok.com/doc/content-posting-api-reference-photo-post) |
 | LinkedIn | Post | text or media | 3,000 | Up to 20 photos | Video 3 seconds to 30 minutes | [LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a528176), [additional source](https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en), [additional source](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api) |
 | LinkedIn | Document | document file, title | no hallado | Document file, up to 100 MB and 300 pages | | [official source](https://www.linkedin.com/help/linkedin/answer/a518909) |
-| LinkedIn | Article | title, body | no hallado | | | no hallado |
+| LinkedIn | Article | title, body | 125,000 |  |  | [LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a522483) |
 | Bluesky | Post | text or embed | 300 graphemes | up to 4 images | Video up to 10 minutes | [post lexicon](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json), [images lexicon](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/images.json), [additional source](https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts) |
 | Bluesky | Thread | 2 or more posts | 300 graphemes per post | Up to 4 images per post | Video up to 10 minutes | [post lexicon](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json), [additional source](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/images.json), [additional source](https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts) |
 | Threads | Post | text or media | 500 | Carousel up to 20 images, videos or a mix; video up to 1 GB | Video up to 300 seconds (5 minutes) | [Threads posts](https://developers.facebook.com/docs/threads/posts), [additional source](https://developers.facebook.com/documentation/threads/posts) |
 | Mastodon | Post | text or media | 500 by default (admins can change it) | up to 4 images | | [Mastodon posting](https://docs.joinmastodon.org/user/posting/) |
-| Facebook | Page post | text or media | no hallado | no hallado | | no hallado |
-| Reddit | Post | title, subreddit | title 300 (archived official source), body 40,000, Premium body 80,000 | | | [Reddit Help](https://support.reddithelp.com/hc/en-us/articles/360043034412-What-is-a-Reddit-Premium-subscription), [additional source](https://github.com/reddit-archive/reddit/blob/master/r2/r2/lib/validator/validator.py) |
-| dev.to | Article | title, body_markdown | 800 KB (body bytes) | | | [Forem API](https://developers.forem.com/api/v1) (fields and up to 4 tags; no character limit found), [additional source](https://github.com/forem/forem/blob/main/app/models/article.rb) |
+| Facebook | Page post | text or media | no hallado | Photo file up to 10 MB (Page Photos API) |  | [Graph API Page Photos](https://developers.facebook.com/docs/graph-api/reference/page/photos/) |
+| Reddit | Post | title, subreddit | title 300, body 40,000, Premium body 80,000 |  |  | [Reddit Help](https://support.reddithelp.com/hc/en-us/articles/360043034412-What-is-a-Reddit-Premium-subscription), [Reddit API](https://www.reddit.com/dev/api#POST_api_submit) |
+| dev.to | Article | title, body_markdown | title 128 (excluding whitespace), body 800 KB (bytes) |  |  | [Forem API](https://developers.forem.com/api/v1) (fields and up to 4 tags; no character limit found), [additional source](https://github.com/forem/forem/blob/main/app/models/article.rb) |
 | daily.dev | Squad post | text or link | title 250, body 20,000, link commentary 250 | | | [official source](https://api.daily.dev/public/v1/docs/json) |
 | Pinterest | Pin | image or video, board | title 100, description 800, alt text 500 | | | [Pinterest API pins create](https://developers.pinterest.com/docs/api/v5/pins-create) |
 
@@ -117,37 +117,48 @@ Checked on 2026-12-30.
 - Threads / Post / media: Carousel up to 20 images, videos or a mix; video up to 1 GB ([official source](https://developers.facebook.com/documentation/threads/posts))
 - Threads / Post / duration: Video up to 300 seconds (5 minutes) ([official source](https://developers.facebook.com/documentation/threads/posts))
 - Reddit / Post / chars: 40,000 (body) ([official source](https://support.reddithelp.com/hc/en-us/articles/360043034412-What-is-a-Reddit-Premium-subscription))
-- Reddit / Post / note: Body: 40,000 characters for non-Premium users, 80,000 for Reddit Premium. Title: 300 characters in the archived official Reddit source. ([official source](https://github.com/reddit-archive/reddit/blob/master/r2/r2/lib/validator/validator.py))
+- Reddit / Post / note: Body: 40,000 characters for non-Premium users, 80,000 for Reddit Premium. Title: up to 300 characters according to the current Reddit API. ([official source](https://www.reddit.com/dev/api#POST_api_submit))
 - dev.to / Article / chars: 800 KB (body bytes) ([official source](https://github.com/forem/forem/blob/main/app/models/article.rb))
 - daily.dev / Squad post / chars: 20,000 (body) ([official source](https://api.daily.dev/public/v1/docs/json))
 
-## Remaining unsourced limits from run 33
+## Remaining unsourced limits from run 33, rechecked in run 34
 
 Checked on 2026-12-30. These values remain no hallado.
 
-- X / Article / chars: searched: https://help.x.com/en/using-x/articles, https://docs.x.com/x-api/articles/create-draft-article
-- X / Article / media: searched: https://docs.x.com/x-api/media/quickstart/best-practices, https://docs.x.com/x-api/articles/create-draft-article
-- X / Article / duration: searched: https://docs.x.com/x-api/media/quickstart/best-practices, https://docs.x.com/x-api/articles/create-draft-article
-- YouTube / Short / chars: searched: https://support.google.com/youtube/answer/71673?hl=en, https://support.google.com/youtube/answer/7124474?hl=en, https://support.google.com/youtube/answer/2907883?hl=en
-- YouTube / Short / media: searched: https://support.google.com/youtube/answer/71673?hl=en, https://support.google.com/youtube/answer/7124474?hl=en, https://support.google.com/youtube/answer/2907883?hl=en
+- X / Article / chars: searched: https://help.x.com/en/using-x/articles, https://docs.x.com/x-api/articles/create-draft-article, https://docs.x.com/x-api/articles/introduction
+- X / Article / media: searched: https://docs.x.com/x-api/media/quickstart/best-practices, https://docs.x.com/x-api/articles/create-draft-article, https://docs.x.com/x-api/articles/introduction
+- X / Article / duration: searched: https://docs.x.com/x-api/media/quickstart/best-practices, https://docs.x.com/x-api/articles/create-draft-article, https://docs.x.com/x-api/articles/introduction
+- YouTube / Short / media: searched: https://support.google.com/youtube/answer/71673?hl=en, https://support.google.com/youtube/answer/7124474?hl=en, https://support.google.com/youtube/answer/2907883?hl=en, https://support.google.com/youtube/answer/10059070?hl=en
 - YouTube / Community post / chars: searched: https://support.google.com/youtube/answer/7124474?hl=en
 - YouTube / Community post / duration: searched: https://support.google.com/youtube/answer/71673?hl=en, https://support.google.com/youtube/answer/7124474?hl=en, https://support.google.com/youtube/answer/2907883?hl=en
 - YouTube / Live / duration: searched: https://support.google.com/youtube/answer/2907883?hl=en, https://developers.google.com/youtube/v3/live/docs/liveBroadcasts
 - YouTube / Live / media: searched: https://support.google.com/youtube/answer/71673?hl=en, https://support.google.com/youtube/answer/7124474?hl=en, https://support.google.com/youtube/answer/2907883?hl=en
-- Instagram / Feed post / duration: searched: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media, https://developers.facebook.com/docs/instagram-platform/content-publishing
-- Instagram / Carousel / duration: searched: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media, https://developers.facebook.com/docs/instagram-platform/content-publishing
+- Instagram / Feed post / duration: searched: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media, https://developers.facebook.com/docs/instagram-platform/content-publishing, https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-container/
+- Instagram / Carousel / duration: searched: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media, https://developers.facebook.com/docs/instagram-platform/content-publishing, https://help.instagram.com/269314186824048
 - Instagram / Story / chars: searched: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media, https://developers.facebook.com/docs/instagram-platform/content-publishing
 - TikTok / Photo post / duration: searched: https://developers.tiktok.com/docs/en/content-posting-api-media-requirements, https://developers.tiktok.com/doc/content-posting-api-reference-photo-post
-- LinkedIn / Document / chars: searched: https://www.linkedin.com/help/linkedin/answer/a518909
+- LinkedIn / Document / chars: searched: https://www.linkedin.com/help/linkedin/answer/a518909, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/documents-api, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api
 - LinkedIn / Document / duration: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
-- LinkedIn / Article / chars: searched: https://www.linkedin.com/help/linkedin/answer/a528176, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api
 - LinkedIn / Article / media: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
 - LinkedIn / Article / duration: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
-- Facebook / Page post / chars: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698
-- Facebook / Page post / media: searched: https://developers.facebook.com/documentation/pages-api/posts, https://developers.facebook.com/docs/graph-api/reference/page/feed/
-- Facebook / Page post / duration: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698
+- Facebook / Page post / chars: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/feed/
+- Facebook / Page post / duration: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/videos/
 
-dev.to / Article / title: searched: https://developers.forem.com/api/v1, https://github.com/forem/forem/blob/main/app/models/article.rb
+
+## Updates from run 34
+
+Checked on 2026-12-30.
+
+- Reddit / Post / title: 300 characters ([current Reddit API](https://www.reddit.com/dev/api#POST_api_submit)). Replaces the archived repository source.
+- X / Long post / chars: 25,000, **archived official**. Archived official source. No current X source confirming this limit was found on 2026-12-30; this value may no longer be current. Current pages checked: https://help.x.com/en/using-x/types-of-posts, https://help.x.com/en/using-x/x-premium, https://docs.x.com/x-api/posts/manage-tweets/integrate, https://docs.x.com/fundamentals/counting-characters
+- YouTube / Short / chars: title 100 characters ([official source](https://support.google.com/youtube/answer/10059070?hl=en)).
+- Facebook / Page post / media: photo file up to 10 MB ([official source](https://developers.facebook.com/docs/graph-api/reference/page/photos/)).
+- LinkedIn / Article / chars: 125,000 ([official source](https://www.linkedin.com/help/linkedin/answer/a522483)).
+- dev.to / Article / title: 128 characters excluding whitespace ([official source](https://github.com/forem/forem/blob/main/app/models/article.rb)).
+
+## Provider capabilities
+
+Provider capability data, official URLs and check dates are in publisher-web/lib/provider-capabilities.ts and in the Provider capabilities section of /formats.
 
 ## In-app page
 
