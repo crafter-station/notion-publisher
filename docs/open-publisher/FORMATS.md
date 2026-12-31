@@ -219,6 +219,8 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 
 The composer shows **Draft limit checks** below the destination fields. It checks each selected destination and format using this matrix, including channel-specific copies, title and description fields. Warnings link to the official source. A missing official limit is shown as unknown and is not treated as a pass. The checks do not block saving or dry-run.
 
+The editor counter and **Split into thread** use the same counting rules for X, Bluesky, Threads and Mastodon, including the selected format when that channel is a destination. For standard X posts and threads, text is normalized to NFC; emoji sequences and many non-Latin characters count as 2, and explicit HTTP(S) links count as 23 ([twitter-text v3 configuration](https://raw.githubusercontent.com/twitter/twitter-text/master/config/v3.json), checked 2026-12-31). X detects some links without a protocol as well, so those links may differ. Bluesky counts visible characters (graphemes). Splitting keeps emoji sequences and explicit links together.
+
 ## Composer media checks
 
 The same composer panel checks attached files for media count, file size and video duration, and checks documented file types and cover dimensions where available. Video duration and image dimensions come from stored upload metadata or are read by the browser from the private file. If a platform limit or a file measurement is unavailable, the check is unknown. Limits that depend on an account, plan or file role explain that condition. Where the recorded limit uses MB or GB, a file between the decimal and binary interpretations receives a warning. Explicit MiB and GiB limits use binary units.
