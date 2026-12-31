@@ -1327,12 +1327,15 @@ html {
 .mode-trigger { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 4px; font-size: 23px; font-weight: 500; color: var(--op-ink); text-align: left; }
 .mode-trigger > svg:last-child { margin-left: auto; color: var(--op-quiet); }
 .mode-trigger:focus-visible, .mode-view button:focus-visible { outline: 2px solid var(--op-blue); outline-offset: 3px; }
-.mode-menu { width: min(320px, calc(100vw - 32px)); padding: 8px; background: var(--op-surface); color: var(--op-ink); border: 1px solid var(--op-line); border-radius: 16px; box-shadow: 0 16px 48px #0005; }
-.mode-menu-item { min-height: 46px; gap: 14px; padding: 10px 12px; font-size: 16px; border-radius: 10px; cursor: pointer; }
+.mode-menu { width: min(244px, calc(100vw - 16px)); max-width: 244px; padding: 6px; background: var(--op-surface); color: var(--op-ink); border: 1px solid var(--op-strong); border-radius: 12px; box-shadow: 0 12px 32px #0005; }
+.mode-menu-item { min-height: 36px; gap: 10px; padding: 8px 10px; font-size: 13px; border-radius: 8px; cursor: pointer; }
 .mode-menu-item[data-highlighted], .mode-menu-item:focus { background: var(--op-hover); color: var(--op-ink); }
 .mode-menu-item .mode-check { margin-left: auto; color: var(--op-blue); }
-.mode-rail-context { font-size: 14px; line-height: 1.6; color: var(--op-quiet); }
-.mode-rail-context button { margin-top: 16px; color: var(--op-blue); }
+.mode-rail-context { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px 8px 0; font-size: 13px; line-height: 1.5; color: var(--op-quiet); text-align: left; }
+.mode-rail-context strong { display: block; color: var(--op-ink); font-size: 13px; font-weight: 600; line-height: 18px; }
+.mode-rail-context p { margin: 0; font-size: 12px; line-height: 1.5; }
+.mode-rail-context button { margin-top: 6px; padding: 0; border: 0; background: transparent; color: var(--op-blue); font-size: 13px; font-weight: 500; text-align: left; }
+.mode-rail-context button:hover { text-decoration: underline; }
 .mode-view { padding: 40px; max-width: 1300px; margin: auto; }
 .mode-view h1 { font-size: 32px; letter-spacing: -1px; font-weight: 600; }
 .mode-view p { color: var(--op-quiet); line-height: 1.6; }
