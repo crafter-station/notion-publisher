@@ -51,6 +51,7 @@ const CHECKS = [
   'check-media-variant-plan.mjs',
   'check-all-50-channels-dry-run.mjs',
   'check-brand-logos.mjs',
+  'check-channel-order.mjs',
   'check-connect-status.mjs',
   'check-byo-mcp-and-cli.mjs',
   'check-feed-source.mjs',

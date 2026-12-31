@@ -1,5 +1,6 @@
 'use client';
 import { useBrandLibrary, matchesBrand } from '../../lib/active-brand';
+import { sortChannelIdsByPopularity } from '../../lib/channel-order';
 import { Publications, PublishAction } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
@@ -263,12 +264,15 @@ function LocalCalendar() {
       )
     : [];
 
-  const availableChannels = [
-    ...new Set([
-      ...catalog.data.flatMap((c) => c.channels),
-      ...allScheduledRuns.flatMap((r) => r.items.map((i) => i.channelId)),
-    ]),
-  ].sort((a, b) => channel(a).localeCompare(channel(b), 'en'));
+  const availableChannels = sortChannelIdsByPopularity(
+    [
+      ...new Set([
+        ...catalog.data.flatMap((c) => c.channels),
+        ...allScheduledRuns.flatMap((r) => r.items.map((i) => i.channelId)),
+      ]),
+    ],
+    channel,
+  );
 
   const availableConnectors = [
     ...new Set([

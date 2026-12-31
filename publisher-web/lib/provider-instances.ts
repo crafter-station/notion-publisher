@@ -3,6 +3,7 @@
 // Each instance has a label, an environment variable NAME (never a value) and its own channels.
 // Layers: sources (Notion, RSS/JSON feeds) -> providers (publishing routes, with instances) -> channels (destinations).
 
+import { sortChannelsByPopularity } from './channel-order';
 import { listProviderAdapters, pickRoute, toRouteAccount } from './orchestration/index';
 import { routeText } from './orchestration/route-text';
 import type { AccountQuota, AccountStatus, DiscoveredChannel } from './orchestration/types';
@@ -97,7 +98,7 @@ export function aggregateChannelMap(instances: ProviderInstance[]): ChannelMapEn
       map.set(channel, entry);
     }
   }
-  return [...map.values()].sort((a, b) => a.channel.localeCompare(b.channel));
+  return sortChannelsByPopularity([...map.values()], (entry) => entry.channel);
 }
 
 export function healthFromStatus(status: AccountStatus | undefined, fallback: ProviderInstance['health']): ProviderInstance['health'] {

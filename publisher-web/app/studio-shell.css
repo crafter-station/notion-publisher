@@ -46,9 +46,6 @@ html[data-theme='dark'] .publisher {
 .bs-menu [aria-checked='true'] { background: var(--op-hover); outline: none; }
 .bs-menu a { display: block; margin-top: 4px; padding: 8px; border-top: 1px solid var(--op-line); color: var(--op-quiet); font-size: 12px; text-decoration: none; }
 .bs-menu p, .bs-error { padding: 4px 8px; margin: 0; color: var(--op-danger); font-size: 12px; }
-.bs-compact { width: 170px; flex: none; margin-left: 12px; z-index: 50; }
-.bs-compact .bs-trigger { min-height: 32px; padding: 4px 6px; }
-.bs-compact .bs-label small { display: none; }
 
 .sl-controls { display: flex; align-items: center; gap: 4px; position: relative; z-index: 20; margin-bottom: 8px; }
 .publisher .sl-controls .rail-view-tabs {
@@ -185,8 +182,6 @@ html[data-theme='dark'] .publisher {
   .publisher .sl-controls .rail-view-tab { height: 36px; min-height: 36px; }
   .publisher .sl-filter-button { width: 40px; height: 40px; }
   .mobile-drafts-sheet { overflow-y: auto; }
-  .op-nav:has(.bs-compact) { flex-wrap: wrap; padding-block: 4px; }
-  .op-nav .bs-compact { width: 140px; margin-left: 4px; }
 }
 
 @media (min-width: 721px) {

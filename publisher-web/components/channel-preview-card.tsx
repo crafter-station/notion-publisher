@@ -58,7 +58,7 @@ import {
 } from '../lib/channel-labels';
 import { ChannelLogo } from './brand-logo';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
-import { brandConnector, brandPreviewRouteLabel } from '../lib/destination-route';
+import { brandConnector, brandPreviewRouteLabel, formatPreviewRouteLabel } from '../lib/destination-route';
 import type { Diagnostics, Item } from './dispatch-ui';
 
 export type ChannelPreviewMedia = MediaItem & {
@@ -504,16 +504,18 @@ export function ChannelPreviewCard({
   );
 
   const brandRoute = brand && !keepConnectorRoute ? brandPreviewRouteLabel(channelId, brand) : null;
+  const conciseRoute = formatPreviewRouteLabel(providerName(effectiveConnector), instanceRoute);
   const selectedRoutePill = brandRoute ? (
     <span className="op-tag route" title={brandRoute.title} data-preview-brand-route={channelId}>
       {brandRoute.text}
     </span>
   ) : (
-    <span className="op-tag route" title={'Route · ' + providerName(effectiveConnector) + (instanceRoute ? ' · ' + instanceRoute : '')}>
-      Route · {providerName(effectiveConnector)}
+    <span className="op-tag route" title={'Route · ' + conciseRoute}>
       {instanceRoute ? (
-        <span data-preview-instance-route={channelId}>{' · ' + instanceRoute}</span>
-      ) : null}
+        <span data-preview-instance-route={channelId}>{conciseRoute}</span>
+      ) : (
+        <>Route · {conciseRoute}</>
+      )}
     </span>
   );
   const mediaRejected = mediaCheck.rejected.filter((item) => item.reason !== 'larger_compatible_variant_selected');
@@ -1718,7 +1720,6 @@ export function ChannelPreviewCard({
             </div>
             <h3 className="dd-title">{ddTitle || 'Your daily.dev post title'}</h3>
           </div>
-          <div className="dd-space" />
           <div className="dd-meta">
             <span>now</span>
             {ddDomain && (
@@ -1730,9 +1731,7 @@ export function ChannelPreviewCard({
           </div>
           {ddImage && /^https?:\/\//.test(ddImage) ? (
             <div className="dd-cover" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(ddImage)})` }} />
-          ) : (
-            <div className="dd-cover dd-cover-empty" aria-hidden="true" />
-          )}
+          ) : null}
           {body.trim() && !ddLink && <p className="dd-content">{body}</p>}
           {body.trim() && ddLink && body.trim() !== ddLink && (
             <p className="dd-content">{body}</p>

@@ -1,5 +1,6 @@
 'use client';
 import { useBrandLibrary, matchesBrand } from '../../lib/active-brand';
+import { sortChannelIdsByPopularity } from '../../lib/channel-order';
 import { Publications } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
@@ -180,9 +181,10 @@ export default function Queue() {
   const setNames = new Map(sets.data.map((set) => [set.id, set.name]));
 
   // Run 23: filter runs by channel, client side.
-  const queueChannels = [
-    ...new Set(queue.data.flatMap((r) => r.items.map((i) => i.channelId))),
-  ].sort((a, b) => channel(a).localeCompare(channel(b), 'en'));
+  const queueChannels = sortChannelIdsByPopularity(
+    [...new Set(queue.data.flatMap((r) => r.items.map((i) => i.channelId)))],
+    channel,
+  );
   const matches = queue.data.filter(
     (r) => !channelFilter || r.items.some((i) => i.channelId === channelFilter),
   ).filter((r) =>

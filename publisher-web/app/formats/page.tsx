@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChannelLogo } from '../../components/brand-logo';
-import { channelCatalog } from '../../lib/channels';
+import { channelCatalog, sortChannelsByPopularity } from '../../lib/channels';
 import { formatLimitKind, formatMatrix, NO_DATA, type ChannelFormat } from '../../lib/formats';
 import { formatLimitSources } from '../../lib/draft-limit-validation';
 import { formatLimitState, matchesDataFilter, requiredUnknown, type FormatDataFilter } from '../../lib/format-display';
@@ -177,7 +177,7 @@ export default function FormatsPage() {
           <span>Channel</span>
           <select id="formats-channel" value={selected} onChange={(e) => setSelected(e.target.value)} data-formats-channel-filter="true">
             <option value="">All channels</option>
-            {[...entries].sort((a, b) => a.name.localeCompare(b.name)).map((e) => (
+            {sortChannelsByPopularity(entries, (e) => e.channel, (e) => e.name).map((e) => (
               <option key={e.channel} value={e.channel}>{e.name}</option>
             ))}
           </select>

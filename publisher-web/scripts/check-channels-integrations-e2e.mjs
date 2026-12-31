@@ -67,8 +67,10 @@ try {
   await shoot(page, 'connectors-matrix-mobile');
 
   await page.setViewportSize(desktop);
-  await page.goto(base + '/sources#providers', { waitUntil: 'networkidle' });
-  await page.locator('#providers [data-publishing-routes="true"]').waitFor();
+  await page.goto(base + '/sources', { waitUntil: 'networkidle' });
+  await page.locator('[data-notion-bridge="true"]').waitFor();
+  assert.equal(await page.locator('#providers').count(), 0, 'Sources page must not duplicate publishing providers');
+  assert.equal(await page.locator('#channels').count(), 0, 'Sources page must not duplicate channel catalog');
   await shoot(page, 'sources-routes-desktop');
   await page.setViewportSize(mobile);
   await shoot(page, 'sources-routes-mobile');

@@ -13,7 +13,6 @@ import {
   unlocksLine,
   type AdapterDoc,
 } from '../lib/connect-status';
-import { channel } from '../lib/channel-labels';
 import { envVarHumanLabel } from '../lib/env-labels';
 import type { ProviderInstance } from '../lib/provider-instances';
 
@@ -134,8 +133,8 @@ export function ConnectAppsCatalog({ embedded = false }: { embedded?: boolean })
                 <span className="connect-app-chip">{adapter.category ?? 'Other'}</span>
                 <span data-unlocks-count={adapter.supportedChannels.length}>{unlocksLine(adapter.supportedChannels.length)}</span>
               </div>
-              <div className="connect-app-accounts">
-                {accounts.length > 0 && (
+              {accounts.length > 0 && (
+                <div className="connect-app-accounts">
                   <ul className="provider-account-list connect-app-account-summary">
                     {accounts.map((inst) => (
                       <li key={inst.id} data-provider-account={inst.id} data-provider-instance={inst.id} data-provider-instance-provider-id={inst.provider}>
@@ -149,8 +148,8 @@ export function ConnectAppsCatalog({ embedded = false }: { embedded?: boolean })
                       </li>
                     ))}
                   </ul>
-                )}
-              </div>
+                </div>
+              )}
               <p className="connect-app-quota">{quotaLine(adapter.quota, adapter.supportedChannels.length)}</p>
             </li>
           );

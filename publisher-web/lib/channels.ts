@@ -1,5 +1,8 @@
 import { familyForChannel } from './channel-families';
+import { CHANNEL_POPULARITY_ORDER, channelPopularityRank, compareChannelsByPopularity, sortChannelIdsByPopularity, sortChannelsByPopularity } from './channel-order';
 import { postizIntegrations } from './postiz-integrations';
+
+export { CHANNEL_POPULARITY_ORDER, channelPopularityRank, compareChannelsByPopularity, sortChannelIdsByPopularity, sortChannelsByPopularity };
 const destinations = [
   {
     name: 'Substack',
@@ -415,17 +418,21 @@ const destinations = [
 
 // These IDs are persisted in draft versions and consumed by API/MCP clients.
 // Preserve existing text-channel keys; display names may contain spaces or punctuation.
-export const channelCatalog = destinations.map((destination) => {
-  const id =
-    destination.name === 'X / Twitter'
-      ? 'X'
-      : destination.name.replace(/[^a-zA-Z0-9_-]/g, '');
-  return {
-    ...destination,
-    id,
-    family: familyForChannel(id),
-    postizIntegrations: postizIntegrations.filter(
-      (integration) => integration.channelId === id,
-    ),
-  };
-});
+export const channelCatalog = sortChannelsByPopularity(
+  destinations.map((destination) => {
+    const id =
+      destination.name === 'X / Twitter'
+        ? 'X'
+        : destination.name.replace(/[^a-zA-Z0-9_-]/g, '');
+    return {
+      ...destination,
+      id,
+      family: familyForChannel(id),
+      postizIntegrations: postizIntegrations.filter(
+        (integration) => integration.channelId === id,
+      ),
+    };
+  }),
+  (item) => item.id,
+  (item) => item.name,
+);

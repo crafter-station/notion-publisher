@@ -7,6 +7,7 @@ import { LocalSignIn, SIGN_IN_REQUIRED } from '../../../components/local-sign-in
 import { ProviderLogo, ChannelLogo } from '../../../components/brand-logo';
 import { accountStatusLabel, accountStatusTone, isConnectedAccount, quotaLine, unlocksLine, type AdapterDoc } from '../../../lib/connect-status';
 import { channel } from '../../../lib/channel-labels';
+import { sortChannelIdsByPopularity } from '../../../lib/channel-order';
 import type { ProviderInstance } from '../../../lib/provider-instances';
 
 type FieldDoc = {
@@ -209,7 +210,7 @@ export default function ProviderDetailPage() {
       </header>
 
       <section className="connect-detail-channels" aria-label="Channels this app unlocks">
-        {adapter.supportedChannels.map((id) => (
+        {sortChannelIdsByPopularity(adapter.supportedChannels, channel).map((id) => (
           <span key={id}>
             <ChannelLogo id={id} size={14} />
             {channel(id)}
@@ -330,7 +331,10 @@ export default function ProviderDetailPage() {
               </button>
             </div>
             <div className="provider-account-channels" data-provider-instance-channels="true">
-              {(inst.discoveredChannels?.length ? inst.discoveredChannels.map((c) => c.id) : inst.channels).map((id) => (
+              {sortChannelIdsByPopularity(
+                inst.discoveredChannels?.length ? inst.discoveredChannels.map((c) => c.id) : inst.channels,
+                channel,
+              ).map((id) => (
                 <span key={id} data-discovered-channel={id}>
                   <ChannelLogo id={id} size={12} />
                   {channel(id)}

@@ -6,7 +6,7 @@ import { Check, Plus, X } from 'lucide-react';
 import { ChannelLogo } from './brand-logo';
 import { destinationBundles } from './destination-picker';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
-import { channelCatalog } from '../lib/channels';
+import { channelCatalog, sortChannelIdsByPopularity, sortChannelsByPopularity } from '../lib/channels';
 import { formatFor, formatsFor, type DestinationSelection } from '../lib/destination-formats';
 import { destinationRoute, unbrandedDestinationRoute } from '../lib/destination-route';
 import type { DefaultConnector } from '../lib/default-provider-route';
@@ -14,7 +14,7 @@ import { suggestedConnect } from '../lib/provider-instances';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { findMatrixFormat, formatLimitSources, knownLimit } from '../lib/draft-limit-validation';
 
-const defaults = ['X', 'LinkedIn', 'Threads', 'Instagram', 'YouTube', 'TikTok'];
+const defaults = sortChannelIdsByPopularity(['Facebook', 'Instagram', 'YouTube', 'TikTok', 'LinkedIn', 'X', 'Threads']);
 type Brand = { id: string; name: string; handle: string; logo?: string; routes: { channel: string; accountLabel: string; providerLabel: string }[] };
 export const channelLabel = (id: string) => channelCatalog.find((c) => c.id === id)?.name ?? id;
 
@@ -65,27 +65,37 @@ export function ComposerChannels({
   const discoveredByBrand = brands.map((item) => ({
     id: item.id,
     name: item.name,
-    channels: [
-      ...item.routes.map((r) => ({
-        id: r.channel,
-        via: r.providerLabel + ' · ' + r.accountLabel,
-      })),
-      ...instances
-        .filter((inst) => inst.brandId === item.id)
-        .flatMap((inst) =>
-          (inst.discoveredChannels?.length ? inst.discoveredChannels : inst.channels.map((id) => ({ id }))).map((ch) => ({
-            id: typeof ch === 'string' ? ch : ch.id,
-            via: inst.providerLabel + ' · ' + inst.label,
-          })),
-        ),
-    ].filter((row, i, all) => channelCatalog.some((c) => c.id === row.id) && all.findIndex((x) => x.id === row.id) === i),
+    channels: sortChannelsByPopularity(
+      [
+        ...item.routes.map((r) => ({
+          id: r.channel,
+          via: r.providerLabel + ' · ' + r.accountLabel,
+        })),
+        ...instances
+          .filter((inst) => inst.brandId === item.id)
+          .flatMap((inst) =>
+            (inst.discoveredChannels?.length ? inst.discoveredChannels : inst.channels.map((id) => ({ id }))).map((ch) => ({
+              id: typeof ch === 'string' ? ch : ch.id,
+              via: inst.providerLabel + ' · ' + inst.label,
+            })),
+          ),
+      ].filter((row, i, all) => channelCatalog.some((c) => c.id === row.id) && all.findIndex((x) => x.id === row.id) === i),
+      (row) => row.id,
+      (row) => channelLabel(row.id),
+    ),
   }));
   const mapped = brand?.routes.map((r) => r.channel).filter((id) => channelCatalog.some((c) => c.id === id)) ?? [];
   const autoChannels = discoveredByBrand.find((g) => g.id === brand?.id)?.channels.map((c) => c.id) ?? [];
-  const primary = (mapped.length || autoChannels.length
-    ? [...mapped, ...autoChannels, ...defaults].filter((id, i, all) => all.indexOf(id) === i)
-    : defaults).slice(0, Math.max(6, Math.min(8, mapped.length || autoChannels.length)));
-  const visible = [...primary, ...value.map((d) => d.channel).filter((id) => !primary.includes(id))];
+  const primary = sortChannelIdsByPopularity(
+    (mapped.length || autoChannels.length
+      ? [...mapped, ...autoChannels, ...defaults].filter((id, i, all) => all.indexOf(id) === i)
+      : defaults).slice(0, Math.max(6, Math.min(8, mapped.length || autoChannels.length))),
+    channelLabel,
+  );
+  const visible = sortChannelIdsByPopularity(
+    [...primary, ...value.map((d) => d.channel).filter((id) => !primary.includes(id))],
+    channelLabel,
+  );
   const toggle = (id: string) => {
     if (selected.has(id)) onChange(value.filter((d) => d.channel !== id));
     else onChange([...value, { channel: id, format: formatsFor(id)[0].id }]);
@@ -101,7 +111,11 @@ export function ComposerChannels({
     }
     return brand ? 'Manual handoff' : '';
   };
-  const matches = channelCatalog.filter((c) => (c.name + ' ' + c.id + ' ' + account(c.id)).toLowerCase().includes(query.trim().toLowerCase()));
+  const matches = sortChannelsByPopularity(
+    channelCatalog.filter((c) => (c.name + ' ' + c.id + ' ' + account(c.id)).toLowerCase().includes(query.trim().toLowerCase())),
+    (c) => c.id,
+    (c) => c.name,
+  );
   const connectPrompts = value
     .map((d) => suggestedConnect(d.channel, instances))
     .filter((row): row is NonNullable<typeof row> => row !== null)
@@ -207,7 +221,7 @@ export function ComposerTabs({
   onChange: (id: string | null) => void;
   errors?: Record<string, string[]>;
 }) {
-  const ids: (string | null)[] = [null, ...channels];
+  const ids: (string | null)[] = [null, ...sortChannelIdsByPopularity(channels, channelLabel)];
   return (
     <div className="uc-tabs" role="tablist" tabIndex={-1} aria-label="Edit copy" onKeyDown={(e) => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
