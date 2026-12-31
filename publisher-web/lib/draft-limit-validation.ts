@@ -58,7 +58,8 @@ const special: Record<string, TextRules> = {
   'X/long': { body: 'inline' },
   'YouTube/video': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
   'YouTube/live': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
-  'YouTube/short': { title: { max: 100 } },
+  'YouTube/short': {
+    title: { max: 100 } },
   'TikTok/video': { body: { max: 2200, unit: 'UTF-16 units' } },
   'TikTok/photo': { body: { max: 4000, unit: 'UTF-16 units' }, title: { max: 90, unit: 'UTF-16 units' }, description: { max: 4000, unit: 'UTF-16 units' } },
   'Bluesky/post': { body: { max: 300, unit: 'graphemes' } },
@@ -69,7 +70,8 @@ const special: Record<string, TextRules> = {
   'dailydev/post': { body: 'inline', title: { max: 250 } },
   'Pinterest/pin': { body: 'description', title: { max: 100 }, description: { max: 800 } },
   'Slack/post': { body: { max: 40000, note: 'Slack truncates longer messages and recommends up to 4,000 characters.' } },
-  'Twitch/live': { title: { max: 140 } },
+  'Twitch/live': {
+    title: { max: 140 } },
   'Lemmy/post': { body: { max: 50000, unit: 'UTF-16 units' }, title: { max: 200, trim: true } },
   'Whop/product': { body: 'description', title: { max: 80 }, description: { max: 1500 } },
   'Farcaster/post': { body: { max: 1024, unit: 'UTF-8 bytes' } },
