@@ -255,7 +255,7 @@ export default function Sources() {
         if (!response.ok) {
           throw new Error(
             result.error?.message ||
-              'Could not load the Notion bridge preview.',
+              'Could not load the Notion bridge.',
           );
         }
         if (!active) return;
@@ -268,7 +268,7 @@ export default function Sources() {
         setBridgeError(
           e instanceof Error
             ? e.message
-            : 'Could not load the Notion bridge preview.',
+            : 'Could not load the Notion bridge.',
         );
       })
       .finally(() => {
@@ -468,7 +468,7 @@ export default function Sources() {
 
         {bridgeLoading && (
           <output className="op-bridge-status">
-            Loading Notion bridge preview…
+            Loading Notion bridge…
           </output>
         )}
         {bridgeError && (
@@ -619,9 +619,9 @@ export default function Sources() {
 
             <div className="op-bridge-diff-section">
               <div className="op-bridge-diff-head">
-                <h3>Preview changes</h3>
+                <h3>Field mapping</h3>
                 <span className="op-bridge-diff-meta">
-                  {activeBridgeRow.diff.diff.length} fields checked · 0 writes · human confirmation required
+                  {activeBridgeRow.diff.diff.length} fields checked · human confirmation required
                 </span>
               </div>
               <div className="op-bridge-table-wrap">

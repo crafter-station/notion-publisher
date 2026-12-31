@@ -8,7 +8,6 @@ import {
   ExternalLink,
   PenLine,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -293,7 +292,7 @@ export function CalendarDetailDrawer({
           <Link
             className="op-button"
             href={'/queue#run-' + run.id}
-            title="View the full preview in the queue"
+            title="View in queue"
           >
             <ExternalLink size={13} aria-hidden="true" />
             {t('Queue')}
@@ -343,9 +342,6 @@ export function CalendarDetailDrawer({
             <div className="op-row">
               <span className="op-tag route">
                 Route · {provider(activeItem.connectorId)}
-              </span>
-              <span className="op-tag approved_once">
-                <ShieldCheck size={12} /> Preview
               </span>
               {mode(activeItem.connectorId) && (
                 <Badge value={mode(activeItem.connectorId)} />
@@ -544,7 +540,7 @@ export function CalendarDetailDrawer({
                   onClick={() =>
                     void patchRun(
                       { action: 'reverify' },
-                      'Preflight checks ran again in Preview mode.',
+                      'Preflight checks completed.',
                     )
                   }
                 >
@@ -556,10 +552,10 @@ export function CalendarDetailDrawer({
                   className="op-danger"
                   disabled={busy}
                   onClick={() => {
-                    if (confirm('Cancel this preview?')) {
+                    if (confirm('Cancel this scheduled item?')) {
                       void patchRun(
                         { status: 'canceled' },
-                        'Preview canceled.',
+                        'Item canceled.',
                       );
                     }
                   }}
@@ -582,12 +578,11 @@ export function CalendarDetailDrawer({
           {detail && (
             <details className="op-drawer-notion" open={detail.notionWritebackPlan.linked}>
               <summary>
-                Notion writeback plan ·{' '}
+                Notion ·{' '}
                 {detail.notionWritebackPlan.linked
-                  ? 'Linked (preview only)'
-                  : 'Unlinked (preview only)'}
+                  ? 'Linked'
+                  : 'Unlinked'}
               </summary>
-              <p>This preview leaves all Notion properties unchanged.</p>
               {bridge ? (
                 <dl className="op-drawer-diff">
                   {bridge.diff.map((row) => (

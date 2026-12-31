@@ -62,8 +62,8 @@ try {
     const header = card.locator('header').first();
     const headerText = (await header.innerText()).replace(/\s+/g, ' ');
     assert(!/\bBlocked\b/.test(headerText), title + ' run header must not say Blocked (got: ' + headerText + ')');
-    assert.equal(await card.locator('[data-run-display-status="simulated_keys_missing"]').count(), 1, title + ' run must show the missing-keys badge');
-    const itemBadges = card.locator('[data-dry-run-keys-missing="true"]');
+    assert.equal(await card.locator('[data-run-display-status="keys_missing"]').count(), 1, title + ' run must show the missing-keys badge');
+    const itemBadges = card.locator('[data-keys-missing="true"]');
     assert((await itemBadges.count()) >= 1, title + ' items must show Missing keys');
     const cardText = (await card.innerText()).replace(/\s+/g, ' ');
     assert(!cardText.includes('Setup required'), title + ' must not show Setup required');
@@ -80,7 +80,7 @@ try {
   const dupCard = await cardFor(dupTitle);
   const dupHeader = (await dupCard.locator('header').first().innerText()).replace(/\s+/g, ' ');
   assert(/\bBlocked\b/.test(dupHeader), 'Duplicate-blocked run must keep the Blocked label (got: ' + dupHeader + ')');
-  assert.equal(await dupCard.locator('[data-run-display-status="simulated_keys_missing"]').count(), 0);
+  assert.equal(await dupCard.locator('[data-run-display-status="keys_missing"]').count(), 0);
 
   console.log('[check-queue-dry-run-status-copy] PASS - previews with missing keys show "Missing keys" with env var names; duplicate blocks stay "Blocked".');
 } finally {

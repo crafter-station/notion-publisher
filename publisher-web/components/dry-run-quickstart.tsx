@@ -206,11 +206,11 @@ export function DryRunQuickstart({
     },
     {
       id: 'orchestrate',
-      label: 'Preview',
+      label: 'Queue',
       num: '03',
-      title: 'Preview delivery and check the queue',
+      title: 'Schedule posts and check the queue',
       detail:
-        'Stagger posts in Lima time and review each one in the queue.',
+        'Schedule posts in Lima time and review each one in the queue.',
       done: Boolean(prefs.checked.orchestrate || demoLoaded),
       href: '/queue',
       hrefLabel: 'View queue',

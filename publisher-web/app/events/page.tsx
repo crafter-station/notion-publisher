@@ -156,7 +156,7 @@ export default function EventsPage() {
     <main className="events-page" data-events-page="true">
       <p><Link href="/">Back to composer</Link></p>
       <h1>Events</h1>
-      <p className="events-lead">Preview your event, then confirm publication separately for Luma, Eventbrite or Meetup. Copy the handoff text for Partiful.</p>
+      <p className="events-lead">Prepare your event, then confirm publication separately for Luma, Eventbrite or Meetup. Copy the handoff text for Partiful.</p>
       <form className="events-form" data-event-form="true" onSubmit={(e) => { e.preventDefault(); void fanOut(); }}>
         <label>Title<input value={form.title} onChange={(e) => set('title', e.target.value)} data-event-field="title" /></label>
         <label>Description<textarea value={form.description} onChange={(e) => set('description', e.target.value)} rows={3} data-event-field="description" /></label>
@@ -176,7 +176,7 @@ export default function EventsPage() {
           <label>Ticket price (USD)<input type="number" min={0} value={form.ticketPrice} onChange={(e) => set('ticketPrice', Number(e.target.value))} data-event-field="ticketPrice" /></label>
         </div>
         <details data-event-identifiers="true" id="event-identifiers">
-          <summary>Eventbrite and Meetup identifiers (optional for previews)</summary>
+          <summary>Eventbrite and Meetup identifiers (optional)</summary>
           <p>Eventbrite supports online events without a venue or cover URL. Luma and Meetup support free tickets.</p>
           <p>Enter identifier values only. Do not enter access tokens. Select Save identifiers to remember them in this browser.</p>
           <div className="events-row">
@@ -192,11 +192,11 @@ export default function EventsPage() {
             {identifierNotice.message || loadedIdentifiers.warning}{identifiersUnsaved ? ' There are unsaved identifier changes.' : ''}
           </output>
         </details>
-        <button type="submit" data-event-fanout="true" disabled={pending}>{pending ? 'Generating preview…' : 'Preview event'}</button>
+        <button type="submit" data-event-fanout="true" disabled={pending}>{pending ? 'Preparing…' : 'Prepare event'}</button>
       </form>
       {error && <p role="alert">{error}</p>}
       {targets.length > 0 && generatedFrom !== JSON.stringify(form) && (
-        <output data-event-stale="true">The event changed after this preview was generated. Generate the preview again before copying its requests.</output>
+        <output data-event-stale="true">The event changed after it was prepared. Prepare the event again before publishing.</output>
       )}
       {targets.length > 0 && shown.venue && shown.onlineUrl && (
         <p>Luma does not accept an in-person location and a meeting link together. The online link was added to the Luma description.</p>
@@ -206,8 +206,8 @@ export default function EventsPage() {
           <article key={t.channel} className="event-preview" data-event-target={t.channel} data-event-mode={t.mode}>
             <header>
               {t.channel !== 'Meetup' && t.channel !== 'Partiful' ? <ChannelLogo id={t.channel === 'LumaEventPage' ? 'LumaEventPage' : t.channel} size={20} /> : <span className="event-letter">{t.channelLabel[0]}</span>}
-              <strong>{t.channelLabel} preview</strong>
-              <span className="op-tag">{t.mode}</span>
+              <strong>{t.channelLabel}</strong>
+              <span className="op-tag">{t.mode === 'native preview' ? 'Direct API' : 'Manual handoff'}</span>
             </header>
             {/^https?:\/\//i.test(shown.coverUrl) && <div className="event-cover" style={coverStyle(shown.coverUrl)} />}
             <h2>{shown.title || 'Untitled event'}</h2>
@@ -241,12 +241,6 @@ export default function EventsPage() {
             {t.request && generatedFrom === JSON.stringify(form) && (
               <PublishAction key={generatedFrom} disabled={pending}
                 plan={() => ({ event: eventDraft, targets: [{ channel: t.channel }] })} />
-            )}
-            {t.request && (
-              <details>
-                <summary>Request preview: {t.request.method} {t.request.url}</summary>
-                <pre data-event-payload={t.channel}>{JSON.stringify(t.request.body, null, 2)}</pre>
-              </details>
             )}
             {t.handoffText && (
               <div>
