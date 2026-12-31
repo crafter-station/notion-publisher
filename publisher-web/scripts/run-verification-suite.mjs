@@ -55,6 +55,7 @@ const CHECKS = [
   'check-formats-matrix.mjs',
   'check-provider-capabilities.mjs',
   'check-channel-override.mjs',
+  'check-draft-limit-validation.mjs',
 ];
 
 function sleep(ms) {
