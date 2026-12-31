@@ -1,9 +1,10 @@
 import { matrixFor, NO_DATA, type ChannelFormat } from './formats';
 import { formatFor, type DestinationSelection } from './destination-formats';
 import { threadChannels, threadPosts } from './thread-content';
+import { countPlatformText, type PlatformTextUnit } from './platform-text';
 
 export type CheckStatus = 'ok' | 'warning' | 'unknown' | 'na';
-export type TextUnit = 'characters' | 'graphemes' | 'UTF-16 units' | 'UTF-8 bytes' | 'Mastodon characters';
+export type TextUnit = PlatformTextUnit;
 export type LimitCheck = {
   id: string;
   label: string;
@@ -55,6 +56,10 @@ const FOREM = 'https://github.com/forem/forem/blob/main/app/models/article.rb';
 
 // Field-specific values transcribed from the sourced format matrix.
 const special: Record<string, TextRules> = {
+  'X/standard': {
+    body: { max: 280, unit: 'X weighted characters', note: 'X counts most Latin characters as 1, emoji and many other characters as 2, and each link as 23. Links without http:// or https:// may be counted differently on X.' } },
+  'X/thread': {
+    body: { max: 280, unit: 'X weighted characters', note: 'X counts most Latin characters as 1, emoji and many other characters as 2, and each link as 23. Links without http:// or https:// may be counted differently on X.' } },
   'X/long': { body: 'inline' },
   'YouTube/video': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
   'YouTube/live': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
@@ -81,6 +86,7 @@ const special: Record<string, TextRules> = {
 export function countText(text: string, rule: Pick<Rule, 'unit' | 'excludeWhitespace' | 'trim'> = {}): number {
   const value = rule.excludeWhitespace ? text.replace(/\s/gu, '') : rule.trim ? text.trim() : text;
   switch (rule.unit) {
+    case 'X weighted characters': return countPlatformText(value, rule.unit);
     case 'UTF-8 bytes': return new TextEncoder().encode(value).length;
     case 'UTF-16 units': return value.length;
     case 'graphemes':
@@ -108,6 +114,7 @@ function singularUnit(unit: TextUnit, count: number): string {
     'UTF-16 units': 'UTF-16 unit',
     'UTF-8 bytes': 'UTF-8 byte',
     'Mastodon characters': 'Mastodon character',
+    'X weighted characters': 'X weighted character',
   };
   return singular[unit];
 }
@@ -171,8 +178,10 @@ export function validateDraftText(destinations: DestinationSelection[], draft: T
           : num(count) + ' / ' + num(rule.max) + ' ' + unit,
       ];
       if (over.length) details.push('Exceeds the limit by ' + num(count - rule.max) + ' ' + singularUnit(unit, count - rule.max) + '.');
-      if (rule.note) details.push(rule.note);
-        if (d.channel === 'X' && field === 'body' && (Array.from(values.join(' ')).some((c) => (c.codePointAt(0) ?? 0) > 127) || values.join(' ').includes('http'))) {
+      if (rule.note) {
+        if (rule.unit !== 'X weighted characters' || values.some((value) => /https?:\/\//i.test(value) || Array.from(value).some((c) => (c.codePointAt(0) ?? 0) > 127))) details.push(rule.note);
+      }
+        if (d.channel === 'X' && field === 'body' && rule.unit !== 'X weighted characters' && (Array.from(values.join(' ')).some((c) => (c.codePointAt(0) ?? 0) > 127) || values.join(' ').includes('http'))) {
         details.push('X may count links and some Unicode characters differently.');
       }
       const archived = field === 'body' || field === 'description' ? f.archived?.chars : undefined;

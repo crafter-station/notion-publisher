@@ -146,7 +146,7 @@ try {
     'All 3 thread blocks must render',
   );
   for (const [idx, expectedText] of [post1Text, post2Text, post3Text].entries()) {
-    const expectedCount = `${Array.from(expectedText).length} / 280 characters`;
+    const expectedCount = `${Array.from(expectedText).length} / 280 X weighted characters`;
     const countText = (
       await page
         .locator(`[data-thread-post="${idx}"] .character-count`)
