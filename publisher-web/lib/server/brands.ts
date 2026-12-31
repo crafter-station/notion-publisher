@@ -26,7 +26,12 @@ async function ensureTables(db: D1Database) {
   await ensureProviderInstancesTable(db);
   const cols = await db.prepare('PRAGMA table_info(provider_instances)').all<{ name: string }>();
   if (!cols.results.some((c) => c.name === 'brand_id')) {
-    await db.prepare('ALTER TABLE provider_instances ADD COLUMN brand_id text').run();
+    try {
+      await db.prepare('ALTER TABLE provider_instances ADD COLUMN brand_id text').run();
+    } catch (error) {
+      const current = await db.prepare('PRAGMA table_info(provider_instances)').all<{ name: string }>();
+      if (!current.results.some((c) => c.name === 'brand_id')) throw error;
+    }
   }
   await db.prepare(`CREATE TABLE IF NOT EXISTS brands (
     id text PRIMARY KEY NOT NULL,
@@ -74,19 +79,24 @@ async function ensureInstance(db: D1Database, workspaceId: string, provider: str
   const position = (pos?.m ?? 0) + 1;
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  await db.prepare('INSERT INTO provider_instances (id, workspace_id, provider, label, env_var_name, channels_json, position, created_at, updated_at, brand_id) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, workspaceId, provider, label, envVarName || defaultEnvVarName(provider, position), JSON.stringify(channels), position, now, now, brandId)
+  // Multiple composer components request brands together on a fresh workspace.
+  await db.prepare('INSERT INTO provider_instances (id, workspace_id, provider, label, env_var_name, channels_json, position, created_at, updated_at, brand_id) SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM provider_instances WHERE workspace_id=? AND provider=? AND label=?)')
+    .bind(id, workspaceId, provider, label, envVarName || defaultEnvVarName(provider, position), JSON.stringify(channels), position, now, now, brandId, workspaceId, provider, label)
     .run();
-  return id;
+  const stored = await db.prepare('SELECT id FROM provider_instances WHERE workspace_id=? AND provider=? AND label=?').bind(workspaceId, provider, label).first<{ id: string }>();
+  if (!stored) throw new Error('Could not initialize provider account.');
+  return stored.id;
 }
 
 async function ensureBrand(db: D1Database, workspaceId: string, name: string, handle: string) {
   const found = await db.prepare('SELECT id FROM brands WHERE workspace_id=? AND name=?').bind(workspaceId, name).first<{ id: string }>();
   if (found) return found.id;
   const id = crypto.randomUUID();
-  await db.prepare('INSERT INTO brands (id, workspace_id, name, handle, logo, timezone, created_at) VALUES (?,?,?,?,?,?,?)')
+  await db.prepare("INSERT INTO brands (id, workspace_id, name, handle, logo, timezone, created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(workspace_id, name) DO NOTHING")
     .bind(id, workspaceId, name, handle, '', 'America/Lima', new Date().toISOString()).run();
-  return id;
+  const stored = await db.prepare('SELECT id FROM brands WHERE workspace_id=? AND name=?').bind(workspaceId, name).first<{ id: string }>();
+  if (!stored) throw new Error('Could not initialize brand.');
+  return stored.id;
 }
 
 async function mapRoute(db: D1Database, workspaceId: string, brandId: string, channel: string, instanceId: string, note = '') {
