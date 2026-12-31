@@ -828,7 +828,10 @@ export default function Connectors() {
         <div>
           <span className="op-kicker">Distribution</span>
           <h1>{t('Connectors')}</h1>
-          <p>Check credentials and choose a route for each channel without publishing.</p>
+          <p>
+            Check credentials and choose a route for each channel without publishing.{' '}
+            <Link href="/providers">Connect apps</Link> is where you paste keys or finish OAuth.
+          </p>
         </div>
         <div className="op-row">
           {['Connectors', 'Channels'].map((v, i) => (
