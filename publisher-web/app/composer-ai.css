@@ -75,3 +75,5 @@ dialog.refine-dialog.cascade-ai-dialog { width: min(760px, calc(100vw - 24px)); 
   .publisher .cascade-ai-toolbar button { min-height: 40px; padding: 4px 8px; font-size: 12px; }
   .cascade-compare { grid-template-columns: 1fr; }
 }
+
+.cascade-ai-dialog .refine-actions { position: sticky; bottom: -16px; padding: 10px 0 4px; background: var(--op-surface); }
