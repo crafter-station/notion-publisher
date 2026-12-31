@@ -85,6 +85,12 @@ assert.equal(ytShortOver.capability.text.value, 5000);
 assert.ok(ytShortOver.errors.some((item) => item.code === 'text_limit'), 'official YouTube Short description over-limit blocks');
 assert.equal(ytShortOver.blocking, true);
 
+const moltbookOver = validate({ title: 'Hello', body: 'a'.repeat(40001) }, 'Moltbook');
+assert.equal(moltbookOver.capability.text.kind, 'official');
+assert.equal(moltbookOver.capability.text.value, 40000);
+assert.equal(moltbookOver.blocking, true);
+assert.ok(moltbookOver.errors.some((item) => item.code === 'text_limit'));
+
 const storyUnknown = validate({ body: 'a'.repeat(5000), media: [{ id: '1', mime: 'image/jpeg', bytes: 1000 }] }, { channel: 'Instagram', format: 'story' });
 assert.equal(storyUnknown.capability.text.kind, 'not_found', 'a single Buffer story-caption source does not fill Instagram story');
 

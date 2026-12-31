@@ -53,12 +53,16 @@ try {
   assert.ok((await facebookChars.innerText()).includes('63,206'));
 
   const moltbookChars = page.locator('[data-formats-channel="Moltbook"] [data-format="post"] [data-format-limit="chars"]');
-  assert.equal(await moltbookChars.getAttribute('data-format-kind'), 'unknown');
-  assert.equal(await moltbookChars.locator('[data-format-unknown]').innerText(), 'no hallado');
+  assert.equal(await moltbookChars.getAttribute('data-format-kind'), 'official');
+  assert.ok((await moltbookChars.innerText()).includes('40,000'));
+
+  const kitChars = page.locator('[data-formats-channel="Kit"] [data-format="post"] [data-format-limit="chars"]');
+  assert.equal(await kitChars.getAttribute('data-format-kind'), 'unknown');
+  assert.equal(await kitChars.locator('[data-format-unknown]').innerText(), 'no hallado');
 
   await page.locator('[data-formats-details="true"]').check();
   await page.evaluate(() => {
-    const keep = new Set(['X', 'Facebook', 'Moltbook']);
+    const keep = new Set(['X', 'Facebook', 'Kit']);
     for (const el of document.querySelectorAll('[data-formats-channel]')) {
       if (!keep.has(el.getAttribute('data-formats-channel') ?? '')) el.remove();
     }

@@ -66,7 +66,8 @@ assert.ok(xOver.errors.some((item) => item.code === 'text_limit'));
 const gbp = capabilityFor('GoogleBusinessProfile', 'post');
 assert.equal(gbp.text.kind, 'consensus');
 assert.equal(gbp.text.value, 1500);
-assert.equal(gbp.scheduling.kind, 'consensus');
+assert.equal(gbp.scheduling.kind, 'official');
+assert.equal(gbp.scheduling.value, true);
 
 const github = capabilityFor('GitHubReleases', 'post');
 assert.equal(github.text.kind, 'consensus');
@@ -77,16 +78,32 @@ assert.equal(ytShort.text.kind, 'official');
 assert.equal(ytShort.text.value, 5000);
 
 const moltbook = capabilityFor('Moltbook', 'post');
-assert.equal(moltbook.text.kind, 'not_found');
+assert.equal(moltbook.text.kind, 'official');
+assert.equal(moltbook.text.value, 40000);
 assert.equal(moltbook.scheduling.kind, 'not_found');
+const moltbookOver = validate({ title: 'Hello', body: 'a'.repeat(40001) }, 'Moltbook');
+assert.equal(moltbookOver.blocking, true);
+assert.ok(moltbookOver.errors.some((item) => item.code === 'text_limit'));
 
 const story = formatMatrix.find((row) => row.channel === 'Instagram').formats.find((item) => item.id === 'story');
 assert.equal(formatLimitKind(story, 'chars'), 'unknown', 'one Buffer story-caption number does not fill Instagram story');
 
 const reddit = capabilityFor('Reddit', 'post');
-assert.equal(reddit.scheduling.kind, 'not_found', 'Postiz-only scheduling stays not_found');
+assert.equal(reddit.scheduling.kind, 'official');
+assert.equal(reddit.scheduling.value, true);
 
-for (const channel of ['Threads', 'Bluesky', 'LinkedIn', 'Instagram', 'TikTok', 'Pinterest']) {
+const substack = capabilityFor('Substack', 'post');
+assert.equal(substack.scheduling.kind, 'official');
+assert.equal(substack.scheduling.value, true);
+
+const linkedin = capabilityFor('LinkedIn', 'post');
+assert.equal(linkedin.scheduling.kind, 'official');
+assert.equal(linkedin.scheduling.value, true);
+
+const telegram = capabilityFor('Telegram', 'post');
+assert.equal(telegram.scheduling.kind, 'not_found', 'Publer + Postiz + a scheduler blog is not three listed-provider sources');
+
+for (const channel of ['Threads', 'Bluesky', 'Instagram', 'TikTok', 'Pinterest']) {
   const cap = capabilityFor(channel);
   assert.equal(cap.scheduling.kind, 'consensus', channel + ' scheduling via providers');
   assert.equal(cap.scheduling.value, true);

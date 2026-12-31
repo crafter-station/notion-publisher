@@ -21,7 +21,8 @@ const { formatMatrix, matrixFor, formatLimitKind } = await import(await load(new
 const get = (channel, id) => matrixFor(channel).find((f) => f.id === id);
 assert.equal(formatLimitKind(get('X', 'standard'), 'chars'), 'official');
 assert.equal(formatLimitKind(get('Facebook', 'post'), 'chars'), 'consensus');
-assert.equal(formatLimitKind(get('Moltbook', 'post'), 'chars'), 'unknown');
+assert.equal(formatLimitKind(get('Moltbook', 'post'), 'chars'), 'official');
+assert.equal(formatLimitKind(get('Kit', 'post'), 'chars'), 'unknown');
 assert.equal(formatLimitState('TikTok', get('TikTok', 'photo'), 'duration').state, 'na');
 assert.equal(formatLimitState('LinkedIn', get('LinkedIn', 'document'), 'duration').state, 'na');
 assert.equal(formatLimitState('TikTok', get('TikTok', 'video'), 'duration').state, 'known');

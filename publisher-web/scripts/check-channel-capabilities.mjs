@@ -94,7 +94,7 @@ const gbp = capabilityFor('GoogleBusinessProfile', 'post');
 assert.equal(gbp.text.value, 1500);
 assert.equal(gbp.text.kind, 'consensus');
 assert.equal(gbp.scheduling.value, true);
-assert.equal(gbp.scheduling.kind, 'consensus');
+assert.equal(gbp.scheduling.kind, 'official');
 
 assert.equal(threads.scheduling.value, true);
 assert.equal(threads.scheduling.kind, 'consensus');
@@ -103,7 +103,7 @@ assert.equal(bluesky.scheduling.kind, 'consensus');
 
 const linkedin = capabilityFor('LinkedIn', 'post');
 assert.equal(linkedin.scheduling.value, true);
-assert.equal(linkedin.scheduling.kind, 'consensus');
+assert.equal(linkedin.scheduling.kind, 'official');
 
 const github = capabilityFor('GitHubReleases', 'post');
 assert.equal(github.text.value, 125000);
@@ -119,10 +119,12 @@ assert.ok(pinterest.options.some((option) => option.id === 'pinterest_board'));
 const reddit = capabilityFor('Reddit', 'post');
 assert.ok(reddit.options.some((option) => option.id === 'reddit_flair'));
 assert.ok(reddit.options.some((option) => option.id === 'over_18'));
-assert.equal(reddit.scheduling.kind, 'not_found');
+assert.equal(reddit.scheduling.kind, 'official');
+assert.equal(reddit.scheduling.value, true);
 
 const moltbook = capabilityFor('Moltbook', 'post');
-assert.equal(moltbook.text.kind, 'not_found');
+assert.equal(moltbook.text.kind, 'official');
+assert.equal(moltbook.text.value, 40000);
 assert.equal(moltbook.threads.kind, 'not_found');
 assert.equal(moltbook.scheduling.kind, 'not_found');
 
