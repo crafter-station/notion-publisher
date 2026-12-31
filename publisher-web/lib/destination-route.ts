@@ -1,0 +1,85 @@
+import { providerCapabilities, routeForFormat, type RouteDecision } from './provider-capabilities';
+import { pickInstanceRoute, routeText, type ProviderInstance } from './provider-instances';
+
+export type BrandRouteResolution = {
+  channel: string;
+  resolved: boolean;
+  blocked?: boolean;
+  reason?: string;
+  routeText?: string;
+  brand?: string;
+  provider?: string;
+  providerLabel?: string;
+};
+
+export type BrandRouteContext = {
+  draftId?: string | null;
+  brand: string;
+  resolutions: Record<string, BrandRouteResolution>;
+};
+
+export type DestinationRoute = {
+  detail: RouteDecision;
+  chip: string | null;
+  chipSource: 'brand' | 'instance' | null;
+  instanceId?: string;
+};
+
+const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function selectedDetail(channel: string, format: string, provider: string, providerLabel: string, selection: string): RouteDecision {
+  const ids = new Set([normalize(provider), normalize(providerLabel)]);
+  const capability = providerCapabilities.find((c) => c.channel === channel && ids.has(normalize(c.provider)));
+  let support: string;
+  if (capability && capability.formats.includes(format)) {
+    support = providerLabel + ' supports ' + channel + ' ' + format + (capability.verified ? '' : ' (unverified)') + '.';
+  } else {
+    support = providerLabel + ' support for ' + channel + ' ' + format + ' is not verified.';
+  }
+  return { provider: providerLabel, label: 'Route: ' + providerLabel, reason: selection + ' ' + support };
+}
+
+/** One decision drives both the destination detail and its route chip. */
+export function destinationRoute(
+  channel: string,
+  format: string,
+  context: BrandRouteContext | null,
+  instances: ProviderInstance[],
+): DestinationRoute {
+  if (context) {
+    const r = context.resolutions[channel];
+    if (!r) {
+      return {
+        detail: { provider: null, label: 'Resolving route', reason: 'Waiting for ' + context.brand + ' route for ' + channel + '.' },
+        chip: null,
+        chipSource: null,
+      };
+    }
+    if (!r.resolved || r.blocked || !r.routeText) {
+      const reason = r.reason || (context.brand + ' has no account mapped for ' + channel + '. Manual handoff.');
+      return {
+        detail: { provider: null, label: r.blocked ? 'Blocked' : 'Manual handoff', reason },
+        chip: null,
+        chipSource: null,
+      };
+    }
+    const parsedProvider = r.routeText.startsWith('via ') ? r.routeText.slice(4).split(' · ')[0] : r.routeText;
+    const providerLabel = r.providerLabel || parsedProvider;
+    const provider = r.provider || providerLabel;
+    return {
+      detail: selectedDetail(channel, format, provider, providerLabel, 'Selected for ' + (r.brand || context.brand) + '.'),
+      chip: r.routeText,
+      chipSource: 'brand',
+    };
+  }
+  const picked = pickInstanceRoute(channel, instances);
+  if (picked) {
+    return {
+      detail: selectedDetail(channel, format, picked.provider, picked.providerLabel, 'Default account ' + picked.accountLabel + '.'),
+      chip: routeText(picked.providerLabel, picked.accountLabel),
+      chipSource: 'instance',
+      instanceId: picked.instanceId,
+    };
+  }
+  return { detail: routeForFormat(channel, format), chip: null, chipSource: null };
+}

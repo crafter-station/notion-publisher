@@ -3,13 +3,48 @@
 // Brand selector for a draft plus the resolved route per destination.
 // Resolution: draft -> brand -> network -> provider instance -> provider. Dry-run only.
 import { useEffect, useState } from 'react';
+import type { BrandRouteContext, BrandRouteResolution } from '../lib/destination-route';
 
 type BrandRoute = { channel: string; providerLabel: string; accountLabel: string; envVarName: string; note: string; routeText: string };
 type Brand = { id: string; name: string; handle: string; timezone: string; routes: BrandRoute[] };
-type Resolution = { channel: string; resolved: boolean; blocked?: boolean; reason?: string; routeText?: string; note?: string; brand?: string };
+type Resolution = BrandRouteResolution & { note?: string };
 
 export const BRAND_CHANGED_EVENT = 'open-publisher:brand-changed';
 
+type BrandEventDetail = { draftId: string | null; brandId?: string; brand?: string; resolutions: Resolution[] };
+let latestBrandEvent: BrandEventDetail | null = null;
+
+function publishBrandEvent(detail: BrandEventDetail) {
+  latestBrandEvent = detail;
+  if (detail.brandId) {
+    const resolutions: Record<string, BrandRouteResolution> = {};
+    for (const r of detail.resolutions) resolutions[r.channel] = r;
+    latestBrandContext = {
+      draftId: detail.draftId,
+      brand: detail.brand || detail.resolutions.find((r) => r.brand)?.brand || 'this brand',
+      resolutions,
+    };
+  } else {
+    latestBrandContext = null;
+  }
+  window.dispatchEvent(new CustomEvent(BRAND_CHANGED_EVENT, { detail }));
+}
+
+let latestBrandContext: BrandRouteContext | null = null;
+
+/** Lets a destination picker that mounts after the brand bar recover the latest route resolution. */
+export function subscribeBrandContext(listener: () => void) {
+  window.addEventListener(BRAND_CHANGED_EVENT, listener);
+  return () => window.removeEventListener(BRAND_CHANGED_EVENT, listener);
+}
+
+export function getLatestBrandContext(): BrandRouteContext | null {
+  return latestBrandContext;
+}
+
+export function getServerBrandContext(): BrandRouteContext | null {
+  return null;
+}
 export function DraftBrandBar({ draftId, channels }: { draftId: string | null; channels: string[] }) {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [brandId, setBrandId] = useState<string>('');
@@ -49,22 +84,44 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
   useEffect(() => {
     let cancelled = false;
     if (!draftId || !brandId) {
+      publishBrandEvent({ draftId, resolutions: [] });
       return;
     }
     const list = channelKey ? channelKey.split(',') : [];
+    // Do not show the previous brand's route while a different brand is resolving.
+    if (latestBrandEvent?.draftId !== draftId || latestBrandEvent?.brandId !== brandId) {
+      const name = 'this brand';
+      publishBrandEvent({ draftId, brandId, brand: name, resolutions: [] });
+    }
     fetch('/api/v1/brands/resolve', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ draftId, channels: list }),
     })
-      .then((r) => r.json() as Promise<{ resolutions?: Resolution[]; error?: { message: string } }>)
+      .then((r) => r.json() as Promise<{ brand?: string; resolutions?: Resolution[]; error?: { message: string } }>)
       .then((d) => {
         if (cancelled) return;
+        const resolutions = (d.resolutions ?? []).map((r) => ({ ...r, brand: d.brand }));
         setResolutions(d.resolutions ?? []);
         setMessage(d.error?.message ?? '');
-        window.dispatchEvent(new CustomEvent(BRAND_CHANGED_EVENT, { detail: { draftId, brandId, resolutions: (d.resolutions ?? []).map((r) => ({ ...r, brand: (d as { brand?: string }).brand })) } }));
+        publishBrandEvent({
+          draftId,
+          brandId,
+          brand: d.brand,
+          resolutions: d.error
+            ? list.map((channel) => ({ channel, resolved: false, brand: d.brand, reason: d.error?.message }))
+            : resolutions,
+        });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (cancelled) return;
+        setResolutions([]);
+        publishBrandEvent({
+          draftId,
+          brandId,
+          resolutions: list.map((channel) => ({ channel, resolved: false, reason: 'Could not resolve the brand route.' })),
+        });
+      });
     return () => {
       cancelled = true;
     };
