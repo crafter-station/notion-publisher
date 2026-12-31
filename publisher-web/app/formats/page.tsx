@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { ChannelLogo } from '../../components/brand-logo';
 import { channelCatalog } from '../../lib/channels';
 import { formatMatrix, NO_DATA, type ChannelFormat } from '../../lib/formats';
+import { formatLimitSources } from '../../lib/draft-limit-validation';
+import { formatLimitState, matchesDataFilter, requiredUnknown, type FormatDataFilter } from '../../lib/format-display';
 import { providerCapabilities } from '../../lib/provider-capabilities';
 import './formats.css';
 
@@ -28,46 +30,61 @@ function Sources({ urls }: { urls: string[] }) {
   );
 }
 
-function LimitValue({ kind, label, value, format }: {
+function LimitValue({ kind, label, channel, format, showDetails }: {
   kind: 'chars' | 'media' | 'duration';
   label: string;
-  value: number | string | undefined;
+  channel: string;
   format: ChannelFormat;
+  showDetails: boolean;
 }) {
-  const unknown = value === undefined || value === NO_DATA;
-  const links = sourceLinks(format.source);
-  let urls: string[] = [];
-  const specific = format.limitSources?.[kind];
-  if (!unknown && specific) {
-    urls = sourceLinks(specific);
-  } else if (!unknown) {
-    urls = links;
-    if (format.source.includes(' and ') && links.length === 2) {
-      urls = kind === 'media' ? [links[1]] : [links[0]];
-    }
-  }
+  const value = format.limits[kind];
+  const display = formatLimitState(channel, format, kind);
+  const unknown = display.state === 'unknown';
+  const urls = display.state === 'known' ? formatLimitSources(format, kind) : [];
+  const searched = format.searched?.[kind] ?? [];
   return (
-    <div className="formats-value" data-format-limit={kind}>
+    <div className="formats-value" data-format-limit={kind} data-format-state={display.state}>
       <span className="formats-value-main">
         <span className="formats-limit-label">{label}</span>
-        {unknown ? <UnknownBadge /> : <strong>{typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>}
+        {display.state === 'na' ? (
+          <span className="op-tag" data-format-na="true">Not applicable</span>
+        ) : unknown ? <UnknownBadge /> : <strong>{typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>}
       </span>
-      <span className="formats-evidence">
-        {urls.length > 0 ? <Sources urls={urls} /> : <span>No official source</span>}
-        {!unknown && format.archived?.[kind] && (
-          <>
-            <span className="op-tag formats-unknown formats-archived" data-format-archived={kind}>archived official</span>
-            <span className="formats-archived-note">{format.archived[kind]}</span>
-          </>
-        )}
-        {unknown && format.searched?.[kind] && (
-          <details className="formats-searched" data-format-searched={kind}>
-            <summary>searched: {format.searched[kind]!.length} {format.searched[kind]!.length === 1 ? 'page' : 'pages'}</summary>
-            {format.searched[kind]!.map((url) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{url}</a>)}
+      {display.state === 'na' && (
+        <span className="formats-evidence formats-inline">
+          <span>{display.exception.reason}</span>
+          <Sources urls={[display.exception.source]} />
+          <span hidden={!showDetails}>Checked <time dateTime={display.exception.checked}>{display.exception.checked}</time></span>
+        </span>
+      )}
+      {display.state === 'known' && (
+        <span className="formats-evidence formats-inline">
+          {urls.length > 0 ? <Sources urls={urls} /> : <span>No official source</span>}
+          {format.archived?.[kind] && (
+            <>
+              <span className="op-tag formats-unknown formats-archived" data-format-archived={kind}>archived official</span>
+              <span className="formats-archived-note">{format.archived[kind]}</span>
+            </>
+          )}
+          <span hidden={!showDetails}>Checked <time dateTime={format.checked}>{format.checked}</time></span>
+        </span>
+      )}
+      {unknown && (
+        searched.length > 0 ? (
+          <details className="formats-searched formats-unknown-details" data-format-searched={kind} hidden={!showDetails}>
+            <summary>Search details</summary>
+            <span className="formats-evidence">
+              {searched.map((url) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{url}</a>)}
+              <span>Checked <time dateTime={format.checked}>{format.checked}</time></span>
+            </span>
           </details>
-        )}
-        <span>Checked <time dateTime={format.checked}>{format.checked}</time></span>
-      </span>
+        ) : (
+          <span className="formats-evidence" hidden={!showDetails}>
+            <span>No official source</span>
+            <span>Checked <time dateTime={format.checked}>{format.checked}</time></span>
+          </span>
+        )
+      )}
     </div>
   );
 }
@@ -80,6 +97,8 @@ export default function FormatsPage() {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('');
   const [category, setCategory] = useState('');
+  const [dataFilter, setDataFilter] = useState<FormatDataFilter>('');
+  const [showDetails, setShowDetails] = useState(false);
   const entries = useMemo(() => formatMatrix.map((entry) => {
     const catalog = channelCatalog.find((c) => c.id === entry.channel);
     return { ...entry, name: catalog?.name ?? entry.channel, category: catalog?.category ?? '' };
@@ -92,7 +111,12 @@ export default function FormatsPage() {
     if (!query.trim()) return true;
     if (!q) return entry.name.toLowerCase().includes(query.trim().toLowerCase());
     return normalize(entry.name).includes(q) || normalize(entry.channel).includes(q);
-  });
+  }).map((entry) => ({
+    ...entry,
+    formats: entry.formats.filter((format) => matchesDataFilter(entry.channel, format, dataFilter)),
+  })).filter((entry) => entry.formats.length > 0);
+  const visibleFormats = visible.reduce((sum, entry) => sum + entry.formats.length, 0);
+  const totalFormats = entries.reduce((sum, entry) => sum + entry.formats.length, 0);
 
   return (
     <div className="op op-page formats-page" data-formats-page="true">
@@ -100,7 +124,7 @@ export default function FormatsPage() {
         <div>
           <span className="op-kicker">Channels</span>
           <h1>Channel formats and limits</h1>
-          <p>Read-only reference. Known limits come from official sources. A <span className="op-tag formats-unknown">{NO_DATA}</span> badge means no official value was found.</p>
+          <p>Read-only reference. Known limits come from official sources. A <span className="op-tag formats-unknown">{NO_DATA}</span> badge means no official value was found. <strong>Not applicable</strong> means the format does not contain that type of content.</p>
         </div>
         <div className="op-row formats-links">
           <Link href="/connectors" className="op-button">Connectors and channels</Link>
@@ -129,13 +153,33 @@ export default function FormatsPage() {
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </label>
-        {(query || selected || category) && (
-          <button type="button" className="op-button" onClick={() => { setQuery(''); setSelected(''); setCategory(''); }}>Clear filters</button>
+        <label htmlFor="formats-data">
+          <span>Limit data</span>
+          <select id="formats-data" value={dataFilter} onChange={(e) => setDataFilter(e.target.value as FormatDataFilter)} data-formats-data-filter="true">
+            <option value="">All formats</option>
+            <option value="missing">Any missing value</option>
+            <option value="chars">Missing character limit</option>
+            <option value="media">Missing media limit</option>
+            <option value="duration">Missing duration limit</option>
+            <option value="required">Missing required fields</option>
+            <option value="complete">All limits known or not applicable</option>
+            <option value="archived">Uses archived sources</option>
+          </select>
+        </label>
+      </div>
+      <div className="formats-view-options">
+        <label>
+          <input type="checkbox" checked={showDetails} onChange={(e) => setShowDetails(e.target.checked)} data-formats-details="true" />
+          Show verification details
+        </label>
+        <span>Includes check dates, unknown required fields and pages searched without finding a value.</span>
+        {(query || selected || category || dataFilter) && (
+          <button type="button" className="op-button" onClick={() => { setQuery(''); setSelected(''); setCategory(''); setDataFilter(''); }}>Clear filters</button>
         )}
       </div>
 
       <output className="formats-count" data-formats-count={visible.length}>
-        {visible.length} of {entries.length} channels
+        {visible.length} of {entries.length} channels · <span data-formats-visible={visibleFormats}>{visibleFormats}</span> of {totalFormats} formats
       </output>
 
       {visible.length === 0 && (
@@ -164,27 +208,31 @@ export default function FormatsPage() {
                   <tr key={format.id} data-format={format.id}>
                     <td>
                       <strong>{format.label}</strong>
-                      <div className="formats-required">
-                        Required:{' '}
-                        {format.required.length === 0 || format.required.includes(NO_DATA) ? <UnknownBadge /> : format.required.join(', ')}
-                      </div>
-                      {format.note && (
+                      {(!requiredUnknown(format) || showDetails) && (
+                        <div className="formats-required">
+                          Required:{' '}
+                          {requiredUnknown(format) ? <UnknownBadge /> : format.required.join(', ')}
+                        </div>
+                      )}
+                      {format.note && !Object.values(format.archived ?? {}).includes(format.note) && (
                         <div className="formats-note">
                           <span>{format.note}</span>
-                          <span className="formats-evidence">
-                            {format.noteSource
-                              ? <Sources urls={[...sourceLinks(format.source), ...sourceLinks(format.noteSource)]} />
-                              : sourceLinks(format.source).length > 0
-                              ? <Sources urls={sourceLinks(format.source)} />
-                              : <span>No official source</span>}
-                            <span>Checked <time dateTime={format.checked}>{format.checked}</time></span>
-                          </span>
+                          {(format.noteSource || showDetails) && (
+                            <span className="formats-evidence formats-inline">
+                              {format.noteSource
+                                ? <Sources urls={[...new Set(sourceLinks(format.noteSource))]} />
+                                : sourceLinks(format.source).length > 0
+                                ? <Sources urls={sourceLinks(format.source)} />
+                                : <span>No official source</span>}
+                              <span hidden={!showDetails}>Checked <time dateTime={format.checked}>{format.checked}</time></span>
+                            </span>
+                          )}
                         </div>
                       )}
                     </td>
-                    <td><LimitValue kind="chars" label="Characters" value={format.limits.chars} format={format} /></td>
-                    <td><LimitValue kind="media" label="Media" value={format.limits.media} format={format} /></td>
-                    <td><LimitValue kind="duration" label="Duration" value={format.limits.duration} format={format} /></td>
+                    <td><LimitValue kind="chars" label="Characters" channel={entry.channel} format={format} showDetails={showDetails} /></td>
+                    <td><LimitValue kind="media" label="Media" channel={entry.channel} format={format} showDetails={showDetails} /></td>
+                    <td><LimitValue kind="duration" label="Duration" channel={entry.channel} format={format} showDetails={showDetails} /></td>
                   </tr>
                 ))}
               </tbody>
