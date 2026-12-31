@@ -17,7 +17,7 @@ async function load(url) {
   return data;
 }
 const root = new URL('../lib/', import.meta.url);
-const { buildProviderDryRun, providersForDestination } = await import(await load(new URL('provider-dry-run.ts', root)));
+const { brandPreviewRoute, buildProviderDryRun, providersForDestination } = await import(await load(new URL('provider-dry-run.ts', root)));
 const draft = { title: 'Release', bodyFor: (channel) => channel === 'Spotify' ? 'Spotify notes' : 'Notes', settings: {} };
 const spotify = { channel: 'Spotify', format: 'post' };
 assert.deepEqual(providersForDestination(spotify).map((c) => c.provider), ['ONCE']);
@@ -44,4 +44,28 @@ assert.deepEqual(manual.sources, []);
 const unknown = buildProviderDryRun({ channel: 'X', format: 'standard' }, 'Unknown', draft);
 assert.equal(unknown.capability, 'unverified');
 assert.deepEqual(unknown.sources, []);
+assert.equal(brandPreviewRoute({ channel: 'X', format: 'standard' }, null), null);
+const resolved = (channel, provider, label, brand = 'TheVeller') => ({
+  channel, resolved: true, provider, providerLabel: label, brand, routeText: channel + ' via ' + label + ' · ' + brand,
+});
+const brandContext = {
+  brand: 'TheVeller',
+  resolutions: {
+    X: resolved('X', 'typefully', 'Typefully'),
+    LinkedIn: resolved('LinkedIn', 'postly', 'Postly'),
+    Facebook: resolved('Facebook', 'postly', 'Postly'),
+    Twitch: { channel: 'Twitch', resolved: false, reason: 'TheVeller has no account mapped for Twitch. Manual handoff.' },
+    Threads: { ...resolved('Threads', 'typefully', 'Typefully'), blocked: true, reason: "Guard: this route points to another brand's account." },
+    Bluesky: resolved('Bluesky', 'unknown-provider', 'Unknown provider'),
+  },
+};
+for (const [channel, format, provider] of [['X', 'standard', 'Typefully'], ['LinkedIn', 'post', 'Postly'], ['Facebook', 'post', 'Postly'], ['Twitch', 'live', ''], ['Threads', 'post', ''], ['Bluesky', 'post', ''], ['Instagram', 'post', '']]) {
+  const route = brandPreviewRoute({ channel, format }, brandContext);
+  assert.equal(route.provider, provider, channel);
+  const result = buildProviderDryRun({ channel, format }, route.provider || null, draft);
+  assert.equal(result.liveAllowed, false);
+  assert.equal(result.sent, false);
+}
+assert.match(brandPreviewRoute({ channel: 'Bluesky', format: 'post' }, brandContext).note, /no preview capability/);
+assert.match(brandPreviewRoute({ channel: 'Instagram', format: 'post' }, brandContext).note, /Waiting for/);
 console.log('Provider dry-run preview tests passed.');
