@@ -63,6 +63,13 @@ Installation inside each named ChatGPT/Claude/Codex/Cursor/Hermes client remains
 unverified. Chat clients requiring OAuth instead of explicit HTTP headers need
 a separately supported connection path; this stdio bridge does not provide OAuth.
 
+## Composer checks and previews
+
+The composer checks draft text and attached media against documented format
+limits. **Provider dry-run previews** creates copyable and downloadable local
+previews without sending content. See the
+[format documentation](../docs/open-publisher/FORMATS.md) for details.
+
 ## Current limits
 
 Publication, scheduling, media uploads, Notion migration/sync and remaining
@@ -93,7 +100,7 @@ shared body. `/api/v1/channels` exposes each key, Notion field and fallback for
 agents. Snapshot mapping v3 preserves v1/v2 merge baselines. Publishing-specific
 settings, media and bidirectional Notion writes remain separate pending work.
 
-Current destination catalog: 48 channels. Postiz contributes 34 registered
+Current destination catalog: 57 channels. Postiz contributes 34 registered
 integrations grouped by destination, including separate LinkedIn Page and
 Instagram Standalone variants plus Moltbook. `/api/v1/channels` exposes their
 exact identifiers in `postizIntegrations`; Sources shows each variant's account
