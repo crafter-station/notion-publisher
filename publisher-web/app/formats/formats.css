@@ -10,7 +10,6 @@
 .formats-filters label { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 12px; color: var(--op-quiet); }
 .formats-filters input,
 .formats-filters select { margin: 0; width: 100%; min-width: 0; color: var(--op-ink); }
-.formats-filters [data-slot='native-select-wrapper'] { width: 100%; }
 .formats-count { display: block; margin: 16px 0 !important; color: var(--op-quiet); font-variant-numeric: tabular-nums; }
 .formats-list { display: grid; gap: 16px; }
 .formats-channel { overflow: hidden; }
@@ -43,3 +42,21 @@
   .formats-page .formats-table td { padding: 8px 12px; }
   .formats-limit-label { display: inline; color: var(--op-quiet); font-size: 12px; min-width: 72px; }
 }
+
+.formats-unknown { display: inline-flex; width: fit-content; font-weight: 500; }
+.formats-page .formats-filters input,
+.formats-page .formats-filters select {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  background: var(--op-canvas);
+  color: var(--op-ink);
+  font: inherit;
+  font-size: 14px;
+}
+.formats-table { width: 100%; border-collapse: collapse; text-align: left; }
+.formats-page .formats-table th { text-align: left; font-weight: 500; }
+.formats-table tr { border-bottom: 1px solid var(--op-line); }
+.formats-table tbody tr:last-child { border-bottom: 0; }

@@ -2,17 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Badge } from '../../components/ui/badge';
-import { Input } from '../../components/ui/input';
-import { NativeSelect, NativeSelectOption } from '../../components/ui/native-select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { ChannelLogo } from '../../components/brand-logo';
 import { channelCatalog } from '../../lib/channels';
 import { formatMatrix, NO_DATA, type ChannelFormat } from '../../lib/formats';
 import './formats.css';
 
 function UnknownBadge() {
-  return <Badge variant="outline" className="formats-unknown" data-format-unknown="true">{NO_DATA}</Badge>;
+  return <span className="op-tag formats-unknown" data-format-unknown="true">{NO_DATA}</span>;
 }
 
 function sourceLinks(source: string): string[] {
@@ -88,7 +84,7 @@ export default function FormatsPage() {
         <div>
           <span className="op-kicker">Channels</span>
           <h1>Channel formats and limits</h1>
-          <p>Read-only reference. Known limits come from official sources. A <Badge variant="outline" className="formats-unknown">{NO_DATA}</Badge> badge means no official value was found.</p>
+          <p>Read-only reference. Known limits come from official sources. A <span className="op-tag formats-unknown">{NO_DATA}</span> badge means no official value was found.</p>
         </div>
         <div className="op-row formats-links">
           <Link href="/connectors" className="op-button">Connectors and channels</Link>
@@ -99,23 +95,23 @@ export default function FormatsPage() {
       <div className="op-card formats-filters">
         <label htmlFor="formats-search">
           <span>Search channels</span>
-          <Input id="formats-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by channel name" data-formats-search="true" />
+          <input id="formats-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by channel name" data-formats-search="true" />
         </label>
         <label htmlFor="formats-channel">
           <span>Channel</span>
-          <NativeSelect id="formats-channel" value={selected} onChange={(e) => setSelected(e.target.value)} data-formats-channel-filter="true">
-            <NativeSelectOption value="">All channels</NativeSelectOption>
+          <select id="formats-channel" value={selected} onChange={(e) => setSelected(e.target.value)} data-formats-channel-filter="true">
+            <option value="">All channels</option>
             {[...entries].sort((a, b) => a.name.localeCompare(b.name)).map((e) => (
-              <NativeSelectOption key={e.channel} value={e.channel}>{e.name}</NativeSelectOption>
+              <option key={e.channel} value={e.channel}>{e.name}</option>
             ))}
-          </NativeSelect>
+          </select>
         </label>
         <label htmlFor="formats-category">
           <span>Category</span>
-          <NativeSelect id="formats-category" value={category} onChange={(e) => setCategory(e.target.value)} data-formats-category-filter="true">
-            <NativeSelectOption value="">All categories</NativeSelectOption>
-            {categories.map((c) => <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>)}
-          </NativeSelect>
+          <select id="formats-category" value={category} onChange={(e) => setCategory(e.target.value)} data-formats-category-filter="true">
+            <option value="">All categories</option>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
         </label>
         {(query || selected || category) && (
           <button type="button" className="op-button" onClick={() => { setQuery(''); setSelected(''); setCategory(''); }}>Clear filters</button>
@@ -138,19 +134,19 @@ export default function FormatsPage() {
               <h2 id={'formats-' + entry.channel}>{entry.name}</h2>
               {entry.category && <span className="op-tag">{entry.category}</span>}
             </header>
-            <Table className="formats-table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Format</TableHead>
-                  <TableHead>Characters</TableHead>
-                  <TableHead>Media</TableHead>
-                  <TableHead>Duration</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <table className="formats-table">
+              <thead>
+                <tr>
+                  <th>Format</th>
+                  <th>Characters</th>
+                  <th>Media</th>
+                  <th>Duration</th>
+                </tr>
+              </thead>
+              <tbody>
                 {entry.formats.map((format) => (
-                  <TableRow key={format.id} data-format={format.id}>
-                    <TableCell>
+                  <tr key={format.id} data-format={format.id}>
+                    <td>
                       <strong>{format.label}</strong>
                       <div className="formats-required">
                         Required:{' '}
@@ -167,14 +163,14 @@ export default function FormatsPage() {
                           </span>
                         </div>
                       )}
-                    </TableCell>
-                    <TableCell><LimitValue kind="chars" label="Characters" value={format.limits.chars} format={format} /></TableCell>
-                    <TableCell><LimitValue kind="media" label="Media" value={format.limits.media} format={format} /></TableCell>
-                    <TableCell><LimitValue kind="duration" label="Duration" value={format.limits.duration} format={format} /></TableCell>
-                  </TableRow>
+                    </td>
+                    <td><LimitValue kind="chars" label="Characters" value={format.limits.chars} format={format} /></td>
+                    <td><LimitValue kind="media" label="Media" value={format.limits.media} format={format} /></td>
+                    <td><LimitValue kind="duration" label="Duration" value={format.limits.duration} format={format} /></td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
           </section>
         ))}
       </div>
