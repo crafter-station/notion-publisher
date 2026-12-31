@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
+import { checkBrandDestinationRoutes } from './check-brand-destination-routes.mjs';
 
 const SCREEN_DIR = join(homedir(), 'build/open-publisher-night/screens');
 await mkdir(SCREEN_DIR, { recursive: true });
@@ -1692,6 +1693,9 @@ try {
       data: { status: 'canceled' },
     });
   }
+
+  console.log('[Journey C] 11. Brand route details and chips agree for both brands');
+  await checkBrandDestinationRoutes({ browser, base });
 
   assert.deepEqual(
     errors,
