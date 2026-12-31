@@ -123,6 +123,10 @@ const source = (
     "const env={NOTION_DATABASE_ID:'db',NOTION_TOKEN:'fixture'};",
   )
   .replace(
+    "import { providerFetch } from './provider-fetch';",
+    'const providerFetch=(input,init)=>globalThis.fetch(input,init);',
+  )
+  .replace(
     "import { ApiError } from './context';",
     'class ApiError extends Error {}',
   );
