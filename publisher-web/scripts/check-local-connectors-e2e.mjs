@@ -88,6 +88,8 @@ export async function runJourney({ base, dataDir, appLogs, startBridge, bridgePo
     assert.equal(items['github::cli'].importState, 'not_supported');
     assert.deepEqual(items['buffer::local_config'].discoveredChannels, [], 'supported channels are not presented as found');
     assert.ok(items['buffer::local_config'].supportedChannels.length > 0);
+    assert.deepEqual(items['github::cli'].supportedChannels, ['GitHubReleases']);
+    assert.deepEqual(items['notion::claude_code_mcp'].supportedChannels, []);
     const peek = await call('POST', 'local-connectors/channels', { detectionId: 'composio::claude_code_mcp' });
     assert.equal(peek.data.state, 'verified');
     assert.deepEqual(peek.data.channels.map((item) => item.id).sort(), ['Discord', 'LinkedIn', 'Reddit', 'Telegram']);
@@ -107,14 +109,14 @@ export async function runJourney({ base, dataDir, appLogs, startBridge, bridgePo
     // Import beside an existing account, twice at once and then again.
     const importBuffer = () => call('POST', 'local-connectors/import', { detectionId: 'buffer::local_config' });
     const pair = await Promise.all([importBuffer(), importBuffer()]);
-    assert.deepEqual(pair.map((reply) => reply.status).sort(), [200, 201]);
+    assert.deepEqual(pair.map((reply) => reply.status).sort((a, b) => a - b), [200, 201]);
     const instanceId = pair[0].data.instanceId;
     assert.equal(pair[1].data.instanceId, instanceId);
     const again = await importBuffer();
     assert.deepEqual([again.status, again.data.outcome, again.data.instanceId], [200, 'already_imported', instanceId]);
     const added = snapshot();
     const vaultRows = added.credential_vault.map((row) => JSON.parse(row));
-    assert.deepEqual(vaultRows.map((row) => row.env_var_name).sort(), ['BUFFER_API_KEY', 'BUFFER_API_KEY_2']);
+    assert.deepEqual(vaultRows.map((row) => row.env_var_name).sort((a, b) => a.localeCompare(b)), ['BUFFER_API_KEY', 'BUFFER_API_KEY_2']);
     assert.equal(vaultRows.find((row) => row.env_var_name === 'BUFFER_API_KEY_2').hint, '');
     assert.equal(added.provider_instances.length, before.provider_instances.length + 1);
     for (const table of TABLES)
@@ -165,6 +167,21 @@ export async function runJourney({ base, dataDir, appLogs, startBridge, bridgePo
     assert.equal(snapshot().provider_instances.length, before.provider_instances.length + 1);
     await panel.locator('[data-detection="composio::claude_code_mcp"] [data-check-channels]').click();
     await panel.locator('[data-detection="composio::claude_code_mcp"] [data-discovered-channels="4"]').waitFor();
+    // Provider HTTP is disabled in tests, so answer as the Gumroad lookup does.
+    await page.route('**/api/v1/local-connectors/channels', (route) =>
+      route.fulfill({ json: { detectionId: 'gumroad::local_config', state: 'verified', channels: [{ id: 'GumroadStorefront', name: 'TheVeller' }] } }),
+    );
+    await panel.locator('[data-detection="gumroad::local_config"] [data-check-channels]').click();
+    const chip = panel.locator('[data-detection="gumroad::local_config"] [data-channel]');
+    await chip.waitFor();
+    assert.equal((await chip.innerText()).trim(), 'Gumroad Storefront · TheVeller');
+    await page.unroute('**/api/v1/local-connectors/channels');
+    // Rows that cannot be imported still show what is known about their channels.
+    await panel.locator('.op-detected-rest > summary').click();
+    const github = panel.locator('[data-detection="github::cli"]');
+    await github.locator('[data-supported-channels="1"] summary').click();
+    assert.match(await github.innerText(), /GitHub Releases/);
+    await panel.locator('[data-detection="notion::claude_code_mcp"] [data-content-only]').waitFor();
     await page.screenshot({ path: join(shots, 'connectors.png') });
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'mobile overflow');
@@ -173,11 +190,11 @@ export async function runJourney({ base, dataDir, appLogs, startBridge, bridgePo
     assertNoSecrets(await page.content(), 'the connectors page');
 
     await page.goto(base + '/sources', { waitUntil: 'networkidle' });
-    const sources = page.locator('[data-detected-connectors="channels"]');
+    const sources = page.locator('[data-detected-connectors="sources"]');
     await sources.waitFor();
     assert.equal(await sources.locator('[data-import-detection], [data-undo-import]').count(), 0);
-    await sources.locator('[data-detection="composio::claude_code_mcp"] [data-check-channels]').click();
-    await sources.locator('[data-discovered-channels="4"]').waitFor();
+    const shown = await sources.locator('[data-detection]').evaluateAll((rows) => rows.map((item) => item.dataset.detection));
+    assert.deepEqual(shown, ['notion::claude_code_mcp'], 'Sources lists content inputs only');
     await sources.screenshot({ path: join(shots, 'sources.png') });
 
     await page.goto(base + '/connectors', { waitUntil: 'networkidle' });

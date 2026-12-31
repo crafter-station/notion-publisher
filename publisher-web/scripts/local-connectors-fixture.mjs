@@ -13,6 +13,7 @@ export const FAKE = {
   postly: 'fake-postly-credential-P0S7',
   buffer: 'fake-buffer-credential-B7F9',
   github: 'fake-github-credential-G8H5',
+  gumroad: 'fake-gumroad-credential-Q8Z2',
   luma: 'fake-luma-credential-L9M4',
 };
 
@@ -53,6 +54,7 @@ export function fakeHome() {
     },
   });
   write('.config/buffer/config.json', { apiKey: FAKE.buffer });
+  write('.config/gumroad/config.json', { access_token: FAKE.gumroad });
   write('.config/gh/hosts.yml', 'github.com:\n    user: fake-user\n    oauth_token: ' + FAKE.github + '\n');
   return { home, remove: () => rmSync(home, { recursive: true, force: true }) };
 }

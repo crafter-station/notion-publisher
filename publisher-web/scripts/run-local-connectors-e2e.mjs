@@ -24,6 +24,7 @@ const server = spawn(
 server.stdout.on('data', (chunk) => (logs += chunk));
 server.stderr.on('data', (chunk) => (logs += chunk));
 const stopServer = (signal) => {
+  if (!server.pid) return;
   try {
     process.kill(-server.pid, signal);
   } catch {
