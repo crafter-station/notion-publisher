@@ -227,6 +227,10 @@ The same composer panel checks attached files for media count, file size and vid
 
 Provider capability data, official URLs and check dates are in publisher-web/lib/provider-capabilities.ts and in the Provider capabilities section of /formats. Filter that section by provider or documentation status. Podcast entries describe podcast episodes, not music releases. ONCE distribution to Deezer and GamePush distribution to Poki and Newgrounds remain unconfirmed. Adding documentation does not change default routes or enable live publishing.
 
+## Provider dry-run previews
+
+Open **Provider dry-run previews** below the composer limit checks to choose a provider for each selected destination. The preview lists missing required content, limit warnings and unknown checks, and can be copied or downloaded as JSON. No credentials are required. The preview does not change the saved route and never sends content. Stub and documentation-only providers are labeled as such.
+
 ## In-app page
 
 The read-only /formats page shows this matrix, with source links for each known limit. Search and filter by channel or category, or use **Limit data** to find formats with missing values, formats with all limits classified, or archived sources. **Show verification details** reveals check dates, unknown required fields and searched pages. **Not applicable** is used only when the format itself excludes that type of content, such as uploaded video duration for TikTok photo posts and LinkedIn document posts. Other missing values remain unknown. Open it from the composer Destinations panel, Connectors > Channels, /channels, or Cmd+K (Channel formats).
