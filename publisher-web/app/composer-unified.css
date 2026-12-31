@@ -414,3 +414,11 @@
   padding: 0;
   min-width: 0;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .publisher .uc-selector .draft-brand-bar select {
+    min-height: 44px;
+    height: 44px;
+    font-size: 13px;
+  }
+}
