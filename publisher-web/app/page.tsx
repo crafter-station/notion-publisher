@@ -63,7 +63,7 @@ import {
 import { editorCount, splitEditorPost } from '../lib/editor-text';
 import { resolveFirstComment } from '../lib/channel-settings';
 import { validationByChannel, type PostInput } from '../lib/validate-post';
-import { channelCatalog } from '../lib/channels';
+import { channelCatalog, sortChannelIdsByPopularity, sortChannelsByPopularity } from '../lib/channels';
 import {
   computeThreadStats,
   threadChannels,
@@ -113,15 +113,18 @@ function draftTags(draft: DraftSummary): string[] {
 }
 
 function draftActiveChannels(draft: DraftSummary): string[] {
+  const labelOf = (id: string) => channelCatalog.find((c) => c.id === id)?.name ?? id;
   const destinations = draft.channelSettings?.destinations;
-  if (destinations !== undefined) return parseDestinations(destinations).map((d) => d.channel);
+  if (destinations !== undefined) {
+    return sortChannelIdsByPopularity(parseDestinations(destinations).map((d) => d.channel), labelOf);
+  }
   if (!draft.versions) return [];
   const seen = new Set<string>();
   for (const [key, value] of Object.entries(draft.versions)) {
     if (!value || !value.trim()) continue;
     seen.add(key.replace(/^postiz_/, ''));
   }
-  return [...seen];
+  return sortChannelIdsByPopularity([...seen], labelOf);
 }
 
 function draftStatusMeta(status?: string): { label: string; tone: string } {
@@ -1254,9 +1257,12 @@ export default function Home() {
     const order = (a[key] ?? '').localeCompare(b[key] ?? '');
     return libraryFilters.sort.endsWith('asc') ? order : -order;
   });
-  const libraryPlatforms = [...new Set(brandedDrafts.flatMap(draftActiveChannels))]
-    .map((id) => ({ id, name: channelCatalog.find((c) => c.id === id)?.name ?? id }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const libraryPlatforms = sortChannelsByPopularity(
+    [...new Set(brandedDrafts.flatMap(draftActiveChannels))]
+      .map((id) => ({ id, name: channelCatalog.find((c) => c.id === id)?.name ?? id })),
+    (item) => item.id,
+    (item) => item.name,
+  );
   const libraryTags = [...new Set(brandedDrafts.flatMap(draftTags))].sort();
   const changeLibraryView = useCallback((next: LibraryView) => setLibraryView(next), []);
   const libraryControls = (mobile: boolean) => (
@@ -1285,13 +1291,19 @@ export default function Home() {
   const newDraftMenu = (
     <NewDraftChevron
       disabled={saving || loading || role === 'approver'}
-      items={[
-        { channel: 'X', format: 'standard', label: 'X (Twitter)' },
-        { channel: 'X', format: 'article', label: 'X Article' },
-        ...['LinkedIn', 'Threads', 'Bluesky', 'Mastodon', 'Substack'].map((id) => ({
-          id,
-        })).map(({ id }) => ({ channel: id, format: formatsFor(id)[0].id, label: channelCatalog.find((c) => c.id === id)?.name ?? id })),
-      ]}
+      items={sortChannelsByPopularity(
+        [
+          { channel: 'X', format: 'standard', label: 'X (Twitter)' },
+          { channel: 'X', format: 'article', label: 'X Article' },
+          ...['Facebook', 'Instagram', 'YouTube', 'TikTok', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon', 'Substack'].map((id) => ({
+            channel: id,
+            format: formatsFor(id)[0].id,
+            label: channelCatalog.find((c) => c.id === id)?.name ?? id,
+          })),
+        ],
+        (item) => item.channel,
+        (item) => item.label,
+      )}
       onChoose={newChannelDraft}
       onManage={() => {
         setMobileDraftsOpen(false);
@@ -2720,7 +2732,13 @@ export default function Home() {
                 </div>
               <div className="preview-area uc-preview">
                 <div className="uc-preview-head">Preview</div>
-                {(editingOriginal && selectedDestinations.length ? selectedDestinations.map((d) => d.channel) : [channel]).map((previewChannel) => {
+                {(editingOriginal && selectedDestinations.length
+                  ? sortChannelIdsByPopularity(
+                      selectedDestinations.map((d) => d.channel),
+                      (id) => channelCatalog.find((c) => c.id === id)?.name ?? id,
+                    )
+                  : [channel]
+                ).map((previewChannel) => {
                   const postiz = postizCopy && Object.hasOwn(postizFields, previewChannel);
                   const body = channelCopy(versions, base, previewChannel, !editingOriginal && postiz);
                   return (

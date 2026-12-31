@@ -19,7 +19,7 @@
   gap: 9px;
 }
 .op-nav {
-  position: static;
+  position: relative;
   z-index: 40;
   background: var(--op-chrome);
   border-bottom: 1px solid var(--op-line);
@@ -28,6 +28,7 @@
   min-height: 48px;
   max-width: 100%;
   color: var(--op-ink);
+  overflow: visible;
 }
 .op-brand {
   font-size: 15px;
@@ -45,6 +46,13 @@
   position: relative;
   min-width: 0;
   max-width: 100%;
+  overflow: visible;
+}
+.op-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -9819,7 +9827,7 @@ html[data-theme='light'] .op-sources-provider-meta .op-env-pill.ok {
   line-height: 1.45;
 }
 
-/* Real brand SVG logos (channel + provider) with dark-mode contrast adaptation */
+/* Real brand SVG logos (channel + provider) with uniform rounded tile and dark-mode contrast adaptation */
 .op-brand-logo {
   display: inline-flex;
   align-items: center;
@@ -9830,11 +9838,9 @@ html[data-theme='light'] .op-sources-provider-meta .op-env-pill.ok {
 }
 .op-brand-logo.is-framed {
   border-radius: 8px;
-  background: color-mix(in srgb, currentColor 18%, #18181b);
+  background: var(--op-logo-tile, #22262e);
+  border: 1px solid var(--op-logo-tile-border, rgba(255, 255, 255, 0.09));
   overflow: hidden;
-}
-.op-brand-logo.is-framed.has-src-tile {
-  background: #ffffff;
 }
 .op-brand-logo.is-framed.has-letter {
   padding: 0;
@@ -9858,14 +9864,16 @@ html[data-theme='dark'] .op-brand-logo.is-dark-mono,
 :root:not([data-theme='light']) .op-brand-logo.is-dark-mono {
   color: #FAFAFA !important;
 }
+html[data-theme='dark'] .op-brand-logo.is-dark-mono .op-brand-logo-img,
+:root:not([data-theme='light']) .op-brand-logo.is-dark-mono .op-brand-logo-img {
+  filter: brightness(0) invert(1);
+}
 html[data-theme='light'] .op-brand-logo.is-dark-mono {
   color: #111113 !important;
 }
 html[data-theme='light'] .op-brand-logo.is-framed {
-  background: color-mix(in srgb, currentColor 14%, #f4f4f5);
-}
-html[data-theme='light'] .op-brand-logo.is-framed.has-src-tile {
-  background: #ffffff;
+  background: var(--op-logo-tile, #f4f5f8);
+  border: 1px solid var(--op-logo-tile-border, rgba(17, 17, 19, 0.08));
 }
 .op-logo.op-brand-logo {
   border: 0;
@@ -11818,8 +11826,7 @@ html[data-theme='light'] .op-pv-visual.instagram {
 .dd-card {
   display: flex;
   flex-direction: column;
-  min-height: 24rem;
-  max-height: 27rem;
+  gap: 8px;
   border-radius: 16px;
   border: 1px solid rgb(168 179 206 / 0.2);
   background: #1e2229;
@@ -13444,9 +13451,8 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
   display: block;
   font-size: 11px;
   color: var(--op-quiet, #8a8a8a);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   max-width: 100%;
 }
 .op-wizard-env-item {
@@ -13496,8 +13502,8 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
   border: 1px solid var(--op-line, #2a2a2a);
   border-radius: 14px;
   padding: 14px;
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   background: var(--op-surface, transparent);
   min-width: 0;
@@ -13521,24 +13527,95 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
 .connect-app-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--op-quiet, #8a8a8a); }
 .connect-app-accounts { min-height: 0; }
 .connect-app-account-summary {
-  max-height: 92px;
+  max-height: 136px;
   overflow: auto;
   padding: 0;
   border-top: 0;
 }
 .connect-app-account-summary .provider-account-row {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   padding-top: 6px;
   min-width: 0;
 }
 .connect-app-account-summary code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 42%;
+  flex-basis: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 .connect-app-chip { border: 1px solid var(--op-line, #2a2a2a); border-radius: 999px; padding: 2px 8px; }
 .connect-app-quota { margin: 0; margin-top: auto; font-size: 12px; color: var(--op-quiet, #8a8a8a); }
+
+/* Shared IA layout rhythm across Connectors, Sources, Agents, and Settings */
+.op-ia-page {
+  width: min(1160px, 100%);
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: 24px clamp(14px, 3vw, 24px) 64px;
+}
+.op-ia-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--op-line);
+}
+.op-ia-header > div {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.op-ia-header h1 {
+  margin: 4px 0 6px;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.op-ia-header p {
+  margin: 0;
+  color: var(--op-quiet);
+  max-width: 62ch;
+}
+.op-ia-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.op-preferences-grid {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.op-preference-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--op-line);
+}
+.op-preference-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.op-preference-row > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+.op-preference-row small {
+  color: var(--op-quiet);
+  font-size: 12px;
+}
+.op-locale-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
 .connect-detail-hero { display: flex; gap: 16px; align-items: flex-start; }
 .connect-detail-hero h1 { margin: 0 0 6px; }
 .connect-detail-channels { display: flex; flex-wrap: wrap; gap: 6px; }

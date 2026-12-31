@@ -15,7 +15,6 @@ import {
   siGhost,
   siGithub,
   siGmail,
-  siGoogle,
   siGumroad,
   siHashnode,
   siHootsuite,
@@ -60,13 +59,13 @@ import {
 
 type BrandSpec = {
   path?: string;
+  // Multi-color official SVG paths (used for icons like Slack and Google Business Profile).
+  paths?: readonly { d: string; fill: string }[];
   hex: string;
   viewBox?: string;
   darkMono?: boolean;
   // Official brand image (favicon or app icon from the brand site) when no vector is bundled.
   src?: string;
-  // Dark artwork that needs a light tile to stay visible on dark surfaces.
-  tile?: boolean;
   icon?: 'plug';
   letter?: string;
 };
@@ -77,9 +76,49 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
     hex: '0A66C2',
     path: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C0 .774 23.2 0 22.222 0h.003z',
   },
+  // Official 4-color Slack octothorpe for crisp contrast on dark and light themes.
   Slack: {
-    hex: '4A154B',
-    path: 'M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zm1.271 0a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zm0 1.271a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zm10.122 2.521a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zm-1.268 0a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zm-2.523 10.122a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zm0-1.268a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z',
+    hex: 'E01E5A',
+    paths: [
+      {
+        fill: '#E01E5A',
+        d: 'M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zm1.271 0a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313z',
+      },
+      {
+        fill: '#36C5F0',
+        d: 'M8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zm0 1.271a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312z',
+      },
+      {
+        fill: '#2EB67D',
+        d: 'M18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zm-1.268 0a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312z',
+      },
+      {
+        fill: '#ECB22E',
+        d: 'M15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zm0-1.268a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z',
+      },
+    ],
+  },
+  // Official 4-color Google G mark for high contrast on dark and light themes.
+  GoogleBusinessProfile: {
+    hex: '4285F4',
+    paths: [
+      {
+        fill: '#EA4335',
+        d: 'M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z',
+      },
+      {
+        fill: '#4285F4',
+        d: 'M23.7 12.27c0-.76-.07-1.49-.19-2.19H12.48v4.15h6.31c-.27 1.46-1.1 2.7-2.34 3.53v2.93h3.79c2.22-2.04 3.46-5.05 3.46-8.42z',
+      },
+      {
+        fill: '#34A853',
+        d: 'M12.48 24c3.16 0 5.81-1.05 7.75-2.84l-3.79-2.93c-1.05.7-2.39 1.12-3.96 1.12-3.05 0-5.63-2.06-6.55-4.82H2.02v3.02C3.95 21.38 7.91 24 12.48 24z',
+      },
+      {
+        fill: '#FBBC05',
+        d: 'M5.93 14.53a7.17 7.17 0 0 1 0-4.59V6.92H2.02a12.01 12.01 0 0 0 0 10.63l3.91-3.02z',
+      },
+    ],
   },
   Eventbrite: {
     hex: 'F05537',
@@ -100,19 +139,16 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
   MySkool: {
     // Official MySkool mark from https://myskool.xyz/icon.svg (checked 2026-12-31). Distinct from Skool.
     src: '/brands/myskool.svg',
-    tile: true,
     hex: '263397',
   },
   Whop: {
     // Official Whop app icon from https://whop.com/apple-icon.png (checked 2026-12-30).
     src: '/brands/whop.png',
-    tile: true,
     hex: 'FA4616',
   },
   Nostr: {
     // Official Nostr mark from https://nostr.com (checked 2026-12-31).
     src: '/brands/nostr.png',
-    tile: true,
     hex: '8E30EB',
   },
   Moltbook: {
@@ -134,83 +170,71 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
   Beehiiv: {
     // Official beehiiv favicon from https://beehiiv.com (checked 2026-12-30).
     src: '/brands/beehiiv.png',
-    tile: true,
     hex: '7C5CFF',
   },
   Kit: {
     // Official Kit favicon from https://app.kit.com/favicon.ico (checked 2026-12-30).
     src: '/brands/kit.png',
-    tile: true,
     hex: '1E1E1E',
   },
   Restream: {
-    src: '/brands/restream.png',
-    hex: '2563EB',
+    // Official Restream vector mark from https://developers.restream.io/restream-logo-light.svg (checked 2026-12-31).
+    src: '/brands/restream.svg',
+    hex: '286CFA',
   },
   ONCE: {
     src: '/brands/once.png',
-    tile: true,
     hex: '111113',
     darkMono: true,
   },
   Partiful: {
     // Official Partiful apple-touch icon from https://partiful.com (checked 2026-12-31).
     src: '/brands/partiful.png',
-    tile: true,
     hex: '7C5CFF',
   },
   Poki: {
     // Official Poki app icon from https://poki.com (checked 2026-12-31).
     src: '/brands/poki.png',
-    tile: true,
     hex: 'F5C518',
   },
   CrazyGames: {
     // Official CrazyGames favicon from https://imgs.crazygames.com (checked 2026-12-31).
     src: '/brands/crazygames.png',
-    tile: true,
     hex: '7B5CFA',
   },
   Transistor: {
     // Official Transistor favicon from https://transistor.fm (checked 2026-12-31).
     src: '/brands/transistor.png',
-    tile: true,
     hex: '3C5BFF',
   },
   Buzzsprout: {
     // Official Buzzsprout favicon from https://www.buzzsprout.com (checked 2026-12-31).
     src: '/brands/buzzsprout.png',
-    tile: true,
     hex: 'F36C21',
   },
   Livepush: {
     // Official Livepush favicon from https://livepush.io (checked 2026-12-31).
     src: '/brands/livepush.png',
-    tile: true,
     hex: 'FF4D4D',
   },
   dailydev: {
     // Official daily.dev apple-touch-icon from https://daily.dev (checked 2026-12-31). siDailydotdev is magenta, not white.
     src: '/brands/dailydev.png',
-    tile: true,
     hex: 'CE3DF3',
   },
   GameShipper: {
     // Official GameShipper mark from https://gameshipper.com (checked 2026-12-31).
     src: '/brands/gameshipper.svg',
-    tile: true,
     hex: '7C3AED',
   },
   GamePush: {
     // Official GamePush mark from https://gamepush.com (checked 2026-12-31).
     src: '/brands/gamepush.png',
-    tile: true,
     hex: '0EA5E9',
   },
   Deskifier: {
     // Official Deskifier mark from https://deskifier.com (checked 2026-12-31).
     src: '/brands/deskifier.svg',
-    tile: true,
     hex: '6B7280',
   },
   Native: {
@@ -265,7 +289,7 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   Devto: fromSi(siDevdotto, true),
   Substack: fromSi(siSubstack),
   Pinterest: fromSi(siPinterest),
-  GoogleBusinessProfile: fromSi(siGoogle),
+  GoogleBusinessProfile: CUSTOM_BRANDS.GoogleBusinessProfile,
   Telegram: fromSi(siTelegram),
   WhatsApp: fromSi(siWhatsapp),
   Snapchat: fromSi(siSnapchat),
@@ -323,11 +347,11 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
 };
 
 const PROVIDER_BRANDS: Record<string, BrandSpec> = {
-  upload_post: { src: '/brands/upload-post.png', hex: '4F46E5', tile: true },
-  zernio: { src: '/brands/zernio.png', hex: 'FF3B1F', tile: true },
-  native_zernio: { src: '/brands/zernio.png', hex: 'FF3B1F', tile: true },
-  buffer: { src: '/brands/buffer.png', hex: '231F20', tile: true },
-  metricool: { src: '/brands/metricool.svg', hex: '6C2BD9', tile: true },
+  upload_post: { src: '/brands/upload-post.png', hex: '4F46E5' },
+  zernio: { src: '/brands/zernio.png', hex: 'FF3B1F' },
+  native_zernio: { src: '/brands/zernio.png', hex: 'FF3B1F' },
+  buffer: { src: '/brands/buffer.png', hex: '231F20', darkMono: true },
+  metricool: { src: '/brands/metricool.svg', hex: '6C2BD9' },
   gameshipper: CUSTOM_BRANDS.GameShipper,
   gamepush: CUSTOM_BRANDS.GamePush,
   deskifier: CUSTOM_BRANDS.Deskifier,
@@ -396,7 +420,6 @@ function renderSpec(
     'op-brand-logo is-framed' +
     (monochrome ? ' is-mono' : '') +
     (spec.darkMono ? ' is-dark-mono' : '') +
-    (spec.src && spec.tile ? ' has-src-tile' : '') +
     (spec.letter ? ' has-letter' : '') +
     (className ? ' ' + className : '');
   return (
@@ -414,7 +437,7 @@ function renderSpec(
     >
       {spec.src ? (
         <span
-          className={'op-brand-logo-img' + (spec.tile ? ' has-tile' : '')}
+          className="op-brand-logo-img"
           style={{
             backgroundImage: 'url(' + JSON.stringify(spec.src) + ')',
           }}
@@ -423,6 +446,17 @@ function renderSpec(
         <Plug size={Math.max(10, Math.round(size * 0.62))} strokeWidth={2} />
       ) : spec.letter ? (
         <span className="op-brand-logo-letter">{spec.letter}</span>
+      ) : spec.paths ? (
+        <svg
+          width="100%"
+          height="100%"
+          viewBox={spec.viewBox ?? '0 0 24 24'}
+          focusable="false"
+        >
+          {spec.paths.map((item, idx) => (
+            <path key={idx} d={item.d} fill={monochrome ? 'currentColor' : item.fill} />
+          ))}
+        </svg>
       ) : (
         <svg
           width="100%"

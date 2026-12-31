@@ -199,7 +199,7 @@ export function ChannelsIntegrationsStudio({
           <ul>
             {preview.channels.map((channel) => (
               <li key={channel.id}>
-                <ChannelLogo id={channel.id} size={14} monochrome />
+                <ChannelLogo id={channel.id} size={14} />
                 {channel.name}
               </li>
             ))}
@@ -225,7 +225,7 @@ export function ChannelsIntegrationsStudio({
               {visible.map((row) => (
                 <tr key={row.id}>
                   <th>
-                    <ChannelLogo id={row.id} size={16} monochrome />
+                    <ChannelLogo id={row.id} size={16} />
                     {row.name}
                   </th>
                   {matrixProviders.map((item) => {
@@ -308,7 +308,7 @@ function ChannelRouteCard({
   return (
     <li className="op-channel-route-card" data-channel-row={row.id} data-channel-status={row.status}>
       <div className="op-channel-route-title">
-        <ChannelLogo id={row.id} size={22} monochrome />
+        <ChannelLogo id={row.id} size={22} />
         <div>
           <strong>{row.name}</strong>
           <small>{row.family}</small>

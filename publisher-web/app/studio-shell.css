@@ -80,9 +80,6 @@ html[data-theme='dark'] .publisher {
   background: transparent; color: var(--op-ink); font-size: 12px; cursor: pointer;
 }
 .op-brand-banner button:hover { border-color: var(--op-muted, var(--op-quiet)); }
-.bs-compact { width: 170px; flex: none; margin-left: 12px; z-index: 50; }
-.bs-compact .bs-trigger { min-height: 32px; padding: 4px 6px; }
-.bs-compact .bs-label small { display: none; }
 
 .sl-controls { display: flex; align-items: center; gap: 4px; position: relative; z-index: 20; margin-bottom: 8px; }
 .publisher .sl-controls .rail-view-tabs {

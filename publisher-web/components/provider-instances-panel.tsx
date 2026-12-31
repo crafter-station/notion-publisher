@@ -4,6 +4,7 @@
 // Shows env var NAMES only, never values.
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { sortChannelIdsByPopularity } from '../lib/channel-order';
 import {
   defaultEnvVarName,
   providerDefinitions,
@@ -144,7 +145,11 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
             </div>
             {channelEdit === inst.id && (
               <div className="provider-instances-channels" data-provider-instance-channels="true">
-                {(providerDefinitions.find((p) => p.id === inst.provider)?.channels ?? []).concat(inst.channels.filter((c) => !(providerDefinitions.find((p) => p.id === inst.provider)?.channels ?? []).includes(c))).map((c) => (
+                {sortChannelIdsByPopularity(
+                  (providerDefinitions.find((p) => p.id === inst.provider)?.channels ?? []).concat(
+                    inst.channels.filter((c) => !(providerDefinitions.find((p) => p.id === inst.provider)?.channels ?? []).includes(c)),
+                  ),
+                ).map((c) => (
                   <label key={c}>
                     <input
                       type="checkbox"
