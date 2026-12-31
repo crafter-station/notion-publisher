@@ -29,6 +29,12 @@ export const providerDefinitions: ProviderDefinition[] = listProviderAdapters().
 
 export const providerDefinition = (id: string) => providerDefinitions.find((p) => p.id === id);
 
+export type CredentialHint = {
+  envVarName: string;
+  hint: string;
+  source: 'vault' | 'env' | 'missing';
+};
+
 export type ProviderInstance = {
   id: string;
   provider: string;
@@ -45,6 +51,8 @@ export type ProviderInstance = {
   statusMessage?: string;
   quota?: AccountQuota;
   discoveredChannels?: DiscoveredChannel[];
+  lastTestedAt?: string | null;
+  credentialHints?: CredentialHint[];
 };
 
 export function defaultEnvVarName(provider: string, position: number) {
@@ -92,11 +100,12 @@ export function aggregateChannelMap(instances: ProviderInstance[]): ChannelMapEn
   return [...map.values()].sort((a, b) => a.channel.localeCompare(b.channel));
 }
 
-function healthFromStatus(status: AccountStatus | undefined, fallback: ProviderInstance['health']): ProviderInstance['health'] {
+export function healthFromStatus(status: AccountStatus | undefined, fallback: ProviderInstance['health']): ProviderInstance['health'] {
   switch (status) {
     case 'connected':
       return 'configured';
     case 'missing_env':
+    case 'invalid_key':
       return 'missing_env';
     case 'error':
     case 'disconnected':
@@ -108,6 +117,20 @@ function healthFromStatus(status: AccountStatus | undefined, fallback: ProviderI
       return _exhaustive;
     }
   }
+}
+
+export function suggestedConnect(channel: string, instances: ProviderInstance[]) {
+  const covered = instances.some((inst) => {
+    const live = inst.status === 'connected' || (!inst.status && inst.health === 'configured');
+    if (!live) return false;
+    if (inst.discoveredChannels?.some((c) => c.id === channel)) return true;
+    if (inst.channels.includes(channel)) return true;
+    return Boolean(providerDefinition(inst.provider)?.channels.includes(channel));
+  });
+  if (covered) return null;
+  const adapter = listProviderAdapters().find((item) => item.supportedChannels.includes(channel));
+  if (!adapter) return null;
+  return { providerId: adapter.id, providerLabel: adapter.label, channel };
 }
 
 // Picks provider + instance for a channel. Quota, capability and adapter rank, then configured health.

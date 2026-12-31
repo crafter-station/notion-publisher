@@ -197,10 +197,11 @@ function textLimitErrors(post: PostInput, dest: DestinationSelection, cap: Chann
     const count = rule ? countText(part, rule) : countPlatformText(part, unit);
     if (count > max) {
       const prefix = parts.length > 1 ? 'Post ' + (index + 1) + ': ' : '';
+      const severity = cap.text.kind === 'consensus' ? 'warning' : 'error';
       out.push(issue(
         'text_limit',
         prefix + count.toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US') + ' ' + unit + '. Exceeds the limit.',
-        'error',
+        severity,
         'body',
       ));
     }
@@ -281,7 +282,10 @@ export function validate(post: PostInput, channel: string | DestinationSelection
   const warnings: ValidationIssue[] = [];
 
   errors.push(...requiredErrors(post, dest, cap));
-  errors.push(...textLimitErrors(post, dest, cap));
+  for (const item of textLimitErrors(post, dest, cap)) {
+    if (item.severity === 'warning') warnings.push(item);
+    else errors.push(item);
+  }
   errors.push(...optionErrors(post, cap));
   errors.push(...mediaErrors(dest, post.media ?? []));
 
@@ -298,6 +302,12 @@ export function validate(post: PostInput, channel: string | DestinationSelection
   });
   for (const message of caption.errors) {
     if (/Shorten (each post|the Postiz TikTok caption)/.test(message)) continue;
+    const lengthIssue = /shorten|character/i.test(message);
+    if (lengthIssue && cap.text.kind === 'consensus') {
+      warnings.push(issue('caption', message, 'warning'));
+      continue;
+    }
+    if (lengthIssue && errors.some((item) => item.code === 'text_limit')) continue;
     if (!errors.some((item) => item.message === message)) {
       errors.push(issue('caption', message, 'error'));
     }

@@ -2,7 +2,7 @@
 
 Open Publisher is a social publishing **orchestrator**. It sits on top of Typefully, Postly, Zernio, Metricool, Buffer, Upload-Post, Postiz and native destinations (daily.dev, Luma, Restream, …). Each provider can have **N accounts**. Example: three free Zernio accounts × two channels each = six channels at no cost.
 
-Credentials are referenced by **environment variable name only**. Never store secret values in the database, in adapter code, or in the UI.
+Credentials are resolved by **environment variable name**. The in-app Connect flow stores the secret in the local credential vault (AES-GCM). `setting(name)` reads the vault first, then Worker/env bindings (CI and `.dev.vars` still work). Never store secret values in plaintext SQLite, logs, client bundles, or API responses. The UI only sees a last-4 hint.
 
 Existing Typefully and Postly publish paths stay in `publisher-web/lib/server/orchestrator.ts`. New adapters plug into the registry below and must not change those switch cases.
 
@@ -16,7 +16,7 @@ import { registerProviderAdapter, type ProviderAdapter } from '../lib/orchestrat
 registerProviderAdapter({
   id: 'zernio',                 // stable slug; same id replaces the built-in preview
   label: 'Zernio',
-  envBase: 'ZERNIO_API_KEY',    // first account; account 2 uses ZERNIO_API_KEY_2
+  envBase: 'ZERNIO_API_KEY',    // first account; account 2 uses ZERNIO_API_KEY_2. The credential resolver maps envBase (+ suffix) onto the vault, then env.
   fallbackRank: 30,             // lower wins when quota and capability tie
   kind: 'social',               // social | events | games | other
   implementation: 'preview adapter', // existing | preview adapter | stub
@@ -51,18 +51,24 @@ Table `provider_instances` is the registry:
 
 - N rows per provider, each tied to a brand (`brand_id`)
 - `env_var_name` only (for example `ZERNIO_API_KEY_2`)
-- `status`: `connected` / `error` / `missing_env` / `disconnected`
+- `status`: `connected` / `error` / `missing_env` / `disconnected` / `invalid_key`
 - `quota_json`: plan limits plus `postsUsed` / `channelsUsed`
 - `discovered_channels_json`: channels found when the account was connected
+- `last_tested_at`: last Test connection time
+- Secrets live in `credential_vault` (ciphertext + iv + last-4 hint), never on this row
 
 API (session required; never live-publishes):
 
 - `GET/POST /api/v1/provider-instances`
 - `PATCH/DELETE /api/v1/provider-instances/:id`
 - `POST /api/v1/provider-instances/:id/discover`
+- `POST /api/v1/provider-instances/:id/connect` `{ fields: { ENV_BASE: value } }`
+- `POST /api/v1/provider-instances/:id/test`
+- `POST /api/v1/provider-instances/:id/disconnect`
+- `GET /api/connect/:provider/start?instanceId=` opens OAuth in a **new browser tab** with loopback `http://127.0.0.1:<port>/api/connect/:provider/callback`
 - `POST /api/v1/orchestration/route` `{ brandId, channels, media?, scheduled? }`
 
-UI: `/providers` lists providers, accounts, status, channels and quota, and can add another account of the same provider. Composer groups discovered channels by brand and shows `via {provider} · {account}`.
+UI: `/providers` is Connect apps (catalog + Your apps). `/providers/:id` is the provider detail page. Composer offers `Connect {provider} to post to {channel}` when a selected channel has no connected account.
 
 ## Router
 

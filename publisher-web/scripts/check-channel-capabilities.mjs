@@ -25,8 +25,8 @@ const { capabilityFor, catalogCapabilities, CAPABILITY_CHECKED } = await import(
   await load(new URL('channel-capabilities.ts', root))
 );
 
-assert.equal(channelCatalog.length, 58, 'catalog has 58 channels');
-assert.equal(formatMatrix.length, 58, 'matrix covers 58 channels');
+assert.equal(channelCatalog.length, 66, 'catalog has 66 channels');
+assert.equal(formatMatrix.length, 66, 'matrix covers 66 channels');
 assert.deepEqual(
   [...formatMatrix.map((row) => row.channel)].sort(),
   [...channelCatalog.map((row) => row.id)].sort(),
@@ -34,7 +34,7 @@ assert.deepEqual(
 );
 
 const all = catalogCapabilities();
-assert.ok(all.length >= 58, 'catalogCapabilities returns every format');
+assert.ok(all.length >= 65, 'catalogCapabilities returns every format');
 for (const cap of all) {
   assert.match(cap.text.checked, /^\d{4}-\d{2}-\d{2}$/, cap.channel + ' text checked date');
   assert.match(cap.threads.checked, /^\d{4}-\d{2}-\d{2}$/, cap.channel + ' threads checked date');
@@ -84,9 +84,30 @@ assert.equal(xLong.text.unit, 'characters');
 assert.equal(xLong.text.value, 25000);
 
 const facebook = capabilityFor('Facebook', 'post');
-assert.equal(facebook.text.value, null);
-assert.equal(facebook.text.kind, 'not_found');
+assert.equal(facebook.text.value, 63206);
+assert.equal(facebook.text.kind, 'consensus');
+assert.ok(facebook.text.sources.length >= 3, 'Facebook consensus has ≥3 sources');
 assert.equal(facebook.scheduling.value, true);
+assert.equal(facebook.scheduling.kind, 'official');
+
+const gbp = capabilityFor('GoogleBusinessProfile', 'post');
+assert.equal(gbp.text.value, 1500);
+assert.equal(gbp.text.kind, 'consensus');
+assert.equal(gbp.scheduling.value, true);
+assert.equal(gbp.scheduling.kind, 'official');
+
+assert.equal(threads.scheduling.value, true);
+assert.equal(threads.scheduling.kind, 'consensus');
+assert.equal(bluesky.scheduling.value, true);
+assert.equal(bluesky.scheduling.kind, 'consensus');
+
+const linkedin = capabilityFor('LinkedIn', 'post');
+assert.equal(linkedin.scheduling.value, true);
+assert.equal(linkedin.scheduling.kind, 'official');
+
+const github = capabilityFor('GitHubReleases', 'post');
+assert.equal(github.text.value, 125000);
+assert.equal(github.text.kind, 'consensus');
 
 const youtube = capabilityFor('YouTube', 'video');
 assert.equal(youtube.scheduling.value, true);
@@ -98,9 +119,12 @@ assert.ok(pinterest.options.some((option) => option.id === 'pinterest_board'));
 const reddit = capabilityFor('Reddit', 'post');
 assert.ok(reddit.options.some((option) => option.id === 'reddit_flair'));
 assert.ok(reddit.options.some((option) => option.id === 'over_18'));
+assert.equal(reddit.scheduling.kind, 'official');
+assert.equal(reddit.scheduling.value, true);
 
 const moltbook = capabilityFor('Moltbook', 'post');
-assert.equal(moltbook.text.kind, 'not_found');
+assert.equal(moltbook.text.kind, 'official');
+assert.equal(moltbook.text.value, 40000);
 assert.equal(moltbook.threads.kind, 'not_found');
 assert.equal(moltbook.scheduling.kind, 'not_found');
 

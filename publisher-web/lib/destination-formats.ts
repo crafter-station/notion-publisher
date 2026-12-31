@@ -63,6 +63,15 @@ export const destinationFormats: Record<string, DestinationFormat[]> = {
   HackerNews: [{ id: 'submission', label: 'Submission', limit: 80, uses: ['title'] }],
   Twitch: [{ id: 'live', label: 'Live', uses: ['title', 'thumbnail'] }],
   Kick: [{ id: 'live', label: 'Live', uses: ['title', 'thumbnail'] }],
+  ApplePodcasts: [{ id: 'podcast', label: 'Podcast episode', uses: ['title', 'description'] }],
+  CrazyGames: [{ id: 'game', label: 'Game', uses: ['title', 'description'] }],
+  EpicGames: [{ id: 'game', label: 'Game', uses: ['title', 'description'] }],
+  Meetup: [{ id: 'post', label: 'Event', uses: ['title', 'description'] }],
+  Partiful: [{ id: 'post', label: 'Event', uses: ['title', 'description'] }],
+  Snapchat: [
+    { id: 'spotlight', label: 'Spotlight', uses: [] },
+    { id: 'story', label: 'Story', uses: [] },
+  ],
 };
 
 export function formatsFor(channel: string): DestinationFormat[] {

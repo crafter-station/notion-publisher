@@ -1,8 +1,18 @@
-// Runs 29 to 36: per-channel format matrix. Limits come only from official sources; each format records its check date.
+// Runs 29 to 36, consensus pass 2026-12-31: official first; else ≥3 independent 2025–2026 sources.
 // Unknown limits are 'no hallado'. Composer formats stay in lib/destination-formats.ts; this file documents them.
 import { formatsFor } from './destination-formats';
 
 export const NO_DATA = 'no hallado';
+
+export type FormatLimitField = 'chars' | 'media' | 'duration';
+export type LimitEvidenceKind = 'official' | 'consensus';
+
+export type LimitEvidence = {
+  value: number | string | null;
+  kind: LimitEvidenceKind | 'unknown';
+  sources: { url: string; checked: string }[];
+  conflict?: string;
+};
 
 export type FormatLimit = {
   chars?: number | string;
@@ -18,23 +28,46 @@ export type ChannelFormat = {
   source: string;
   checked: string;
   note?: string;
-  /** Official source for an individual limit when it differs from the format source. */
-  limitSources?: Partial<Record<'chars' | 'media' | 'duration', string>>;
+  /** Official or consensus source for an individual limit when it differs from the format source. */
+  limitSources?: Partial<Record<FormatLimitField, string>>;
+  /** official (default when a value exists) or consensus (≥3 independent sources). */
+  limitKinds?: Partial<Record<FormatLimitField, LimitEvidenceKind>>;
+  /** Visible disagreement between sources for a filled consensus value. */
+  conflict?: Partial<Record<FormatLimitField, string>>;
   /** Additional source for information in the note. */
   noteSource?: string;
   /** Limits documented only by an archived official source. */
-  archived?: Partial<Record<'chars' | 'media' | 'duration', string>>;
+  archived?: Partial<Record<FormatLimitField, string>>;
   /** Current official pages checked for an archived limit. */
   archiveSearches?: string[];
   /** Official pages searched when no value was found. */
-  searched?: Partial<Record<'chars' | 'media' | 'duration', string[]>>;
+  searched?: Partial<Record<FormatLimitField, string[]>>;
 };
+
+export function formatLimitKind(format: ChannelFormat, field: FormatLimitField): LimitEvidenceKind | 'unknown' {
+  const value = format.limits[field];
+  if (value === undefined || value === NO_DATA) return 'unknown';
+  return format.limitKinds?.[field] ?? 'official';
+}
 
 export type ChannelFormats = { channel: string; formats: ChannelFormat[] };
 
 const CHECKED = '2026-12-30';
+const CONSENSUS_CHECKED = '2026-12-31';
+const HOOTSUITE_FB = 'https://help.hootsuite.com/articles/en_US/Knowledge/create-fb';
+const LATER_FB = 'https://help.later.com/en/articles/14682817';
+const SPROUT_PUBLISH = 'https://support.sproutsocial.com/hc/en-us/articles/38041398251021-Troubleshooting-Guide-for-Sprout-Social-Publishing-Workflows';
+const BUFFER_LIMITS = 'https://support.buffer.com/articles/character-limits-for-each-social-network-mNDqsEV9Nf';
+const BUFFER_API_LIMITS = 'https://developers.buffer.com/guides/character-limits.md';
+const METRICOOL_LIMITS = 'https://help.metricool.com/character-limit-for-each-social-network-6e93w';
+const POSTBOOST_GBP = 'https://postboost.co/learn/google-business-profile-post-character-limit.md';
+const GH_RELEASE_NCIPOLLO = 'https://github.com/ncipollo/release-action/issues/493';
+const GH_RELEASE_SKYPILOT = 'https://github.com/skypilot-org/skypilot/pull/7079';
+const GH_RELEASE_GLYPH = 'https://raw.githubusercontent.com/akira-toriyama/glyph/v8.0.1/internal/cli/bodylimit.go';
+const MOLTBOOK_SKILL = 'https://www.moltbook.com/skill.md';
 const X_COUNT = 'https://docs.x.com/fundamentals/counting-characters';
 const YT_SHORTS = 'https://support.google.com/youtube/answer/15424877';
+const YT_VIDEOS = 'https://developers.google.com/youtube/v3/docs/videos';
 const IG_PUBLISH = 'https://developers.facebook.com/docs/instagram-platform/content-publishing';
 const TIKTOK_VIDEO = 'https://developers.tiktok.com/doc/content-posting-api-reference-direct-post';
 const TIKTOK_PHOTO = 'https://developers.tiktok.com/doc/content-posting-api-reference-photo-post';
@@ -56,7 +89,7 @@ export const formatMatrix: ChannelFormats[] = [
     channel: 'YouTube',
     formats: [
       { id: 'video', label: 'Long video', required: ['video', 'title'], limits: { chars: 5000, duration: 'Up to 15 minutes by default; verified accounts up to 12 hours', media: 'Video file up to 256 GB' }, source: 'https://developers.google.com/youtube/v3/docs/videos', checked: CHECKED, limitSources: { duration: 'https://support.google.com/youtube/answer/71673?hl=en', media: 'https://support.google.com/youtube/answer/71673?hl=en' }, note: 'Title max 100 characters; description max 5,000 characters; tags total 500 characters.' },
-      { id: 'short', label: 'Short', required: ['vertical or square video', 'title'], limits: { chars: 'Title 100 characters', duration: 'Up to 3 minutes' }, source: YT_SHORTS, checked: CHECKED, limitSources: { chars: 'https://support.google.com/youtube/answer/10059070?hl=en' }, searched: { media: ['https://support.google.com/youtube/answer/71673?hl=en', 'https://support.google.com/youtube/answer/7124474?hl=en', 'https://support.google.com/youtube/answer/2907883?hl=en', 'https://support.google.com/youtube/answer/10059070?hl=en', 'https://support.google.com/youtube/answer/12779649?hl=en', 'https://support.google.com/youtube/answer/1722171?hl=en'] } },
+      { id: 'short', label: 'Short', required: ['vertical or square video', 'title'], limits: { chars: 5000, duration: 'Up to 3 minutes' }, source: YT_SHORTS, checked: CHECKED, limitSources: { chars: YT_VIDEOS, duration: YT_SHORTS }, note: 'Title max 100 characters (YouTube Help). Description max 5,000 characters, same as other YouTube videos.', noteSource: 'https://support.google.com/youtube/answer/10059070?hl=en', searched: { media: ['https://support.google.com/youtube/answer/71673?hl=en', 'https://support.google.com/youtube/answer/7124474?hl=en', 'https://support.google.com/youtube/answer/2907883?hl=en', 'https://support.google.com/youtube/answer/10059070?hl=en', 'https://support.google.com/youtube/answer/12779649?hl=en', 'https://support.google.com/youtube/answer/1722171?hl=en'] } },
       { id: 'community', label: 'Community post', required: ['text or media'], limits: { chars: NO_DATA, media: 'Up to 10 images, 16 MB each' }, source: 'https://support.google.com/youtube/answer/7124474?hl=en', checked: CHECKED, limitSources: { media: 'https://support.google.com/youtube/answer/7124474?hl=en' }, searched: { chars: ['https://support.google.com/youtube/answer/7124474?hl=en'], duration: ['https://support.google.com/youtube/answer/71673?hl=en', 'https://support.google.com/youtube/answer/7124474?hl=en', 'https://support.google.com/youtube/answer/2907883?hl=en'] } },
       { id: 'live', label: 'Live', required: ['title'], limits: { chars: 5000, duration: NO_DATA }, source: 'https://developers.google.com/youtube/v3/live/docs/liveBroadcasts', checked: CHECKED, note: 'Broadcast title max 100 characters; description max 5,000 characters.', searched: { duration: ['https://support.google.com/youtube/answer/2907883?hl=en', 'https://developers.google.com/youtube/v3/live/docs/liveBroadcasts'], media: ['https://support.google.com/youtube/answer/71673?hl=en', 'https://support.google.com/youtube/answer/7124474?hl=en', 'https://support.google.com/youtube/answer/2907883?hl=en'] } },
     ],
@@ -107,7 +140,7 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'Facebook',
     formats: [
-      { id: 'post', label: 'Page post', required: ['text or media'], limits: { chars: NO_DATA, media: 'Photo file up to 10 MB (Page Photos API)' }, source: 'https://developers.facebook.com/docs/graph-api/reference/page/photos/', limitSources: { media: 'https://developers.facebook.com/docs/graph-api/reference/page/photos/' }, checked: CHECKED, searched: { chars: ['https://developers.facebook.com/documentation/pages-api/posts', 'https://www.facebook.com/business/help/1231615505304698', 'https://developers.facebook.com/docs/graph-api/reference/page/feed/', 'https://www.facebook.com/business/help/942827662903020', 'https://www.facebook.com/help/196388487708234', 'https://www.facebook.com/help/175534758557103'], duration: ['https://developers.facebook.com/documentation/pages-api/posts', 'https://www.facebook.com/business/help/1231615505304698', 'https://developers.facebook.com/docs/graph-api/reference/page/videos/', 'https://developers.facebook.com/docs/graph-api/reference/video/', 'https://developers.facebook.com/docs/video-api/overview/'] } },
+      { id: 'post', label: 'Page post', required: ['text or media'], limits: { chars: 63206, media: 'Photo file up to 10 MB (Page Photos API)' }, source: 'https://developers.facebook.com/docs/graph-api/reference/page/photos/', limitSources: { chars: HOOTSUITE_FB + ' and ' + LATER_FB + ' and ' + SPROUT_PUBLISH, media: 'https://developers.facebook.com/docs/graph-api/reference/page/photos/' }, limitKinds: { chars: 'consensus' }, conflict: { chars: 'Native-platform consensus is 63,206 (Hootsuite 2026-12-15, Later 2026-11-26, Sprout Social publishing guide). Buffer help/API caps Facebook at 5,000 when scheduling; Metricool composer lists 16,192. No Meta official page states a number.' }, note: 'Consensus body limit. Buffer ' + BUFFER_LIMITS + ' and Buffer API ' + BUFFER_API_LIMITS + ' use 5,000; Metricool ' + METRICOOL_LIMITS + ' uses 16,192.', checked: CONSENSUS_CHECKED, searched: { chars: ['https://developers.facebook.com/documentation/pages-api/posts', 'https://www.facebook.com/business/help/1231615505304698', 'https://developers.facebook.com/docs/graph-api/reference/page/feed/', 'https://www.facebook.com/business/help/942827662903020', 'https://www.facebook.com/help/196388487708234', 'https://www.facebook.com/help/175534758557103'], duration: ['https://developers.facebook.com/documentation/pages-api/posts', 'https://www.facebook.com/business/help/1231615505304698', 'https://developers.facebook.com/docs/graph-api/reference/page/videos/', 'https://developers.facebook.com/docs/graph-api/reference/video/', 'https://developers.facebook.com/docs/video-api/overview/'] } },
     ],
   },
   {
@@ -144,7 +177,7 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'GoogleBusinessProfile',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'], media: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'], duration: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'] } },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 1500 }, source: BUFFER_API_LIMITS + ' and ' + METRICOOL_LIMITS + ' and ' + POSTBOOST_GBP, checked: CONSENSUS_CHECKED, limitSources: { chars: BUFFER_API_LIMITS + ' and ' + METRICOOL_LIMITS + ' and ' + POSTBOOST_GBP }, limitKinds: { chars: 'consensus' }, note: 'Consensus: Buffer, Metricool and PostBoost (2026) agree on 1,500 characters. Google Help does not print the number.', searched: { chars: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'], media: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'], duration: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'] } },
     ],
   },
   {
@@ -234,7 +267,7 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'GitHubReleases',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { media: 'Up to 1,000 release assets; each file under 2 GiB', chars: NO_DATA }, source: 'https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', checked: CHECKED, limitSources: { media: 'https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases' }, searched: { chars: ['https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', 'https://docs.github.com/en/rest/releases/releases#create-a-release'], duration: ['https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', 'https://docs.github.com/en/rest/releases/releases#create-a-release'] } },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { media: 'Up to 1,000 release assets; each file under 2 GiB', chars: 125000 }, source: 'https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', checked: CONSENSUS_CHECKED, limitSources: { chars: GH_RELEASE_NCIPOLLO + ' and ' + GH_RELEASE_SKYPILOT + ' and ' + GH_RELEASE_GLYPH, media: 'https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases' }, limitKinds: { chars: 'consensus' }, note: 'Consensus body limit. GitHub REST docs do not print a body max. Three independent 2025–2026 sources quote the same API 422: body is too long (maximum is 125000 characters).', searched: { chars: ['https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', 'https://docs.github.com/en/rest/releases/releases#create-a-release'], duration: ['https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', 'https://docs.github.com/en/rest/releases/releases#create-a-release'] } },
     ],
   },
   {
@@ -348,7 +381,7 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'Moltbook',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://postiz.com'], media: ['https://postiz.com'], duration: ['https://postiz.com'] } },
+      { id: 'post', label: 'Post', required: ['title'], limits: { chars: 40000 }, source: MOLTBOOK_SKILL, checked: CONSENSUS_CHECKED, limitSources: { chars: MOLTBOOK_SKILL }, note: 'Official Posts API: title max 300 characters (required); content max 40,000 characters.', searched: { media: [MOLTBOOK_SKILL, 'https://postiz.com'], duration: [MOLTBOOK_SKILL, 'https://postiz.com'] } },
     ],
   },
   {
@@ -403,6 +436,55 @@ export const formatMatrix: ChannelFormats[] = [
     channel: 'beehiiv',
     formats: [
       { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.beehiiv.com/api-reference/posts/create'], media: ['https://developers.beehiiv.com/api-reference/posts/create'], duration: ['https://developers.beehiiv.com/api-reference/posts/create'] } },
+    ],
+  },
+  {
+    channel: 'Meetup',
+    formats: [
+      { id: 'post', label: 'Event', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://www.meetup.com/api/guide'], media: ['https://www.meetup.com/api/guide'], duration: ['https://www.meetup.com/api/guide'] } },
+    ],
+  },
+  {
+    channel: 'Partiful',
+    formats: [
+      { id: 'post', label: 'Event', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://partiful.com/'], media: ['https://partiful.com/'], duration: ['https://partiful.com/'] } },
+    ],
+  },
+  {
+    channel: 'ApplePodcasts',
+    formats: [
+      { id: 'podcast', label: 'Podcast episode', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://transistor.fm/features/distribution'], media: ['https://transistor.fm/features/distribution'], duration: ['https://transistor.fm/features/distribution'] } },
+    ],
+  },
+  {
+    channel: 'CrazyGames',
+    formats: [
+      { id: 'game', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://docs.gamepush.com/docs/distribution/'], media: ['https://docs.gamepush.com/docs/distribution/'], duration: ['https://docs.gamepush.com/docs/distribution/'] } },
+    ],
+  },
+  {
+    channel: 'Poki',
+    formats: [
+      { id: 'post', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://docs.gamepush.com/docs/distribution/'], media: ['https://docs.gamepush.com/docs/distribution/'], duration: ['https://docs.gamepush.com/docs/distribution/'] } },
+    ],
+  },
+  {
+    channel: 'Newgrounds',
+    formats: [
+      { id: 'post', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://docs.gamepush.com/docs/distribution/'], media: ['https://docs.gamepush.com/docs/distribution/'], duration: ['https://docs.gamepush.com/docs/distribution/'] } },
+    ],
+  },
+  {
+    channel: 'Snapchat',
+    formats: [
+      { id: 'spotlight', label: 'Spotlight', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.snap.com/'], media: ['https://developers.snap.com/'], duration: ['https://developers.snap.com/'] } },
+      { id: 'story', label: 'Story', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://developers.snap.com/'], media: ['https://developers.snap.com/'], duration: ['https://developers.snap.com/'] } },
+    ],
+  },
+  {
+    channel: 'EpicGames',
+    formats: [
+      { id: 'game', label: 'Game', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://www.deskifier.com/solutions/renpy'], media: ['https://www.deskifier.com/solutions/renpy'], duration: ['https://www.deskifier.com/solutions/renpy'] } },
     ],
   },
 ];

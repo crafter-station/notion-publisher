@@ -203,7 +203,7 @@ export default function Onboarding() {
           <span className="onboarding-step-num">2</span>
           <div>
             <h2>Providers</h2>
-            <p>Publishing routes that publish on our behalf, such as Typefully, Postiz, MySkool and Restream. Names of environment variables only, never values.</p>
+            <p>Publishing routes that publish on our behalf. Connect each app from this screen or from Connect apps. Keys stay on this device.</p>
           </div>
         </header>
         <ul className="onboarding-list">
@@ -236,7 +236,7 @@ export default function Onboarding() {
           })}
         </ul>
         <p className="onboarding-footnote">
-          More detail per connector on <Link href="/connectors">Connectors</Link>.
+          Open <Link href="/providers">Connect apps</Link> to paste a key or finish OAuth. More detail per connector on <Link href="/connectors">Connectors</Link>.
         </p>
       </section>
 

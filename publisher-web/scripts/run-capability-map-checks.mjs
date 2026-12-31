@@ -17,6 +17,8 @@ const CHECKS = [
   'check-validate-post.mjs',
   'check-draft-limit-validation.mjs',
   'check-composer-validation-badges.mjs',
+  'check-consensus-limits.mjs',
+  'check-formats-consensus-badges.mjs',
 ];
 
 function sleep(ms) {

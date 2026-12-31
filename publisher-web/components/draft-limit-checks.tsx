@@ -13,6 +13,9 @@ function CheckRow({ check }: { check: LimitCheck }) {
       <span className="draft-limit-status">{check.status === 'warning' ? 'Warning' : check.status === 'unknown' ? 'Unknown' : check.status === 'na' ? 'Not applicable' : 'Within limit'}</span>
       <span className="draft-limit-content">
         <strong>{check.label}</strong>{' '}<span>{check.message}</span>
+        {check.kind && (
+          <span className="op-tag" data-limit-kind={check.kind}>{check.kind === 'consensus' ? 'Consensus' : 'Official'}</span>
+        )}
         {check.sources.length > 0 && (
           <span className="draft-limit-sources">
             {check.sources.map((url, i) => (
@@ -40,7 +43,7 @@ export function LimitChecksView({ results }: { results: DestinationChecks[] }) {
         </output>
         <Link href="/formats" className="op-inline-link">Formats and limits</Link>
       </header>
-      <p className="draft-limit-intro">Checks use official sources only. Warnings do not block saving or previewing. Unknown limits are not checked.</p>
+        <p className="draft-limit-intro">Official limits can block Schedule and Publish in the composer. Consensus limits (three or more independent 2025–2026 sources) warn and do not block. Unknown limits are not checked.</p>
       {results.map((r) => {
         const visible = r.checks.filter((c) => c.status === 'warning' || c.status === 'ok');
         const other = r.checks.filter((c) => c.status === 'unknown' || c.status === 'na');

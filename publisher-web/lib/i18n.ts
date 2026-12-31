@@ -13,6 +13,8 @@ const spanish = {
   Connectors: 'Conectores',
   Providers: 'Proveedores',
   'Agents & Integrations': 'Agentes e integraciones',
+  'Channels & integrations': 'Canales e integraciones',
+  'Connect apps': 'Conectar apps',
   'Channel formats': 'Formatos de canales',
   Events: 'Eventos',
   Onboarding: 'Configuración inicial',

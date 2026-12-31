@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { channelCatalog } from '../../publisher-web/lib/channels.ts';
-import { channelMenuGroup } from '../../publisher-web/lib/channel-groups.ts';
+import { familyForChannel } from '../../publisher-web/lib/channel-families.ts';
 import { providerRoutes } from '../../publisher-web/lib/layers.ts';
 import { providerCapabilities } from '../../publisher-web/lib/provider-capabilities.ts';
 import { providerDefinitions } from '../../publisher-web/lib/provider-instances.ts';
@@ -89,22 +89,15 @@ function channelName(id: string, fallback: string) {
   return known[id] ?? fallback;
 }
 
-function guessGroup(id: string, category: string) {
-  if (id === 'Snapchat') return 'Social';
-  if (id === 'Meetup' || id === 'Partiful' || id === 'LumaEventPage' || id === 'Eventbrite') return 'Events';
-  if (['CrazyGames', 'Newgrounds', 'EpicGames', 'Steam', 'itchio'].includes(id)) return 'Launch and product';
-  if (category === 'Events') return 'Events';
-  if (category === 'Products') return 'Launch and product';
-  if (category.startsWith('Music')) return 'Music';
-  if (category === 'Newsletters') return 'Blogs and newsletters';
-  return channelMenuGroup(id);
+function guessGroup(id: string) {
+  return familyForChannel(id);
 }
 
 function guessCategory(id: string, group: string) {
   if (group === 'Events') return 'Events';
   if (group === 'Music') return 'Music & podcasts';
-  if (group === 'Launch and product') return 'Products';
-  if (group === 'Newsletters' || group === 'Blogs and newsletters') return 'Newsletters';
+  if (group === 'Launch and stores') return 'Products';
+  if (group === 'Newsletters and blogs') return 'Newsletters';
   return 'Social';
 }
 
@@ -121,7 +114,7 @@ function ensureChannel(partial: {
 }) {
   const existing = channels.get(partial.id);
   const name = channelName(partial.id, partial.name ?? existing?.name ?? partial.id);
-  const group = partial.group ?? existing?.group ?? guessGroup(partial.id, partial.category ?? existing?.category ?? 'Social');
+  const group = partial.group ?? existing?.group ?? guessGroup(partial.id);
   const category = partial.category ?? existing?.category ?? guessCategory(partial.id, group);
   const origin = existing ? existing.origin + ', ' + partial.origin : partial.origin;
   const mergedProviders = [...new Set([...(existing?.providers ?? []), ...(partial.providers ?? [])])];
@@ -130,6 +123,7 @@ function ensureChannel(partial: {
     name,
     category,
     group,
+    family: familyForChannel(partial.id),
     providers: mergedProviders,
     icon: channelIcon(partial.id, name),
     origin,
