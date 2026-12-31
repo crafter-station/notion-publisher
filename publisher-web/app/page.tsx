@@ -2427,6 +2427,7 @@ export default function Home() {
                     mediaIds={mediaIds}
                   />
                   <ProviderDryRuns
+                    draftId={record?.id ?? null}
                     destinations={parseDestinations(channelSettings.destinations)}
                     title={title}
                     bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}

@@ -1,22 +1,27 @@
 'use client';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
 import Link from 'next/link';
 import type { RestreamSource } from '../lib/restream-preview';
 import { channelCatalog } from '../lib/channels';
 import type { DestinationSelection } from '../lib/destination-formats';
 import { capabilityVerified, providerCapabilities } from '../lib/provider-capabilities';
-import { buildProviderDryRun, providersForDestination } from '../lib/provider-dry-run';
+import { brandPreviewRoute, buildProviderDryRun, providersForDestination } from '../lib/provider-dry-run';
 import type { TextDraft } from '../lib/draft-limit-validation';
 import { useDraftMedia } from './use-draft-media';
 import './provider-dry-run.css';
 
-type Props = TextDraft & { mediaIds?: string[]; onRestreamFileIdChange?: (value: string) => void };
+type Props = TextDraft & { draftId?: string | null; mediaIds?: string[]; onRestreamFileIdChange?: (value: string) => void };
 
-function ProviderPreview({ destination, mediaIds, onRestreamFileIdChange, ...draft }: Props & { destination: DestinationSelection }) {
+function ProviderPreview({ destination, draftId, mediaIds, onRestreamFileIdChange, ...draft }: Props & { destination: DestinationSelection }) {
   const options = providersForDestination(destination);
-  const key = destination.channel + '/' + destination.format;
+  const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
+  const brand = draftId && storedBrand?.draftId === draftId ? storedBrand : null;
+  const route = brandPreviewRoute(destination, brand);
+  const resolution = brand?.resolutions[destination.channel];
+  const key = JSON.stringify([draftId ?? null, destination.channel, destination.format, brand?.brand ?? null, resolution?.resolved ?? null, resolution?.blocked ?? null, route?.provider ?? null, route ? resolution?.routeText ?? null : null]);
   const [choice, setChoice] = useState({ key: '', value: '' });
-  const initial = options[0]?.provider ?? '';
+  const initial = route ? route.provider : (options[0]?.provider ?? '');
   const wanted = choice.key === key ? choice.value : initial;
   const selected = wanted === '' || options.some((c) => c.provider === wanted) ? wanted : initial;
   const [chosenRestreamSource, setRestreamSource] = useState<RestreamSource | null>(null);
@@ -62,6 +67,7 @@ function ProviderPreview({ destination, mediaIds, onRestreamFileIdChange, ...dra
           <option value="">Manual handoff</option>
         </select>
       </label>
+      {route && <p data-provider-brand-route="true">{route.note}{choice.key === key && selected !== route.provider ? ' Previewing another option; the saved route is unchanged.' : ''}</p>}
       <p>{preview.implementation}</p>
       {preview.request && (
         <>
@@ -152,7 +158,7 @@ export function ProviderDryRuns({ destinations, ...props }: Props & { destinatio
       {open && destinations.length === 0 && <p className="provider-dry-run-empty">Select a destination to prepare a provider preview.</p>}
       {open && (
         <div className="provider-dry-runs-list">
-          <p>Generate local previews without credentials. Choosing a provider here does not change the saved route. Nothing is sent.</p>
+          <p>Generate local previews without credentials. Drafts with a brand start with the routes of that brand. Choosing a provider here does not change the saved route. Nothing is sent.</p>
           {destinations.map((d) => <ProviderPreview key={d.channel} destination={d} {...props} />)}
         </div>
       )}

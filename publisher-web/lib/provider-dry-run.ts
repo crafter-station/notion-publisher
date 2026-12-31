@@ -3,6 +3,7 @@ import { mapRestreamMedia } from './restream-media';
 import { capabilityVerified, providerCapabilities, type ProviderCapability } from './provider-capabilities';
 import { checkTotals, validateDraftText, type LimitCheck, type TextDraft } from './draft-limit-validation';
 import type { DestinationSelection } from './destination-formats';
+import type { BrandRouteContext } from './destination-route';
 import { formatFor } from './destination-formats';
 import { findMatrixFormat } from './draft-limit-validation';
 import { mediaKind, validateDraftMedia, type DraftMedia } from './draft-media-validation';
@@ -11,6 +12,31 @@ export function providersForDestination(d: DestinationSelection) {
   return providerCapabilities
     .filter((c) => c.channel === d.channel && (c.formats.includes(d.format) || c.unconfirmedFormats?.includes(d.format) || c.formats.length === 0))
     .sort((a, b) => Number(capabilityVerified(b, d.format)) - Number(capabilityVerified(a, d.format)) || a.provider.localeCompare(b.provider));
+}
+
+export type PreviewBrandRoute = { provider: string; note: string };
+
+export function brandPreviewRoute(
+  d: DestinationSelection,
+  context: BrandRouteContext | null,
+): PreviewBrandRoute | null {
+  if (!context) return null;
+  const resolution = context.resolutions[d.channel];
+  if (!resolution) return { provider: '', note: 'Waiting for ' + context.brand + ' route for ' + d.channel + '.' };
+  if (!resolution.resolved || resolution.blocked || !resolution.routeText) {
+    return {
+      provider: '',
+      note: resolution.reason || (context.brand + ' has no account mapped for ' + d.channel + '. Manual handoff.'),
+    };
+  }
+  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ids = new Set([resolution.provider, resolution.providerLabel].filter((v): v is string => Boolean(v)).map(normalize));
+  const capability = providersForDestination(d).find((c) => ids.has(normalize(c.provider)));
+  const label = resolution.providerLabel || resolution.provider || 'unknown provider';
+  if (!capability) {
+    return { provider: '', note: context.brand + ' routes ' + d.channel + ' through ' + label + ', but no preview capability is recorded for this format. Choose a provider manually to compare.' };
+  }
+  return { provider: capability.provider, note: 'Default preview from the ' + context.brand + ' route: ' + resolution.routeText + '.' };
 }
 
 export function providerImplementation(provider: string): string {
