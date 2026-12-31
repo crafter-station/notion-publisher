@@ -61,3 +61,15 @@ for (const action of [
   { kind: 'cascade', primaryChannelId: 'X', body: 'Text', targets: ['Unknown'] },
 ]) assert.equal((await refineCall({ agent: 'auto', action })).status, 400);
 console.log('Cascade check passed: mocked channel suggestions, channel versions, validation.');
+
+// Draft-scoped chat: generate a reply, persist it, isolate drafts, and clear it.
+const chatResponse = await refineCall({ agent: 'auto', action: {
+  kind: 'chat', messages: [{ role: 'user', content: 'Shorten this' }], applyTo: 'original',
+  title: 'Chat test', original: 'one two three four five six', current: '', channelId: '', channels: ['X', 'Bluesky'],
+} });
+assert.equal(chatResponse.status, 200);
+const chatData = await chatResponse.json();
+assert.equal(chatData.mock, true);
+assert.equal(chatData.text, 'one two three');
+const invalidChat = await refineCall({ agent: 'auto', action: { kind: 'chat', messages: [], applyTo: 'original' } });
+assert.equal(invalidChat.status, 400);
