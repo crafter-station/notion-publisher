@@ -603,7 +603,7 @@ try {
   await button('Today').click();
   await button('Month').click();
   await visit('/connectors');
-  assert.equal(await page.locator('.op-providers article').count(), 33);
+  assert.equal(await page.locator('.op-providers article').count(), 34);
   // Verify 3-step guided connector setup wizard on /connectors
   const wizard = page.locator('[data-setup-wizard="true"]');
   await wizard.waitFor();
@@ -662,7 +662,7 @@ try {
   await page.locator('[data-run-probe="true"]').click();
   const probeJson = await (await probeResponse).json();
   assert.equal(probeJson.liveGate, undefined);
-  assert.equal(probeJson.items.length, 33);
+  assert.equal(probeJson.items.length, 34);
   await page.locator('[data-probe-notice="true"]').waitFor();
   await page.locator('[data-probe-status]').first().waitFor();
   await page.locator('[data-missing-env="true"]').first().waitFor();
@@ -706,10 +706,10 @@ try {
   await assertResponsiveLayout('/connectors (light desktop)');
   await shoot('29-connectors-light-desktop');
   await setTheme('dark');
-  await button('Channels · 58').click();
-  assert.equal(await page.locator('.op-matrix>div').count(), 59);
+  await button('Channels · 59').click();
+  assert.equal(await page.locator('.op-matrix>div').count(), 60);
   await page.getByLabel('Search channels or connectors').fill('Bluesky');
-  assert((await page.locator('.op-matrix>div').count()) < 59);
+  assert((await page.locator('.op-matrix>div').count()) < 60);
   await visit('/analytics');
   assert.equal(await page.locator('.op-analytics-kpi dd').count(), 6);
   await page.locator('[data-analytics-chart="daily"] svg').first().waitFor();
@@ -844,7 +844,7 @@ try {
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   assert.equal(
     await safetyPanel.locator('[data-connector-audit]').count(),
-    33,
+    34,
   );
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
   await shoot('10-settings-safety-audit-desktop');
@@ -1169,7 +1169,7 @@ try {
   await formatsPage.waitFor();
   const formatChannels = formatsPage.locator('[data-formats-channel]');
   const totalFormatChannels = await formatChannels.count();
-  assert.equal(totalFormatChannels, 57, 'Formats page lists every catalog channel');
+  assert.equal(totalFormatChannels, 59, 'Formats page lists every catalog channel');
   assert.equal(
     await formatsPage.locator('[data-formats-channel] input, [data-formats-channel] textarea, [data-formats-channel] select, [data-formats-channel] [contenteditable="true"]').count(),
     0,

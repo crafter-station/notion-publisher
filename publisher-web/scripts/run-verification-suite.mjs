@@ -22,6 +22,7 @@ const CHECKS = [
   'check-delivery.mjs',
   'check-buffer-metricool-adapters.mjs',
   'check-buffer-metricool-e2e.mjs',
+  'check-zernio-adapter.mjs',
   'check-publications.mjs',
   'check-calendar-and-stagger.mjs',
   'check-copy-adapter-and-presets.mjs',

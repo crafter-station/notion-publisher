@@ -68,7 +68,7 @@ const all = validateDraftText(
   formatMatrix.flatMap((c) => c.formats.slice(0, 1).map((f) => ({ channel: c.channel, format: f.id }))),
   { title: 'Title', bodyFor: () => 'Body', settings: {} },
 );
-assert.equal(all.length, 58);
+assert.equal(all.length, 59);
 for (const r of all) for (const c of r.checks) {
   if (c.status === 'ok' || c.status === 'warning') {
     assert.ok(c.sources.length > 0, r.channel + ' ' + c.id + ' has a source');

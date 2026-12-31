@@ -25,7 +25,7 @@ const providerKeys = new Set(keys(block('PROVIDER_BRANDS')).map((k) => k.toLower
 const missing = channelCatalog.map((c) => c.id).filter((id) => !channelKeys.has(id));
 assert.deepEqual(missing, [], 'Channels without a real logo: ' + missing.join(', '));
 
-const providers = ['typefully', 'postly', 'composio', 'postiz', 'notion', 'gumroad', 'github', 'luma', 'restream', 'skool', 'once', 'buffer', 'metricool'];
+const providers = ['typefully', 'postly', 'zernio', 'composio', 'postiz', 'notion', 'gumroad', 'github', 'luma', 'restream', 'skool', 'once', 'buffer', 'metricool'];
 const missingProviders = providers.filter((id) => !providerKeys.has(id));
 assert.deepEqual(missingProviders, [], 'Providers without a real logo: ' + missingProviders.join(', '));
 

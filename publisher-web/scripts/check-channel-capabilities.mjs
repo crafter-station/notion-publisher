@@ -25,8 +25,8 @@ const { capabilityFor, catalogCapabilities, CAPABILITY_CHECKED } = await import(
   await load(new URL('channel-capabilities.ts', root))
 );
 
-assert.equal(channelCatalog.length, 58, 'catalog has 58 channels');
-assert.equal(formatMatrix.length, 58, 'matrix covers 58 channels');
+assert.equal(channelCatalog.length, 59, 'catalog has 59 channels');
+assert.equal(formatMatrix.length, 59, 'matrix covers 59 channels');
 assert.deepEqual(
   [...formatMatrix.map((row) => row.channel)].sort(),
   [...channelCatalog.map((row) => row.id)].sort(),
