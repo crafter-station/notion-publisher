@@ -21,9 +21,11 @@ function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destinat
   const selected = wanted === '' || options.some((c) => c.provider === wanted) ? wanted : initial;
   const [restreamSource, setRestreamSource] = useState<RestreamSource>('encoder');
   const media = useDraftMedia(mediaIds, true);
-  const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState({ text: '', json: '' });
   const preview = buildProviderDryRun(destination, selected || null, draft, media, restreamSource);
   const json = JSON.stringify(preview, null, 2);
+  const message = notice.json === json ? notice.text : '';
+  const setMessage = (text: string) => setNotice({ text, json });
   const name = channelCatalog.find((c) => c.id === destination.channel)?.name ?? destination.channel;
   const alternatives = providerCapabilities.filter((c) => c.channel === destination.channel && !options.includes(c));
 
@@ -105,10 +107,10 @@ function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destinat
 
 export function ProviderDryRuns({ destinations, ...props }: Props & { destinations: DestinationSelection[] }) {
   const [open, setOpen] = useState(false);
-  if (!destinations.length) return null;
   return (
     <details className="provider-dry-runs" data-provider-dry-runs="true" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Provider dry-run previews ({destinations.length})</summary>
+      {open && destinations.length === 0 && <p className="provider-dry-run-empty">Select a destination to prepare a provider preview.</p>}
       {open && (
         <div className="provider-dry-runs-list">
           <p>Generate local previews without credentials. Choosing a provider here does not change the saved route. Nothing is sent.</p>
