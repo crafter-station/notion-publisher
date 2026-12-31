@@ -834,7 +834,6 @@ export default function Connectors() {
             Connect publish providers with keys or OAuth, manage accounts and routing, and inspect supported channels.
           </p>
         </div>
-<<<<<<< HEAD
         <button
           type="button"
           className="op-primary"
@@ -857,27 +856,9 @@ export default function Connectors() {
             {v === 'Apps' ? v : v + ' · ' + (v === 'Channels' ? channelCatalog.length : catalog.data.length)}
           </button>
         ))}
-=======
-        <div className="op-row">
-          {(['Apps', 'Brands', 'Connectors', 'Channels'] as const).map((v) => (
-            <button
-              type="button"
-              key={v}
-              aria-pressed={view === v}
-              data-connectors-view={v}
-              onClick={() => setView(v)}
-            >
-              {v === 'Apps' || v === 'Brands'
-                ? v
-                : v + ' · ' + (v === 'Channels' ? channelCatalog.length : catalog.data.length)}
-            </button>
-          ))}
-        </div>
->>>>>>> origin/main
       </div>
 
       {view === 'Apps' && <ConnectAppsCatalog embedded />}
-      {view === 'Brands' && <BrandsPanel />}
 
       {view === 'Connectors' && (
       <>
@@ -1785,21 +1766,12 @@ export default function Connectors() {
               </div>
             </section>
           )}
-<<<<<<< HEAD
-=======
+          <ProviderInstancesPanel />
         </>
       )}
       {view === 'Channels' && (
         <ChannelsIntegrationsStudio mode="full" connectors={catalog.data} />
       )}
-      {view === 'Connectors' && (
-        <>
->>>>>>> origin/main
-          <ProviderInstancesPanel />
-        </>
-      ) : view === 'Channels' ? (
-        <ChannelsIntegrationsStudio mode="full" connectors={catalog.data} />
-      ) : null}
     </div>
   );
 }

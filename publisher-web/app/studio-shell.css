@@ -210,12 +210,9 @@ html[data-theme='dark'] .publisher {
   .publisher .sl-controls .rail-view-tab { height: 36px; min-height: 36px; }
   .publisher .sl-filter-button { width: 40px; height: 40px; }
   .mobile-drafts-sheet { overflow-y: auto; }
-<<<<<<< HEAD
-=======
 }
 @media (max-width: 720px) {
   .publisher .topbar > div:first-child > .icon-button { display: none; }
->>>>>>> origin/main
 }
 
 @media (min-width: 721px) {

@@ -1079,15 +1079,6 @@ fieldset.op-confirm {
   }
 }
 @media (max-width: 720px) {
-<<<<<<< HEAD
-  .op-nav {
-    position: relative;
-    align-items: flex-start;
-    padding: 10px 12px 8px;
-    row-gap: 8px;
-  }
-=======
->>>>>>> origin/main
   .op-brand,
   .op-nav-actions,
   .op-page,
