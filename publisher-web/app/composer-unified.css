@@ -941,3 +941,14 @@ html .publisher.compact .mobile-mode-switcher { display: none; }
 @media (max-width: 768px) {
   .publisher .composer-status { padding: 0 12px 0 calc(12px + 50px); }
 }
+
+/* ================================================================
+   #182 — Subtle focus ring on the composer textarea
+   Replaces the heavy 2-3px bright blue outline with a soft ring that
+   still marks keyboard focus.
+   ================================================================ */
+.publisher .composer-shell.uc-shell .writing-area textarea:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--op-blue) 45%, transparent);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
