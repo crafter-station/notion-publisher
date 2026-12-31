@@ -82,7 +82,10 @@ export default function ConnectAppsPage() {
             Choose a provider, connect an account from this app, and unlock its channels. Keys stay on this device.
           </p>
         </div>
-        <Link href="/connectors" className="op-button">Advanced connectors</Link>
+        <div className="connect-apps-hero-actions">
+          <Link href="/channels">Channel map</Link>
+          <Link href="/connectors" className="op-button">Advanced connectors</Link>
+        </div>
       </header>
 
       <div className="connect-apps-toolbar">
