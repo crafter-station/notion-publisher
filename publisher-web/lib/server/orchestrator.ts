@@ -22,6 +22,7 @@ import { dispatchWritePlan } from '../notion-write-plan';
 import { channelCopy } from '../postiz-versions';
 import { redditPreview } from '../reddit-preview';
 import { typefullyPreview } from '../typefully-payload';
+import { buildSocialProviderPayload } from '../social-provider-adapters';
 import { ApiError } from './context';
 
 const channelsFor = (provider: string) =>
@@ -39,6 +40,11 @@ const definitions = {
     'social',
     ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon'],
     ['TYPEFULLY_API_KEY'],
+  ],
+  zernio: [
+    'social',
+    channelsFor('Zernio'),
+    ['ZERNIO_API_KEY'],
   ],
   composio_reddit: [
     'social',
@@ -105,7 +111,7 @@ export function connectors(
     const configured = keys.every(
       (key) => typeof bindings[key] === 'string' && bindings[key].trim(),
     );
-    const capabilityMode = ['typefully','postly','postiz','composio_reddit','luma','composio_eventbrite','restream','skool',
+    const capabilityMode = ['typefully','postly','zernio','postiz','composio_reddit','luma','composio_eventbrite','restream','skool',
       'native_dailydev','native_x','native_devto','native_mastodon','native_telegram','buffer','metricool'].includes(id) ? 'publish' : 'manual';
     const gateReasons = configured ? [] : ['missing_config'];
     return {
@@ -221,6 +227,7 @@ export function candidatesFor(
     Telegram: 'composio_telegram',
     Discord: 'composio_discord',
     YouTube: 'composio_youtube',
+    Snapchat: 'zernio',
   };
   const preferred = first[channel];
   const ids = connectorIds.filter((id) => definitions[id][1].includes(channel));
@@ -527,6 +534,26 @@ function preview(
       };
       need(title.trim(), 'title_required');
       break;
+    case 'zernio': {
+      need(text.trim() || mediaIds.length, 'content_required');
+      if (
+        ['Instagram', 'TikTok', 'YouTube', 'Pinterest', 'Snapchat'].includes(
+          channelId,
+        )
+      )
+        need(mediaIds.length, 'media_required');
+      if (channelId === 'YouTube') need(title.trim(), 'title_required');
+      if (firstComment) issues.push('first_comment_requires_postly');
+      payload = {
+        ...buildSocialProviderPayload('zernio', {
+          text,
+          channels: [channelId],
+        }),
+        mediaIds,
+        accountId: account?.accountId ?? null,
+      };
+      break;
+    }
     case 'postly':
       need(text.trim() || mediaIds.length, 'content_required');
       if (['Instagram', 'TikTok', 'YouTube', 'Pinterest'].includes(channelId))

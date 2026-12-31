@@ -110,6 +110,14 @@ const RATE_LIMIT_GUIDANCE: Record<Connector, RateLimitGuidance> = {
     maxRetries: 2,
     backoffStrategy: 'exponential-jitter',
   },
+  zernio: {
+    limitSummary:
+      'Zernio POST /v2/posts with Idempotency-Key; honor Standard Webhooks receipts instead of retrying uncertain writes.',
+    retryPolicy:
+      'Retry 429/5xx with exponential jitter only after checking the post id; never auto-retry after a webhook failure.',
+    maxRetries: 2,
+    backoffStrategy: 'exponential-jitter',
+  },
   composio_reddit: {
     limitSummary:
       'Reddit API ~60 req/min OAuth + subreddit posting cooldowns for new/low-karma accounts.',

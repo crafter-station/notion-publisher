@@ -14,6 +14,8 @@ import {
   postly,
   typefully,
 } from './delivery-transport';
+import { discoverZernioAccount } from './zernio/accounts';
+import { ZERNIO_CREDENTIAL_BASE, ZERNIO_PROVIDER } from './zernio/register';
 
 export type DeliveryTarget = {
   channel: string;
@@ -45,11 +47,13 @@ const credentials: Record<string, string> = {
   native_telegram: 'TELEGRAM_BOT_TOKEN',
   native_mastodon: 'MASTODON_ACCESS_TOKEN',
   skool: 'SKOOL_API_KEY',
+  zernio: ZERNIO_CREDENTIAL_BASE,
   buffer: 'BUFFER_API_KEY',
   metricool: 'METRICOOL_API_TOKEN',
 };
 const defaults: Record<string, string> = {
   X: 'typefully',
+  Snapchat: ZERNIO_PROVIDER,
   Threads: 'typefully',
   Bluesky: 'typefully',
   Mastodon: 'typefully',
@@ -188,6 +192,9 @@ export function configuration(target: DeliveryTarget) {
       break;
     case 'buffer':
       pin = get('BUFFER_' + channel.toUpperCase() + '_ID', false);
+      break;
+    case 'zernio':
+      pin = get('ZERNIO_' + channel.toUpperCase() + '_ID', false);
       break;
   }
   return { key, scope, pin, url, suffix };
@@ -343,6 +350,8 @@ async function discover(target: DeliveryTarget, selected?: string) {
     target.accountId = exact(rows, pin, variable);
     const matched = discovery.accounts.find((account) => account.id === target.accountId);
     target.variant = matched?.type ?? matched?.service;
+  } else if (provider === 'zernio') {
+    await discoverZernioAccount(target, pin || selection, pin, key);
   } else {
     const channelProvider =
       (channel === 'X' && provider === 'native_x') ||

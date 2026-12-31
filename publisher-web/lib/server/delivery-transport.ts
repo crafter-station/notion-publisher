@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:workers';
+import { mapZernioHttpError } from './zernio/errors';
+import { zernioMockResponse } from './zernio/mock';
 
 const bindings = env as unknown as Record<string, unknown>;
 export const mockProviders = bindings.OPEN_PUBLISHER_PROVIDER_MOCK === '1';
@@ -92,6 +94,8 @@ function mockMetricoolBrands(multiple: boolean) {
 }
 
 function mockResponse(url: string, init: RequestInit): Response {
+  const zernio = zernioMockResponse(url, init, bindings);
+  if (zernio) return zernio;
   const parsed = new URL(url);
   const path = parsed.pathname;
   const host = parsed.hostname;
@@ -312,6 +316,16 @@ async function request(url: string, init: RequestInit) {
     );
   }
   if (!response.ok) {
+    if (new URL(url).hostname === 'api.zernio.com') {
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      const mapped = mapZernioHttpError(response.status, payload);
+      throw new DeliveryError(mapped.message, mapped.unknownOutcome);
+    }
     const uncertain =
       write &&
       (response.status >= 500 ||
@@ -363,16 +377,17 @@ export async function uploadBytes(
   } catch {
     throw new DeliveryError('Missing media upload URL.', true);
   }
+  const allowedHost =
+    url.hostname === 'storage.googleapis.com' ||
+    url.hostname.endsWith('.amazonaws.com') ||
+    url.hostname.endsWith('.r2.cloudflarestorage.com');
   if (
     url.protocol !== 'https:' ||
     url.username ||
     url.password ||
     url.port ||
     url.hash ||
-    (postlyMime
-      ? url.hostname !== 'storage.googleapis.com'
-      : !url.hostname.endsWith('.amazonaws.com') &&
-        !url.hostname.endsWith('.r2.cloudflarestorage.com'))
+    !allowedHost
   )
     throw new DeliveryError('Unexpected media upload destination.', true);
   await request(url.href, {

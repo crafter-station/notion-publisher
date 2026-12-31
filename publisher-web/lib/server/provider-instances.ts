@@ -19,6 +19,7 @@ import {
   toRouteAccount,
 } from '../orchestration';
 import type { AccountQuota, AccountStatus, DiscoveredChannel, MediaKind, RouteNeed } from '../orchestration/types';
+import { discoverZernioInstanceChannels } from './zernio/discover';
 
 export type ProviderInstanceRow = {
   id: string;
@@ -383,7 +384,14 @@ export async function discoverProviderInstance(request: Request, id: string) {
   } catch (error) {
     if (!(error instanceof ApiError) || error.code !== 'invalid_json') throw error;
   }
-  const discovered = cleanDiscovered(row.provider, input.discoveredChannels, mockMode() || input.discoveredChannels !== undefined);
+  const discovered =
+    row.provider === 'zernio' && input.discoveredChannels === undefined
+      ? await discoverZernioInstanceChannels(row.env_var_name, mockMode())
+      : cleanDiscovered(
+          row.provider,
+          input.discoveredChannels,
+          mockMode() || input.discoveredChannels !== undefined,
+        );
   const quota = parseQuota(row.provider, row.quota_json, discovered.length);
   quota.channelsUsed = discovered.length;
   const channels = discovered.length ? discovered.map((c) => c.id) : serializeInstance(row).channels;
