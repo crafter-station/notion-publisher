@@ -282,7 +282,12 @@ const destinations = [
     logo: '',
     routes: ['Postiz'],
   },
-  { name: 'Moltbook', category: 'Social', logo: '', routes: ['Postiz'] },
+  {
+    name: 'Moltbook',
+    category: 'Social',
+    logo: '',
+    routes: ['Postiz'],
+  },
   {
     name: 'Product Hunt',
     category: 'Products',

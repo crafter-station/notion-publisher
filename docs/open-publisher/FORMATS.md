@@ -67,6 +67,7 @@ Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/li
 | Kick | Live | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Dribbble | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Listmonk | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Moltbook | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Product Hunt | Launch | no hallado | Name 40 characters; tagline 60 characters; description 500 characters | Thumbnail: JPG, PNG or GIF up to 2 MB | no hallado | [official source](https://www.producthunt.com/launch/preparing-for-launch) |
 | Quora | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Hacker News | Submission | no hallado | no hallado | no hallado | no hallado | no hallado |
@@ -205,6 +206,7 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 - Kick / Live: chars, media, duration. Searched: https://docs.kick.com/apis/channels
 - Dribbble / Post: chars, media, duration. Searched: https://developer.dribbble.com/v2/shots/, https://developer.dribbble.com/v2/attachments/
 - Listmonk / Post: chars, media, duration. Searched: https://listmonk.app/docs/apis/campaigns/
+- Moltbook / Post: chars, media, duration. Searched: https://postiz.com
 - Product Hunt / Launch: duration. Searched: https://www.producthunt.com/launch/preparing-for-launch
 - Quora / Post: chars, media, duration. Searched: https://business.quora.com/resources/writing-on-quora-as-a-business
 - Hacker News / Submission: chars, media, duration. Searched: https://news.ycombinator.com/newsfaq.html, https://news.ycombinator.com/newsguidelines.html
@@ -219,7 +221,7 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 
 The composer shows **Draft limit checks** below the destination fields. It checks each selected destination and format using this matrix, including channel-specific copies, title and description fields. Warnings link to the official source. A missing official limit is shown as unknown and is not treated as a pass. The checks do not block saving or dry-run.
 
-The editor counter and **Split into thread** use the same counting rules for X, Bluesky, Threads and Mastodon, including the selected format when that channel is a destination. For standard X posts and threads, text is normalized to NFC; emoji sequences and many non-Latin characters count as 2, and detected HTTP(S) links and links without a protocol count as 23 ([twitter-text v3 configuration](https://raw.githubusercontent.com/twitter/twitter-text/master/config/v3.json), checked 2026-12-31). Links without a protocol, such as example.com, follow the extraction rules in [twitter-text](https://github.com/twitter/twitter-text/blob/30e2430d90cff3b46393ea54caf511441983c260/js/src/extractUrlsWithIndices.js) (checked 2026-12-31); email addresses and hashtags are counted as ordinary text. Splitting also keeps these detected X links together. Bluesky counts visible characters (graphemes). Splitting keeps emoji sequences and explicit links together.
+The editor counter and **Auto-split** use the same counting rules for X, Bluesky, Threads and Mastodon, including the selected format when that channel is a destination. For standard X posts and threads, text is normalized to NFC; emoji sequences and many non-Latin characters count as 2, and detected HTTP(S) links and links without a protocol count as 23 ([twitter-text v3 configuration](https://raw.githubusercontent.com/twitter/twitter-text/master/config/v3.json), checked 2026-12-31). Links without a protocol, such as example.com, follow the extraction rules in [twitter-text](https://github.com/twitter/twitter-text/blob/30e2430d90cff3b46393ea54caf511441983c260/js/src/extractUrlsWithIndices.js) (checked 2026-12-31); email addresses and hashtags are counted as ordinary text. Splitting also keeps these detected X links together. Bluesky counts visible characters (graphemes). Splitting keeps emoji sequences and explicit links together.
 
 Channel preview cards use these same rules for the selected format. If no official text limit is recorded, the preview shows the count without a maximum. Previews label the separate local transport limits as **Connector limit**. Dispatch validation also uses platform-specific counting for X, Bluesky, Mastodon and selected TikTok formats. The Product Hunt description limit is 500 characters (https://www.producthunt.com/launch/preparing-for-launch).
 

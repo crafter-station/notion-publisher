@@ -52,6 +52,8 @@ import {
   channelCopy,
 } from '../lib/postiz-versions';
 import { editorCount, splitEditorPost } from '../lib/editor-text';
+import { resolveFirstComment } from '../lib/channel-settings';
+import { validationByChannel, type PostInput } from '../lib/validate-post';
 import { channelCatalog } from '../lib/channels';
 import {
   computeThreadStats,
@@ -1091,6 +1093,32 @@ export default function Home() {
     const { charCount, maxChars } = editorCount(channel, post, parseDestinations(channelSettings.destinations));
     return maxChars && charCount > maxChars;
   }).length;
+  const channelValidation = validationByChannel(
+    selectedDestinations,
+    (channelId, format): PostInput => ({
+      body: limitCheckChannelCopy(
+        versions,
+        base,
+        channelId,
+        postizCopy && Object.hasOwn(postizFields, channelId),
+      ),
+      title,
+      format,
+      settings: channelSettings,
+      media: previewMedia.filter((item) => mediaIds.includes(item.id)),
+      firstComment: resolveFirstComment(channelSettings, channelId),
+      url: channelSettings.hn_url,
+      tagline: channelSettings.producthunt_tagline,
+      subtitle: channelSettings.medium_subtitle ?? channelSettings.substack_subtitle,
+    }),
+  );
+  const channelErrorMessages = Object.fromEntries(
+    Object.entries(channelValidation).map(([id, result]) => [
+      id,
+      result.errors.map((item) => item.message),
+    ]),
+  );
+  const hasBlockingErrors = Object.values(channelValidation).some((result) => result.blocking);
   const [queueCount, setQueueCount] = useState<number | null>(null);
   const [queueRevision, setQueueRevision] = useState(0);
   function refreshQueueCount() {
@@ -1498,7 +1526,15 @@ export default function Home() {
                 type="button"
                 className="topbar-schedule-btn"
                 data-topbar-schedule="true"
-                title={orchestrationAction.scheduled ? 'Review scheduled publication' : 'Choose a time in America/Lima'}
+                disabled={hasBlockingErrors}
+                data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
+                title={
+                  hasBlockingErrors
+                    ? 'Fix channel errors before scheduling'
+                    : orchestrationAction.scheduled
+                      ? 'Review scheduled publication'
+                      : 'Choose a time in America/Lima'
+                }
                 onClick={() => {
                   if (focusMode) setFocusMode(false);
                   if (view === 'preview') setView('write');
@@ -1548,7 +1584,8 @@ export default function Home() {
             )}
             {mode === 'write' && !orchestrationAction.scheduled && (
               <button type="button" data-topbar-publish="true" className="topbar-publish-btn"
-                disabled={!orchestrationAction.canPublish}
+                disabled={!orchestrationAction.canPublish || hasBlockingErrors}
+                data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
                 onClick={() => {
                   if (focusMode) setFocusMode(false);
                   orchestrationRef.current?.publish();
@@ -2063,7 +2100,7 @@ export default function Home() {
                 <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
               </ComposerChannels>
               {headerTabs ? createPortal(
-                <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} />,
+                <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} />,
                 headerTabs,
               ) : null}
               <div className="composer-panes" id="composer-copy-panel" role="tabpanel" aria-labelledby={'composer-tab-' + (editingOriginal ? 'original' : channel)}>
@@ -2379,7 +2416,7 @@ export default function Home() {
                                   onClick={() => splitLongPost(index)}
                                 >
                                   <Scissors size={12} aria-hidden="true" />
-                                  Split into thread
+                                  Auto-split
                                 </button>
                               );
                             })()}
