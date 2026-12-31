@@ -19,7 +19,7 @@ import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
 import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
-import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
+import { ComposerChannels, ComposerChannelSettings, ComposerCopyMenu } from '../components/composer-channels';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
@@ -1195,6 +1195,18 @@ export default function Home() {
     ]),
   );
   const hasBlockingErrors = Object.values(channelValidation).some((result) => result.blocking);
+  const postBrand = library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand));
+  const postBrandInitials = !postBrand?.name ? 'OP'
+    : postBrand.name === 'TheVeller' ? 'TV'
+    : postBrand.name === 'DistilledBrew' ? 'DB'
+    : postBrand.name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
+  // #182: the copy switcher sits in the post header (thread post 1, or the single
+  // per-channel copy) so it stays reachable whichever copy is being edited.
+  const copyMenu = tabChannels.length > 0 ? (
+    <div className="uc-edit-tabs" data-composer-edit-tabs="true">
+      <ComposerCopyMenu channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} />
+    </div>
+  ) : null;
   const [queueCount, setQueueCount] = useState<number | null>(null);
   const [queueRevision, setQueueRevision] = useState(0);
   function refreshQueueCount() {
@@ -2183,7 +2195,7 @@ export default function Home() {
               <div className="uc-brand-slot" hidden>
                 <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
               </div>
-              <div className="composer-panes" id="composer-copy-panel" role="tabpanel" aria-labelledby={'composer-tab-' + (editingOriginal ? 'original' : channel)}>
+              <div className="composer-panes" id="composer-copy-panel">
                 <div
                   hidden={view === 'preview'}
                   className="writing-area"
@@ -2320,14 +2332,7 @@ export default function Home() {
                             setDropPostIndex(null);
                           }}
                         >
-                          <span className="thread-node" aria-hidden="true">{(() => {
-                            const id = record ? library.assignments[record.id] : newDraftBrand;
-                            const name = library.brands.find((item) => item.id === id)?.name;
-                            if (!name) return 'OP';
-                            if (name === 'TheVeller') return 'TV';
-                            if (name === 'DistilledBrew') return 'DB';
-                            return name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
-                          })()}</span>
+                          <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
                           <div className="thread-post-heading">
                             <div className="thread-post-title">
                               {posts.length > 1 && (
@@ -2355,23 +2360,11 @@ export default function Home() {
                                 </button>
                               )}
                               <div className="thread-post-brand-header">
-                                {(() => {
-                                  const id = record ? library.assignments[record.id] : newDraftBrand;
-                                  const brand = library.brands.find((item) => item.id === id);
-                                  return (
-                                    <>
-                                      <span className="thread-post-brand-name">{brand?.name ?? 'Your Brand'}</span>
-                                      {brand?.handle && <span className="thread-post-brand-handle">@{brand.handle}</span>}
-                                    </>
-                                  );
-                                })()}
+                                <span className="thread-post-brand-name">{postBrand?.name ?? 'Your Brand'}</span>
+                                {postBrand?.handle && <span className="thread-post-brand-handle">@{postBrand.handle}</span>}
                                 <span className="thread-post-counter">{index + 1}/{posts.length}</span>
                               </div>
-                              {index === 0 && tabChannels.length > 0 && (
-                                <div className="uc-edit-tabs" data-composer-edit-tabs="true">
-                                  <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} iconOnly />
-                                </div>
-                              )}
+                              {index === 0 && copyMenu}
                               <AiDraftPopover
                                 postIndex={index}
                                 current={post}
@@ -2586,16 +2579,28 @@ export default function Home() {
                       </div>
                     </div>
                   ) : (
-                    <textarea
-                      id="copy"
-                      placeholder="What would you like to share?"
-                      readOnly={loading}
-                      value={copy}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setVersions((prev) => ({ ...prev, [versionKey]: value }));
-                      }}
-                    />
+                    <div className="thread-post single-copy-post" data-single-copy={channel}>
+                      <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
+                      <div className="thread-post-heading">
+                        <div className="thread-post-title">
+                          <div className="thread-post-brand-header">
+                            <span className="thread-post-brand-name">{postBrand?.name ?? 'Your Brand'}</span>
+                            {postBrand?.handle && <span className="thread-post-brand-handle">@{postBrand.handle}</span>}
+                          </div>
+                          {copyMenu}
+                        </div>
+                      </div>
+                      <textarea
+                        id="copy"
+                        placeholder="What would you like to share?"
+                        readOnly={loading}
+                        value={copy}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setVersions((prev) => ({ ...prev, [versionKey]: value }));
+                        }}
+                      />
+                    </div>
                   )}
                   <MediaManager
                     key={draftSessionKey}

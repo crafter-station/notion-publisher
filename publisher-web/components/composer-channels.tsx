@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { Check, Feather, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, Feather, Plus, X } from 'lucide-react';
 import { BRANDS_UPDATED_EVENT } from '../lib/active-brand';
 import { ChannelLogo } from './brand-logo';
 import { destinationBundles } from './destination-picker';
@@ -213,8 +213,12 @@ export function ComposerChannels({
   );
 }
 
-export function ComposerTabs({
-  channels, original, channel, versions, onChange, errors, iconOnly,
+// One compact menu in the first post's brand header that switches which copy is
+// being edited (the shared original or a per-channel version). Channel selection
+// itself lives in the top bar. Items keep data-composer-tab and stay mounted
+// (hidden) while the menu is closed so scripts can still find them.
+export function ComposerCopyMenu({
+  channels, original, channel, versions, onChange, errors,
 }: {
   channels: string[];
   original: boolean;
@@ -222,47 +226,106 @@ export function ComposerTabs({
   versions: Record<string, string>;
   onChange: (id: string | null) => void;
   errors?: Record<string, string[]>;
-  iconOnly?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const ids: (string | null)[] = [null, ...sortChannelIdsByPopularity(channels, channelLabel)];
+  const current = original ? null : channel;
+  const currentLabel = current === null ? 'Original' : channelLabel(current);
+  const custom = (id: string) => versions[id] !== undefined || versions['postiz_' + id] !== undefined;
+  const errorCount = (id: string) => errors?.[id]?.length ?? 0;
+  const channelsWithErrors = channels.filter((id) => errorCount(id) > 0).length;
+  const items = () => [...(root.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])];
+
+  useEffect(() => {
+    if (!open) return;
+    const checked = items().find((item) => item.getAttribute('aria-checked') === 'true');
+    (checked ?? items()[0])?.focus();
+    const onPointer = (event: PointerEvent) => {
+      if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    return () => document.removeEventListener('pointerdown', onPointer);
+  }, [open]);
+
+  const choose = (id: string | null) => {
+    onChange(id);
+    setOpen(false);
+    trigger.current?.focus();
+  };
+
   return (
-    <div className="uc-tabs" role="tablist" tabIndex={-1} aria-label="Edit copy" onKeyDown={(e) => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-      e.preventDefault();
-      const current = original ? 0 : Math.max(0, ids.indexOf(channel));
-      const next = e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1
-        : (current + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
-      onChange(ids[next]);
-      const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-      buttons[next]?.focus();
-    }}>
-      {ids.map((id) => {
-        const active = id === null ? original : !original && channel === id;
-        const label = id === null ? 'All / Original' : channelLabel(id);
-        return (
-          <button key={id ?? 'original'} type="button" role="tab" id={'composer-tab-' + (id ?? 'original')}
-            data-composer-tab={id ?? 'original'} aria-selected={active} tabIndex={active ? 0 : -1}
-            data-has-error={id !== null && errors?.[id]?.length ? 'true' : undefined}
-            aria-controls="composer-copy-panel" title={label} onClick={() => onChange(id)}>
-            {id === null
-              ? iconOnly
-                ? <Feather size={16} aria-hidden="true" />
-                : 'All/Original'
-              : <>
-                  <ChannelLogo id={id} size={iconOnly ? 18 : 14} />
-                  {!iconOnly && <span className="uc-tab-label">{channelLabel(id)}</span>}
-                  {errors?.[id]?.length ? (
-                    <span
-                      className="uc-channel-error"
-                      data-channel-error={id}
-                      title={errors[id].join('\n')}
-                      aria-label={label + ' has ' + errors[id].length + (errors[id].length === 1 ? ' error' : ' errors')}
-                    >!</span>
-                  ) : (versions[id] !== undefined || versions['postiz_' + id] !== undefined) && <span className="uc-custom-dot" aria-label="Custom copy" />}
-                </>}
-          </button>
-        );
-      })}
+    <div className="uc-copy-menu" ref={root} data-composer-copy-menu-root="true">
+      <button ref={trigger} type="button" className="uc-copy-menu-trigger" data-composer-copy-menu="true"
+        data-copy-current={current ?? 'original'}
+        data-has-error={channelsWithErrors > 0 ? 'true' : undefined}
+        aria-haspopup="menu" aria-expanded={open} aria-controls="composer-copy-menu"
+        aria-label={'Editing ' + currentLabel + ' copy. Choose which copy to edit'
+          + (channelsWithErrors ? ' (' + channelsWithErrors + (channelsWithErrors === 1 ? ' channel has' : ' channels have') + ' errors)' : '')}
+        title={'Editing: ' + currentLabel}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && open) {
+            event.preventDefault();
+            setOpen(false);
+          } else if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}>
+        {current === null ? <Feather size={15} aria-hidden="true" /> : <ChannelLogo id={current} size={16} />}
+        <ChevronDown size={12} aria-hidden="true" className="uc-copy-menu-chevron" />
+        {channelsWithErrors > 0
+          ? <span className="uc-copy-menu-error" aria-hidden="true">{channelsWithErrors}</span>
+          : current !== null && custom(current) && <span className="uc-custom-dot" aria-hidden="true" />}
+      </button>
+      <div className="uc-copy-menu-list" id="composer-copy-menu" role="menu" aria-label="Edit copy" tabIndex={-1} hidden={!open}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' || event.key === 'Tab') {
+            if (event.key === 'Escape') event.preventDefault();
+            setOpen(false);
+            if (event.key === 'Escape') trigger.current?.focus();
+            return;
+          }
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          const list = items();
+          const at = list.indexOf(document.activeElement as HTMLButtonElement);
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1
+            : (at + (event.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+          list[next]?.focus();
+        }}>
+        {ids.map((id) => {
+          const active = id === current;
+          const label = id === null ? 'Original' : channelLabel(id);
+          const count = id === null ? 0 : errorCount(id);
+          return (
+            <button key={id ?? 'original'} type="button" role="menuitemradio" id={'composer-tab-' + (id ?? 'original')}
+              data-composer-tab={id ?? 'original'} aria-checked={active} tabIndex={-1}
+              data-has-error={count ? 'true' : undefined}
+              title={count ? errors![id!].join('\n') : label}
+              onClick={() => choose(id)}>
+              <span className="uc-copy-menu-icon">
+                {id === null ? <Feather size={15} aria-hidden="true" /> : <ChannelLogo id={id} size={16} />}
+              </span>
+              <span className="uc-copy-menu-label">
+                {label}
+                {id === null && <span className="uc-copy-menu-hint">All channels</span>}
+              </span>
+              {id !== null && (count ? (
+                <span
+                  className="uc-channel-error"
+                  data-channel-error={id}
+                  title={errors![id].join('\n')}
+                  aria-label={label + ' has ' + count + (count === 1 ? ' error' : ' errors')}
+                >!</span>
+              ) : custom(id) && <span className="uc-custom-dot" aria-label="Custom copy" />)}
+              {active && <Check size={14} aria-hidden="true" className="uc-copy-menu-check" />}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

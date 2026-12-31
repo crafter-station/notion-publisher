@@ -1,4 +1,4 @@
-import { installLoadedNavigation, chooseComposerChannels } from './composer-test-helpers.mjs';
+import { installLoadedNavigation, chooseComposerChannels, openComposerCopyMenu } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -109,6 +109,8 @@ try {
     throw error;
   }
 
+  await page.locator('[data-composer-copy-menu="true"][data-has-error="true"]').waitFor();
+  await openComposerCopyMenu(page);
   for (const channel of ['Threads', 'Bluesky', 'Mastodon']) {
     await page.locator('[data-composer-tab="' + channel + '"]').waitFor();
     await page.locator('[data-channel-error="' + channel + '"]').waitFor();

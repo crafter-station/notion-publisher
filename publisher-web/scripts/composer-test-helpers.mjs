@@ -42,3 +42,15 @@ export function installLoadedNavigation(page) {
     };
   }
 }
+
+// #182: per-channel copy tabs live in a compact menu in the first post's brand
+// header. Items stay mounted (hidden) while it is closed; open it when needed.
+export async function openComposerCopyMenu(page) {
+  const trigger = page.locator('[data-composer-copy-menu="true"]');
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+}
+
+export async function selectComposerCopy(page, channel) {
+  await openComposerCopyMenu(page);
+  await page.locator('[data-composer-tab="' + channel + '"]').click();
+}

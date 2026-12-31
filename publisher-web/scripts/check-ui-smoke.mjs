@@ -1,4 +1,4 @@
-import { installLoadedNavigation, openComposerPresets } from './composer-test-helpers.mjs';
+import { installLoadedNavigation, openComposerPresets, selectComposerCopy } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -332,15 +332,13 @@ try {
     await page.locator('[data-channel-add]').click();
     await page.locator('[data-directory-channel="' + channelAttr + '"]').click();
     await page.locator('[data-channel-add]').click();
-    const tab = page.locator('[data-composer-tab="' + channelAttr + '"]');
-    await tab.scrollIntoViewIfNeeded();
-    await tab.click();
+    await selectComposerCopy(page, channelAttr);
     await page.locator(`[data-preview-channel="${channelAttr}"]`).waitFor();
     await page
       .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
       .waitFor();
   }
-  await page.locator('[data-composer-tab="X"]').click();
+  await selectComposerCopy(page, 'X');
   await page.locator('[data-preview-channel="X"]').waitFor();
   await page.locator('.preview-area').scrollIntoViewIfNeeded();
   await page.screenshot({
