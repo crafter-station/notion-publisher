@@ -555,6 +555,7 @@ try {
 
   await page.goto(base + '/analytics', { waitUntil: 'networkidle' });
   await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.op-analytics-kpi dd').first().waitFor();
   assert.equal(
     await page.locator('.op-analytics-kpi dd').count(),
     6,

@@ -284,7 +284,7 @@ try {
   await button('Save draft').click();
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll('.op-panel button')).some(
-      (b) => b.textContent.includes('Preview payload') && !b.disabled,
+      (b) => /Preview (payload|batch)/.test(b.textContent) && !b.disabled,
     ),
   );
   const cover = Buffer.from(
