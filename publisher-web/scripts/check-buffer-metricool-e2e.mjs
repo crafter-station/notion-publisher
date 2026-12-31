@@ -87,6 +87,7 @@ try {
   await copyFile(queueShot, join(artifactDir, 'buffer-metricool-queue.png'));
 
   await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /^Connectors ·/ }).click();
   await page.locator('.op-providers article').first().waitFor();
   const bufferCard = page.locator('.op-providers article').filter({ hasText: 'Buffer' });
   const metricoolCard = page.locator('.op-providers article').filter({ hasText: 'Metricool' });

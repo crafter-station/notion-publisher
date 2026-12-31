@@ -14,7 +14,6 @@ import {
   Images,
   Layers3,
   PenLine,
-  Plug,
   Share2,
   Sparkles,
   Database,
@@ -25,7 +24,6 @@ import { BrandSwitcher } from './brand-switcher';
 import { setActiveBrand } from '../lib/active-brand';
 import { QuickJumpPalette } from './quick-jump-palette';
 import { toggleAppTheme } from '../lib/theme';
-import { ConnectAppsRail } from './connect-apps-rail';
 
 const primaryPages = [
   ['/', 'Composer', PenLine],
@@ -36,9 +34,8 @@ const primaryPages = [
 
 const secondaryPages = [
   ['/media', 'Media', Images],
-  ['/providers', 'Channels & integrations', Share2],
+  ['/connectors', 'Channels & integrations', Share2],
   ['/agents', 'Agents & Integrations', Sparkles],
-  ['/connectors', 'Connectors', Plug],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],
   ['/settings', 'Settings', Settings],
@@ -90,7 +87,6 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
   return (
     <LocaleContext value={locale}>
       <div className="op-app">
-        <ConnectAppsRail />
         <div className="op-app-body">
           <LocalSession />
           <AppNav locale={locale} onLocaleChange={changeLocale} />
@@ -114,7 +110,11 @@ function AppNav({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
 
-  const activeSecondary = secondaryPages.find(([href]) => href === path);
+  const activeSecondary = secondaryPages.find(([href]) =>
+    href === '/connectors'
+      ? path === '/connectors' || path.startsWith('/providers')
+      : path === href || path.startsWith(href + '/'),
+  );
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -167,7 +167,7 @@ function AppNav({
           </svg>
           <span>Open Publisher</span>
         </Link>
-        {path !== '/' && <BrandSwitcher compact onChange={setActiveBrand} shortcut />}
+        <BrandSwitcher compact onChange={setActiveBrand} shortcut />
         <nav aria-label={t('Sections')}>
           {primaryPages.map(([href, label, Icon]) => (
             <Link

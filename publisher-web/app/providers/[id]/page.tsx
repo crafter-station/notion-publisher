@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../../components/local-sign-in';
 import { ProviderLogo, ChannelLogo } from '../../../components/brand-logo';
-import { accountStatusLabel, accountStatusTone, isConnectedAccount, type AdapterDoc } from '../../../lib/connect-status';
+import { accountStatusLabel, accountStatusTone, isConnectedAccount, quotaLine, unlocksLine, type AdapterDoc } from '../../../lib/connect-status';
+import { channel } from '../../../lib/channel-labels';
 import type { ProviderInstance } from '../../../lib/provider-instances';
 
 type FieldDoc = {
@@ -135,7 +136,7 @@ export default function ProviderDetailPage() {
     return (
       <div className="providers-page connect-apps-page">
         <p>Unknown provider.</p>
-        <Link href="/providers">Back to Connect apps</Link>
+        <Link href="/connectors">Back to Connect apps</Link>
       </div>
     );
   }
@@ -192,7 +193,7 @@ export default function ProviderDetailPage() {
   return (
     <div className="providers-page connect-detail-page" data-provider-detail-page={providerId}>
       <p className="providers-kicker">
-        <Link href="/providers">Connect apps</Link>
+        <Link href="/connectors">Connect apps</Link>
       </p>
       <header className="connect-detail-hero">
         <ProviderLogo id={adapter.id} size={40} />
@@ -202,7 +203,7 @@ export default function ProviderDetailPage() {
           <div className="connect-app-meta">
             <span className="connect-app-chip">{adapter.category ?? 'Other'}</span>
             <span className="connect-app-chip" data-auth-badge={adapter.authBadge}>{adapter.authBadge ?? 'API key'}</span>
-            <span>Unlocks {adapter.supportedChannels.length} channels</span>
+            <span>{unlocksLine(adapter.supportedChannels.length)}</span>
           </div>
         </div>
       </header>
@@ -211,13 +212,12 @@ export default function ProviderDetailPage() {
         {adapter.supportedChannels.map((id) => (
           <span key={id}>
             <ChannelLogo id={id} size={14} />
-            {id}
+            {channel(id)}
           </span>
         ))}
       </section>
       <p className="connect-app-quota">
-        {adapter.quota.channelLimit == null ? 'Unlimited channels' : 'Free plan: ' + adapter.quota.channelLimit + ' channels'}
-        {adapter.quota.postLimit != null ? ' · ' + adapter.quota.postLimit + ' posts / ' + adapter.quota.period : ''}
+        {quotaLine(adapter.quota, adapter.supportedChannels.length)}
       </p>
 
       {error && error !== SIGN_IN_REQUIRED && <p role="alert">{error}</p>}
@@ -333,7 +333,7 @@ export default function ProviderDetailPage() {
               {(inst.discoveredChannels?.length ? inst.discoveredChannels.map((c) => c.id) : inst.channels).map((id) => (
                 <span key={id} data-discovered-channel={id}>
                   <ChannelLogo id={id} size={12} />
-                  {id}
+                  {channel(id)}
                 </span>
               ))}
               {!(inst.discoveredChannels?.length || inst.channels.length) && <small>No channels discovered yet.</small>}

@@ -8,11 +8,9 @@ import { connectedAccountCount } from '../lib/connect-status';
 import { useTranslations } from '../lib/i18n';
 import type { ProviderInstance } from '../lib/provider-instances';
 
-export function ConnectAppsRail() {
-  const t = useTranslations();
+function useConnectedCount() {
   const path = usePathname();
   const [count, setCount] = useState(0);
-  const active = path === '/providers' || path.startsWith('/providers/');
 
   useEffect(() => {
     let cancelled = false;
@@ -35,21 +33,36 @@ export function ConnectAppsRail() {
     };
   }, [path]);
 
+  return count;
+}
+
+export function ConnectAppsLink({ compact = false }: { compact?: boolean }) {
+  const t = useTranslations();
+  const path = usePathname();
+  const count = useConnectedCount();
+  const active = path === '/connectors' || path.startsWith('/providers');
+
   return (
-    <aside className="op-rail" data-connect-apps-rail="true">
-      <div className="op-rail-spacer" />
-      <Link
-        href="/providers"
-        className={'op-connect-apps' + (active ? ' is-active' : '')}
-        data-connect-apps="true"
-        aria-current={active ? 'page' : undefined}
-      >
-        <Plug size={16} aria-hidden="true" />
+    <Link
+      href="/connectors"
+      className={
+        'op-connect-apps' +
+        (compact ? ' is-compact' : '') +
+        (active ? ' is-active' : '')
+      }
+      data-connect-apps="true"
+      data-connect-apps-count={count}
+      data-connect-apps-compact={compact ? 'true' : undefined}
+      aria-current={active ? 'page' : undefined}
+      aria-label={compact ? t('Connect apps') + ', ' + count + ' connected' : undefined}
+    >
+      <Plug size={16} aria-hidden="true" />
+      {compact ? null : (
         <span>
           <strong>{t('Connect apps')}</strong>
-          <small data-connect-apps-count={count}>{count} connected</small>
+          <small>{count} connected</small>
         </span>
-      </Link>
-    </aside>
+      )}
+    </Link>
   );
 }

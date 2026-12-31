@@ -544,6 +544,7 @@ html[data-theme='light'] {
   .rail {
     display: none;
   }
+  .op-connect-apps-topbar { display: inline-flex; }
   .topbar {
     height: auto;
     min-height: 66px;

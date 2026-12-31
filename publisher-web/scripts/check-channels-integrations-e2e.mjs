@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 import { verifyIsolation } from './test-server.mjs';
@@ -9,7 +10,7 @@ if (process.env.OPEN_PUBLISHER_TEST_DIR) {
   await verifyIsolation(base, process.env);
 }
 
-const ARTIFACTS = '/opt/cursor/artifacts';
+const ARTIFACTS = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : join(process.env.OPEN_PUBLISHER_TEST_DIR || '/tmp', 'screens');
 await mkdir(ARTIFACTS, { recursive: true });
 
 const browser = await chromium.launch({
@@ -39,6 +40,7 @@ try {
   await page.goto(base + '/signin-with-chatgpt?return_to=/connectors', { waitUntil: 'networkidle' });
 
   await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /^Connectors ·/ }).click();
   await page.locator('[data-primary-providers-band="true"]').waitFor();
   await page.getByRole('button', { name: /^Channels ·/ }).click();
   const studio = page.locator('[data-channels-integrations="true"]');

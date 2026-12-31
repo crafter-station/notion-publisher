@@ -146,9 +146,9 @@ html[data-theme='dark'] .publisher {
 .publisher .topbar { height: 40px; min-height: 40px; padding: 0 12px; background: var(--op-canvas); border-bottom-color: var(--op-line); gap: 8px; }
 .publisher .topbar > div:first-child { flex: 1; min-width: 0; gap: 4px; }
 .publisher .topbar .icon-button { display: inline-flex; padding: 4px; }
-.publisher .sl-header-tabs { flex: 1; min-width: 0; }
+.publisher .sl-header-tabs { flex: 1; min-width: 0; overflow: hidden; }
 .publisher .sl-header-tabs[hidden] { display: none; }
-.publisher .sl-header-tabs .uc-tabs { padding: 0; border: 0; gap: 2px; }
+.publisher .sl-header-tabs .uc-tabs { padding: 0; border: 0; gap: 2px; overflow-x: auto; }
 .publisher .sl-header-tabs .uc-tabs button { height: 28px; padding: 0 8px; border: 0; border-radius: 6px; font-size: 12px; }
 .publisher .sl-header-tabs .uc-tabs button[aria-selected='true'] { background: var(--op-hover); color: var(--op-ink); }
 .publisher .topbar-actions { flex: none; gap: 6px; }
@@ -159,7 +159,13 @@ html[data-theme='dark'] .publisher {
   .publisher:not(.compact):not(.focus-mode) { grid-template-columns: 260px minmax(0, 1fr); }
   .publisher .rail {
     position: sticky; top: 0; height: calc(100dvh - 48px); align-self: start;
-    padding: 0 8px 8px; gap: 8px; overflow: visible;
+    padding: 0 8px 8px; gap: 8px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .publisher .rail > .op-connect-apps {
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
   }
   .publisher .rail > div[hidden] { display: none; }
   .publisher .rail > div:not([hidden]):has(.draft-list) { display: flex; flex: 1; min-height: 0; flex-direction: column; }

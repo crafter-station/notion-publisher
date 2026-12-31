@@ -108,7 +108,7 @@ export function ChannelsIntegrationsStudio({
             View channel formats and limits
           </Link>
           {' · '}
-          <Link href="/providers" className="op-inline-link">
+          <Link href="/connectors" className="op-inline-link">
             Connect apps
           </Link>
         </div>

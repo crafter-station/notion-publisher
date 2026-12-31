@@ -11,6 +11,7 @@ import { defaultInstanceRoute } from '../lib/destination-route';
 import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
+import { ConnectAppsLink } from '../components/connect-apps-rail';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
 import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
@@ -1465,7 +1466,7 @@ export default function Home() {
             })}
           </div>
         </div>
-
+        <ConnectAppsLink />
       </aside>
       <section className="desk">
         <header className="topbar">
@@ -1477,6 +1478,9 @@ export default function Home() {
             >
               <PanelLeftClose size={18} />
             </button>
+            <span className="op-connect-apps-topbar">
+              <ConnectAppsLink compact />
+            </span>
             <div className="sl-header-tabs" ref={setHeaderTabs} hidden={mode !== 'write'} />
             {mode !== 'write' && (
               <strong>{mode === 'plan' ? t('Plan') : t('Analyze')}</strong>
