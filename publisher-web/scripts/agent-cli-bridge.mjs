@@ -38,6 +38,62 @@ const AGENTS = [
   },
 ];
 
+
+
+function firstJsonObject(text) {
+  const start = text.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escape) escape = false;
+      else if (ch === String.fromCharCode(92)) escape = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+function parseAgyOutput(out) {
+  const trimmed = String(out || '').trim();
+  const start = trimmed.indexOf('{');
+  if (start >= 0) {
+    try {
+      const blob = firstJsonObject(trimmed);
+      if (!blob) throw new Error('no json');
+      const data = JSON.parse(blob);
+      if (data && typeof data === 'object' && ('response' in data || 'status' in data || 'error' in data)) {
+        return {
+          text: typeof data.response === 'string' ? data.response.trim() : '',
+          error: typeof data.error === 'string' ? data.error.trim() : '',
+          status: typeof data.status === 'string' ? data.status : '',
+          reason: typeof data.finished_reason === 'string' ? data.finished_reason : '',
+        };
+      }
+    } catch {}
+  }
+  return { text: trimmed, error: '', status: '', reason: '' };
+}
+
+function geminiFailureMessage(parsed, code, usageText) {
+  const detail = parsed.error || parsed.reason || parsed.status || ('exit ' + code);
+  const five = /Gemini Models\s+Five Hour Limit Remaining\s+(\d+(?:\.\d+)?)%/i.exec(usageText || '');
+  const quota = five && Number(five[1]) === 0
+    ? ' Gemini five-hour limit remaining is 0%.'
+    : '';
+  return 'Gemini via agy returned no text: ' + detail + '.' + quota;
+}
+
 function agyGenerateArgs(prompt) {
   return [
     '-p',
@@ -45,7 +101,7 @@ function agyGenerateArgs(prompt) {
     '--model',
     AGY_MODEL,
     '--output-format',
-    'text',
+    'json',
     '--print-timeout',
     '75s',
     '--disable-slash-commands',
@@ -97,11 +153,11 @@ function run(file, args, timeoutMs, separateErrors = false, extraEnv) {
     });
     let out = '';
     let errorOut = '';
-    const timer = setTimeout(() => { child.kill(); resolve({ code: -1, out }); }, timeoutMs);
+    const timer = setTimeout(() => { child.kill(); resolve({ code: -1, out: separateErrors ? out + errorOut : out }); }, timeoutMs);
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => { if (separateErrors) errorOut += d; else out += d; });
     child.on('error', (e) => { clearTimeout(timer); resolve({ code: -2, out: e.message }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code: code ?? -1, out: code === 0 ? out : out + errorOut }); });
+    child.on('close', (code) => { clearTimeout(timer); resolve({ code: code ?? -1, out: code === 0 && out.trim() ? out : out + errorOut }); });
   });
 }
 
@@ -187,8 +243,12 @@ async function generate(id, prompt) {
     const agyFile = resolveBin(AGY_BIN);
     if (agyFile) {
       const r = await run(agyFile, agyGenerateArgs(prompt), AGENT_RUN_TIMEOUT_MS, true);
-      if (r.code !== 0) return { ok: false, text: '', message: a.label + ' exited with code ' + r.code + '. Check that it is logged in.' };
-      return { ok: true, text: r.out.trim(), message: 'Generated with ' + a.label + ' using your local subscription.', model: AGY_MODEL };
+      const parsed = parseAgyOutput(r.out);
+      if (parsed.text) {
+        return { ok: true, text: parsed.text, message: 'Generated with ' + a.label + ' using your local subscription.', model: AGY_MODEL };
+      }
+      const usage = await run(agyFile, ['usage'], 15000);
+      return { ok: false, text: '', message: geminiFailureMessage(parsed, r.code, usage.out), model: AGY_MODEL };
     }
   }
   const file = resolveBin(a.bin);

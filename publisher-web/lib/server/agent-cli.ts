@@ -47,6 +47,53 @@ export function resetAgentCliCache(): void {
   resolvedBackend.clear();
 }
 
+
+
+function firstJsonObject(text: string): string | null {
+  const start = text.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escape) escape = false;
+      else if (ch === String.fromCharCode(92)) escape = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+export function parseAgyOutput(out: string): { text: string; error: string; status: string; reason: string } {
+  const trimmed = out.trim();
+  const start = trimmed.indexOf('{');
+  if (start >= 0) {
+    try {
+      const data = JSON.parse(trimmed.slice(start)) as { response?: unknown; error?: unknown; status?: unknown; finished_reason?: unknown };
+      if (data && typeof data === 'object' && ('response' in data || 'status' in data || 'error' in data)) {
+        return {
+          text: typeof data.response === 'string' ? data.response.trim() : '',
+          error: typeof data.error === 'string' ? data.error.trim() : '',
+          status: typeof data.status === 'string' ? data.status : '',
+          reason: typeof data.finished_reason === 'string' ? data.finished_reason : '',
+        };
+      }
+    } catch {
+      // Fall through to plain text.
+    }
+  }
+  return { text: trimmed, error: '', status: '', reason: '' };
+}
+
 export function agyGenerateArgs(prompt: string): string[] {
   return [
     '-p',
@@ -54,7 +101,7 @@ export function agyGenerateArgs(prompt: string): string[] {
     '--model',
     AGY_MODEL,
     '--output-format',
-    'text',
+    'json',
     '--print-timeout',
     '75s',
     '--disable-slash-commands',
@@ -146,7 +193,7 @@ async function nodeRunner(): Promise<Runner | null> {
           let errorOut = '';
           const timer = setTimeout(() => {
             child.kill();
-            resolve({ code: -1, out });
+            resolve({ code: -1, out: out + errorOut });
           }, timeoutMs);
           child.stdout.on('data', (d: Uint8Array) => (out += String(d)));
           child.stderr.on('data', (d: Uint8Array) => (errorOut += String(d)));
@@ -435,6 +482,29 @@ export async function runAgentCli(
   const result = await run(bin, args, AGENT_RUN_TIMEOUT_MS, extraEnv);
   const latencyMs = Date.now() - started;
   if (!result) return { ok: false, text: '', message: agent.label + ' is not installed.', latencyMs, model: null };
+  if (id === 'gemini' && fallbackModel === AGY_MODEL) {
+    const parsed = parseAgyOutput(result.out);
+    if (parsed.text) {
+      return {
+        ok: true,
+        text: parsed.text,
+        message: 'Answered with ' + agent.label + ' using your local subscription.',
+        latencyMs,
+        model: inferModel(id, parsed.text) ?? fallbackModel,
+      };
+    }
+    const usage = await run(bin, ['usage'], 15000);
+    const detail = parsed.error || parsed.reason || parsed.status || ('exit ' + result.code);
+    const five = /Gemini Models\s+Five Hour Limit Remaining\s+(\d+(?:\.\d+)?)%/i.exec(usage?.out || '');
+    const quota = five && Number(five[1]) === 0 ? ' Gemini five-hour limit remaining is 0%.' : '';
+    return {
+      ok: false,
+      text: '',
+      message: 'Gemini via agy returned no text: ' + detail + '.' + quota,
+      latencyMs,
+      model: AGY_MODEL,
+    };
+  }
   if (result.code !== 0) {
     return {
       ok: false,
