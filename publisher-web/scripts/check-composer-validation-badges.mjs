@@ -1,9 +1,8 @@
 import { installLoadedNavigation, chooseComposerChannels } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
-import { copyFile, mkdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 import { verifyIsolation } from './test-server.mjs';
@@ -12,12 +11,9 @@ if (process.env.OPEN_PUBLISHER_TEST_DIR) {
   await verifyIsolation(base, process.env);
 }
 
-const SCREEN_DIR = process.env.OPEN_PUBLISHER_TEST_DIR
-  ? join(process.env.OPEN_PUBLISHER_TEST_DIR, 'screens')
-  : join(homedir(), 'build/open-publisher-night/screens');
-const ARTIFACTS = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : SCREEN_DIR;
+const SCREEN_DIR = join(process.env.OPEN_PUBLISHER_TEST_DIR || tmpdir(), 'screens');
+const ARTIFACTS = SCREEN_DIR;
 await mkdir(SCREEN_DIR, { recursive: true });
-await mkdir(ARTIFACTS, { recursive: true });
 
 const browser = await chromium.launch({
   headless: true,
@@ -126,7 +122,6 @@ try {
   const screenshotPath = join(SCREEN_DIR, screenshotName);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({ path: screenshotPath, animations: 'disabled' });
-  await copyFile(screenshotPath, join(ARTIFACTS, screenshotName));
 
   const splitBtn = page.locator('[data-split-long-post="0"]');
   await splitBtn.waitFor();

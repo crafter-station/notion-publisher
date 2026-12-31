@@ -722,6 +722,7 @@ try {
   await page.getByLabel('Search channels or connectors').fill('Bluesky');
   assert.equal(await page.locator('[data-channel-row]').count(), 1);
   await visit('/analytics');
+  await page.locator('.op-analytics-kpi dd').first().waitFor();
   assert.equal(await page.locator('.op-analytics-kpi dd').count(), 6);
   await page.locator('[data-analytics-chart="daily"] svg').first().waitFor();
   await page.locator('[data-analytics-chart="channels"] svg').first().waitFor();

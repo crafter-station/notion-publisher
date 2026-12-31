@@ -1,8 +1,8 @@
 // E2E: publish through Buffer and Metricool with mocked HTTP only. Never hits live APIs.
 import assert from 'node:assert/strict';
-import { mkdir, copyFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { api, draftInput } from './dispatch-fixture.mjs';
 import { verifyIsolation } from './test-server.mjs';
@@ -11,10 +11,8 @@ import { base } from './local-test-url.mjs';
 await verifyIsolation(base, process.env);
 assert.equal(process.env.OPEN_PUBLISHER_PROVIDER_MOCK, '1');
 
-const screenDir = join(process.env.OPEN_PUBLISHER_TEST_DIR || '/tmp', 'screens');
-const artifactDir = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : screenDir;
+const screenDir = join(process.env.OPEN_PUBLISHER_TEST_DIR || tmpdir(), 'screens');
 await mkdir(screenDir, { recursive: true });
-await mkdir(artifactDir, { recursive: true });
 
 const draft = await api('drafts', 'POST', {
   ...draftInput,
@@ -84,7 +82,6 @@ try {
   await page.getByText('Buffer Metricool mock publish').first().waitFor();
   const queueShot = join(screenDir, 'buffer-metricool-queue.png');
   await page.screenshot({ path: queueShot, fullPage: true, animations: 'disabled' });
-  await copyFile(queueShot, join(artifactDir, 'buffer-metricool-queue.png'));
 
   await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /^Connectors ·/ }).click();
@@ -95,14 +92,12 @@ try {
   await metricoolCard.first().waitFor();
   const connectorsShot = join(screenDir, 'buffer-metricool-connectors.png');
   await page.screenshot({ path: connectorsShot, fullPage: true, animations: 'disabled' });
-  await copyFile(connectorsShot, join(artifactDir, 'buffer-metricool-connectors.png'));
 
   await page.goto(base + '/onboarding', { waitUntil: 'networkidle' });
   await page.locator('[data-provider="buffer"]').waitFor();
   await page.locator('[data-provider="metricool"]').waitFor();
   const onboardingShot = join(screenDir, 'buffer-metricool-onboarding.png');
   await page.screenshot({ path: onboardingShot, fullPage: true, animations: 'disabled' });
-  await copyFile(onboardingShot, join(artifactDir, 'buffer-metricool-onboarding.png'));
 } finally {
   await browser.close();
 }
