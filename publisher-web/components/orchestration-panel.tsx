@@ -1,7 +1,9 @@
 'use client';
 import { parseDestinations } from '../lib/destination-formats';
 import { useTranslations } from '../lib/i18n';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { brandConnector } from '../lib/destination-route';
+import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
 import Link from 'next/link';
 import type { PublicationSetSnapshot } from './publication-set-picker';
 import {
@@ -176,6 +178,8 @@ export function OrchestrationPanel({
 }: Props) {
   const t = useTranslations();
   const catalog = useList<Connector>('connectors');
+  const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
+  const brand = record && storedBrand?.draftId === record.id ? storedBrand : null;
   const scheduleInputRef = useRef<HTMLInputElement | null>(null);
   const simulateFnRef = useRef<() => void>(() => {});
   const onActionStateChangeRef = useRef(onActionStateChange);
@@ -271,7 +275,8 @@ export function OrchestrationPanel({
       options.find((c) => c.id === overrides[id])?.id ??
       (id === channel && postiz && options.some((c) => c.id === 'postiz')
         ? 'postiz'
-        : options[0]?.id)
+        : (!publicationSet ? options.find((c) => c.id === brandConnector(id, brand))?.id : undefined)) ??
+      options[0]?.id
     );
   };
   const activePreset =
