@@ -79,6 +79,7 @@ const spanish = {
   'AI expand to channels': 'IA: expandir a canales',
   'Suggest channels': 'Sugerir canales',
   'Adapt cascade': 'Adaptar a todos los canales',
+  'Open draft chat': 'Abrir chat del borrador',
   'Toggle Light / Dark theme': 'Cambiar tema claro / oscuro',
   'Toggle Focus mode': 'Alternar modo enfoque',
   'Toggle sidebar': 'Alternar barra lateral',

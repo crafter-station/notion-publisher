@@ -14,7 +14,8 @@ import { ChannelLogo } from '../components/brand-logo';
 import { ConnectAppsLink } from '../components/connect-apps-rail';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
-import { CascadeAiToolbar, CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
+import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
+import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
 import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
@@ -732,6 +733,8 @@ export default function Home() {
       window.setTimeout(() => {
         window.dispatchEvent(new CustomEvent(CASCADE_AI_EVENT, { detail: command === 'ai-suggest-channels' ? 'suggest' : 'cascade' }));
       }, 120);
+    } else if (command === 'ai-chat') {
+      window.setTimeout(() => window.dispatchEvent(new Event(COMPOSER_CHAT_EVENT)), 120);
     } else if (command.startsWith('ai-')) {
       const trigger = document.querySelector<HTMLElement>('[data-ai-draft-trigger="0"]');
       const root = trigger?.closest('[data-ai-draft]');
@@ -3057,8 +3060,13 @@ export default function Home() {
           </section>
         )}
       {mode === 'write' && signedIn && (
-        <CascadeAiToolbar
-          key={draftSessionKey + ':' + (record?.id ?? 'new')}
+        <ComposerAssistant
+          draftId={record?.id ?? null}
+          title={title}
+          activeChannel={editingOriginal ? null : channel}
+          activeText={copy}
+          onApplyOriginal={(text) => setBase(text)}
+          key={draftSessionKey}
           original={base}
           channels={selectedDestinations
             .filter((d, i, all) => all.findIndex((other) => other.channel === d.channel) === i)

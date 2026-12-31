@@ -66,7 +66,8 @@ type ActionId =
   | 'ai-iterate'
   | 'ai-expand'
   | 'ai-suggest-channels'
-  | 'ai-adapt-cascade';
+  | 'ai-adapt-cascade'
+  | 'ai-chat';
 
 const COMPOSER_COMMANDS: readonly ActionId[] = [
   'add-destination',
@@ -79,6 +80,7 @@ const COMPOSER_COMMANDS: readonly ActionId[] = [
   'ai-expand',
   'ai-suggest-channels',
   'ai-adapt-cascade',
+  'ai-chat',
 ];
 
 type PaletteItem = {
@@ -445,6 +447,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     keywords: 'ai adapt cascade all channels versions',
     actionId: 'ai-adapt-cascade',
     icon: Layers3,
+  },
+  {
+    id: 'action-ai-chat',
+    group: 'actions',
+    label: 'Open draft chat',
+    hint: '',
+    keywords: 'ai chat assistant draft',
+    actionId: 'ai-chat',
+    icon: Sparkles,
   },
   {
     id: 'action-toggle-theme',
