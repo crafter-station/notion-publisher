@@ -1,5 +1,6 @@
 import { capabilityVerified, providerCapabilities, routeForFormat, type RouteDecision } from './provider-capabilities';
-import { pickInstanceRoute, providerDefinitions, routeText, type ProviderInstance } from './provider-instances';
+import { aggregateChannelMap, pickInstanceRoute, providerDefinitions, routeText, type ProviderInstance } from './provider-instances';
+import { defaultConnectorFromCatalog, previewProviderForConnector, type DefaultConnector } from './default-provider-route';
 
 export type BrandRouteResolution = {
   channel: string;
@@ -89,6 +90,34 @@ export function destinationRoute(
 }
 
 export type BrandPreviewRouteLabel = { text: string; title: string };
+
+export function defaultInstanceRoute(channel: string, connector: string | undefined, instances: ProviderInstance[]): string | null {
+  if (!connector) return null;
+  const instanceProvider = connector.startsWith('composio_') ? 'composio' : connector === 'skool' ? 'myskool' : connector;
+  const matches = (aggregateChannelMap(instances).find((e) => e.channel === channel)?.routes ?? [])
+    .filter((r) => r.provider === instanceProvider)
+    .sort((a, b) => Number(b.health === 'configured') - Number(a.health === 'configured'));
+  return matches[0] ? routeText(matches[0].providerLabel, matches[0].accountLabel) : null;
+}
+
+export function unbrandedDestinationRoute(
+  channel: string,
+  format: string,
+  instances: ProviderInstance[],
+  catalog: readonly DefaultConnector[] | undefined,
+): DestinationRoute {
+  const connector = catalog?.length ? defaultConnectorFromCatalog(catalog, channel, format) : undefined;
+  if (!connector) return destinationRoute(channel, format, null, instances);
+  const provider = previewProviderForConnector(connector);
+  const custom = catalog?.some((c) => c.customPrimaryChannels?.includes(channel));
+  const chip = defaultInstanceRoute(channel, connector, instances);
+  return {
+    detail: selectedDetail(channel, format, provider, provider,
+      custom ? 'Workspace routing rule.' : 'Default dispatch route for drafts without a brand.'),
+    chip,
+    chipSource: chip ? 'instance' : null,
+  };
+}
 
 /** Visible route label for visual previews of a branded draft. */
 export function brandPreviewRouteLabel(channel: string, context: BrandRouteContext): BrandPreviewRouteLabel {

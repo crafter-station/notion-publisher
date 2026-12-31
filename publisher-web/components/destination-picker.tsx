@@ -1,7 +1,8 @@
 'use client';
 import { findMatrixFormat, formatLimitSources, knownLimit } from '../lib/draft-limit-validation';
 import { ChannelLogo } from './brand-logo';
-import { destinationRoute } from '../lib/destination-route';
+import { destinationRoute, unbrandedDestinationRoute } from '../lib/destination-route';
+import type { DefaultConnector } from '../lib/default-provider-route';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
 import { useSyncExternalStore } from 'react';
@@ -69,8 +70,10 @@ export function DestinationPicker({
   onChange,
   disabled,
   draftId,
+  defaultConnectors,
 }: {
   value: DestinationSelection[];
+  defaultConnectors?: DefaultConnector[];
   draftId?: string | null;
   onChange: (next: DestinationSelection[]) => void;
   disabled?: boolean;
@@ -190,7 +193,7 @@ export function DestinationPicker({
                 </small>
                 {format.note && <small className="destination-note">{format.note}</small>}
                 {(() => {
-                  const { detail, chip, chipSource, instanceId } = destinationRoute(d.channel, format.id, activeBrandContext, instances);
+                  const { detail, chip, chipSource, instanceId } = (activeBrandContext ? destinationRoute(d.channel, format.id, activeBrandContext, instances) : unbrandedDestinationRoute(d.channel, format.id, instances, defaultConnectors));
                   return (
                     <>
                       <small className="destination-route" data-destination-route={d.channel} data-route-provider={detail.provider ?? 'manual'} title={detail.reason}>{detail.label} · {detail.reason}</small>

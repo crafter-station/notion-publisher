@@ -8,22 +8,28 @@ import type { DestinationSelection } from '../lib/destination-formats';
 import { capabilityVerified, providerCapabilities } from '../lib/provider-capabilities';
 import { brandPreviewRoute, buildProviderDryRun, providersForDestination } from '../lib/provider-dry-run';
 import type { TextDraft } from '../lib/draft-limit-validation';
+import { defaultConnectorFromCatalog, previewProviderForConnector, type DefaultConnector } from '../lib/default-provider-route';
 import { useDraftMedia } from './use-draft-media';
 import './provider-dry-run.css';
 
-type Props = TextDraft & { draftId?: string | null; mediaIds?: string[]; onRestreamFileIdChange?: (value: string) => void };
+type Props = TextDraft & { defaultConnectors?: DefaultConnector[]; draftId?: string | null; mediaIds?: string[]; onRestreamFileIdChange?: (value: string) => void };
 
-function ProviderPreview({ destination, draftId, mediaIds, onRestreamFileIdChange, ...draft }: Props & { destination: DestinationSelection }) {
+function ProviderPreview({ destination, defaultConnectors, draftId, mediaIds, onRestreamFileIdChange, ...draft }: Props & { destination: DestinationSelection }) {
   const options = providersForDestination(destination);
   const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
   const brand = draftId && storedBrand?.draftId === draftId ? storedBrand : null;
   const route = brandPreviewRoute(destination, brand);
   const resolution = brand?.resolutions[destination.channel];
-  const key = JSON.stringify([draftId ?? null, destination.channel, destination.format, brand?.brand ?? null, resolution?.resolved ?? null, resolution?.blocked ?? null, route?.provider ?? null, route ? resolution?.routeText ?? null : null]);
+  const useDefault = !brand && defaultConnectors !== undefined && defaultConnectors.length > 0;
+  const defaultConnector = useDefault ? defaultConnectorFromCatalog(defaultConnectors, destination.channel, destination.format) : undefined;
+  const defaultProvider = defaultConnector ? previewProviderForConnector(defaultConnector) : '';
+  const defaultSelection = defaultProvider === 'Manual handoff' ? '' : defaultProvider;
+  const key = JSON.stringify([useDefault, defaultConnector ?? null, draftId ?? null, destination.channel, destination.format, brand?.brand ?? null, resolution?.resolved ?? null, resolution?.blocked ?? null, route?.provider ?? null, route ? resolution?.routeText ?? null : null]);
   const [choice, setChoice] = useState({ key: '', value: '' });
-  const initial = route ? route.provider : (options[0]?.provider ?? '');
+  const initial = route ? route.provider : useDefault ? defaultSelection : (options[0]?.provider ?? '');
   const wanted = choice.key === key ? choice.value : initial;
-  const selected = wanted === '' || options.some((c) => c.provider === wanted) ? wanted : initial;
+  const extraDefault = useDefault && defaultSelection && !options.some((c) => c.provider === defaultSelection) ? defaultSelection : '';
+  const selected = wanted === '' || wanted === extraDefault || options.some((c) => c.provider === wanted) ? wanted : initial;
   const [chosenRestreamSource, setRestreamSource] = useState<RestreamSource | null>(null);
   const [localRestreamFileId, setLocalRestreamFileId] = useState('');
   const restreamStorageFileId = onRestreamFileIdChange ? (draft.settings.restream_file_id ?? '') : localRestreamFileId;
@@ -64,9 +70,15 @@ function ProviderPreview({ destination, draftId, mediaIds, onRestreamFileIdChang
           {options.map((c) => (
             <option key={c.provider} value={c.provider}>{c.provider}{capabilityVerified(c, destination.format) ? ' (documented)' : ' (unverified)'}</option>
           ))}
+          {extraDefault && <option value={extraDefault}>{extraDefault} (unverified for this format)</option>}
           <option value="">Manual handoff</option>
         </select>
       </label>
+      {useDefault && <p data-provider-default-route={defaultConnector ?? ''}>{defaultConnector
+        ? 'Default dispatch route for drafts without a brand: ' + defaultProvider + '.' +
+          (extraDefault ? ' No capability is recorded for this provider and format.' : '') +
+          (choice.key === key && selected !== defaultSelection ? ' Previewing another option; the dispatch default is unchanged.' : '')
+        : 'No default dispatch route is recorded for this channel.'}</p>}
       {route && <p data-provider-brand-route="true">{route.note}{choice.key === key && selected !== route.provider ? ' Previewing another option; the saved route is unchanged.' : ''}</p>}
       <p>{preview.implementation}</p>
       {preview.request && (
@@ -158,7 +170,7 @@ export function ProviderDryRuns({ destinations, ...props }: Props & { destinatio
       {open && destinations.length === 0 && <p className="provider-dry-run-empty">Select a destination to prepare a provider preview.</p>}
       {open && (
         <div className="provider-dry-runs-list">
-          <p>Generate local previews without credentials. Drafts with a brand start with the routes of that brand. Choosing a provider here does not change the saved route. Nothing is sent.</p>
+          <p>Generate local previews without credentials. Drafts with a brand start with the routes of that brand. Other drafts start with the default dispatch route. Choosing a provider here does not change the saved route. Nothing is sent.</p>
           {destinations.map((d) => <ProviderPreview key={d.channel} destination={d} {...props} />)}
         </div>
       )}
