@@ -1,6 +1,6 @@
 # Per-channel format matrix
 
-Run 29, extended in runs 30, 31, 33, 34 and 35. Data file: `publisher-web/lib/formats.ts`. Sources checked on 30 December 2026. A limit without an official source on that date is marked `no hallado`. Nothing here is invented.
+Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/lib/formats.ts`. Sources checked on 30 December 2026. A limit without an official source on that date is marked `no hallado`. Nothing here is invented.
 
 | Channel | Format | Required | Chars | Media | Duration | Source |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -31,51 +31,51 @@ Run 29, extended in runs 30, 31, 33, 34 and 35. Data file: `publisher-web/lib/fo
 | daily.dev | Squad post | text or link | title 250, body 20,000, link commentary 250 | | | [official source](https://api.daily.dev/public/v1/docs/json) |
 | Pinterest | Pin | image or video, board | title 100, description 800, alt text 500 | | | [Pinterest API pins create](https://developers.pinterest.com/docs/api/v5/pins-create) |
 
-| Substack | Post | no hallado | no hallado | | | no hallado |
-| Substack | Note | no hallado | no hallado | | | no hallado |
-| Google Business Profile | Post | no hallado | no hallado | | | no hallado |
-| Telegram | Post | no hallado | 4,096 | | | [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage) |
-| WhatsApp | Post | no hallado | 4,096 | | | [WhatsApp text messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages) |
-| WordPress | Post | no hallado | no hallado | | | no hallado |
-| Ghost | Post | no hallado | no hallado | | | no hallado |
-| Hashnode | Article | no hallado | no hallado | | | no hallado |
-| Blogger | Post | no hallado | no hallado | | | no hallado |
-| Email | Post | no hallado | no hallado | | | no hallado |
-| Medium | Story | no hallado | no hallado | | | no hallado |
-| Discord | Post | no hallado | 2,000 | | | [Discord message API](https://docs.discord.com/developers/resources/message) |
-| Slack | Post | no hallado | 40,000 (longer messages truncated; 4,000 recommended) | | | [Slack chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/) |
-| Twitch | Live | no hallado | no hallado | | | no hallado |
-| Luma Event Page | Post | no hallado | no hallado | | | no hallado |
-| Eventbrite | Post | no hallado | no hallado | | | no hallado |
-| Gumroad Storefront | Product | no hallado | no hallado | | | no hallado |
-| GitHub Releases | Post | no hallado | no hallado | | | no hallado |
-| Skool | Post | no hallado | no hallado | | | no hallado |
-| Spotify | Music release | no hallado | no hallado | | | no hallado |
-| Apple Music | Music release | no hallado | no hallado | | | no hallado |
-| YouTube Music | Music release | no hallado | no hallado | | | no hallado |
-| Amazon Music | Music release | no hallado | no hallado | | | no hallado |
-| Tidal | Music release | no hallado | no hallado | | | no hallado |
-| Deezer | Music release | no hallado | no hallado | | | no hallado |
-| Pandora | Music release | no hallado | no hallado | | | no hallado |
-| Tumblr | Post | no hallado | no hallado | | | no hallado |
-| VK | Post | no hallado | no hallado | | | no hallado |
-| MeWe | Post | no hallado | no hallado | | | no hallado |
-| Lemmy | Post | no hallado | no hallado | | | no hallado |
-| Whop | Product | no hallado | no hallado | | | no hallado |
-| Farcaster | Post | no hallado | no hallado (protocol: 1,024 UTF-8 bytes) | | | [Farcaster protocol specification](https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md) |
-| Nostr | Post | no hallado | no hallado | | | no hallado |
-| Kick | Live | no hallado | no hallado | | | no hallado |
-| Dribbble | Post | no hallado | no hallado | | | no hallado |
-| Listmonk | Post | no hallado | no hallado | | | no hallado |
-| Product Hunt | Launch | no hallado | no hallado | | | no hallado |
-| Quora | Post | no hallado | no hallado | | | no hallado |
-| Hacker News | Submission | no hallado | no hallado | | | no hallado |
-| Lemon Squeezy | Post | no hallado | no hallado | | | no hallado |
-| itch.io | Post | no hallado | no hallado | | | no hallado |
-| Steam | Post | no hallado | no hallado | | | no hallado |
-| Indie Hackers | Post | no hallado | no hallado | | | no hallado |
-| Kit | Post | no hallado | no hallado | | | no hallado |
-| beehiiv | Post | no hallado | no hallado | | | no hallado |
+| Substack | Post | no hallado | 1,000,000 | no hallado | no hallado | [official source](https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor) |
+| Substack | Note | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Google Business Profile | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Telegram | Post | no hallado | 4,096 | Bot API multipart upload: photos up to 10 MB, other files up to 50 MB; by URL: photos up to 5 MB, other content up to 20 MB | no hallado | [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage), [official source](https://core.telegram.org/bots/api) |
+| WhatsApp | Post | no hallado | 4,096 | Cloud API: JPEG, PNG or static WebP images up to 5 MB; MP4 or 3GPP video up to 16 MB; audio up to 16 MB; PDF and other documents up to 100 MB | no hallado | [WhatsApp text messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages), [official source](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media) |
+| WordPress | Post | no hallado | no hallado | WordPress.com: reliable uploads up to 2 GB; VideoPress block up to 6 GB; self-hosted limits no hallado | no hallado | [official source](https://wordpress.com/support/accepted-filetypes/) |
+| Ghost | Post | no hallado | no hallado | Ghost(Pro) video, audio and other files, per file: free trial and Starter 5 MB; Publisher 100 MB; Business 250 MB; Custom 1 GB | no hallado | [official source](https://ghost.org/help/media-file-size-limits/) |
+| Hashnode | Article | no hallado | no hallado | API image upload: up to 8 MB per image; SVG rejected | no hallado | [official source](https://github.com/Hashnode/gql-skill/blob/main/skills/gql-api/references/mutations.md) |
+| Blogger | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Email | Post | no hallado | no hallado | Personal Gmail attachments up to 25 MB; other email providers no hallado | no hallado | [official source](https://support.google.com/mail/answer/6584?hl=en) |
+| Medium | Story | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Discord | Post | no hallado | 2,000 | Files up to 20 MiB each by default (may be higher with Nitro or server boosts); up to 10 rich embeds | no hallado | [Discord message API](https://docs.discord.com/developers/resources/message), [official source](https://docs.discord.com/developers/reference, https://docs.discord.com/developers/resources/message) |
+| Slack | Post | no hallado | 40,000 (longer messages truncated; 4,000 recommended) | Files up to 1 GB each; drag and drop up to 10 files into the message field | no hallado | [Slack chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/), [official source](https://slack.com/help/articles/201330736-Add-files-to-Slack) |
+| Twitch | Live | no hallado | Title 140 characters | no hallado | no hallado | [official source](https://dev.twitch.tv/docs/api/reference/channels) |
+| Luma Event Page | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Eventbrite | Post | no hallado | Summary 140 characters | no hallado | no hallado | [official source](https://www.eventbrite.com/platform/docs/create-events) |
+| Gumroad Storefront | Product | no hallado | no hallado | Free products: 250 MB total; products priced above $0.99: up to 20 GB per file | no hallado | [official source](https://gumroad.com/help/article/289-file-size-limits-on-gumroad) |
+| GitHub Releases | Post | no hallado | no hallado | Up to 1,000 release assets; each file under 2 GiB | no hallado | [official source](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) |
+| Skool | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Spotify | Music release | no hallado | no hallado | Cover art: TIFF, PNG or JPG; 640 to 10,000 px wide and tall; 1:1 aspect ratio; sRGB | no hallado | [official source](https://support.spotify.com/us/artists/article/cover-art-requirements/) |
+| Apple Music | Music release | no hallado | no hallado | Cover art: JPG, PNG or GIF; perfect square; at least 4,000 x 4,000 px | no hallado | [official source](https://artists.apple.com/support/1120-cover-art) |
+| YouTube Music | Music release | no hallado | no hallado | Partner delivery: FLAC or uncompressed WAV preferred, 320 kbps MP3 accepted; square album artwork up to 4,098 x 4,098 px | no hallado | [official source](https://support.google.com/youtube/answer/3506725?hl=en) |
+| Amazon Music | Music release | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Tidal | Music release | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Deezer | Music release | no hallado | no hallado | Audio: FLAC preferred, MP3 from 128 kbps; cover PNG or JPEG, 500 x 500 to 4,096 x 4,096 px, up to 32 MB | no hallado | [official source](https://creatorsupport.deezer.com/hc/en-us/articles/5928712530077-How-To-Add-Music-To-Deezer-Through-A-Label) |
+| Pandora | Music release | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Tumblr | Post | no hallado | 524,288 | Image or GIF blocks: 30 on web, 10 in apps; 1 uploaded video plus up to 9 embedded videos; 10 audio blocks | no hallado | [official source](https://help.tumblr.com/knowledge-base/writing-posts/) |
+| VK | Post | text, photos, videos, snippet links or an article | no hallado | Up to 10 photos or videos; one file; one link | no hallado | [official source](https://dev.vk.com/en/method/wall.post) |
+| MeWe | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Lemmy | Post | title | Title 200 characters; body 50,000 UTF-16 units | no hallado | no hallado | [official source](https://github.com/LemmyNet/lemmy/blob/main/crates/utils/src/utils/validation.rs) |
+| Whop | Product | title | Title 80 characters; headline 80 characters; description 1,500 characters | no hallado | no hallado | [official source](https://docs.whop.com/api-reference/products/create-product) |
+| Farcaster | Post | no hallado | 1,024 UTF-8 bytes | Up to 2 embeds per cast | no hallado | [Farcaster protocol specification](https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md) |
+| Nostr | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Kick | Live | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Dribbble | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Listmonk | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Product Hunt | Launch | no hallado | Name 40 characters; tagline 60 characters; description 500 characters | Thumbnail: JPG, PNG or GIF up to 2 MB | no hallado | [official source](https://www.producthunt.com/launch/preparing-for-launch) |
+| Quora | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Hacker News | Submission | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Lemon Squeezy | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| itch.io | Post | no hallado | no hallado | HTML5 game default: up to 1,000 files, 500 MB total after extraction, 200 MB per file | no hallado | [official source](https://itch.io/docs/creators/html5) |
+| Steam | Post | no hallado | no hallado | Store page guidance: description images smaller than 5 MB; screenshots and GIFs below 15 MB in total (performance guidance) | no hallado | [official source](https://partner.steamgames.com/doc/store/page/description) |
+| Indie Hackers | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Kit | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| beehiiv | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 
 ## Composer
 
@@ -162,6 +162,58 @@ Checked on 2026-12-30.
 - LinkedIn / Document / chars: 3,000 for the post text ([LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a528176)). A LinkedIn document is added to a post from the same share box. The document title limit remains no hallado.
 - TikTok / Photo post / media: WebP or JPEG, up to 20 MB per photo, picture size up to 1080p, up to 35 photos, transferred by PULL_FROM_URL from a verified domain or URL prefix ([TikTok media requirements](https://developers.tiktok.com/docs/en/content-posting-api-media-requirements)).
 - Postly capabilities: Instagram image carousels, TikTok photo posts, YouTube Shorts and LinkedIn articles are documented ([Postly integrations](https://postly.ai/integrations), [Postly Help](https://postly.ai/docs/help-docs/text-media-publishing-guide)).
+
+## Updates from run 36
+
+Checked on 2026-12-30. Secondary channels were checked against official documentation. Individual values and their sources are in the table above and in publisher-web/lib/formats.ts.
+
+### Secondary channel limits still marked no hallado
+
+- Substack / Post: media, duration. Searched: https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor
+- Substack / Note: chars, media, duration. Searched: https://support.substack.com/hc/en-us/articles/14564821756308-Getting-started-on-Substack-Notes
+- Google Business Profile / Post: chars, media, duration. Searched: https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts, https://support.google.com/business/answer/7342169?hl=en
+- Telegram / Post: duration. Searched: https://core.telegram.org/bots/api, https://core.telegram.org/bots/api
+- WhatsApp / Post: duration. Searched: https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media, https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages
+- WordPress / Post: chars, duration. Searched: https://wordpress.com/support/accepted-filetypes/, https://developer.wordpress.org/rest-api/reference/posts/
+- Ghost / Post: chars, duration. Searched: https://ghost.org/help/media-file-size-limits/, https://docs.ghost.org/admin-api/posts, https://docs.ghost.org/content-api/posts
+- Hashnode / Article: chars, duration. Searched: https://github.com/Hashnode/gql-skill/blob/main/skills/gql-api/references/mutations.md
+- Blogger / Post: chars, media, duration. Searched: https://support.google.com/blogger/answer/41641?hl=en, https://developers.google.com/blogger/docs/3.0/reference/posts
+- Email / Post: chars, duration. Searched: https://support.google.com/mail/answer/6584?hl=en, https://developers.google.com/workspace/gmail/api/guides/sending
+- Medium / Story: chars, media, duration. Searched: https://github.com/Medium/medium-api-docs, https://help.medium.com/hc/en-us/articles/215262517-Image-requirements-alt-text-and-captions-in-posts
+- Discord / Post: duration. Searched: https://docs.discord.com/developers/reference, https://docs.discord.com/developers/resources/message, https://docs.discord.com/developers/resources/message
+- Slack / Post: duration. Searched: https://slack.com/help/articles/201330736-Add-files-to-Slack
+- Twitch / Live: media, duration. Searched: https://dev.twitch.tv/docs/api/reference/channels, https://dev.twitch.tv/docs/api/reference/#modify-channel-information
+- Luma Event Page / Post: chars, media, duration. Searched: https://docs.luma.com/reference/post_v1-events-create, https://help.luma.com/p/creating-an-event
+- Eventbrite / Post: media, duration. Searched: https://www.eventbrite.com/platform/docs/create-events, https://www.eventbrite.com/platform/api#/reference/event/create/create-an-event
+- Gumroad Storefront / Product: chars, duration. Searched: https://gumroad.com/help/article/289-file-size-limits-on-gumroad
+- GitHub Releases / Post: chars, duration. Searched: https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases, https://docs.github.com/en/rest/releases/releases#create-a-release
+- Skool / Post: chars, media, duration. Searched: https://help.skool.com/article/67-how-to-setup-categories, https://myskool.xyz/
+- Spotify / Music release: chars, duration. Searched: https://support.spotify.com/us/artists/article/cover-art-requirements/, https://support.spotify.com/us/artists/article/audio-file-delivery/
+- Apple Music / Music release: chars, duration. Searched: https://artists.apple.com/support/1120-cover-art
+- YouTube Music / Music release: chars, duration. Searched: https://support.google.com/youtube/answer/3506725?hl=en
+- Amazon Music / Music release: chars, media, duration. Searched: https://artists.amazonmusic.com/faqs, https://artists.amazonmusic.com/brand-guidelines
+- Tidal / Music release: chars, media, duration. Searched: https://support.tidal.com/hc/en-us/articles/17412130162961-HiRes-FLAC-audio
+- Deezer / Music release: chars, duration. Searched: https://creatorsupport.deezer.com/hc/en-us/articles/5928712530077-How-To-Add-Music-To-Deezer-Through-A-Label
+- Pandora / Music release: chars, media, duration. Searched: https://delivery.pandora.com/s/
+- Tumblr / Post: duration. Searched: https://help.tumblr.com/knowledge-base/writing-posts/, https://www.tumblr.com/docs/en/api/v2
+- VK / Post: chars, duration. Searched: https://dev.vk.com/en/method/wall.post, https://dev.vk.com/ru/method/wall.post
+- MeWe / Post: chars, media, duration. Searched: https://support.mewe.com/hc/en-us/articles/360053043193-What-content-can-I-post-on-MeWe
+- Lemmy / Post: media, duration. Searched: https://github.com/LemmyNet/lemmy/blob/main/crates/utils/src/utils/validation.rs
+- Whop / Product: media, duration. Searched: https://docs.whop.com/api-reference/products/create-product
+- Farcaster / Post: duration. Searched: https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md
+- Nostr / Post: chars, media, duration. Searched: https://github.com/nostr-protocol/nips/blob/master/01.md
+- Kick / Live: chars, media, duration. Searched: https://docs.kick.com/apis/channels
+- Dribbble / Post: chars, media, duration. Searched: https://developer.dribbble.com/v2/shots/, https://developer.dribbble.com/v2/attachments/
+- Listmonk / Post: chars, media, duration. Searched: https://listmonk.app/docs/apis/campaigns/
+- Product Hunt / Launch: duration. Searched: https://www.producthunt.com/launch/preparing-for-launch
+- Quora / Post: chars, media, duration. Searched: https://business.quora.com/resources/writing-on-quora-as-a-business
+- Hacker News / Submission: chars, media, duration. Searched: https://news.ycombinator.com/newsfaq.html, https://news.ycombinator.com/newsguidelines.html
+- Lemon Squeezy / Post: chars, media, duration. Searched: https://docs.lemonsqueezy.com/api/files
+- itch.io / Post: chars, duration. Searched: https://itch.io/docs/creators/html5, https://itch.io/docs/creators/getting-started
+- Steam / Post: chars, duration. Searched: https://partner.steamgames.com/doc/store/page/description, https://partner.steamgames.com/doc/store/application/description
+- Indie Hackers / Post: chars, media, duration. Searched: https://www.indiehackers.com/about
+- Kit / Post: chars, media, duration. Searched: https://developers.kit.com/api-reference/broadcasts/create-a-broadcast
+- beehiiv / Post: chars, media, duration. Searched: https://developers.beehiiv.com/api-reference/posts/create
 
 ## Provider capabilities
 
