@@ -1,0 +1,912 @@
+{
+  "checked": "2026-12-31",
+  "method": "Official API/help docs first. If no official source, require 3 independent recent reliable sources that agree, else not_found with searched URLs. Values are never invented.",
+  "specialAsks": {
+    "hackerNewsTitle80": {
+      "newsfaq": {
+        "url": "https://news.ycombinator.com/newsfaq.html",
+        "containsTitle80": false,
+        "notes": "FAQ says submissions need a URL or text, not both; does not state a title character limit. Live scrape 2026-12-31."
+      },
+      "consensus": {
+        "value": 80,
+        "agreement": "3 independent sources agree the live submit form rejects titles over 80 characters.",
+        "sources": [
+          {
+            "url": "https://news.ycombinator.com/item?id=25440955",
+            "who": "dang (HN moderator)",
+            "quote": "The limit is 80 chars.",
+            "date": "2020-12-16"
+          },
+          {
+            "url": "https://news.ycombinator.com/item?id=25440846",
+            "who": "HN thread on the submit form",
+            "note": "Submit page JavaScript: this.value.length > 80. Measured from community discussion of the live form, not from newsfaq.html."
+          },
+          {
+            "url": "https://news.ycombinator.com/submit",
+            "who": "live submit form",
+            "note": "Form-side check; not an API document. Confirm in browser; newsfaq.html still does not document 80."
+          }
+        ]
+      }
+    },
+    "facebook63206": {
+      "officialMaxLength": "not_found",
+      "note": "Graph API Page Feed `message` has no maxLength. 63206 is a 2011 TechCrunch/community figure, not a current Meta document.",
+      "searched": [
+        "https://developers.facebook.com/docs/graph-api/reference/page/feed",
+        "https://developers.facebook.com/docs/pages-api/posts",
+        "https://developers.facebook.com/docs/graph-api/reference/v21.0/page/feed"
+      ]
+    },
+    "productHuntAlreadySourced": {
+      "name": 40,
+      "tagline": 60,
+      "description": 500,
+      "sources": [
+        "https://help.producthunt.com/en/articles/17834537-4-build-your-product-page",
+        "https://help.producthunt.com/en/articles/349244-preparing-for-launch"
+      ]
+    }
+  },
+  "channels": [
+    {
+      "channel": "Substack",
+      "scheduling": {
+        "native": true,
+        "api": false,
+        "product": "Web can schedule posts up to 3 months ahead. Notes can be scheduled on web and the Substack app. No public posting API found.",
+        "sources": [
+          "https://support.substack.com/hc/en-us/articles/360037297392-How-do-I-schedule-a-post-for-later",
+          "https://support.substack.com/hc/en-us/articles/20588376538772-How-do-I-schedule-a-Note"
+        ]
+      },
+      "threads": false,
+      "options": ["post vs note", "audience", "section", "paywall", "restack of a Note"],
+      "requiredFields": {
+        "post": "not_found (editor requires a title to save; no public API schema)",
+        "note": "body (inferred from product; no public API schema)"
+      },
+      "extraLimits": {
+        "postChars": {
+          "value": 1000000,
+          "source": "https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor"
+        },
+        "noteChars": {
+          "value": "not_found",
+          "officialStatement": "Substack does not publish a Note character limit (help copy: they dare you to figure it out).",
+          "source": "https://support.substack.com/hc/en-us/articles/20588376538772-How-do-I-schedule-a-Note",
+          "searched": [
+            "https://support.substack.com/hc/en-us/articles/20588376538772-How-do-I-schedule-a-Note",
+            "https://support.substack.com/hc/en-us/articles/360037297392-How-do-I-schedule-a-post-for-later",
+            "https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor"
+          ]
+        },
+        "noteImages": {
+          "value": 6,
+          "source": "https://support.substack.com/hc/en-us/articles/20588376538772-How-do-I-schedule-a-Note"
+        }
+      }
+    },
+    {
+      "channel": "Ghost",
+      "scheduling": {
+        "native": true,
+        "api": "Admin API: status=scheduled plus published_at in the future.",
+        "sources": [
+          "https://ghost.org/docs/admin-api/",
+          "https://docs.ghost.org/admin-api/"
+        ]
+      },
+      "threads": false,
+      "options": ["tags", "authors", "lexical or html", "feature_image", "featured", "visibility", "newsletter", "custom_excerpt"],
+      "requiredFields": ["title"],
+      "extraLimits": {
+        "titleChars": "not_found",
+        "bodyChars": "not_found",
+        "searched": [
+          "https://ghost.org/docs/admin-api/",
+          "https://ghost.org/help/media-file-size-limits/"
+        ]
+      }
+    },
+    {
+      "channel": "Hashnode",
+      "scheduling": {
+        "native": {
+          "product": true,
+          "apiScheduleMutation": false
+        },
+        "note": "Official GraphQL has ScheduledPost as a dashboard type. publishPost.publishedAt is documented as a publish/backdate timestamp, not a future-schedule mutation.",
+        "sources": [
+          "https://github.com/Hashnode/gql-skill/blob/main/skills/gql-api/references/mutations.md",
+          "https://hashnode.com/docs"
+        ]
+      },
+      "threads": false,
+      "options": ["coverImageURL", "originalArticleURL", "tags", "slug", "subtitle", "disableComments", "metaTags", "publicationId"],
+      "requiredFields": ["title", "publicationId", "contentMarkdown"],
+      "extraLimits": {
+        "tagsMax": {
+          "value": 15,
+          "source": "https://github.com/Hashnode/gql-skill/blob/main/skills/gql-api/references/mutations.md",
+          "note": "Existing validator used 5; official GraphQL schema allows up to 15."
+        },
+        "titleChars": "not_found",
+        "bodyChars": "not_found"
+      }
+    },
+    {
+      "channel": "Dev.to",
+      "scheduling": {
+        "native": {
+          "apiOpenApiWrite": false,
+          "sourceCodeFrontMatter": true
+        },
+        "note": "Forem API v1 OpenAPI write schema does not document published_at. Official Forem article model / front matter supports published_at for scheduled articles.",
+        "sources": [
+          "https://developers.forem.com/api/v1",
+          "https://github.com/forem/forem/blob/main/app/models/article.rb"
+        ]
+      },
+      "threads": false,
+      "options": ["tags (up to 4)", "main_image", "canonical_url", "series", "description", "published (default false)", "organization_id"],
+      "requiredFields": ["title", "body_markdown"],
+      "extraLimits": {
+        "titleChars": {
+          "value": 128,
+          "unit": "characters excluding Unicode whitespace",
+          "appliesTo": "full_post (default); status type uses 256",
+          "source": "https://github.com/forem/forem/blob/main/app/models/article.rb"
+        },
+        "bodyBytes": {
+          "value": 819200,
+          "unit": "bytes (800.kilobytes)",
+          "source": "https://github.com/forem/forem/blob/main/app/models/article.rb"
+        },
+        "tagsMax": {
+          "value": 4,
+          "source": "https://developers.forem.com/api/v1"
+        }
+      }
+    },
+    {
+      "channel": "Medium",
+      "scheduling": {
+        "native": {
+          "product": true,
+          "api": false
+        },
+        "note": "Official API is archived/unsupported and has no schedule field. Help documents web 'Schedule for later'.",
+        "sources": [
+          "https://github.com/Medium/medium-api-docs",
+          "https://help.medium.com/hc/en-us/articles/215195303-Schedule-a-draft-for-later"
+        ]
+      },
+      "threads": false,
+      "options": ["publishStatus: public|draft|unlisted", "canonicalUrl", "tags", "license", "notifyFollowers"],
+      "requiredFields": ["title", "contentFormat", "content"],
+      "extraLimits": {
+        "titleChars": {
+          "value": 100,
+          "note": "Official API: titles longer than 100 characters are ignored.",
+          "source": "https://github.com/Medium/medium-api-docs"
+        },
+        "tags": {
+          "maxUsed": 3,
+          "tagMaxChars": 25,
+          "source": "https://github.com/Medium/medium-api-docs"
+        },
+        "bodyChars": "not_found"
+      }
+    },
+    {
+      "channel": "WordPress",
+      "scheduling": {
+        "native": true,
+        "api": "REST: status includes future; date / date_gmt. WordPress.com: status future is an alias for publish with a future date.",
+        "sources": [
+          "https://developer.wordpress.org/rest-api/reference/posts/",
+          "https://developer.wordpress.com/docs/api/1.1/post/sites/%24site/posts/new/"
+        ]
+      },
+      "threads": false,
+      "options": ["status", "date", "date_gmt", "tags", "categories", "featured_media", "excerpt", "sticky", "format", "slug"],
+      "requiredFields": {
+        "restSchema": "none marked required (empty title/content allowed by REST schema)",
+        "sources": ["https://developer.wordpress.org/rest-api/reference/posts/"]
+      },
+      "extraLimits": {
+        "titleChars": "not_found",
+        "bodyChars": "not_found"
+      }
+    },
+    {
+      "channel": "Blogger",
+      "scheduling": {
+        "native": true,
+        "api": "posts.publish optional publishDate schedules. posts.insert isDraft=true creates a draft.",
+        "sources": [
+          "https://developers.google.com/blogger/docs/3.0/reference/posts/publish",
+          "https://developers.google.com/blogger/docs/3.0/reference/posts/insert"
+        ]
+      },
+      "threads": false,
+      "options": ["isDraft", "publishDate", "labels", "customMetaData", "location"],
+      "requiredFields": ["blogId", "Posts resource (title/content in body)"],
+      "extraLimits": {
+        "titleChars": "not_found",
+        "bodyChars": "not_found",
+        "searched": [
+          "https://developers.google.com/blogger/docs/3.0/reference/posts/insert",
+          "https://developers.google.com/blogger/docs/3.0/reference/posts"
+        ]
+      }
+    },
+    {
+      "channel": "Email",
+      "scheduling": {
+        "native": true,
+        "api": "Resend: scheduled_at, up to 30 days ahead.",
+        "sources": ["https://resend.com/docs/api-reference/emails/send-email"]
+      },
+      "threads": false,
+      "options": ["html", "text", "cc", "bcc", "reply_to", "attachments", "tags", "headers", "scheduled_at"],
+      "requiredFields": ["from", "to", "subject"],
+      "extraLimits": {
+        "toMax": {
+          "value": 50,
+          "source": "https://resend.com/docs/api-reference/emails/send-email"
+        },
+        "attachments": {
+          "value": "40 MB after encoding (Express docs)",
+          "source": "https://resend.com/docs/dashboard/emails/send-test-emails"
+        },
+        "subjectChars": "not_found",
+        "bodyChars": "not_found"
+      }
+    },
+    {
+      "channel": "Google Business Profile",
+      "scheduling": {
+        "native": true,
+        "api": "localPosts.scheduledTime is official.",
+        "sources": [
+          "https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts"
+        ]
+      },
+      "threads": false,
+      "options": ["callToAction", "media", "event", "offer", "alertType", "languageCode", "scheduledTime"],
+      "requiredFields": ["topicType (STANDARD|EVENT|OFFER|ALERT)"],
+      "extraLimits": {
+        "summaryChars": {
+          "value": "not_found",
+          "note": "API field summary has no official maxLength. 1500 is third-party and unverified.",
+          "searched": [
+            "https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts",
+            "https://developers.google.com/my-business/content/posts-data"
+          ]
+        }
+      }
+    },
+    {
+      "channel": "Twitch",
+      "scheduling": {
+        "native": true,
+        "api": "Create Channel Stream Schedule Segment. This is a stream schedule, not a social post queue.",
+        "sources": ["https://dev.twitch.tv/docs/api/reference/#create-channel-stream-schedule-segment"]
+      },
+      "threads": false,
+      "options": ["is_recurring", "timezone", "duration", "category_id", "is_canceled", "title"],
+      "requiredFields": {
+        "modifyChannelInformation": [],
+        "createScheduleSegment": ["start_time", "timezone", "duration"]
+      },
+      "extraLimits": {
+        "streamTitleChars": {
+          "value": 140,
+          "source": "https://dev.twitch.tv/docs/api/reference/#modify-channel-information"
+        },
+        "scheduleSegmentTitleChars": {
+          "value": 140,
+          "source": "https://dev.twitch.tv/docs/api/reference/#create-channel-stream-schedule-segment"
+        },
+        "tags": {
+          "max": 10,
+          "tagMaxChars": 25,
+          "source": "https://dev.twitch.tv/docs/api/reference/#modify-channel-information"
+        },
+        "durationMinutes": {
+          "min": 30,
+          "max": 1380,
+          "source": "https://dev.twitch.tv/docs/api/reference/#create-channel-stream-schedule-segment"
+        }
+      }
+    },
+    {
+      "channel": "Kick",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://docs.kick.com/apis/channels",
+          "https://docs.kick.com/getting-started/kick-apps-quickstart"
+        ]
+      },
+      "threads": false,
+      "options": ["custom_tags (maxItems 10)", "stream_title", "category_id"],
+      "requiredFields": {
+        "patchChannels": "stream_title minLength 1 when sent; no other required post fields in swagger"
+      },
+      "extraLimits": {
+        "streamTitleMax": {
+          "value": "not_found",
+          "note": "Official swagger has minLength 1, no maxLength. Third-party 140/255 must not be used as official.",
+          "source": "https://docs.kick.com/apis/channels",
+          "searched": ["https://docs.kick.com/apis/channels"]
+        }
+      }
+    },
+    {
+      "channel": "Luma Event Page",
+      "scheduling": {
+        "native": false,
+        "note": "start_at is the event start, not a social-post scheduler. Calendar-event-create URL 404 on 2026-12-31.",
+        "sources": ["https://docs.luma.com/reference/post_v1-events-create"],
+        "searched404": ["https://docs.lu.ma/reference/post_v1-calendar-event-create"]
+      },
+      "threads": false,
+      "options": [
+        "cover_url (images.lumacdn.com)",
+        "description_md",
+        "end_at",
+        "geo_address_json",
+        "meeting_url XOR create_meeting",
+        "visibility: public|members-only|private",
+        "theme",
+        "font",
+        "ticket_types",
+        "max_capacity",
+        "waitlist_status",
+        "slug (3-50)"
+      ],
+      "requiredFields": ["name", "start_at", "timezone"],
+      "extraLimits": {
+        "ticketTypeName": { "min": 1, "max": 30, "source": "https://docs.luma.com/reference/post_v1-events-create" },
+        "ticketTypeDescription": { "max": 1000, "source": "https://docs.luma.com/reference/post_v1-events-create" },
+        "ticketTypes": { "min": 1, "max": 200, "source": "https://docs.luma.com/reference/post_v1-events-create" },
+        "eventNameChars": "not_found",
+        "descriptionMdChars": "not_found"
+      }
+    },
+    {
+      "channel": "Eventbrite",
+      "scheduling": {
+        "native": false,
+        "note": "start/end are event times. Recurring occurrences use Event Schedule API. Not a social-post scheduler. Events stay unpublished until a separate publish call.",
+        "sources": [
+          "https://www.eventbrite.com/platform/docs/create-events",
+          "https://www.eventbrite.com/platform/api"
+        ]
+      },
+      "threads": false,
+      "options": ["summary XOR description (deprecated)", "hide_start_date", "hide_end_date", "is_series", "online_event", "listed", "shareable", "invite_only", "logo_id", "venue_id", "organizer_id", "category_id", "format_id"],
+      "requiredFields": ["name.html", "start.timezone", "start.utc", "end.timezone", "end.utc", "currency"],
+      "extraLimits": {
+        "summaryChars": {
+          "value": 140,
+          "source": "https://www.eventbrite.com/platform/docs/create-events"
+        }
+      }
+    },
+    {
+      "channel": "Gumroad Storefront",
+      "scheduling": {
+        "native": false,
+        "note": "POST /v2/products publishes immediately unless draft=true or published=false. Draft is unpublished, not timed.",
+        "sources": ["https://gumroad.com/api"]
+      },
+      "threads": false,
+      "options": ["draft", "published", "native_type", "description", "custom_permalink", "tags", "custom_summary", "files", "covers", "thumbnail", "customizable_price", "category XOR taxonomy_id"],
+      "requiredFields": ["name", "price"],
+      "extraLimits": {
+        "fileSize": {
+          "freeProductsTotal": "250 MB",
+          "paidFile": "up to 20 GB per file",
+          "source": "https://gumroad.com/help/article/289-file-size-limits-on-gumroad"
+        },
+        "nameChars": "not_found",
+        "descriptionChars": "not_found"
+      }
+    },
+    {
+      "channel": "GitHub Releases",
+      "scheduling": {
+        "native": false,
+        "note": "draft=true holds an unpublished release. No scheduled_publish_time.",
+        "sources": ["https://docs.github.com/en/rest/releases/releases#create-a-release"]
+      },
+      "threads": false,
+      "options": ["name", "body", "draft", "prerelease", "generate_release_notes", "discussion_category_name", "make_latest", "target_commitish"],
+      "requiredFields": ["tag_name"],
+      "extraLimits": {
+        "assets": {
+          "maxAssets": 1000,
+          "eachMax": "2 GiB",
+          "source": "https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository"
+        },
+        "bodyChars": "not_found"
+      }
+    },
+    {
+      "channel": "Skool",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://help.skool.com/",
+          "https://www.skool.com/",
+          "https://help.skool.com/en/articles/skool-zapier-integration"
+        ],
+        "note": "No official public create-post API. Third-party schedulers exist; they are not native."
+      },
+      "threads": "not_found",
+      "options": "not_found",
+      "requiredFields": "not_found",
+      "extraLimits": "not_found"
+    },
+    {
+      "channel": "Spotify",
+      "scheduling": {
+        "native": "not_found",
+        "note": "Artist delivery / release date via distributors, not a social post API.",
+        "searched": [
+          "https://developer.spotify.com/documentation/web-api",
+          "https://artists.spotify.com/help"
+        ]
+      },
+      "threads": false,
+      "options": "not_found (no social-post options in Spotify Web API)",
+      "requiredFields": "not_found for a social post; music delivery is distributor-side",
+      "extraLimits": {
+        "coverArt": "existing matrix already sourced from official artist delivery docs; not re-invented here"
+      }
+    },
+    {
+      "channel": "Apple Music",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://developer.apple.com/documentation/applemusicapi",
+          "https://artists.apple.com/"
+        ]
+      },
+      "threads": false,
+      "options": "not_found",
+      "requiredFields": "not_found for a social post",
+      "extraLimits": "not_found for social-post text"
+    },
+    {
+      "channel": "YouTube Music",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://developers.google.com/youtube/v3",
+          "https://support.google.com/youtubemusic"
+        ]
+      },
+      "threads": false,
+      "options": "not_found",
+      "requiredFields": "not_found for a social post",
+      "extraLimits": "not_found for social-post text"
+    },
+    {
+      "channel": "Amazon Music",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://developer.amazon.com/docs/music/",
+          "https://artists.amazon.com/"
+        ]
+      },
+      "threads": false,
+      "options": "not_found",
+      "requiredFields": "not_found for a social post",
+      "extraLimits": "not_found for social-post text"
+    },
+    {
+      "channel": "Tidal",
+      "scheduling": {
+        "native": "not_found",
+        "searched": ["https://developer.tidal.com/", "https://tidal.com/"]
+      },
+      "threads": false,
+      "options": "not_found",
+      "requiredFields": "not_found for a social post",
+      "extraLimits": "not_found for social-post text"
+    },
+    {
+      "channel": "Deezer",
+      "scheduling": {
+        "native": "not_found",
+        "searched": ["https://developers.deezer.com/api", "https://www.deezer.com/"]
+      },
+      "threads": false,
+      "options": "not_found",
+      "requiredFields": "not_found for a social post",
+      "extraLimits": "not_found for social-post text"
+    },
+    {
+      "channel": "Pandora",
+      "scheduling": {
+        "native": "not_found",
+        "searched": ["https://developer.pandora.com/", "https://www.pandora.com/"]
+      },
+      "threads": false,
+      "options": "not_found",
+      "requiredFields": "not_found for a social post",
+      "extraLimits": "not_found for social-post text"
+    },
+    {
+      "channel": "VK",
+      "scheduling": {
+        "native": true,
+        "api": "wall.post publish_date (Unix timestamp) = delayed post.",
+        "sources": ["https://dev.vk.com/en/method/wall.post"]
+      },
+      "threads": false,
+      "options": ["attachments", "from_group", "signed", "lat/long", "place_id", "guid", "publish_date", "close_comments", "donut_paid_duration", "mute_notifications", "copyright"],
+      "requiredFields": ["message XOR attachments"],
+      "extraLimits": {
+        "mediaAttachments": { "max": 10, "source": "https://dev.vk.com/en/method/wall.post" },
+        "polls": { "max": 1, "answerMaxChars": 100, "source": "https://dev.vk.com/en/method/wall.post" },
+        "messageChars": {
+          "value": "not_found",
+          "searched": ["https://dev.vk.com/en/method/wall.post"]
+        }
+      }
+    },
+    {
+      "channel": "MeWe",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://mewe.com/",
+          "https://mewe.com/developers",
+          "https://help.mewe.com/"
+        ]
+      },
+      "threads": "not_found",
+      "options": "not_found",
+      "requiredFields": "not_found",
+      "extraLimits": "not_found"
+    },
+    {
+      "channel": "Lemmy",
+      "scheduling": {
+        "native": false,
+        "sources": ["https://join-lemmy.org/api/"],
+        "note": "createPost has no scheduled_publish field in official API docs."
+      },
+      "threads": false,
+      "note": "Comments/replies exist; not X-style post threads.",
+      "options": ["url", "body", "honeypot", "nsfw", "language_id", "custom_thumbnail", "alt_text"],
+      "requiredFields": ["name (title)", "community_id"],
+      "extraLimits": {
+        "titleChars": {
+          "value": 200,
+          "source": "https://github.com/LemmyNet/lemmy/blob/main/crates/utils/src/utils/validation.rs"
+        },
+        "bodyChars": {
+          "value": 50000,
+          "unit": "UTF-16 code units in official validation.rs",
+          "source": "https://github.com/LemmyNet/lemmy/blob/main/crates/utils/src/utils/validation.rs"
+        }
+      }
+    },
+    {
+      "channel": "Whop",
+      "scheduling": {
+        "native": "not_found",
+        "searched": ["https://docs.whop.com/", "https://dev.whop.com/"]
+      },
+      "threads": false,
+      "options": ["headline", "description", "images"],
+      "requiredFields": ["title"],
+      "extraLimits": {
+        "titleChars": { "value": 80, "source": "https://docs.whop.com/api-reference/products/create-product" },
+        "headlineChars": { "value": 80, "source": "https://docs.whop.com/api-reference/products/create-product" },
+        "descriptionChars": { "value": 1500, "source": "https://docs.whop.com/api-reference/products/create-product" }
+      }
+    },
+    {
+      "channel": "Farcaster",
+      "scheduling": {
+        "native": false,
+        "sources": ["https://docs.farcaster.xyz/reference/hubble/httpapi/casts"]
+      },
+      "threads": true,
+      "note": "parent_cast_id / parent_url for replies.",
+      "options": ["embeds (up to 2)", "mentions (up to 10)", "parent_cast_id", "parent_url"],
+      "requiredFields": ["text (may be empty for embed-only casts; protocol allows 0 bytes)"],
+      "extraLimits": {
+        "textBytes": {
+          "value": 1024,
+          "unit": "UTF-8 bytes",
+          "cast": "0-320 CAST, 321-1024 LONG_CAST",
+          "source": "https://docs.farcaster.xyz/reference/hubble/httpapi/casts"
+        }
+      }
+    },
+    {
+      "channel": "Nostr",
+      "scheduling": {
+        "native": false,
+        "note": "created_at is the event timestamp, not a future-publish scheduler. Relays may reject future created_at; that is relay policy, not protocol scheduling.",
+        "sources": ["https://github.com/nostr-protocol/nips/blob/master/01.md"]
+      },
+      "threads": true,
+      "note": "NIP-10 kind:1 threading via e/p tags.",
+      "options": ["kind", "tags", "created_at", "sig"],
+      "requiredFields": ["pubkey", "created_at", "kind", "tags", "content", "id", "sig"],
+      "extraLimits": {
+        "protocolContentMax": {
+          "value": "none",
+          "note": "NIP-01: content is an arbitrary string. No protocol-wide note size.",
+          "source": "https://github.com/nostr-protocol/nips/blob/master/01.md"
+        },
+        "relayLimits": {
+          "max_content_length": "unicode characters (NIP-11, per relay)",
+          "max_message_length": "bytes of the entire EVENT payload (NIP-11, per relay)",
+          "source": "https://github.com/nostr-protocol/nips/blob/master/11.md"
+        }
+      }
+    },
+    {
+      "channel": "Dribbble",
+      "scheduling": {
+        "native": true,
+        "api": "POST /shots scheduled_for ISO 8601. Pro, team, or team member. Omitted = publish immediately.",
+        "sources": ["https://developer.dribbble.com/v2/shots/"]
+      },
+      "threads": false,
+      "options": ["description", "low_profile", "rebound_source_id", "scheduled_for", "tags (max 12)", "team_id"],
+      "requiredFields": ["image", "title"],
+      "extraLimits": {
+        "image": {
+          "sizePx": "exactly 400x300 or 800x600",
+          "maxBytes": "8 MB",
+          "types": ["GIF", "JPG", "PNG"],
+          "source": "https://developer.dribbble.com/v2/shots/"
+        },
+        "tagsMax": { "value": 12, "source": "https://developer.dribbble.com/v2/shots/" },
+        "attachments": {
+          "maxBytes": "10 MB",
+          "source": "https://developer.dribbble.com/v2/attachments/"
+        },
+        "titleChars": "not_found",
+        "descriptionChars": "not_found"
+      }
+    },
+    {
+      "channel": "Listmonk",
+      "scheduling": {
+        "native": true,
+        "api": "send_at then status=scheduled.",
+        "sources": ["https://listmonk.app/docs/apis/campaigns/"]
+      },
+      "threads": false,
+      "options": ["content_type: richtext|html|markdown|plain|visual", "template_id", "tags", "headers", "messenger"],
+      "requiredFields": ["name", "subject", "lists"],
+      "extraLimits": {
+        "subjectChars": "not_found",
+        "bodyChars": "not_found"
+      }
+    },
+    {
+      "channel": "Moltbook",
+      "scheduling": {
+        "native": false,
+        "sources": ["https://www.moltbook.com/skill.md"]
+      },
+      "threads": false,
+      "note": "Comments via parent_id. Not X-style post threads.",
+      "options": ["url", "type: text|link|image", "content"],
+      "requiredFields": ["submolt_name", "title"],
+      "extraLimits": {
+        "titleChars": { "value": 300, "source": "https://www.moltbook.com/skill.md" },
+        "contentChars": { "value": 40000, "optional": true, "source": "https://www.moltbook.com/skill.md" },
+        "rate": {
+          "established": "1 post / 30 minutes",
+          "source": "https://www.moltbook.com/skill.md"
+        }
+      }
+    },
+    {
+      "channel": "Product Hunt",
+      "scheduling": {
+        "native": true,
+        "product": "Launch scheduling exists (daily 12:01am PT cycle). Not a generic social-post queue.",
+        "sources": [
+          "https://help.producthunt.com/en/articles/349244-preparing-for-launch",
+          "https://help.producthunt.com/en/articles/17834537-4-build-your-product-page"
+        ]
+      },
+      "threads": false,
+      "options": ["gallery images", "makers", "first comment", "topics/tags", "thumbnail", "website URL"],
+      "requiredFields": ["name", "tagline", "logo", "at least 1 image", "launch tags (up to 3)"],
+      "extraLimits": {
+        "nameChars": { "value": 40, "source": "https://help.producthunt.com/en/articles/17834537-4-build-your-product-page" },
+        "taglineChars": { "value": 60, "source": "https://help.producthunt.com/en/articles/17834537-4-build-your-product-page" },
+        "descriptionChars": { "value": 500, "source": "https://help.producthunt.com/en/articles/17834537-4-build-your-product-page" },
+        "thumbnail": {
+          "types": ["JPG", "PNG", "GIF"],
+          "max": "2 MB",
+          "source": "https://help.producthunt.com/en/articles/349244-preparing-for-launch"
+        },
+        "launchTagsMax": { "value": 3, "source": "https://help.producthunt.com/en/articles/17834537-4-build-your-product-page" }
+      }
+    },
+    {
+      "channel": "daily.dev",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://docs.daily.dev/public-api/",
+          "https://api.daily.dev/public/v1/docs/json"
+        ]
+      },
+      "threads": false,
+      "options": ["title", "link commentary"],
+      "requiredFields": ["text or link"],
+      "extraLimits": {
+        "titleChars": { "value": 250, "source": "https://api.daily.dev/public/v1/docs/json" },
+        "bodyChars": { "value": 20000, "source": "https://api.daily.dev/public/v1/docs/json" },
+        "linkCommentaryChars": { "value": 250, "source": "https://api.daily.dev/public/v1/docs/json" }
+      }
+    },
+    {
+      "channel": "Quora",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://www.quora.com/",
+          "https://help.quora.com/",
+          "https://www.quora.com/about/developers"
+        ]
+      },
+      "threads": "not_found",
+      "options": "not_found",
+      "requiredFields": "not_found",
+      "extraLimits": "not_found"
+    },
+    {
+      "channel": "Hacker News",
+      "scheduling": {
+        "native": false,
+        "note": "No public submit API. Guidelines say do not post automatically.",
+        "sources": [
+          "https://news.ycombinator.com/newsfaq.html",
+          "https://news.ycombinator.com/newsguidelines.html"
+        ]
+      },
+      "threads": false,
+      "note": "Comment threads exist after submit; not a compose-thread API.",
+      "options": ["url XOR text"],
+      "requiredFields": ["title", "url XOR text"],
+      "extraLimits": {
+        "titleChars": {
+          "newsfaq": "not stated",
+          "consensus80": {
+            "value": 80,
+            "sources": [
+              "https://news.ycombinator.com/item?id=25440955",
+              "https://news.ycombinator.com/item?id=25440846",
+              "https://news.ycombinator.com/submit"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "channel": "Lemon Squeezy",
+      "scheduling": {
+        "native": false,
+        "note": "Product objects have status draft|published. No timed social-post scheduler. docs.lemonsqueezy.com/api/products/create-product returned 404 on 2026-12-31.",
+        "searched": [
+          "https://docs.lemonsqueezy.com/api/products",
+          "https://docs.lemonsqueezy.com/help/products/adding-products",
+          "https://docs.lemonsqueezy.com/api/products/create-product"
+        ]
+      },
+      "threads": false,
+      "options": ["status draft|published", "description", "media"],
+      "requiredFields": {
+        "help": ["name", "price", "file (for digital)"],
+        "source": "https://docs.lemonsqueezy.com/help/products/adding-products"
+      },
+      "extraLimits": {
+        "nameChars": "not_found",
+        "descriptionChars": "not_found"
+      }
+    },
+    {
+      "channel": "itch.io",
+      "scheduling": {
+        "native": "not_found",
+        "note": "Official API overview covers queries, OAuth, JS buy button, widgets, RSS. No create-game or create-devlog endpoint documented there.",
+        "searched": [
+          "https://itch.io/docs/api/overview",
+          "https://itch.io/docs/api/serverside"
+        ]
+      },
+      "threads": false,
+      "options": "not_found in public create-post API",
+      "requiredFields": "not_found in public create-post API",
+      "extraLimits": "not_found for social-post text"
+    },
+    {
+      "channel": "Steam",
+      "scheduling": {
+        "native": "not_found",
+        "note": "ISteamNews is for reading news, not creating Store/news posts via a public publisher API.",
+        "searched": [
+          "https://partner.steamgames.com/doc/webapi/ISteamNews",
+          "https://partner.steamgames.com/doc/store/news"
+        ]
+      },
+      "threads": false,
+      "options": "not_found",
+      "requiredFields": "not_found for a public create-post API",
+      "extraLimits": "not_found"
+    },
+    {
+      "channel": "Indie Hackers",
+      "scheduling": {
+        "native": "not_found",
+        "searched": [
+          "https://www.indiehackers.com/",
+          "https://www.indiehackers.com/api",
+          "https://www.indiehackers.com/guidelines"
+        ]
+      },
+      "threads": "not_found",
+      "options": "not_found",
+      "requiredFields": "not_found",
+      "extraLimits": "not_found"
+    },
+    {
+      "channel": "Kit",
+      "scheduling": {
+        "native": true,
+        "api": "send_at schedules a broadcast. Official v4 docs: subject+content minimum for scheduled.",
+        "sources": ["https://developers.kit.com/v4"]
+      },
+      "threads": false,
+      "options": ["send_at", "public", "published_at", "subscriber_filter", "preview_text", "description"],
+      "requiredFields": {
+        "scheduledBroadcast": ["subject", "content"],
+        "v4Listed": ["content", "description", "public", "published_at", "subject", "subscriber_filter"],
+        "note": "v4 docs list several fields as required on the broadcast object; some may be schema-required with defaults. Do not drop subject+content for scheduled sends."
+      },
+      "extraLimits": {
+        "subjectChars": "not_found",
+        "contentChars": "not_found"
+      }
+    },
+    {
+      "channel": "beehiiv",
+      "scheduling": {
+        "native": true,
+        "api": "scheduled_at. status draft|confirmed. Pro/Enterprise. Default status becomes draft from 2026-08-06.",
+        "sources": ["https://developers.beehiiv.com/api-reference/posts/create"]
+      },
+      "threads": false,
+      "options": ["scheduled_at", "status", "subtitle", "preview_text", "thumbnail", "tags", "platform", "audience"],
+      "requiredFields": ["title", "blocks XOR body_content"],
+      "extraLimits": {
+        "titleChars": "not_found",
+        "bodyChars": "not_found"
+      }
+    }
+  ]
+}
