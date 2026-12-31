@@ -1,4 +1,5 @@
 'use client';
+import { findMatrixFormat, formatLimitSources, knownLimit } from '../lib/draft-limit-validation';
 import { ChannelLogo } from './brand-logo';
 import { destinationRoute } from '../lib/destination-route';
 import { useProviderInstances } from '../lib/use-provider-instances';
@@ -179,11 +180,14 @@ export function DestinationPicker({
                 ) : (
                   <span className="destination-format-static">{format.label}</span>
                 )}
-                {format.limit !== undefined && (
-                  <small className="destination-limit" data-destination-limit={d.channel}>
-                    {format.limit.toLocaleString('en-US')} chars
-                  </small>
-                )}
+                <small className="destination-limit" data-destination-limit={d.channel}>
+                  {(() => {
+                    const documented = findMatrixFormat(d);
+                    const value = documented?.limits.chars;
+                    if (!documented || !knownLimit(value) || !formatLimitSources(documented, 'chars').length) return 'Text limit: no hallado';
+                    return (typeof value === 'number' ? value.toLocaleString('en-US') + ' chars' : value) + (documented.archived?.chars ? ' (archived official)' : '');
+                  })()}
+                </small>
                 {format.note && <small className="destination-note">{format.note}</small>}
                 {(() => {
                   const { detail, chip, chipSource, instanceId } = destinationRoute(d.channel, format.id, activeBrandContext, instances);
