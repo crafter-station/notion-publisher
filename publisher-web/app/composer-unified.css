@@ -466,3 +466,63 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
     font-size: 13px;
   }
 }
+
+/* ================================================================
+   #168 — Typefully-clean layout
+   ================================================================ */
+
+/* Hide body channel-selector bar; ComposerTabs tabs remain in topbar via portal */
+.publisher .uc-selector { display: none; }
+
+/* Single-column layout — remove right preview panel */
+.publisher .composer-shell:has(.uc-selector) .composer-panes {
+  grid-template-columns: minmax(0, 1fr);
+}
+.publisher .composer-shell:has(.uc-selector) .preview-area.uc-preview {
+  display: none;
+}
+
+/* Hide the Draft secondary toolbar bar above writing area */
+.publisher .composer-shell:has(.uc-selector) .composer-toolbar {
+  display: none;
+}
+
+/* Narrow, centered writing column */
+.publisher .composer-shell:has(.uc-selector) .writing-area {
+  max-width: 520px;
+  margin-inline: auto;
+  padding-bottom: 120px;
+}
+
+/* Remove tab bar bottom border (tabs are in topbar, not standalone row) */
+.publisher .uc-tabs { border-bottom: none; }
+
+/* Borderless thread posts */
+.publisher .composer-shell:has(.uc-selector) .thread-post {
+  border: none;
+  border-radius: 0;
+  padding: 16px 0;
+}
+.publisher .composer-shell:has(.uc-selector) .thread-post + .thread-post {
+  border-top: 1px solid var(--op-line);
+}
+
+/* Keep inspector full-width */
+.publisher .composer-shell:has(.uc-selector) .inspector {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Responsive overrides for new single-column layout */
+@media (max-width: 1099px) {
+  .publisher .composer-shell:has(.uc-selector) .composer-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .publisher .composer-shell:has(.uc-selector) .preview-area.uc-preview {
+    display: none;
+  }
+  .publisher .uc-mobile-view { display: none; }
+}
+@media (min-width: 1100px) {
+  .publisher .composer-shell:has(.uc-selector) .writing-area[hidden] { display: none !important; }
+}
