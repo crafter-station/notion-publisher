@@ -210,7 +210,15 @@ export default function FormatsPage() {
                     <td>{c.provider}</td>
                     <td>{channelCatalog.find((ch) => ch.id === c.channel)?.name ?? c.channel}</td>
                     <td>{documented.length ? documented.join(', ') : 'None'}</td>
-                    <td>{unverified.length ? 'unverified: ' + unverified.join(', ') : 'None recorded'}</td>
+                    <td>
+                      {unverified.length ? 'unverified: ' + unverified.join(', ') : 'None recorded'}
+                      {unverified.length > 0 && c.searched && c.searched.length > 0 && (
+                        <details className="formats-searched" data-capability-searched="true">
+                          <summary>searched: {c.searched.length} {c.searched.length === 1 ? 'page' : 'pages'}</summary>
+                          {c.searched.map((url) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{url}</a>)}
+                        </details>
+                      )}
+                    </td>
                     <td>
                       <span className="formats-evidence">
                         {c.sourceUrl ? <Sources urls={[c.sourceUrl, ...(c.additionalSourceUrls ?? [])]} /> : <span>No official source</span>}
