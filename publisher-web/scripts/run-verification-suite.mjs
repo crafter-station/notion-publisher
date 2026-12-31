@@ -61,6 +61,7 @@ const CHECKS = [
   'check-provider-dry-run.mjs',
   'check-event-fanout.mjs',
   'check-restream-preview.mjs',
+  'check-platform-text.mjs',
 ];
 
 function sleep(ms) {
