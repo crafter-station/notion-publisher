@@ -150,6 +150,20 @@ export function textRulesFor(d: DestinationSelection): { body?: Rule; title?: Ru
   };
 }
 
+export function bodyRuleFor(d: DestinationSelection, media: boolean, mediaTypes?: string[]): Rule | undefined {
+  if (d.channel === 'Eventbrite') return undefined;
+  let rule = textRulesFor(d).body;
+  if (media && d.channel === 'Telegram') {
+    rule = { max: 1024, source: 'https://core.telegram.org/bots/api', note: 'Caption limit for a message with attached media.' };
+  } else if (media && d.channel === 'WhatsApp') {
+    const imagesOnly = !mediaTypes || (mediaTypes.length > 0 && mediaTypes.every((mime) => mime.startsWith('image/')));
+    rule = imagesOnly ? { max: 1024, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages', note: 'Caption limit for an image message.' } : undefined;
+  }
+  const f = findMatrixFormat(d);
+  if (rule && !(rule.source || (f && formatLimitSources(f, 'chars').length))) return undefined;
+  return rule;
+}
+
 export function validateDraftText(destinations: DestinationSelection[], draft: TextDraft): DestinationChecks[] {
   return destinations.map((d) => {
     const f = findMatrixFormat(d);
@@ -190,15 +204,8 @@ export function validateDraftText(destinations: DestinationSelection[], draft: T
     }
 
     const parts = threadChannels.includes(d.channel) ? threadPosts(body) : [body];
-    let bodyRule = rules.body;
-    // Media captions have their own documented limits.
     const media = typeof draft.hasMedia === 'function' ? draft.hasMedia(d.channel) : Boolean(draft.hasMedia);
-    if (media && d.channel === 'Telegram') {
-      bodyRule = { max: 1024, source: 'https://core.telegram.org/bots/api', note: 'Caption limit for a message with attached media.' };
-    } else if (media && d.channel === 'WhatsApp') {
-      const imagesOnly = !draft.mediaTypes || (draft.mediaTypes.length > 0 && draft.mediaTypes.every((mime) => mime.startsWith('image/')));
-      bodyRule = imagesOnly ? { max: 1024, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages', note: 'Caption limit for an image message.' } : undefined;
-    }
+    const bodyRule = bodyRuleFor(d, media, draft.mediaTypes);
     let bodyLabel = parts.length > 1 ? 'Thread posts' : 'Text';
     const s = special[d.channel + '/' + d.format];
     if (s?.body === 'description') bodyLabel = 'Text (description)';

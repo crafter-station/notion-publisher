@@ -36,6 +36,9 @@ import {
   analyzeHackerNewsTitle,
   validateChannelCaption,
 } from '../lib/caption-validator';
+import { parseDestinations } from '../lib/destination-formats';
+import { previewCount } from '../lib/preview-count';
+import { countPlatformText } from '../lib/platform-text';
 import {
   FIRST_COMMENT_LIMITS,
   firstCommentSettingKey,
@@ -372,12 +375,17 @@ function splitFold(text: string, limit = 210): { above: string; below: string } 
 function FirstCommentBlock({
   text,
   max,
+  channel,
 }: {
   text: string;
   max: number | null;
+  channel: string;
 }) {
   if (!text) return null;
-  const count = Array.from(text).length;
+  const count = countPlatformText(
+    text,
+    channel === 'X' ? 'X weighted characters' : channel === 'Bluesky' ? 'graphemes' : channel === 'Mastodon' ? 'Mastodon characters' : 'characters',
+  );
   const over = Boolean(max && count > max);
   return (
     <div className="op-pv-first-comment" data-first-comment-preview="true">
@@ -440,6 +448,7 @@ export function ChannelPreviewCard({
   const captionCheck =
     diagnostics?.captionValidation ??
     validateChannelCaption(channelId, body, {
+      format: parseDestinations(settings.destinations).find((d) => d.channel === channelId)?.format,
       connectorId: effectiveConnector,
       title: channelId === 'Reddit' ? settings.reddit_title || title : title,
       subreddit: settings.reddit_subreddit,
@@ -453,6 +462,8 @@ export function ChannelPreviewCard({
       firstComment: firstComment || undefined,
     });
 
+  const preview = (id: string, text: string) =>
+    previewCount(id, text, settings, media.map((item) => item.mime));
   const mediaCheck =
     diagnostics?.mediaPreflight ??
     selectMediaVariantsForChannel(media, channelId, effectiveConnector);
@@ -509,7 +520,8 @@ export function ChannelPreviewCard({
         </div>
         <div className="op-pv-thread op-pv-x-thread">
           {posts.map((post, index) => {
-            const count = Array.from(post).length;
+            const xCount = preview('X', post);
+            const count = xCount.count;
             return (
               <article className="op-pv-x-post" key={index}>
                 <div className="op-pv-rail">
@@ -537,7 +549,7 @@ export function ChannelPreviewCard({
                         {posts.length > 1 ? `${index + 1}/${posts.length}` : 'now'}
                       </span>
                     </div>
-                    <CompactCharRing count={count} max={280} />
+                    <CompactCharRing count={count} max={xCount.max} label={xCount.unit} />
                   </header>
                   <p className="op-pv-text">
                     {post || 'Start writing your post for X.'}
@@ -587,14 +599,15 @@ export function ChannelPreviewCard({
             Typefully requires Pro for video on X. Try Postly or Postiz.
           </div>
         )}
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
       </div>
     );
   }
 
   if (channelId === 'LinkedIn') {
     const { above, below } = splitFold(body);
-    const charCount = Array.from(body).length;
+    const linkedinCount = preview('LinkedIn', body);
+    const charCount = linkedinCount.count;
     const isComposio = effectiveConnector === 'composio_linkedin';
     const hasMention = /@[\w.-]+/.test(body);
     const displayName = accountLabel || 'Crafter Station';
@@ -632,7 +645,7 @@ export function ChannelPreviewCard({
               Just now · <Globe size={11} aria-hidden="true" />
             </small>
           </div>
-          <CompactCharRing count={charCount} max={3000} />
+          <CompactCharRing count={charCount} max={linkedinCount.max} label={linkedinCount.unit} />
         </header>
         <div className="op-pv-li-body">
           <p className="op-pv-text">
@@ -699,7 +712,7 @@ export function ChannelPreviewCard({
             Composio sends LinkedIn @mentions as plain text without tagging profiles.
           </div>
         )}
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
       </article>
     );
   }
@@ -729,7 +742,7 @@ export function ChannelPreviewCard({
               <span className="op-tag">
                 {selectedMedia.length
                   ? `${selectedMedia.length} variant${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
-                  : `Limit ${formatBytes(profile.maxBytes)}`}
+                  : `Connector limit ${formatBytes(profile.maxBytes)}`}
               </span>
             )}
             {routePill}
@@ -737,7 +750,7 @@ export function ChannelPreviewCard({
         </div>
         <div className="op-pv-thread op-pv-threads-list">
           {posts.map((post, index) => {
-            const count = Array.from(post).length;
+            const count = preview('Threads', post).count;
             return (
               <div className="op-pv-x-post" key={index}>
                 <div className="op-pv-rail">
@@ -765,7 +778,7 @@ export function ChannelPreviewCard({
                       )}
                     </div>
                     <div className="op-pv-head-right">
-                      <CompactCharRing count={count} max={500} />
+                      <CompactCharRing count={count} max={preview('Threads', post).max} />
                       <MoreHorizontal
                         size={15}
                         className="op-pv-muted-icon"
@@ -805,7 +818,7 @@ export function ChannelPreviewCard({
             );
           })}
         </div>
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
       </article>
     );
   }
@@ -836,7 +849,7 @@ export function ChannelPreviewCard({
               <span className="op-tag">
                 {selectedMedia.length
                   ? selectedMedia.length + ' variant' + (selectedMedia.length === 1 ? '' : 's') + ' (' + formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0)) + ')'
-                  : 'Limit ' + formatBytes(profile.maxBytes)}
+                  : 'Connector limit ' + formatBytes(profile.maxBytes)}
               </span>
             )}
             {routePill}
@@ -844,7 +857,7 @@ export function ChannelPreviewCard({
         </div>
         <div className="op-pv-bsky-embed" data-bsky-embed="true">
           {posts.map((post, index) => {
-            const count = Array.from(post).length;
+            const count = preview('Bluesky', post).count;
             return (
               <div className="op-pv-bsky-post" key={index} data-bsky-post={index}>
                 <header className="op-pv-bsky-head">
@@ -864,7 +877,7 @@ export function ChannelPreviewCard({
                       )}
                     </div>
                   </div>
-                  <CompactCharRing count={count} max={300} />
+                  <CompactCharRing count={count} max={preview('Bluesky', post).max} label="graphemes" />
                 </header>
                 <p className="op-pv-text op-pv-bsky-text">
                   {post || 'Start writing for Bluesky.'}
@@ -908,14 +921,15 @@ export function ChannelPreviewCard({
             );
           })}
         </div>
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
       </article>
     );
   }
 
   if (channelId === 'Mastodon') {
-    const cap = 500;
-    const count = Array.from(body).length;
+    const mastodonCount = preview('Mastodon', body);
+    const cap = mastodonCount.max;
+    const count = mastodonCount.count;
     const autoVariant = mediaCheck.status === 'auto_selected_variant';
     const visibility = settings.mastodon_visibility || 'private';
     const visibilityNames: Record<string, string> = {
@@ -933,7 +947,7 @@ export function ChannelPreviewCard({
         aria-label="Preview for Mastodon"
       >
         <div className="op-pv-top">
-          <span className="op-pv-badge">Mastodon · Max. {cap}</span>
+          <span className="op-pv-badge">Mastodon{cap ? ' · Max. ' + cap : ''}</span>
           <div className="op-row">
             <span className="op-tag">
               <Eye size={12} /> {visibilityNames[visibility] ?? visibility}
@@ -946,7 +960,7 @@ export function ChannelPreviewCard({
               <span className="op-tag">
                 {selectedMedia.length
                   ? `${selectedMedia.length} variant${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
-                  : `Limit ${formatBytes(profile.maxBytes)}`}
+                  : `Connector limit ${formatBytes(profile.maxBytes)}`}
               </span>
             )}
             {routePill}
@@ -960,7 +974,7 @@ export function ChannelPreviewCard({
               <small>@{handle}@mastodon.social · now</small>
             </div>
           </div>
-          <CompactCharRing count={count} max={cap} />
+          <CompactCharRing count={count} max={cap} label={mastodonCount.unit} />
         </header>
         <p className="op-pv-text">
           {body || 'Start writing for Mastodon.'}
@@ -980,7 +994,7 @@ export function ChannelPreviewCard({
             <Bookmark size={15} />
           </span>
         </div>
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
       </article>
     );
   }
@@ -1095,9 +1109,10 @@ export function ChannelPreviewCard({
   }
 
   if (channelId === 'Instagram' || channelId === 'TikTok') {
+    const visualCount = preview(channelId, body);
     const maxCap =
-      channelId === 'TikTok' && effectiveConnector === 'postiz' ? 2000 : 2200;
-    const count = Array.from(body).length;
+      channelId === 'TikTok' && effectiveConnector === 'postiz' ? 2000 : visualCount.max;
+    const count = visualCount.count;
     const isTikTok = channelId === 'TikTok';
     const mixedMedia = hasVideo && hasImage;
     const mediaRuleOk = isTikTok
@@ -1238,8 +1253,8 @@ export function ChannelPreviewCard({
             </p>
           );
         })()}
-        <CharMeter count={count} max={maxCap} />
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+        <CharMeter count={count} max={maxCap} label={visualCount.unit} />
+        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
       </article>
     );
   }
@@ -1545,7 +1560,7 @@ export function ChannelPreviewCard({
           )}
         </div>
         <p className="op-pv-text">
-          {body || 'Describe your launch in up to 260 characters.'}
+          {body || 'Describe your launch in up to 500 characters.'}
         </p>
         {makerComment && (
           <div className="op-pv-maker">
@@ -1574,7 +1589,7 @@ export function ChannelPreviewCard({
         />
         <CharMeter
           count={Array.from(body).length}
-          max={260}
+          max={500}
           label="description characters"
         />
         {(!tagline || Array.from(tagline).length > 60 || tooManyTopics) && (
@@ -1872,10 +1887,11 @@ export function ChannelPreviewCard({
         {body || `Waiting for content for ${channelDisplayName(channelId)}.`}
       </p>
       <CharMeter
-        count={Array.from(body).length}
-        max={captionCheck.maxChars}
+        count={preview(channelId, body).count}
+        max={preview(channelId, body).max}
+        label={preview(channelId, body).unit}
       />
-      <FirstCommentBlock text={firstComment} max={firstCommentLimit} />
+      <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
     </article>
   );
 }
