@@ -470,7 +470,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     id: 'action-load-demo',
     group: 'actions',
     label: 'Load demo campaign',
-    hint: 'Local D1 · no external requests',
+    hint: 'Local workspace database',
     keywords: 'demo seed sample campaign quickstart onboarding',
     actionId: 'load-demo',
     icon: Sparkles,

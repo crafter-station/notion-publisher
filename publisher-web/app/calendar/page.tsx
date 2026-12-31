@@ -14,7 +14,6 @@ import {
   FilterX,
   Globe,
   ListTodo,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -45,7 +44,6 @@ import {
   type Draft,
   type Item,
   type Run,
-  type PayloadPreview,
 } from '../../components/dispatch-ui';
 import {
   DEMO_CLEARED_EVENT,
@@ -198,7 +196,6 @@ function LocalCalendar() {
   const [destination, setDestination] = useState('X');
   const [time, setTime] = useState('09:00');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [reschedulingKey, setReschedulingKey] = useState<string | null>(null);
   const [rescheduleNotice, setRescheduleNotice] = useState('');
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
@@ -528,39 +525,6 @@ function LocalCalendar() {
     setError('');
   }
 
-  async function scheduleQuick() {
-    let iso: string;
-    try {
-      iso = limaDateTimeToUtcIso(focusKey, time);
-    } catch {
-      setError('Choose a valid date and time in America/Lima.');
-      return;
-    }
-    if (Date.parse(iso) <= Date.now()) {
-      setError('Choose a future date and time in America/Lima.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      const data = await request<PayloadPreview>(
-        'drafts/' + draftId + '/orchestrate',
-        'POST',
-        { channels: [destination], scheduledAt: iso },
-      );
-      setSelected({
-        runId: data.run.id,
-        itemId: data.items[0]?.id ?? null,
-        scheduledAt: data.run.scheduledAt ?? iso,
-      });
-      queue.reload();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   // Group entries by Lima date for Agenda view
   const agendaGroups: { dateKey: string; items: CalendarEntry[] }[] = [];
   for (const entry of entries) {
@@ -594,7 +558,7 @@ function LocalCalendar() {
             </span>
           </div>
           <p>
-            All times are in America/Lima (UTC-5). Moving a preview leaves confirmed publications unchanged.
+            All times are in America/Lima (UTC-5).
           </p>
         </div>
         <div className="op-row">
@@ -624,7 +588,7 @@ function LocalCalendar() {
       </div>
 
       <Publications scheduledOnly />
-      <h2>Preview calendar</h2>
+      <h2>Schedule</h2>
       <section
         className="op-card op-cal-filters"
         aria-label="Calendar filters"
@@ -767,7 +731,7 @@ function LocalCalendar() {
                   compact
                   testId="calendar-agenda"
                   icon={<ListTodo size={18} />}
-                  title="No previews on the agenda"
+                  title="No posts on the agenda"
                   description="Load a six-channel sample campaign with Lima times or schedule a draft in Composer."
                   onSeeded={() => {
                     queue.reload();
@@ -853,9 +817,6 @@ function LocalCalendar() {
                                   </div>
                                 </div>
                                 <div className="op-row op-agenda-badges">
-                                  <span className="op-tag approved_once">
-                                    <ShieldCheck size={12} /> Preview
-                                  </span>
                                   <Badge
                                     prefix="A3 · "
                                     value={
@@ -1287,7 +1248,6 @@ function LocalCalendar() {
               className="op-card op-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                void scheduleQuick();
               }}
             >
               <h2>
@@ -1383,10 +1343,7 @@ function LocalCalendar() {
                   ))}
                 </section>
               )}
-              <button className="op-primary" disabled={busy || !draftId}>
-                {t('Preview')}
-              </button>
-              <PublishAction scheduled disabled={busy || !draftId} plan={() => ({
+              <PublishAction scheduled disabled={!draftId} plan={() => ({
                 draftId,
                 revision: drafts.data.find((draft) => draft.id === draftId)?.revision,
                 targets: [{ channel: destination }],
@@ -1424,7 +1381,7 @@ function LocalCalendar() {
         <EmptyStateCard
           testId="calendar"
           icon={<CalendarDays size={22} />}
-          title="No previews scheduled yet"
+          title="No posts scheduled yet"
           description="Load a six-channel sample campaign at 09:00, 13:00 and 18:30 Lima time, or schedule a draft in Composer."
           onSeeded={() => {
             queue.reload();

@@ -14,25 +14,15 @@ import {
   RotateCcw,
   Save,
   SlidersHorizontal,
-  FileCode2,
-  ShieldAlert,
   RefreshCw,
   Copy,
   Check,
-  Terminal,
-  Clock3,
   Compass,
 } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
 import { ChannelsIntegrationsStudio } from '../../components/channels-integrations';
 import { ConnectAppsCatalog } from '../../components/connect-apps-catalog';
 import { CoverageMeter } from '../../components/coverage-meter';
-import { postizIntegrations } from '../../lib/postiz-integrations';
-import {
-  inspectPostizDryRun,
-  type PostizDryRunInspectorResult,
-} from '../../lib/postiz-dry-run-inspector';
-import type { MediaItem } from '../../lib/media-preflight';
 import type { DryRunReadiness, NotionReadiness } from '../../lib/connector-readiness';
 import {
   request,
@@ -49,7 +39,7 @@ const reasons: Record<string, string> = {
   missing_config: 'Missing variables',
   stub_only: 'Publishing unavailable',
   discover_only: 'Discovery only',
-  dry_run_only: 'Preview',
+  dry_run_only: 'Ready',
 };
 const layers = [
   ['Social', 'social', 'video', 'community'],
@@ -57,50 +47,6 @@ const layers = [
   ['Events', 'events'],
   ['Music & podcasts', 'music_podcast'],
 ];
-// Slice N2-25: representative preview shapes for the native LinkedIn
-// and Threads adapters, mirroring lib/server/native-previews.ts. Placeholders
-// only; no credentials are included.
-const NATIVE_PAYLOAD_SAMPLES: Record<string, object> = {
-  native_linkedin: {
-    method: 'POST',
-    endpoint: '/rest/posts',
-    headers: {
-      'LinkedIn-Version': '202501',
-      'X-Restli-Protocol-Version': '2.0.0',
-    },
-    author: 'urn:li:organization:555',
-    commentary: 'Launch copy from the Composer.',
-    visibility: 'CONNECTIONS',
-    distribution: {
-      feedDistribution: 'MAIN_FEED',
-      targetEntities: [],
-      thirdPartyDistributionChannels: [],
-    },
-    lifecycleState: 'PUBLISHED',
-    isReshareDisabledByAuthor: false,
-  },
-  native_threads: {
-    endpoint: '/v1.0/17841400000000009/threads',
-    steps: [
-      {
-        step: 1,
-        method: 'POST',
-        endpoint: '/v1.0/17841400000000009/threads',
-        body: {
-          media_type: 'TEXT',
-          text: 'Launch copy from the Composer.',
-          reply_control: 'mentioned_only',
-        },
-      },
-      {
-        step: 2,
-        method: 'POST',
-        endpoint: '/v1.0/17841400000000009/threads_publish',
-        body: { creation_id: '{{THREAD_CONTAINER_1}}' },
-      },
-    ],
-  },
-};
 
 const notes: Record<string, string> = {
   native_x: 'Up to 280 characters. Uses your X identity.',
@@ -125,7 +71,7 @@ const notes: Record<string, string> = {
   native_hackernews:
     'Local Show HN and submission checks. Titles up to 80 characters. No clickbait or files.',
   resend_email:
-    'Preview one Crafter newsletter per subscriber without loading recipients.',
+    'Send Crafter newsletters to subscribers via Resend.',
   postly: '5 MB per file. Dev.to accepts images only.',
   postiz:
     'Post to a connected Postiz integration.',
@@ -133,7 +79,7 @@ const notes: Record<string, string> = {
     '10 MB without Pro on Bluesky and Mastodon. X video requires Pro.',
   composio_linkedin: 'Mentions appear as plain text.',
   skool: 'Publish to a configured Skool group.',
-  restream: 'Preview stream settings before publishing.',
+  restream: 'Schedule and manage live streams via Restream.',
   once: 'Audio distribution is not available yet.',
 };
 const healthLabels: Record<string, string> = {
@@ -196,24 +142,6 @@ const wizardProviderMeta: Record<
     fallbackChannels: ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon', 'Telegram', 'Devto', 'Hashnode', 'Medium', 'Ghost', 'Substack', 'ProductHunt', 'HackerNews', 'Email'],
     fallbackEnvVars: ['X_USER_ACCESS_TOKEN'],
   },
-};
-
-const SAMPLE_MEDIA: Record<string, MediaItem[]> = {
-  none: [],
-  photo: [
-    {
-      id: 'sample-photo-01',
-      mime: 'image/jpeg',
-      bytes: 420_000,
-    },
-  ],
-  video: [
-    {
-      id: 'sample-video-01',
-      mime: 'video/mp4',
-      bytes: 4_800_000,
-    },
-  ],
 };
 
 type Health = {
@@ -342,7 +270,7 @@ export default function Connectors() {
           return next;
         });
         setProbeNotice(
-          `Checked ${provider(connectorId)} locally without external writes.`,
+          `Checked ${provider(connectorId)}.`,
         );
       } else {
         setProbeReport(report);
@@ -404,117 +332,6 @@ export default function Connectors() {
     if (param === 'Brands' || param === 'Connectors' || param === 'Channels') return param;
     return 'Apps';
   });
-
-  // Interactive Clean-Room Postiz Preview Payload Inspector state
-  const [postizVariantId, setPostizVariantId] = useState<string>('x');
-  const [postizAccountId, setPostizAccountId] = useState(
-    'preview-local-account',
-  );
-  const [postizTitle, setPostizTitle] = useState(
-    'Local launch · Open Publisher',
-  );
-  const [postizText, setPostizText] = useState(
-    'Local Postiz draft preview. Nothing will be published.',
-  );
-  const [postizExtra, setPostizExtra] = useState('web, typescript');
-  const [postizScheduleLima, setPostizScheduleLima] =
-    useState('2026-12-29T09:00');
-  const [postizMediaPreset, setPostizMediaPreset] = useState<
-    'none' | 'photo' | 'video'
-  >('none');
-  const [postizServerResult, setPostizServerResult] =
-    useState<PostizDryRunInspectorResult | null>(null);
-  const [postizBusy, setPostizBusy] = useState(false);
-  const [postizApiError, setPostizApiError] = useState('');
-  const [curlCopied, setCurlCopied] = useState(false);
-
-  const selectedPostizIntegration =
-    postizIntegrations.find((item) => item.id === postizVariantId) ??
-    postizIntegrations[0];
-  const postizInspectorSettings: Record<string, string> = {
-    ['postiz_variant_' + selectedPostizIntegration.channelId]:
-      selectedPostizIntegration.id,
-  };
-  if (selectedPostizIntegration.channelId === 'Devto') {
-    postizInspectorSettings.devto_tags = postizExtra;
-  } else if (selectedPostizIntegration.channelId === 'Medium') {
-    postizInspectorSettings.medium_subtitle = postizExtra;
-  } else if (selectedPostizIntegration.channelId === 'Hashnode') {
-    postizInspectorSettings.hashnode_publication = 'pub-demo';
-    postizInspectorSettings.hashnode_tags = 'tag1:webdev';
-  } else if (selectedPostizIntegration.channelId === 'TikTok') {
-    postizInspectorSettings.tiktok_method = 'UPLOAD';
-    postizInspectorSettings.tiktok_privacy = 'SELF_ONLY';
-  } else if (selectedPostizIntegration.channelId === 'Reddit') {
-    postizInspectorSettings.reddit_subreddit = 'webdev';
-  } else if (selectedPostizIntegration.channelId === 'Discord') {
-    postizInspectorSettings.discord_channel = 'general';
-  } else if (selectedPostizIntegration.channelId === 'Slack') {
-    postizInspectorSettings.slack_channel = 'releases';
-  } else if (selectedPostizIntegration.channelId === 'Pinterest') {
-    postizInspectorSettings.pinterest_board = 'launches';
-  } else if (selectedPostizIntegration.channelId === 'Listmonk') {
-    postizInspectorSettings.listmonk_list = 'newsletter';
-    postizInspectorSettings.listmonk_preview = postizExtra;
-  }
-
-  const localPostizCheck = inspectPostizDryRun({
-    channelId: selectedPostizIntegration.channelId,
-    variantId: selectedPostizIntegration.id,
-    integrationId: postizAccountId,
-    title: postizTitle,
-    text: postizText,
-    media: SAMPLE_MEDIA[postizMediaPreset],
-    settings: postizInspectorSettings,
-    scheduleLima: postizScheduleLima,
-  });
-
-  const activePostizResult =
-    postizServerResult &&
-    postizServerResult.variantId === selectedPostizIntegration.id &&
-    postizServerResult.schedule.input === postizScheduleLima
-      ? postizServerResult
-      : localPostizCheck.ok
-        ? localPostizCheck.data
-        : null;
-
-  async function compilePostizViaApi() {
-    if (postizBusy) return;
-    setPostizBusy(true);
-    setPostizApiError('');
-    try {
-      const response = await request<PostizDryRunInspectorResult>(
-        'postiz/dry-run',
-        'POST',
-        {
-          channelId: selectedPostizIntegration.channelId,
-          variantId: selectedPostizIntegration.id,
-          integrationId: postizAccountId,
-          title: postizTitle,
-          text: postizText,
-          media: SAMPLE_MEDIA[postizMediaPreset],
-          settings: postizInspectorSettings,
-          scheduleLima: postizScheduleLima,
-        },
-      );
-      setPostizServerResult(response);
-    } catch (e) {
-      setPostizApiError((e as Error).message);
-    } finally {
-      setPostizBusy(false);
-    }
-  }
-
-  async function copyCurlPreview() {
-    if (!activePostizResult?.curlPreview) return;
-    try {
-      await navigator.clipboard.writeText(activePostizResult.curlPreview);
-      setCurlCopied(true);
-      setTimeout(() => setCurlCopied(false), 1800);
-    } catch {
-      // Clipboard API may be unavailable in headless contexts.
-    }
-  }
 
   const configurableChannels = routing
     ? Object.keys(routing.defaults).sort((a, b) =>
@@ -872,7 +689,7 @@ export default function Connectors() {
             <Compass size={17} aria-hidden="true" />
             <div>
               <h2>Guided Connector Setup Wizard</h2>
-              <p>Prepare a primary provider locally in 3 steps without entering secrets or sending live posts.</p>
+              <p>Set up a primary provider in 3 steps.</p>
             </div>
           </div>
         </div>
@@ -984,36 +801,10 @@ export default function Connectors() {
               <p className="op-wizard-note" data-x-threads-note="true">
                 X and Threads stay separate: each channel keeps its own copy, character limits, and routing rules.
               </p>
-              {NATIVE_PAYLOAD_SAMPLES[activeWizardConnectorId] && (
-                <div
-                  className="op-native-payload-sample"
-                  data-native-payload-sample={activeWizardConnectorId}
-                >
-                  <div className="op-between op-payload-head">
-                    <div className="op-row">
-                      <b>Payload preview</b>
-                      <span className="op-tag approved_once">
-                        No request sent
-                      </span>
-                    </div>
-                    <small>
-                      Example built from the Composer options for{' '}
-                      {provider(activeWizardConnectorId)}
-                    </small>
-                  </div>
-                  <pre className="op-payload-pre">
-                    {JSON.stringify(
-                      NATIVE_PAYLOAD_SAMPLES[activeWizardConnectorId],
-                      null,
-                      2,
-                    )}
-                  </pre>
-                </div>
-              )}
             </div>
 
             <div className="op-wizard-footer">
-              <small>Postiz compatibility remains available in the advanced collapsible section below.</small>
+              <small>Review required environment variables in the next step.</small>
               <button
                 type="button"
                 className="op-primary"
@@ -1154,7 +945,7 @@ export default function Connectors() {
             <div className="op-between op-wizard-probe-bar">
               <div>
                 <strong>Connection check for {provider(activeWizardConnectorId)}</strong>
-                <small>Runs POST /api/v1/connectors/probe locally with zero external mutations.</small>
+                <small>Checks configured environment variables for this connector.</small>
               </div>
               <button
                 type="button"
@@ -1278,7 +1069,7 @@ export default function Connectors() {
               </span>
             </>
           ) : (
-            <small>Checking connections in read-only mode…</small>
+            <small>Checking connections…</small>
           )}
           {health ? (
             Object.entries(health.summary).map(([key, n]) => (
@@ -1533,224 +1324,6 @@ export default function Connectors() {
         {routingNotice && <output className="op-notice">{routingNotice}</output>}
         {!needsSignIn && routingError && <p role="alert">{routingError}</p>}
       </section>
-
-      <details className="op-disclosure">
-        <summary>
-          <strong>Postiz compatibility (advanced · drafts only · AGPL isolation)</strong>
-        </summary>
-        <section
-          className="op-card op-postiz-inspector"
-          data-postiz-inspector="true"
-        >
-          <div className="op-between">
-            <div>
-              <h2>
-                <FileCode2 size={17} />
-                Local Postiz request preview
-              </h2>
-              <p>
-                Build and check a draft locally for{' '}
-                <code>/api/public/v1/posts</code> across all{' '}
-                {postizIntegrations.length} Postiz integrations. Convert Lima time to UTC and preview a curl command without sending a POST request.
-              </p>
-            </div>
-            <div className="op-row">
-              <span className="op-tag dry_run">Draft only · type: draft</span>
-              <span className="op-tag read_only">AGPL isolation</span>
-            </div>
-          </div>
-
-          <div className="op-postiz-boundary">
-            <ShieldAlert size={15} />
-            <small>
-              Open Publisher uses the public Postiz REST API to read integrations with GET{' '}
-              <code>/api/public/v1/integrations</code> and builds drafts locally. It includes no AGPL source code, sends no POST requests and uses the placeholder <code>&lt;POSTIZ_API_KEY&gt;</code>.
-            </small>
-          </div>
-
-          <div className="op-postiz-grid">
-            <div className="op-postiz-controls">
-              <label>
-                Postiz integration ({postizIntegrations.length})
-                <select
-                  aria-label="Postiz integration"
-                  value={postizVariantId}
-                  onChange={(e) => {
-                    setPostizVariantId(e.target.value);
-                    setPostizServerResult(null);
-                  }}
-                >
-                  {postizIntegrations.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · {item.id} ({channel(item.channelId)})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Postiz account ID (integrationId)
-                <input
-                  aria-label="Postiz account ID"
-                  value={postizAccountId}
-                  onChange={(e) => {
-                    setPostizAccountId(e.target.value);
-                    setPostizServerResult(null);
-                  }}
-                  maxLength={120}
-                />
-              </label>
-              <label>
-                Schedule in America/Lima (UTC-5)
-                <input
-                  type="datetime-local"
-                  aria-label="Postiz schedule (America/Lima)"
-                  value={postizScheduleLima}
-                  onChange={(e) => {
-                    setPostizScheduleLima(e.target.value);
-                    setPostizServerResult(null);
-                  }}
-                />
-              </label>
-              <label>
-                Test media (local validation)
-                <select
-                  aria-label="Postiz test media"
-                  value={postizMediaPreset}
-                  onChange={(e) => {
-                    setPostizMediaPreset(
-                      e.target.value as 'none' | 'photo' | 'video',
-                    );
-                    setPostizServerResult(null);
-                  }}
-                >
-                  <option value="none">No attachments (text only)</option>
-                  <option value="photo">Sample photo (image/jpeg)</option>
-                  <option value="video">Sample video (video/mp4)</option>
-                </select>
-              </label>
-              <label>
-                Sample title
-                <input
-                  aria-label="Postiz preview title"
-                  value={postizTitle}
-                  onChange={(e) => {
-                    setPostizTitle(e.target.value);
-                    setPostizServerResult(null);
-                  }}
-                  maxLength={140}
-                />
-              </label>
-              <label>
-                Sample text
-                <textarea
-                  aria-label="Postiz preview text"
-                  rows={3}
-                  value={postizText}
-                  onChange={(e) => {
-                    setPostizText(e.target.value);
-                    setPostizServerResult(null);
-                  }}
-                />
-              </label>
-              {['Devto', 'Medium', 'Listmonk'].includes(
-                selectedPostizIntegration.channelId,
-              ) && (
-                <label>
-                  {selectedPostizIntegration.channelId === 'Devto'
-                    ? 'Dev.to tags (comma-separated)'
-                    : selectedPostizIntegration.channelId === 'Medium'
-                      ? 'Medium subtitle'
-                      : 'Listmonk preview text'}
-                  <input
-                    aria-label="Additional Postiz metadata"
-                    value={postizExtra}
-                    onChange={(e) => {
-                      setPostizExtra(e.target.value);
-                      setPostizServerResult(null);
-                    }}
-                    maxLength={200}
-                  />
-                </label>
-              )}
-              <button
-                type="button"
-                className="op-primary"
-                data-postiz-compile="true"
-                disabled={postizBusy}
-                onClick={() => void compilePostizViaApi()}
-              >
-                <Terminal size={14} />
-                {postizBusy
-                  ? 'Validating on server…'
-                  : 'Compile and validate via API'}
-              </button>
-              {postizApiError && <p role="alert">{postizApiError}</p>}
-            </div>
-
-            <div className="op-postiz-output">
-              <div className="op-row op-between">
-                <strong>
-                  Request ready{' '}
-                  {postizServerResult ? '(server)' : '(local)'}
-                </strong>
-                <div className="op-row">
-                  <span className="op-tag route">
-                    __type:{' '}
-                    {activePostizResult?.postizType ??
-                      (selectedPostizIntegration.id === 'wrapcast'
-                        ? 'warpcast'
-                        : selectedPostizIntegration.id)}
-                  </span>
-                  {activePostizResult && (
-                    <span
-                      className="op-tag read_only"
-                      data-postiz-utc={activePostizResult.schedule.utcIso}
-                    >
-                      <Clock3 size={12} />
-                      UTC: {activePostizResult.schedule.utcIso}
-                    </span>
-                  )}
-                  {activePostizResult &&
-                  activePostizResult.validation.issues.length === 0 ? (
-                    <span className="op-tag approved_once">
-                      No local issues
-                    </span>
-                  ) : (
-                    activePostizResult?.validation.issues.map((issue) => (
-                      <span key={issue} className="op-tag pending">
-                        {issue}
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
-              <pre data-postiz-payload="true">
-                {activePostizResult
-                  ? JSON.stringify(activePostizResult.payload, null, 2)
-                  : '{}'}
-              </pre>
-
-              <div className="op-row op-between op-curl-head">
-                <strong>
-                  curl preview (<code>&lt;POSTIZ_API_KEY&gt;</code>{' '}
-                  placeholder · no POST request sent)
-                </strong>
-                <button
-                  type="button"
-                  className="op-safety-copy-btn"
-                  onClick={() => void copyCurlPreview()}
-                >
-                  {curlCopied ? <Check size={13} /> : <Copy size={13} />}
-                  {curlCopied ? 'Copied' : 'Copy curl'}
-                </button>
-              </div>
-              <pre data-postiz-curl="true" className="op-postiz-curl">
-                {activePostizResult?.curlPreview ?? ''}
-              </pre>
-            </div>
-          </div>
-        </section>
-      </details>
       </>
       )}
 
@@ -1803,7 +1376,7 @@ export default function Connectors() {
               <div className="op-between op-band-head">
                 <div>
                   <span className="op-kicker">Optional compatibility</span>
-                  <h2>Postiz compatibility layer (drafts only · AGPL isolation)</h2>
+                  <h2>Postiz compatibility layer</h2>
                 </div>
                 <span className="op-tag read_only">Secondary · Not required</span>
               </div>

@@ -255,7 +255,7 @@ function AssetCard({
               {asset.attached
                 ? 'Attached to a draft'
                 : used
-                  ? 'In a preview'
+                  ? 'In queue'
                   : 'Unused'}
             </small>
             <Link href={'/?draft=' + encodeURIComponent(asset.draftId)}>
@@ -276,7 +276,7 @@ function AssetCard({
         </div>
         {asset.channels.length > 0 && (
           <small>
-            Preview channels · {asset.channels.map(channel).join(', ')}
+            Queued channels · {asset.channels.map(channel).join(', ')}
           </small>
         )}
         {error && <p role="alert">{error}</p>}

@@ -354,22 +354,22 @@ try {
     `Stagger preview must reflect America/Lima slot ${slot.dateKey} ${slot.timeLabel} even in UTC browser (got: ${staggerText})`,
   );
 
-  const orchestrateRespPromise = page.waitForResponse(
-    (res) =>
-      res.url().endsWith(`/api/v1/drafts/${savedDraftId}/orchestrate`) &&
-      res.request().method() === 'POST',
+  assert.equal(await page.locator('.op-panel button.op-schedule').count(), 0, 'Dry-run button must not appear in UI');
+  const simulation = await page.evaluate(
+    async ({ id, scheduledAt }) => {
+      const res = await fetch(`/api/v1/drafts/${id}/orchestrate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channels: ['X', 'LinkedIn'],
+          scheduledAt,
+        }),
+      });
+      if (res.status !== 201) throw new Error('Dry-run orchestration must return 201 (got ' + res.status + ')');
+      return res.json();
+    },
+    { id: savedDraftId, scheduledAt: slot.utcIso },
   );
-  await button('Preview batch').click();
-  const orchestrateResp = await orchestrateRespPromise;
-  assert.equal(orchestrateResp.status(), 201, 'Dry-run orchestration must return 201');
-  const orchestrateReqBody = orchestrateResp.request().postDataJSON();
-  assert.equal(
-    orchestrateReqBody.scheduledAt,
-    slot.utcIso,
-    'Orchestration panel must convert America/Lima datetime-local to exact UTC ISO (+5h)',
-  );
-  const simulation = await orchestrateResp.json();
-  await queueBadge.filter({ hasText: new RegExp('^' + (initialCount + 1) + '$') }).waitFor();
   assert.equal(simulation.run.mode, 'dry_run', 'Run mode must be strict dry_run');
   assert.equal(simulation.run.liveAllowed, undefined, 'The old publishing gate must be absent');
   assert.equal(simulation.run.status, 'queued', 'Future scheduled run must be queued');
@@ -428,7 +428,7 @@ try {
   await page.goto(base + '/queue', { waitUntil: 'networkidle' });
   await page.reload({ waitUntil: 'networkidle' });
   const statusPills = page.locator('[data-queue-status-pill]');
-  assert.deepEqual(await statusPills.allTextContents(), ['All', 'Planned preview', 'Paused', 'Blocked', 'Canceled']);
+  assert.deepEqual(await statusPills.allTextContents(), ['All', 'Scheduled', 'Paused', 'Blocked', 'Canceled']);
   const statusSelect = page.getByLabel('Status', { exact: true });
   for (const value of ['blocked_by_gate', 'queued', 'canceled', 'paused', '']) {
     const pill = page.locator(`[data-queue-status-pill="${value || 'all'}"]`);
@@ -442,7 +442,7 @@ try {
   assert(queueCardText.includes(draftTitle), 'Queue card must show draft title');
   assert(queueCardText.includes('X / Twitter'), 'Queue card must show X / Twitter');
   assert(queueCardText.includes('LinkedIn'), 'Queue card must show LinkedIn');
-  assert(queueCardText.includes('Planned preview'), 'Queue card must show planned preview status');
+  assert(queueCardText.includes('Scheduled'), 'Queue card must show scheduled status');
 
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   await button('Campaigns').click();
@@ -802,18 +802,25 @@ try {
     'Applied preset must select LinkedIn',
   );
 
-  // Schedule a dry-run batch pinned to the new Publication Set
+  // Schedule a batch pinned to the new Publication Set via API
   const setSlot = futureLimaSlot(3, 15, 0);
   await page.locator('.op-panel input[type=datetime-local]').fill(setSlot.inputValue);
-  const setOrchPromise = page.waitForResponse(
-    (res) =>
-      res.url().endsWith(`/api/v1/drafts/${secondaryDraftId}/orchestrate`) &&
-      res.request().method() === 'POST',
+  const setSim = await page.evaluate(
+    async ({ id, scheduledAt, publicationSetId }) => {
+      const res = await fetch(`/api/v1/drafts/${id}/orchestrate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channels: ['X', 'LinkedIn'],
+          scheduledAt,
+          publicationSetId,
+        }),
+      });
+      if (res.status !== 201) throw new Error('Expected 201, got ' + res.status);
+      return res.json();
+    },
+    { id: secondaryDraftId, scheduledAt: setSlot.utcIso, publicationSetId: createdSet.id },
   );
-  await button('Preview batch').click();
-  const setOrchResp = await setOrchPromise;
-  assert.equal(setOrchResp.status(), 201);
-  const setSim = await setOrchResp.json();
   assert.equal(setSim.run.publicationSetId, createdSet.id);
   assert.equal(setSim.run.status, 'queued');
   const setRunId = setSim.run.id;
@@ -1613,11 +1620,11 @@ try {
   assert.equal((await bulkResumePatch).status(), 200);
   await page.locator('[data-queue-bulk-notice="true"]').waitFor();
 
-  // Open Dry-Run Payload Inspector and verify Dark + Light readability & Copy JSON
+  // Open Post details and verify Dark + Light readability (without dry-run payload inspector)
   const firstPreviewDetails = page.locator('details.op-preview').first();
   await firstPreviewDetails.locator('> summary').click();
-  await firstPreviewDetails.locator('[data-dry-run-payload-inspector="true"]').waitFor();
-  await firstPreviewDetails.locator('[data-copy-dry-run-payload="true"]').click();
+  await firstPreviewDetails.locator('[data-preview-channel]').first().waitFor();
+  assert.equal(await firstPreviewDetails.locator('[data-dry-run-payload-inspector="true"]').count(), 0);
   await page.screenshot({
     path: join(SCREEN_DIR, 'e2e-10-queue-bulk-payload-dark.png'),
   });

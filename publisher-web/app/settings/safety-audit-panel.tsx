@@ -155,7 +155,7 @@ export function SafetyAuditPanel() {
                 <Webhook size={13} aria-hidden="true" /> Webhooks
               </dt>
               <dd>{audit.webhookRoutes.length}</dd>
-              <small>Preview routes</small>
+              <small>Configured routes</small>
             </div>
           </dl>
 
