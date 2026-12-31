@@ -147,3 +147,21 @@ export function brandConnector(channel: string, context: BrandRouteContext | nul
   if (provider === 'myskool') return 'skool';
   return provider || null;
 }
+
+/** Initial batch selection: use the composer's destinations, leaving branded manual handoffs out. */
+export function draftBatchSelection(
+  requested: readonly string[],
+  available: readonly string[],
+  brand: BrandRouteContext | null,
+  pinned = false,
+): { selected: string[]; omitted: string[] } {
+  const selected: string[] = [];
+  const omitted: string[] = [];
+  for (const channel of new Set(requested)) {
+    const resolution = brand?.resolutions[channel];
+    const manual = Boolean(brand && !pinned && (!resolution?.resolved || resolution.blocked || !resolution.routeText));
+    if (available.includes(channel) && !manual) selected.push(channel);
+    else omitted.push(channel);
+  }
+  return { selected, omitted };
+}
