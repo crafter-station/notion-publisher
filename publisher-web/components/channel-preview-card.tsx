@@ -58,7 +58,7 @@ import {
 } from '../lib/channel-labels';
 import { ChannelLogo } from './brand-logo';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
-import { brandPreviewRouteLabel } from '../lib/destination-route';
+import { brandConnector, brandPreviewRouteLabel } from '../lib/destination-route';
 import type { Diagnostics, Item } from './dispatch-ui';
 
 export type ChannelPreviewMedia = MediaItem & {
@@ -435,7 +435,8 @@ export function ChannelPreviewCard({
   const accountHandle = suppliedAccountLabel ? null : resolvedBrand?.handle || null;
   const [liExpanded, setLiExpanded] = useState(false);
   const [igExpanded, setIgExpanded] = useState(false);
-  const effectiveConnector = connectorId || 'postly';
+  const routedConnector = brand && !keepConnectorRoute ? brandConnector(channelId, brand) : null;
+  const effectiveConnector = routedConnector || connectorId || 'postly';
   const rawTagsSetting =
     channelId === 'Hashnode'
       ? settings.hashnode_tags
@@ -503,7 +504,7 @@ export function ChannelPreviewCard({
   );
 
   const brandRoute = brand && !keepConnectorRoute ? brandPreviewRouteLabel(channelId, brand) : null;
-  const routePill = brandRoute ? (
+  const selectedRoutePill = brandRoute ? (
     <span className="op-tag route" title={brandRoute.title} data-preview-brand-route={channelId}>
       {brandRoute.text}
     </span>
@@ -515,6 +516,24 @@ export function ChannelPreviewCard({
       ) : null}
     </span>
   );
+  const mediaRejected = mediaCheck.rejected.filter((item) => item.reason !== 'larger_compatible_variant_selected');
+  const routePill = routedConnector && media.length > 0 ? (
+    <span className="op-pv-route-media">
+      {selectedRoutePill}
+      <span
+        className={'op-tag ' + (mediaCheck.status === 'blocked' ? 'error' : mediaCheck.status === 'warning' ? 'pending' : 'approved_once')}
+        data-preview-media-check={channelId}
+        data-preview-media-connector={effectiveConnector}
+        data-preview-media-status={mediaCheck.status}
+        title={'Local preflight for ' + providerName(effectiveConnector) + ': ' + formatBytes(profile.maxBytes) + ' per file. This is a planning value recorded in Open Publisher.'}
+      >
+        {mediaCheck.status === 'blocked'
+          ? (mediaRejected.some((item) => item.reason === 'exceeds_upload_limit') ? 'Media too large' : 'Media blocked')
+          : 'Media ' + selectedMedia.length + '/' + media.length}
+        {' · '}{formatBytes(profile.maxBytes)} limit
+      </span>
+    </span>
+  ) : selectedRoutePill;
 
   if (channelId === 'X') {
     const posts = threadPosts(body);
