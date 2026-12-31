@@ -14,6 +14,10 @@ const { d1, r2 } = hostingConfig;
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === 'seatbelt';
 
 const localBindingConfig = {
+  vars: Object.fromEntries(
+    ['OPEN_PUBLISHER_PROVIDER_MOCK', 'OPEN_PUBLISHER_MOCK_KEYS', 'OPEN_PUBLISHER_AI_MOCK',
+     'OPEN_PUBLISHER_SCHEDULER_TOKEN', 'OPEN_PUBLISHER_MOCK_MULTIPLE', 'OPEN_PUBLISHER_MOCK_MISSING', 'OPEN_PUBLISHER_MOCK_FAILURE']
+      .filter(key => process.env[key]).map(key => [key, process.env[key]!])),
   main: 'vinext/server/fetch-handler',
   compatibility_flags: ['nodejs_compat'],
   d1_databases: d1
@@ -46,7 +50,20 @@ export default defineConfig(async () => {
   const { cloudflare } = await import('@cloudflare/vite-plugin');
 
   return {
-    css: { postcss: { plugins: [tailwindcss()] } },
+    css: { postcss: { plugins: [
+    {
+      name: 'provider-fetch-worker',
+      enforce: 'pre' as const,
+      resolveId(source: string, importer?: string) {
+        if (
+          source === './provider-fetch-runtime' &&
+          importer?.split('?')[0].endsWith('/lib/server/provider-fetch.ts')
+        )
+          return fileURLToPath(
+            new URL('./lib/server/provider-fetch-worker.ts', import.meta.url),
+          );
+      },
+    },tailwindcss()] } },
     resolve: {
       alias: {
         // pkce-challenge 5.0.1 has no "workerd"/"default" export condition, so the

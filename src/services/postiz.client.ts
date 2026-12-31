@@ -1,4 +1,3 @@
-import { LiveGateInput, resolveConnectorLiveGate } from '../connectors/live-gate';
 import { providerRequest } from './provider-http';
 
 export type PostizEntry = {
@@ -8,7 +7,7 @@ export type PostizEntry = {
 };
 
 export class PostizClient {
-  constructor(private apiKey: string, private base = 'https://api.postiz.com/public/v1', private gate: LiveGateInput = {}) {}
+  constructor(private apiKey: string, private base = 'https://api.postiz.com/public/v1') {}
   listIntegrations() {
     return providerRequest<{ id: string; identifier: string; disabled: boolean; name: string }[]>(this.base, '/integrations', this.apiKey);
   }
@@ -16,9 +15,6 @@ export class PostizClient {
     if (!['draft', 'schedule', 'now'].includes(mode)) throw new Error('Invalid publication mode');
     if (!posts.length || posts.some(post => !post.integration.id.trim() || !post.settings.__type.trim() || !post.value.length)) throw new Error('Each post requires an integration, platform and content');
     if (!Number.isFinite(Date.parse(date)) || (mode === 'schedule' && Date.parse(date) <= Date.now())) throw new Error('Invalid publication date');
-    if (resolveConnectorLiveGate(process.env.POSTIZ_PUBLISH_LIVE, this.gate).dryRun) {
-      throw new Error('Postiz write gate closed');
-    }
     return providerRequest<{ postId: string; integration: string }[]>(this.base, '/posts', this.apiKey, 'POST', { type: mode, date, shortLink: false, tags: [], posts });
   }
 }

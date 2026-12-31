@@ -25,8 +25,6 @@ const windowPutSchema = z.strictObject({
   endHour: z.number().int().min(1).max(24),
   quietHoursNote: z.string().trim().max(240).optional(),
   maxPerDay: z.number().int().min(1).max(24),
-  dryRunOnly: z.literal(true).optional(),
-  liveAllowed: z.literal(false).optional(),
 });
 
 const ruleFields = {
@@ -38,8 +36,6 @@ const ruleFields = {
   preferredHourLima: z.number().int().min(0).max(23),
   draftId: z.string().trim().min(1).max(80).nullable().optional(),
   active: z.boolean().optional(),
-  dryRunOnly: z.literal(true).optional(),
-  liveAllowed: z.literal(false).optional(),
 };
 
 const createRuleSchema = z.strictObject(ruleFields);
@@ -53,8 +49,6 @@ const patchRuleSchema = z.strictObject({
   preferredHourLima: ruleFields.preferredHourLima.optional(),
   draftId: ruleFields.draftId,
   active: ruleFields.active,
-  dryRunOnly: ruleFields.dryRunOnly,
-  liveAllowed: ruleFields.liveAllowed,
 });
 
 const previewSchema = z.strictObject({
@@ -66,8 +60,6 @@ const previewSchema = z.strictObject({
   cooldownDays: z.number().int().min(1).max(60).optional(),
   preferredHourLima: z.number().int().min(0).max(23).optional(),
   startIsoUtc: z.iso.datetime({ offset: true }).optional(),
-  dryRunOnly: z.literal(true).optional(),
-  liveAllowed: z.literal(false).optional(),
 });
 
 type WindowRow = {
@@ -110,14 +102,11 @@ export type EvergreenRuleRecord = {
   cooldownDays: number;
   preferredHourLima: number;
   active: boolean;
-  dryRunOnly: true;
   createdAt: string;
   updatedAt: string;
 };
 
 const FLAGS = {
-  dryRunOnly: true as const,
-  liveAllowed: false as const,
   externalCallsMade: 0 as const,
 };
 
@@ -280,7 +269,6 @@ function mapRule(row: RuleRow): EvergreenRuleRecord | null {
     cooldownDays: row.cooldown_days,
     preferredHourLima: row.preferred_hour_lima,
     active: row.active === 1,
-    dryRunOnly: true,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -536,7 +524,6 @@ export async function createEvergreenRule(request: Request) {
     cooldownDays: body.cooldownDays,
     preferredHourLima: body.preferredHourLima,
     active: active === 1,
-    dryRunOnly: true,
     createdAt: now,
     updatedAt: now,
   };
@@ -552,9 +539,7 @@ export async function updateEvergreenRule(request: Request, id: string) {
     invalid('invalid_evergreen_rule', 'Invalid evergreen rule update.');
   }
   const body = parsed.data;
-  const keys = Object.keys(body).filter(
-    (key) => key !== 'dryRunOnly' && key !== 'liveAllowed',
-  );
+  const keys = Object.keys(body);
   if (!keys.length) {
     invalid('invalid_evergreen_rule', 'Provide at least one field to update.');
   }
@@ -609,7 +594,6 @@ export async function updateEvergreenRule(request: Request, id: string) {
   const rule: EvergreenRuleRecord = {
     ...current,
     ...next,
-    dryRunOnly: true,
     updatedAt: now,
   };
   return respond({ rule, ...FLAGS });
@@ -636,7 +620,7 @@ export async function previewEvergreenSchedule(request: Request) {
   if (!parsed.success) {
     invalid(
       'invalid_evergreen_preview',
-      'Evergreen simulation only accepts a dry-run schedule.',
+      'Enter a valid recurring schedule.',
     );
   }
   const body = parsed.data;

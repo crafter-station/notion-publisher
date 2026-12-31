@@ -10,18 +10,16 @@ export class RestreamConnector implements Connector<RestreamCreateInput> {
     return { ok: missing.length === 0, missing };
   }
 
-  publish(input: RestreamCreateInput, _options: { dryRun: boolean }) {
-    return this.service.createEvent(input, { dryRun: true });
+  publish(input: RestreamCreateInput, options: { dryRun: boolean }) {
+    return this.service.createEvent(input, options);
   }
 
   capabilities(): ConnectorCapabilities {
     return {
       id: 'restream',
       distributor: 'restream',
-      dryRunDefault: true,
-      liveAllowed: false,
       webhook: 'POST /webhooks/publish-restream',
-      notes: 'Create/schedule dry-run only. Never calls Restream. Never go-live.',
+      notes: 'Creates or schedules an event without starting a stream.',
     };
   }
 }

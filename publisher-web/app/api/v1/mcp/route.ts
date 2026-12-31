@@ -140,16 +140,16 @@ export async function POST(request: Request) {
       inputSchema: { id: z.uuid(), ...selection }, annotations: read,
     }, ({ id, ...input }) => result(preflightDraft(apiRequest('drafts/' + id + '/preflight', 'POST', input), params(id))));
     server.registerTool('list_connectors', {
-      description: 'List available channels, configuration presence and closed live gates.',
+      description: 'List available channels, configuration presence and publishing capabilities.',
       inputSchema: {}, annotations: read,
     }, () => result(listConnectors(apiRequest('connectors'))));
     server.registerTool('probe_connector_health', {
-      description: 'Run a read-only dry-run health probe for all 27 connectors or a single connectorId. Returns status (ready-dry-run | env-missing | configured-gated), required/missing env var NAMES only (never values), live-gate status (dry-run), fallback route, rate-limit/retry guidance, and read-only Postiz GET /integrations discovery when Postiz is configured. Never mutates or POSTs to any external service.',
+      description: 'Run a read-only preview health probe for all connectors or a single connectorId. Returns status (ready-preview | env-missing | configured-gated), required/missing env var NAMES only (never values), fallback route, rate-limit/retry guidance, and read-only Postiz GET /integrations discovery when Postiz is configured. Never mutates or POSTs to any external service.',
       inputSchema: {
         connectorId: z
           .enum(connectorIds)
           .optional()
-          .describe('Optional connector ID to probe; omit to probe all 27 connectors.'),
+          .describe('Optional connector ID to probe; omit to probe all connectors.'),
       },
       annotations: { ...read, openWorldHint: true },
     }, ({ connectorId }) =>
@@ -188,7 +188,7 @@ export async function POST(request: Request) {
       );
     });
     server.registerTool('get_publisher_analytics', {
-      description: 'Read local dry-run orchestration analytics, channel and connector readiness breakdown, A3 approval funnel, preflight telemetry, and America/Lima daily volume. Never reports external social engagement or publishes.',
+      description: 'Read local preview orchestration analytics, channel and connector readiness breakdown, A3 approval funnel, preflight telemetry, and America/Lima daily volume. Never reports external social engagement or publishes.',
       inputSchema: { range: z.enum(ANALYTICS_RANGES).optional() },
       annotations: read,
     }, ({ range }) =>
@@ -199,7 +199,7 @@ export async function POST(request: Request) {
       ),
     );
     server.registerTool('get_safety_audit', {
-      description: 'Read the local Safety & Live-Gate audit: enforced dry-run state, connector env key presence (names only, never secret values), D1 migration status, Notion Publisher DB invariants, root webhook dry-run routes, and MCP summary. Read-only; never publishes.',
+      description: 'Read the local safety audit: confirmation requirements, connector env key presence (names only, never secret values), D1 migration status, Notion Publisher DB invariants, root webhook preview routes, and MCP summary. Read-only; never publishes.',
       inputSchema: {},
       annotations: read,
     }, () => result(getSafetyAuditRoute(apiRequest('safety-audit'))));
@@ -213,7 +213,7 @@ export async function POST(request: Request) {
       return result(listQueue(apiRequest('queue?' + query)));
     });
     server.registerTool('export_campaign_handoff', {
-      description: 'Export a read-only dry-run campaign handoff checklist for human A3 review in Markdown or JSON. Includes workspace summary, per-item channel & connector route, America/Lima timestamps, dry-run/live-gate status, A3 approval status, dedup keys, and copy/UTM/first-comment summaries. Never includes secrets or publishes.',
+      description: 'Export a read-only preview campaign handoff checklist for human A3 review in Markdown or JSON. Includes workspace summary, per-item channel & connector route, America/Lima timestamps, dry-run/live-gate status, A3 approval status, dedup keys, and copy/UTM/first-comment summaries. Never includes secrets or publishes.',
       inputSchema: {
         format: z.enum(HANDOFF_FORMATS).optional().describe('Preferred export format: markdown (default) or json. Structured output always includes the normalized report and rendered markdown.'),
         status: z.enum(['queued', 'dry_run_verified', 'partial_stub', 'blocked_by_gate', 'canceled']).optional(),
@@ -242,7 +242,7 @@ export async function POST(request: Request) {
       };
     });
     server.registerTool('orchestrate_draft', {
-      description: 'Persist a dry run. Duplicate destinations warn by default. Set dedupPolicy to block to prevent duplicates across connectors. Set autoFallback to simulate a compatible media route. Schedules are local metadata only. Never publishes or writes to Notion.',
+      description: 'Save a preview. Duplicate destinations warn by default. Set dedupPolicy to block to prevent duplicates across connectors. Set autoFallback to simulate a compatible media route. Schedules are local metadata only. Never publishes or writes to Notion.',
       inputSchema: { id: z.uuid(), ...selection }, annotations: write,
     }, ({ id, ...input }) => result(orchestrate(apiRequest('drafts/' + id + '/orchestrate', 'POST', input), params(id))));
     const setAccounts = z
@@ -618,7 +618,7 @@ export async function POST(request: Request) {
       'list_evergreen_and_windows',
       {
         description:
-          'List per-channel America/Lima scheduling windows and evergreen recurring rules. Read-only dry-run; never publishes.',
+          'List per-channel America/Lima scheduling windows and evergreen recurring rules. Preview only.',
         inputSchema: {},
         annotations: read,
       },
@@ -637,8 +637,6 @@ export async function POST(request: Request) {
               timezone: 'America/Lima',
               windows: windowsBody.windows,
               rules: rulesBody.rules,
-              dryRunOnly: true,
-              liveAllowed: false,
               externalCallsMade: 0,
             }
           : windowsResponse.ok
@@ -654,7 +652,7 @@ export async function POST(request: Request) {
       'simulate_evergreen_schedule',
       {
         description:
-          'Simulate a dry-run recurring evergreen schedule that respects per-channel America/Lima windows. Never publishes.',
+          'Preview a recurring evergreen schedule that respects per-channel America/Lima windows. Never publishes.',
         inputSchema: {
           ruleId: z.string().trim().min(1).max(80).optional(),
           title: z.string().trim().min(1).max(160).optional(),
@@ -678,7 +676,7 @@ export async function POST(request: Request) {
       'list_media_assets',
       {
         description:
-          'List workspace media metadata, draft and channel usage, dry-run compatibility checks, and separate X and Threads dimension hints. Optionally filter by media kind and search text.',
+          'List workspace media metadata, draft and channel usage, preview compatibility checks, and separate X and Threads dimension hints. Optionally filter by media kind and search text.',
         inputSchema: {
           kind: z.enum(['image', 'video']).optional(),
           q: z.string().trim().optional(),
@@ -741,7 +739,7 @@ export async function POST(request: Request) {
       'plan_media_variants',
       {
         description:
-          'Plan dry-run media variants for one asset. Returns per-channel status and a local ffmpeg or ImageMagick command. Does not transcode, upload, or publish. X and Threads stay separate from each other and from X Post and Twitter Post.',
+          'Plan preview media variants for one asset. Returns per-channel status and a local ffmpeg or ImageMagick command. Does not transcode, upload, or publish. X and Threads stay separate from each other and from X Post and Twitter Post.',
         inputSchema: {
           id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
           channels: z.array(z.string()).max(20).optional(),

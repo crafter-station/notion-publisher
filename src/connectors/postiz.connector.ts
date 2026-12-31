@@ -1,4 +1,3 @@
-import { env } from '../config/env';
 import { buildPostizCreatePayload, PostizCreateInput, PostizService } from '../services/postiz.service';
 import { Connector, ConnectorCapabilities, ConnectorValidation } from './types';
 
@@ -19,10 +18,8 @@ export class PostizConnector implements Connector<PostizCreateInput> {
     return {
       id: 'postiz',
       distributor: 'postiz',
-      dryRunDefault: true,
-      liveAllowed: env.POSTIZ_PUBLISH_LIVE === 'true',
       webhook: 'POST /webhooks/publish-postiz',
-      notes: 'Dry-run default. Live needs POSTIZ_PUBLISH_LIVE=true. Prefer self-hosted.',
+      notes: 'Publishes through the configured Postiz API on confirmation.',
     };
   }
 }

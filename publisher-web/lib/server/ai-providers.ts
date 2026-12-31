@@ -1,3 +1,4 @@
+import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
 import { ApiError } from './context';
 import { localDeterministicProvider, type FanOutProposal } from '../fan-out';
@@ -118,7 +119,7 @@ function mockDraft(mode: AiMode, inputs: AiInputs, current: string, instruction:
 }
 
 async function callOpenAiCompatible(url: string, key: string, model: string, system: string, user: string): Promise<string> {
-  const response = await fetch(url, {
+  const response = await providerFetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
     body: JSON.stringify({
@@ -139,7 +140,7 @@ async function callOpenAiCompatible(url: string, key: string, model: string, sys
 }
 
 async function callAnthropic(key: string, model: string, system: string, user: string): Promise<string> {
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
+  const response = await providerFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({ model, max_tokens: 700, system, messages: [{ role: 'user', content: user }] }),

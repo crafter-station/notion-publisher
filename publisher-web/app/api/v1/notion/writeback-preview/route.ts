@@ -18,7 +18,7 @@ export const GET = (request: Request) =>
   handle(async () => {
     const ctx = await context(request);
     const runId = new URL(request.url).searchParams.get('runId');
-    if (!runId) throw new ApiError(400, 'missing_run', 'Specify a simulation runId.');
+    if (!runId) throw new ApiError(400, 'missing_run', 'Specify a preview runId.');
     const run = await loadRun(ctx, runId);
     const link = await ctx.db
       .prepare(

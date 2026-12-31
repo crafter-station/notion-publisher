@@ -31,7 +31,7 @@ export async function POST(request: Request) {
         throw new ApiError(
           400,
           'invalid_page',
-          'Select a valid Notion record or dry-run fixture.',
+          'Select a valid Notion record or preview fixture.',
         );
       }
       const content = parseDraft(fixture.draftPayload);

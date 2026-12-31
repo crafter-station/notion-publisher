@@ -2,7 +2,6 @@ import { env } from '../config/env';
 import {
   ConnectorResult,
   isDryRun,
-  livePublishAllowed,
   PublishModeOptions,
 } from '../connectors/dry-run';
 
@@ -16,24 +15,24 @@ export type TypefullyPlatformConfig =
   | { enabled: true; posts: Array<{ text: string }> }
   | { enabled: false };
 
-/** Exact POST /v2/social-sets/{id}/drafts body. Never includes publish_at. */
+/** Typefully v2 request. Only the confirmed action adds publish_at. */
 export type TypefullyCreateDraftPayload = {
   platforms: Partial<Record<TypefullyPlatform, TypefullyPlatformConfig>>;
   draft_title?: string;
   scratchpad_text?: string;
   share: boolean;
   tags?: string[];
-  /** Dated but inert — never auto-publishes until confirmed in Typefully. */
+  publish_at?: string;
   plan_at?: string;
 };
 
 export type TypefullyDraftInput = {
-  social_set_id: number;
+  social_set_id?: number;
   draft_title?: string;
   scratchpad_text?: string;
   share?: boolean;
   tags?: string[];
-  /** ISO 8601 or next-free-slot → plan_at only (not publish_at). */
+  /** ISO 8601 or next-free-slot for a confirmed scheduled publication. */
   plan_at?: string;
   platforms: Partial<Record<TypefullyPlatform, string>>;
 };
@@ -101,7 +100,7 @@ export class TypefullyService {
   private headers: Record<string, string>;
   private base: string;
 
-  constructor(apiKey: string = env.TYPEFULLY_API_KEY, base: string = TYPEFULLY_API_BASE) {
+  constructor(private apiKey: string = env.TYPEFULLY_API_KEY, base: string = TYPEFULLY_API_BASE) {
     this.headers = {
       Authorization: `Bearer ${apiKey}`,
       Accept: 'application/json',
@@ -111,8 +110,11 @@ export class TypefullyService {
   }
 
   private async request<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+    if (!this.apiKey.trim()) throw new Error('Missing key: TYPEFULLY_API_KEY');
     const response = await fetch(`${this.base}${path}`, {
       method,
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
       headers: this.headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -132,25 +134,28 @@ export class TypefullyService {
   }
 
   listSocialSets() {
-    return this.request('GET', '/v2/social-sets?limit=50');
+    return this.request<{ results: { id: number }[]; next?: string; count?: number }>('GET', '/v2/social-sets');
   }
 
-  /**
-   * Build the exact create-draft payload.
-   * Dry-run (default) does not call Typefully.
-   * Live requires TYPEFULLY_PUBLISH_LIVE=true and dryRun: false.
-   * Never sends publish_at (drafts / plan_at only).
-   */
   async createDraft(
     input: TypefullyDraftInput,
     options: PublishModeOptions = {}
   ): Promise<ConnectorResult<TypefullyCreateDraftPayload & { social_set_id: number; path: string }>> {
-    const built = buildTypefullyDraftPayload(input);
+    let account = input.social_set_id;
+    if (account == null && !isDryRun(options)) {
+      const sets = await this.listSocialSets();
+      if (sets.results?.length !== 1 || sets.next || (sets.count != null && sets.count !== 1)) {
+        throw new Error('Select an exact TYPEFULLY_SOCIAL_SET_ID');
+      }
+      account = sets.results[0].id;
+    }
+    const built = buildTypefullyDraftPayload({ ...input, social_set_id: account });
     if (built.missing.length) {
       throw new Error(`Incomplete Typefully payload: ${built.missing.join('; ')}`);
     }
-    if ('publish_at' in built.payload) {
-      throw new Error('Typefully connector refuses publish_at');
+    if (!isDryRun(options)) {
+      built.payload.publish_at = built.payload.plan_at || 'now';
+      delete built.payload.plan_at;
     }
 
     const payload = {
@@ -159,7 +164,7 @@ export class TypefullyService {
       path: built.path,
     };
 
-    if (isDryRun(options) || !livePublishAllowed(env.TYPEFULLY_PUBLISH_LIVE)) {
+    if (isDryRun(options)) {
       return { dry_run: true, called_publish: false, payload };
     }
 

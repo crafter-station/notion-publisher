@@ -1,6 +1,7 @@
 import { LumaService } from '../services/luma.service';
 import {
   extractLumaContent,
+  checkLegacyTarget,
   getNotionPage,
   updateLumaMetadata,
 } from '../services/notion.service';
@@ -25,6 +26,7 @@ export async function executePublishLumaUseCase(
 
   try {
     const page = await getNotionPage(notion_page_id);
+    checkLegacyTarget(page?.properties || {});
     const content = extractLumaContent(page?.properties || {});
 
     if (!content.is_complete) {
@@ -40,17 +42,7 @@ export async function executePublishLumaUseCase(
 
     const luma = new LumaService();
 
-    let cover_url: string | undefined;
-    if (content.cover_url) {
-      try {
-        cover_url = await luma.uploadCoverFromSource(content.cover_url);
-        console.log(`[INFO] Luma cover uploaded for ${notion_page_id}`);
-      } catch (err: any) {
-        console.warn(
-          `[WARN] Luma cover upload failed (continuing without cover): ${err.message}`
-        );
-      }
-    }
+    const cover_url = content.cover_url ? await luma.uploadCoverFromSource(content.cover_url) : undefined;
 
     const created = await luma.createEvent({
       name: content.name,

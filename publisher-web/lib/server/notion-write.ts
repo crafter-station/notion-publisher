@@ -1,3 +1,4 @@
+import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
 import { ApiError } from './context';
 import type { notionWritePlan } from '../notion-write-plan';
@@ -14,7 +15,7 @@ export async function writeNotionProperties(
       'Notion no está configurado.',
     );
   // Exactly one attempt. A timeout cannot prove that Notion did not apply it.
-  const response = await fetch(
+  const response = await providerFetch(
     'https://api.notion.com/v1/pages/' + encodeURIComponent(pageId),
     {
       method: 'PATCH',

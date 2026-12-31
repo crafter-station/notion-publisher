@@ -2,7 +2,7 @@
 // Brand = name, handle, logo, timezone, and a per-network mapping to one provider instance.
 // Publish resolution: draft -> brand -> network (channel) -> instance -> provider.
 // Guard: a draft can never resolve to an account mapped to another brand.
-// Stores env var NAMES only. Dry-run only.
+// Stores env var NAMES only.
 import { ApiError, context, respond } from './context';
 import { readInput } from './drafts';
 import { channelCatalog } from '../channels';
@@ -107,7 +107,8 @@ async function seedBrands(db: D1Database, workspaceId: string) {
   for (const c of ['X', 'Threads', 'Bluesky', 'Mastodon']) await mapRoute(db, workspaceId, distilled, c, tfDistilled);
   for (const c of ['LinkedIn', 'TikTok', 'YouTube', 'Instagram']) await mapRoute(db, workspaceId, distilled, c, postlyDistilled);
   await mapRoute(db, workspaceId, distilled, 'Lemmy', postizDistilled);
-  await mapRoute(db, workspaceId, distilled, 'dailydev', postlyDistilled, 'daily.dev squad: Crafter Station');
+  const daily = await ensureInstance(db, workspaceId, 'native_dailydev', 'DistilledBrew', 'DAILY_DEV_TOKEN_DISTILLEDBREW', ['dailydev'], distilled);
+  await mapRoute(db, workspaceId, distilled, 'dailydev', daily, 'daily.dev squad: Crafter Station');
   const tfVeller = await ensureInstance(db, workspaceId, 'typefully', 'default', 'TYPEFULLY_API_KEY', ['X', 'Threads', 'Bluesky', 'Mastodon', 'LinkedIn'], veller);
   const postlyVeller = await ensureInstance(db, workspaceId, 'postly', 'TheVeller', 'POSTLY_API_KEY', ['LinkedIn', 'TikTok', 'YouTube', 'Instagram', 'Facebook'], veller);
   for (const c of ['X', 'Threads', 'Bluesky', 'Mastodon']) await mapRoute(db, workspaceId, veller, c, tfVeller);
@@ -115,7 +116,7 @@ async function seedBrands(db: D1Database, workspaceId: string) {
   for (const c of ['LinkedIn', 'TikTok', 'YouTube', 'Instagram', 'Facebook']) await mapRoute(db, workspaceId, veller, c, postlyVeller);
 }
 
-async function listBrands(db: D1Database, workspaceId: string): Promise<Brand[]> {
+export async function listBrands(db: D1Database, workspaceId: string): Promise<Brand[]> {
   const brands = await db.prepare('SELECT id, name, handle, logo, timezone FROM brands WHERE workspace_id=? ORDER BY name').bind(workspaceId).all<BrandRow>();
   const instances = await loadInstances(db, workspaceId);
   const byId = new Map(instances.map((i) => [i.id, i]));
@@ -140,13 +141,17 @@ async function listBrands(db: D1Database, workspaceId: string): Promise<Brand[]>
 
 async function ready(db: D1Database, workspaceId: string) {
   await ensureTables(db);
-  await seedBrands(db, workspaceId);
+  await db.prepare('CREATE TABLE IF NOT EXISTS brand_seeds (workspace_id text PRIMARY KEY)').run();
+  if (await db.prepare('SELECT 1 FROM brand_seeds WHERE workspace_id=?').bind(workspaceId).first()) return;
+  if (!(await db.prepare('SELECT 1 FROM brands WHERE workspace_id=?').bind(workspaceId).first()))
+    await seedBrands(db, workspaceId);
+  await db.prepare('INSERT OR IGNORE INTO brand_seeds VALUES (?)').bind(workspaceId).run();
 }
 
 export async function getBrands(request: Request) {
   const ctx = await context(request);
   await ready(ctx.db, ctx.workspaceId);
-  return respond({ brands: await listBrands(ctx.db, ctx.workspaceId), dryRunOnly: true, liveAllowed: false });
+  return respond({ brands: await listBrands(ctx.db, ctx.workspaceId) });
 }
 
 function text(value: unknown, max: number, fallback = '') {
@@ -264,7 +269,7 @@ export async function resolveDraft(request: Request) {
       .bind(crypto.randomUUID(), ctx.workspaceId, draftId, brand.id, channel, route.provider, route.instanceId, route.accountLabel, route.envVarName, now).run();
     resolutions.push({ channel, resolved: true, brand: brand.name, provider: route.provider, providerLabel: route.providerLabel, instanceId: route.instanceId, accountLabel: route.accountLabel, envVarName: route.envVarName, routeText: routeText(route.providerLabel, brand.name), note: route.note });
   }
-  return respond({ draftId, brandId: brand.id, brand: brand.name, handle: brand.handle, resolutions, recorded: resolutions.filter((r) => r.resolved).length, dryRunOnly: true, liveAllowed: false });
+  return respond({ draftId, brandId: brand.id, brand: brand.name, handle: brand.handle, resolutions, recorded: resolutions.filter((r) => r.resolved).length });
 }
 
 export async function listResolutions(request: Request) {
@@ -274,5 +279,7 @@ export async function listResolutions(request: Request) {
   const rows = draftId
     ? await ctx.db.prepare('SELECT * FROM publication_resolutions WHERE workspace_id=? AND draft_id=? ORDER BY created_at DESC LIMIT 200').bind(ctx.workspaceId, draftId).all()
     : await ctx.db.prepare('SELECT * FROM publication_resolutions WHERE workspace_id=? ORDER BY created_at DESC LIMIT 200').bind(ctx.workspaceId).all();
-  return respond({ items: rows.results, dryRunOnly: true, liveAllowed: false });
+  return respond({ items: rows.results });
 }
+
+export { ready as ensureBrands };

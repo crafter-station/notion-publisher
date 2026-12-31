@@ -1,5 +1,5 @@
 import { env } from '../config/env';
-import { PostlyTargetPlatform } from './postly.service';
+import type { PostlyTargetPlatform } from './postly.service';
 
 /**
  * Postly reports a few providers under their old names. Both the writer and the reader map

@@ -120,7 +120,7 @@ export async function listMedia(request: Request) {
         ),
     )
     .map((row) => presentAsset(row, canEdit));
-  return respond({ items, dryRunOnly: true, liveAllowed: false });
+  return respond({ items });
 }
 
 export async function deleteMedia(request: Request, id: string) {
@@ -145,13 +145,12 @@ export async function deleteMedia(request: Request, id: string) {
     throw new ApiError(
       409,
       'media_in_use',
-      'A draft or simulation is currently using this file.',
+      'A draft or preview is currently using this file.',
     );
   }
   return respond({
     id,
     deleted: true,
-    dryRunOnly: true,
     storageDeleted: false,
   });
 }

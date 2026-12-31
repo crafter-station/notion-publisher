@@ -15,7 +15,7 @@ import {
 } from './orchestrator';
 import { loadWorkspaceRoutingRules } from './routing-rules';
 
-export const DEMO_TAG = '[DRY-RUN DEMO]';
+export const DEMO_TAG = '[DEMO]';
 export const DEMO_STAGGER_MODE: StaggerMode = 'lima_windows';
 export const DEMO_CHANNELS = [
   'X',
@@ -26,79 +26,27 @@ export const DEMO_CHANNELS = [
   'Hashnode',
 ] as const;
 
-const DEMO_DRAFT_TITLE =
-  '[DRY-RUN DEMO] Lanzamiento Open Publisher (Campana Multicanal)';
-const DEMO_SNIPPET_NAME = '[DRY-RUN DEMO] CTA Dry-Run Local';
-const DEMO_PRESET_NAME = '[DRY-RUN DEMO] Multicanal Lima (6 canales)';
+const DEMO_DRAFT_TITLE = '[DEMO] Open Publisher launch';
+const DEMO_SNIPPET_NAME = '[DEMO] Launch link';
+const DEMO_PRESET_NAME = '[DEMO] Six channels in Lima';
 const DEMO_APPROVAL_ACCOUNT = '@openpublisher_demo';
-
-const DEMO_DRAFT_BODY = [
-  'Preparamos el lanzamiento de Open Publisher en modo Dry-Run local: un solo borrador, versiones adaptadas por canal y verificacion previa de medios y horarios America/Lima.',
-  '',
-  'Guia de verificacion local: https://crafterstation.com/open-publisher',
-].join('\n');
-
-// X and Threads stay strictly separate to honor the Notion/Publisher separation invariant.
+const DEMO_DRAFT_BODY = 'Plan a launch from one draft. Check each channel before confirming delivery.';
 const DEMO_VERSIONS: Record<string, string> = {
-  X: [
-    'Lanzamos flujo local Dry-Run en Open Publisher: valida copy, media preflight y ventanas America/Lima antes de cualquier envio real.',
-    '',
-    '---',
-    '',
-    'Cada canal conserva su propia version (X separado de Threads) y requiere aprobacion A3 humana antes de publicar. Demo: https://crafterstation.com/open-publisher',
-  ].join('\n'),
-  Threads:
-    'Version conversacional para Threads (separada de X): probamos horarios escalonados en America/Lima y checklist de seguridad local sin publicar nada en vivo. https://crafterstation.com/open-publisher',
-  LinkedIn: [
-    'Hoy probamos el flujo completo de orquestacion multicanal en modo Dry-Run local con Open Publisher.',
-    '',
-    '- Un borrador base adaptado a 6 canales con reglas independientes',
-    '- Preflight de texto y archivos locales antes de programar',
-    '- Ventanas escalonadas en America/Lima (09:00, 13:00 y 18:30)',
-    '- Aprobacion humana A3 de un solo uso y puerta global en modo seguro',
-    '',
-    'Detalles tecnicos: https://crafterstation.com/open-publisher',
-  ].join('\n'),
-  Bluesky:
-    'Flujo Dry-Run local en Open Publisher: 6 canales, horarios escalonados America/Lima y aprobaciones A3 por destino sin envios reales. #buildinpublic #opensource',
-  Devto: [
-    '## Orquestacion multicanal en modo Dry-Run con D1 local',
-    '',
-    'Open Publisher permite simular campanas completas en SQLite/D1 local antes de tocar una API externa.',
-    '',
-    '### Que valida cada simulacion',
-    '- Limites de texto por canal y notas de compatibilidad',
-    '- Seleccion de conectores con respaldo automatico',
-    '- Escalonamiento determinista en America/Lima (UTC-5)',
-    '- Plan de vista previa solo lectura para Notion',
-  ].join('\n'),
-  Hashnode: [
-    '## Arquitectura Dry-Run para publicacion multicanal',
-    '',
-    'Separar la preparacion editorial de la entrega real evita errores irreversibles. En este borrador de demostracion se prueban seis canales con horarios escalonados en America/Lima.',
-    '',
-    '### Principios clave',
-    '1. Ningun envio sale mientras la puerta global permanezca cerrada.',
-    '2. X y Threads conservan versiones independientes.',
-    '3. Cada aprobacion A3 cubre una sola revision y destino.',
-  ].join('\n'),
+  X: 'One draft, six channels.\n\n---\n\nReview each destination before publishing.',
+  Threads: 'How do you adapt a launch post for six audiences?',
+  LinkedIn: 'Our launch checklist covers channel copy, media and delivery times.',
+  Bluesky: 'Planning six posts across the day in Lima. #buildinpublic',
+  Devto: '## Publishing workflow\nCheck text and media limits for every destination.',
+  Hashnode: '## Behind the scenes\nChoose the right account and review each post.',
 };
-
-const DEMO_CHANNEL_SETTINGS: Record<string, string> = {
+const DEMO_CHANNEL_SETTINGS = {
   devto_tags: 'opensource, devtools, webdev, productivity',
   hashnode_tags: 'opensource, engineering, devtools, workflow',
-  first_comment:
-    'Checklist local Dry-Run y auditoria de seguridad: https://crafterstation.com/open-publisher',
+  first_comment: 'https://crafterstation.com/open-publisher',
 };
-
-const DEMO_SNIPPET_CONTENT =
-  '[DRY-RUN DEMO] Prueba el flujo local sin envios reales en https://crafterstation.com/open-publisher #openpublisher #dryrun';
-
-const DEMO_PRESET_DESCRIPTION =
-  '[DRY-RUN DEMO] 6 canales independientes (X, Threads, LinkedIn, Bluesky, Dev.to, Hashnode) en ventanas America/Lima.';
-
-const DEMO_APPROVAL_NOTE =
-  '[DRY-RUN DEMO] Aprobacion A3 de un solo uso pendiente para X (solo simulacion local, sin envio real).';
+const DEMO_SNIPPET_CONTENT = '[DEMO] Explore https://crafterstation.com/open-publisher';
+const DEMO_PRESET_DESCRIPTION = '[DEMO] Six independent channels with Lima delivery windows.';
+const DEMO_APPROVAL_NOTE = '[DEMO] Review the X post.';
 
 type Ctx = Awaited<ReturnType<typeof context>>;
 
@@ -230,8 +178,6 @@ export async function getDemoSeedStatus(request: Request) {
   const state = await readExistingState(ctx, ids);
   return respond({
     seeded: state.complete,
-    dryRunOnly: true,
-    liveAllowed: false,
     externalCallsMade: 0,
     demoTag: DEMO_TAG,
     ids,
@@ -278,8 +224,6 @@ export async function seedDemoWorkspace(request: Request) {
         seeded: true,
         alreadySeeded: true,
         created: false,
-        dryRunOnly: true,
-        liveAllowed: false,
         externalCallsMade: 0,
         demoTag: DEMO_TAG,
         timezone: 'America/Lima',
@@ -502,8 +446,6 @@ export async function seedDemoWorkspace(request: Request) {
       seeded: true,
       alreadySeeded: false,
       created: true,
-      dryRunOnly: true,
-      liveAllowed: false,
       externalCallsMade: 0,
       demoTag: DEMO_TAG,
       timezone: 'America/Lima',
@@ -634,8 +576,6 @@ export async function clearDemoWorkspace(request: Request) {
 
   return respond({
     deleted: true,
-    dryRunOnly: true,
-    liveAllowed: false,
     externalCallsMade: 0,
     demoTag: DEMO_TAG,
     ids,

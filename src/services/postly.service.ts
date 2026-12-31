@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { postlyPlatformKey } from './postly-targets.service';
 
 const API_BASE = 'https://openapi.postly.ai/v1';
 
@@ -30,7 +31,9 @@ export class PostlyService {
   }
 
   async listSocials(workspaceId: string = env.POSTLY_WORKSPACE_ID) {
-    const response = await fetch(`${API_BASE}/workspaces/${workspaceId}/socials`, {
+    const response = await fetch(`${API_BASE}/workspaces/${encodeURIComponent(workspaceId)}/socials`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
       method: 'GET',
       headers: this.headers,
     });
@@ -59,42 +62,41 @@ export class PostlyService {
     return result.data || [];
   }
 
-  /**
-   * Create a post. OpenAPI anyOf: provide `target_platforms` and/or `audience_group`.
-   * Existing callers keep passing target_platforms only.
-   */
   async createPost(params: {
     workspace: string;
-    target_platforms?: PostlyTargetPlatform[];
-    audience_group?: string;
+    target_platforms: PostlyTargetPlatform[];
     text: string;
     media: PostlyMedia[];
     platform_posts?: PostlyPlatformPost[];
   }) {
-    const hasTargets = !!(params.target_platforms && params.target_platforms.length > 0);
-    const hasAudience = !!params.audience_group?.trim();
-    if (!hasTargets && !hasAudience) {
-      throw new Error('Postly createPost requires target_platforms or audience_group');
+    const targets = params.target_platforms;
+    const channels = new Set(targets.map(target => postlyPlatformKey(target.identifier)));
+    if (!targets.length || channels.size !== targets.length || targets.some(({ id, identifier }) =>
+      !id.trim() || id.includes(',') || [id, identifier].some(value => value.trim().toLowerCase() === 'all')
+    )) throw new Error('Select one exact Postly account per channel');
+
+    const socials: Record<string, unknown>[] = await this.listSocials(params.workspace);
+    for (const target of targets) {
+      const matches = socials.filter(account =>
+        account.connected !== false && account.hidden !== true && !account.audience_group_id && !account.target_type &&
+        postlyPlatformKey(String(account.target ?? account.platform)) === postlyPlatformKey(target.identifier) &&
+        String(account.id || account.channel_id || '') === target.id);
+      if (matches.length !== 1) throw new Error('Select one connected account for ' + target.identifier);
     }
 
-    const body: Record<string, unknown> = {
+    const body = {
+      publishing_mode: 'publish_now',
       workspace: params.workspace,
       text: params.text,
       media: params.media,
+      target_platforms: targets.map(platform => platform.id).join(','),
+      platform_posts: params.platform_posts?.length ? params.platform_posts : undefined,
     };
-
-    if (hasTargets) {
-      body.target_platforms = params.target_platforms!.map(platform => platform.id).join(',');
-    }
-    if (hasAudience) {
-      body.audience_group = params.audience_group!.trim();
-    }
-    if (params.platform_posts && params.platform_posts.length > 0) {
-      body.platform_posts = params.platform_posts;
-    }
 
     const response = await fetch(`${API_BASE}/posts`, {
       method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
       headers: this.headers,
       body: JSON.stringify(body),
     });

@@ -19,5 +19,5 @@ export const POST = (request: Request) =>
       throw new ApiError(400, 'missing_content', 'Pass a title or body.');
     const provider = getAiProvider();
     const proposals = await provider.proposeFanOut({ title, body, contentType });
-    return respond({ provider: provider.id, contentType, proposals, liveAllowed: false });
+    return respond({ provider: provider.id, contentType, proposals });
   });

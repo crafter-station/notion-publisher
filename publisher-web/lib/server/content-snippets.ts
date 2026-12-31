@@ -150,7 +150,6 @@ export async function listContentSnippets(request: Request) {
 
   return respond({
     items,
-    liveAllowed: false,
   });
 }
 
@@ -221,7 +220,7 @@ export async function createContentSnippet(request: Request) {
     updatedAt: now,
   };
 
-  return respond({ ...snippet, liveAllowed: false }, 201);
+  return respond({ ...snippet }, 201);
 }
 
 export async function deleteContentSnippet(request: Request, id: string) {
@@ -258,5 +257,5 @@ export async function deleteContentSnippet(request: Request, id: string) {
     );
   }
 
-  return respond({ deleted: true, id: trimmedId, liveAllowed: false });
+  return respond({ deleted: true, id: trimmedId });
 }

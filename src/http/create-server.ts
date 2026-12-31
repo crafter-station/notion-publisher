@@ -2,7 +2,6 @@ import http from 'node:http';
 import { resolve } from 'node:path';
 import { createTypefullyWebhook } from '../controllers/typefully-webhook.controller';
 import { createTypefullyNotionRuntime } from '../services/typefully-notion-runtime';
-import { resolveConnectorLiveGate } from '../connectors/live-gate';
 import { env } from '../config/env';
 import { webhooksController } from '../controllers/webhooks.controller';
 import { authorizeWebhookRequest, requireWebhookToken } from './webhook-auth';
@@ -59,7 +58,7 @@ export function createPublisherRequestListener(token: string) {
 
     if (req.method === 'POST') {
       if (path === '/webhooks/draft-typefully') {
-        if (resolveConnectorLiveGate(env.TYPEFULLY_PUBLISH_LIVE).dryRun) {
+        if (new URL(req.url || '/', 'http://localhost').searchParams.get('action') !== 'draft') {
           res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
           res.end(JSON.stringify({ dry_run: true, called_publish: false }));
           return;

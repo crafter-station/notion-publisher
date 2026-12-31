@@ -1,12 +1,12 @@
 /**
  * POST /webhooks/publish — Pieza in, ready Publicaciones out, routed by
- * the Connector of each Cuenta. Dry-run unless the live gate opens.
+ * the Connector of each Cuenta. Only confirmed rows are delivered.
  */
 
 import { contentOsDatabaseIds } from '../config/content-os';
 import { propertyName } from '../config/content-os';
 import { env } from '../config/env';
-import { logLiveGate, resolveLiveGate } from '../connectors/live-gate';
+import { contentOsPublishDecision } from '../connectors/live-gate';
 import { getConnector, resolveConnectorId } from '../connectors/registry';
 import { ConnectorId } from '../connectors/types';
 import {
@@ -27,11 +27,10 @@ import {
 } from '../services/notion.service';
 import { getPostizChannel } from '../services/postiz-channels.catalog';
 import { resolvePostizIntegrations } from '../services/postiz.service';
-import { parseTypefullySocialSetId } from '../services/typefully.service';
+import { parseTypefullySocialSetId, TYPEFULLY_PLATFORMS } from '../services/typefully.service';
 
 export type PublishContentOsResult = {
   pieza_id: string;
-  dry_run_default: true;
   results: Array<{
     publicacion_id: string;
     connector: string;
@@ -90,7 +89,8 @@ async function runConnector(
   connectorId: ConnectorId,
   props: Record<string, any>,
   cuenta: CuentaRecord,
-  dryRun: boolean
+  dryRun: boolean,
+  channel?: string
 ) {
   const connector = getConnector(connectorId);
   switch (connectorId) {
@@ -99,23 +99,16 @@ async function runConnector(
       const envIntegrations = Object.fromEntries(
         resolvePostizIntegrations().map(i => [i.identifier, i.id])
       );
-      const targets = content.targets
-        .map(t => getPostizChannel(t)?.identifier)
-        .filter((id): id is string => !!id);
-      const channels = (targets.length ? targets : resolvePostizIntegrations().map(i => i.identifier)).map(
-        identifier => ({
-          identifier,
-          integration_id:
-            content.integration_ids[identifier] ||
-            cuenta.integrationId ||
-            envIntegrations[identifier] ||
-            '',
-          content: content.overrides[identifier] || content.caption,
-          settings: content.settings[identifier] || {},
-        })
-      );
+      const identifier = channel && getPostizChannel(channel)?.identifier;
+      if (!identifier) throw new Error('Select one Postiz channel for this account');
+      const channels = [{
+        identifier,
+        integration_id: cuenta.integrationId || content.integration_ids[identifier] || envIntegrations[identifier] || '',
+        content: content.overrides[identifier] || content.caption,
+        settings: content.settings[identifier] || {},
+      }];
       const input = {
-        type: content.schedule_at ? 'schedule' as const : 'draft' as const,
+        type: content.schedule_at ? 'schedule' as const : 'now' as const,
         date: content.schedule_at || undefined,
         channels,
       };
@@ -125,11 +118,13 @@ async function runConnector(
     }
     case 'typefully': {
       const content = extractTypefullyContent(props);
+      const platform = TYPEFULLY_PLATFORMS.find(value => value === channel?.toLowerCase());
+      if (!platform) throw new Error('Select one Typefully platform for this account');
       const input = {
-        social_set_id: parseTypefullySocialSetId(content.social_set_id || cuenta.integrationId),
+        social_set_id: parseTypefullySocialSetId(cuenta.integrationId || content.social_set_id),
         draft_title: content.draft_title,
         plan_at: content.plan_at || undefined,
-        platforms: content.platforms,
+        platforms: { [platform]: content.platforms[platform] },
       };
       const v = connector.validate(input);
       if (!v.ok) throw new Error(v.missing.join('; '));
@@ -146,7 +141,7 @@ async function runConnector(
       };
       const v = connector.validate(input);
       if (!v.ok) throw new Error(v.missing.join('; '));
-      return connector.publish(input, { dryRun: true });
+      return connector.publish(input, { dryRun });
     }
     case 'composio':
     case 'composio-reddit': {
@@ -159,7 +154,7 @@ async function runConnector(
         text: reddit.body,
         url: reddit.link_url,
         userId: reddit.composio_user_id || env.COMPOSIO_USER_ID,
-        connectedAccountId: reddit.composio_connected_account_id || env.COMPOSIO_CONNECTED_ACCOUNT_ID,
+        connectedAccountId: cuenta.integrationId || reddit.composio_connected_account_id || env.COMPOSIO_CONNECTED_ACCOUNT_ID,
       };
       const v = connector.validate(input);
       if (!v.ok) throw new Error(v.missing.join('; '));
@@ -179,7 +174,7 @@ async function runConnector(
         venue_id: eventbrite.venue_id || undefined,
         userId: eventbrite.composio_user_id || env.COMPOSIO_USER_ID,
         connectedAccountId:
-          eventbrite.composio_connected_account_id || env.COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID,
+          cuenta.integrationId || eventbrite.composio_connected_account_id || env.COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID,
       };
       const v = connector.validate(input);
       if (!v.ok) throw new Error(v.missing.join('; '));
@@ -188,7 +183,7 @@ async function runConnector(
     default: {
       const v = connector.validate({ properties: props });
       if (!v.ok) throw new Error(v.missing.join('; '));
-      return connector.publish({ properties: props }, { dryRun });
+      return connector.publish({ properties: props, integrationId: cuenta.integrationId, channel }, { dryRun });
     }
   }
 }
@@ -197,12 +192,13 @@ export type PublishImpl = (
   connectorId: ConnectorId,
   props: Record<string, any>,
   cuenta: CuentaRecord,
-  dryRun: boolean
+  dryRun: boolean,
+  channel?: string
 ) => Promise<{ dry_run: boolean; payload?: unknown; response?: any }>;
 
 export async function executePublishContentOsUseCase(
   piezaId: string,
-  deps: { transport: NotionTransport; reader?: ContentOsReader; publishImpl?: PublishImpl }
+  deps: { confirmed?: boolean; transport: NotionTransport; reader?: ContentOsReader; publishImpl?: PublishImpl }
 ): Promise<PublishContentOsResult> {
   const ids = contentOsDatabaseIds();
   const reader = deps.reader || new ContentOsReader(deps.transport, ids);
@@ -265,6 +261,12 @@ export async function executePublishContentOsUseCase(
       continue;
     }
 
+    if (pieza.marca && pieza.marca !== cuenta.marca) {
+      results.push({ publicacion_id: pub.id, connector: cuenta.conector, dry_run: true,
+        reason: 'brand_mismatch', error: 'No matching account for this brand' });
+      continue;
+    }
+
     if (cuenta.estado !== 'Activa') {
       results.push({
         publicacion_id: pub.id,
@@ -296,24 +298,28 @@ export async function executePublishContentOsUseCase(
       continue;
     }
 
-    const decision = resolveLiveGate({
+    const decision = contentOsPublishDecision({
+      confirmed: deps.confirmed,
       cuentaEstado: cuenta.estado,
       publicacionModo: pub.modo,
       canalEstadoDelConector: canal?.estadoDelConector,
     });
-    logLiveGate(decision, {
-      publicationId: pub.id,
-      cuentaId: cuenta.id,
-      canalId: canal?.id,
-      connector: connectorId,
-    });
 
     const props = mergedPublishProperties(pieza, pub);
     try {
+      if (!decision.dryRun && (pub.cuentaIds.length !== 1 || cuenta.canalIds.length !== 1)) {
+        throw new Error('Select exactly one account and channel');
+      }
+      if (!decision.dryRun && pieza.marca && (!cuenta.integrationId || connectorId === 'restream' || connectorId === 'luma')) {
+        throw new Error('Select an exact integration for this brand');
+      }
+      if (!decision.dryRun && connectorId !== 'postly' &&
+        (pieza.imageUrl || pieza.gifUrl || pieza.videoUrl || pieza.fileUrl || pub.imageVersionUrl)) {
+        throw new Error('Attached media is not supported by this Content OS connector');
+      }
       const publish = deps.publishImpl || runConnector;
-      const result = await publish(connectorId, props, cuenta, decision.dryRun);
+      const result = await publish(connectorId, props, cuenta, decision.dryRun, canal?.nombre);
       if (result.dry_run) {
-        await writePublicacion(deps.transport, pub.id, { status: 'Dry-run OK', error: '' });
         results.push({
           publicacion_id: pub.id,
           connector: connectorId,
@@ -342,7 +348,7 @@ export async function executePublishContentOsUseCase(
         });
       }
     } catch (err: any) {
-      await writePublicacion(deps.transport, pub.id, { status: 'Fallido', error: err.message });
+      if (!decision.dryRun) await writePublicacion(deps.transport, pub.id, { status: 'Fallido', error: err.message });
       results.push({
         publicacion_id: pub.id,
         connector: connectorId,
@@ -353,5 +359,5 @@ export async function executePublishContentOsUseCase(
     }
   }
 
-  return { pieza_id: piezaId, dry_run_default: true, results };
+  return { pieza_id: piezaId, results };
 }

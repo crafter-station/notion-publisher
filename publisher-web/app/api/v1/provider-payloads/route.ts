@@ -3,7 +3,7 @@ import { context } from '../../../../lib/server/context';
 import { readInput } from '../../../../lib/server/drafts';
 import { buildSocialProviderPayload, socialProviderDocs, type SocialProviderId } from '../../../../lib/social-provider-adapters';
 export const dynamic = 'force-dynamic';
-export const GET = (request: Request) => handle(async () => { await context(request); return respond({ providers: socialProviderDocs, dryRunOnly: true, liveAllowed: false }); });
+export const GET = (request: Request) => handle(async () => { await context(request); return respond({ providers: socialProviderDocs }); });
 export const POST = (request: Request) => handle(async () => {
   await context(request);
   const input = (await readInput(request)) as { provider?: string; text?: string; channels?: unknown; envVarName?: string; scheduledAt?: string | null };

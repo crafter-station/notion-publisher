@@ -7,7 +7,6 @@ import {
   CONTENT_OS_BASE_IDS,
   CONTENT_OS_PARENT_PAGE_ENV,
   CONTENT_OS_PARENT_PAGE_ID_DEFAULT,
-  CONTENT_OS_PUBLISH_LIVE_ENV,
   ContentOsBaseId,
   PUBLICACION_READY_STATUSES,
   PUBLICACION_READY_STATUSES_ENV,
@@ -63,11 +62,6 @@ export function publicacionReadyStatuses(): string[] {
   const raw = (process.env[PUBLICACION_READY_STATUSES_ENV] || '').trim();
   if (!raw) return [...PUBLICACION_READY_STATUSES];
   return raw.split(',').map(s => s.trim()).filter(Boolean);
-}
-
-/** Global live flag. Default off. Never default to true. */
-export function contentOsPublishLiveEnabled(): boolean {
-  return process.env[CONTENT_OS_PUBLISH_LIVE_ENV] === 'true';
 }
 
 export const CANAL_CONECTOR_VALUES = ['Postly', 'Postiz', 'Typefully', 'Composio', 'Nativo'] as const;

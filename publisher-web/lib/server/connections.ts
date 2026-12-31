@@ -1,3 +1,4 @@
+import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
 import type { PostizCoverage } from '../postiz-coverage';
 export type ConnectionInventory = {
@@ -28,13 +29,13 @@ export async function postlyConnections(): Promise<ConnectionInventory> {
     provider: 'postly',
     state: 'missing_configuration',
     checkedAt: new Date().toISOString(),
-    message: 'Set up Postly on the server.',
+    message: config.POSTLY_API_KEY ? 'Missing key: POSTLY_WORKSPACE_ID' : 'Missing key: POSTLY_API_KEY',
     accounts: [],
     groups: [],
   };
   if (!config.POSTLY_API_KEY || !config.POSTLY_WORKSPACE_ID) return result;
   try {
-    const response = await fetch(
+    const response = await providerFetch(
       'https://openapi.postly.ai/v1/workspaces/' +
         encodeURIComponent(config.POSTLY_WORKSPACE_ID) +
         '/socials',
@@ -136,7 +137,7 @@ export async function identityConnections(
   else if (provider !== 'gumroad') headers.Authorization = 'Bearer ' + token;
   if (provider === 'github') headers['User-Agent'] = 'Open-Publisher';
   try {
-    const response = await fetch(urls[provider], {
+    const response = await providerFetch(urls[provider], {
       headers,
       redirect: 'manual',
       signal: AbortSignal.timeout(20000),
@@ -189,7 +190,7 @@ export async function identityConnections(
       state: 'read_verified',
       message:
         provider === 'skool'
-          ? 'MySkool groups loaded. Posts go through MySkool POST /v1/groups/:gid/posts in dry-run.'
+          ? 'MySkool groups loaded. Posts go through MySkool POST /v1/groups/:gid/posts.'
           : `Identity verified on ${names[provider]}. Publishing permissions are checked separately.`,
     };
   } catch {

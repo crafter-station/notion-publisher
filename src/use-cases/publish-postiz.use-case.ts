@@ -1,7 +1,7 @@
-import { env } from '../config/env';
 import { isDryRun, PublishModeOptions } from '../connectors/dry-run';
 import {
   extractPostizContent,
+  checkLegacyTarget,
   getNotionPage,
   updatePostizMetadata,
 } from '../services/notion.service';
@@ -26,7 +26,7 @@ function resolveTargets(contentTargets: string[], explicit?: string[]): string[]
     .map(t => getPostizChannel(t)?.identifier)
     .filter((id): id is string => !!id);
   if (fromNotion.length) return fromNotion;
-  return resolvePostizIntegrations().map(i => i.identifier);
+  return [];
 }
 
 function toChannelInputs(
@@ -64,6 +64,7 @@ export async function executePublishPostizUseCase(
   console.log(`[INFO] Postiz publish start (notionPageId: ${notion_page_id}, dryRun=${isDryRun(options)})`);
 
   const page = await getNotionPage(notion_page_id);
+  checkLegacyTarget(page?.properties || {});
   const content = extractPostizContent(page?.properties || {});
 
   if (!content.is_complete) {
@@ -77,7 +78,7 @@ export async function executePublishPostizUseCase(
   const targets = resolveTargets(content.targets, options.targets);
   if (!targets.length) {
     throw new Error(
-      'No Postiz targets. Set Postiz Targets / Channels or POSTIZ_INTEGRATIONS=identifier:id'
+      'Select Postiz targets on the Notion page'
     );
   }
 
@@ -89,7 +90,7 @@ export async function executePublishPostizUseCase(
   const postiz = new PostizService();
   const result = await postiz.createPost(
     {
-      type: content.schedule_at ? 'schedule' : 'draft',
+      type: content.schedule_at ? 'schedule' : 'now',
       date: content.schedule_at || undefined,
       channels: toChannelInputs(content, targets),
     },
@@ -112,8 +113,4 @@ export async function executePublishPostizUseCase(
   });
   console.log(`[INFO] Postiz live create ok (${notion_page_id})`);
   return result;
-}
-
-export function postizLiveGateOpen(): boolean {
-  return env.POSTIZ_PUBLISH_LIVE === 'true';
 }

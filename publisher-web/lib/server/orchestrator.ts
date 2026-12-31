@@ -35,7 +35,7 @@ const definitions = {
   typefully: [
     'social',
     ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon'],
-    [...composio, 'COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID'],
+    ['TYPEFULLY_API_KEY'],
   ],
   composio_reddit: [
     'social',
@@ -75,14 +75,10 @@ const definitions = {
   composio_eventbrite: [
     'events',
     ['Eventbrite'],
-    [
-      ...composio,
-      'COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID',
-      'COMPOSIO_EVENTBRITE_ORGANIZATION_ID',
-    ],
+    ['EVENTBRITE_API_TOKEN'],
   ],
   restream: ['video', ['Restream'], ['RESTREAM_ACCESS_TOKEN']],
-  skool: ['community', ['Skool'], ['SKOOL_API_KEY']],
+  skool: ['community', ['Skool'], ['SKOOL_API_KEY','SKOOL_GROUP_ID']],
 } satisfies Record<string, [string, string[], string[]]>;
 export type Connector = keyof typeof definitions;
 export const connectorIds = Object.keys(definitions) as Connector[];
@@ -100,20 +96,9 @@ export function connectors(
     const configured = keys.every(
       (key) => typeof bindings[key] === 'string' && bindings[key].trim(),
     );
-    const capabilityMode =
-      id === 'once'
-        ? 'stub_only'
-        : id === 'skool'
-          ? 'dry_run_only'
-          : id === 'restream'
-            ? 'dry_run_only'
-            : id === 'native_dailydev' || id === 'manual_quora'
-              ? 'dry_run_only'
-              : 'live_gated';
-    const gateReasons = ['global_live_gate_off'];
-    if (!configured) gateReasons.push('missing_config');
-    if (capabilityMode !== 'live_gated')
-      gateReasons.push(...new Set(['stub_only', capabilityMode]));
+    const capabilityMode = ['typefully','postly','postiz','composio_reddit','luma','composio_eventbrite','restream','skool',
+      'native_dailydev','native_x','native_devto','native_mastodon','native_telegram'].includes(id) ? 'publish' : 'manual';
+    const gateReasons = configured ? [] : ['missing_config'];
     return {
       id,
       customPrimaryChannels: channels.filter(
@@ -134,7 +119,6 @@ export function connectors(
       primaryChannels: channels.filter(
         (channel) => candidatesFor(channel, customRules)[0] === id,
       ),
-      liveAllowed: false,
       gateReasons,
     };
   });
@@ -416,8 +400,7 @@ function preview(
             : {}),
         },
         expectedStatus: 201,
-        dryRun: true,
-        liveAllowed: false,
+        preview: true,
       };
       break;
     }
@@ -451,8 +434,7 @@ function preview(
           'Creates an event preview without destinations. Destinations must be attached separately.',
           'No stream is started.',
         ],
-        dryRun: true,
-        liveAllowed: false,
+        preview: true,
       };
       break;
     }
@@ -658,7 +640,7 @@ export function orchestrate(
         const viable =
           preflight.status !== 'blocked' &&
           !pro &&
-          !['stub_only', 'discover_only'].includes(candidate.capabilityMode);
+          candidate.capabilityMode === 'publish';
         return { id, preflight, score, viable };
       })
       .sort((a, b) => a.score - b.score);
@@ -755,7 +737,7 @@ export function orchestrate(
         'preview_too_large',
         'Reduce draft size or select fewer destinations.',
       );
-    const stub = connector.capabilityMode !== 'live_gated';
+    const stub = connectorId === 'once' || connectorId === 'manual_quora';
     const status = blocked
       ? 'blocked_by_gate'
       : stub
@@ -777,7 +759,6 @@ export function orchestrate(
       duplicateWarning,
       diagnostics: { ...diagnostics, captionValidation },
       capabilityMode: connector.capabilityMode,
-      liveAllowed: false,
       gateReasons: [
         ...connector.gateReasons,
         ...(blocked ? ['active_dispatch_exists'] : []),

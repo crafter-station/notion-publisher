@@ -576,8 +576,7 @@ export function nativePreview(
         route: 'bring_your_own_mcp',
         preset: 'product_hunt_official_mcp',
         draft: true,
-        dryRun: true,
-        liveAllowed: false,
+        preview: true,
         writeToolsCalled: false,
         ...launchFields,
         launch_day: launchDay || null,
@@ -619,7 +618,7 @@ export function nativePreview(
         is_show_hn: hn.isShowHn,
         title: hn.title,
         ...(url ? { url } : { text: body }),
-        dry_run_only: true,
+        manual: true,
       });
     }
     case 'native_dailydev': {
@@ -651,8 +650,8 @@ export function nativePreview(
       const endpoint = '/profile/posts';
       return result('https://api.daily.dev/public/v1' + endpoint, {
         method: 'POST',
-        route: 'native_dry_run',
-        label: 'Native · dry-run',
+        route: 'native_preview',
+        label: 'Native · Preview',
         target: 'profile',
         squad_endpoint: 'POST /squads/{{DAILY_DEV_SQUAD_ID}}/posts',
         squad_env: 'DAILY_DEV_SQUAD_ID',
@@ -663,8 +662,7 @@ export function nativePreview(
         },
         body: postBody,
         post_kind: isLink ? 'link' : 'written',
-        dryRun: true,
-        liveAllowed: false,
+        preview: true,
         sent: false,
       });
     }
@@ -677,8 +675,7 @@ export function nativePreview(
         handoff: 'manual',
         answer_markdown: answer,
         open_url: 'https://www.quora.com/',
-        dryRun: true,
-        liveAllowed: false,
+        preview: true,
         sent: false,
       });
     }

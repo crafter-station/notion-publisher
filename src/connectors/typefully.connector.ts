@@ -1,4 +1,3 @@
-import { env } from '../config/env';
 import {
   buildTypefullyDraftPayload,
   TypefullyDraftInput,
@@ -23,10 +22,8 @@ export class TypefullyConnector implements Connector<TypefullyDraftInput> {
     return {
       id: 'typefully',
       distributor: 'typefully',
-      dryRunDefault: true,
-      liveAllowed: env.TYPEFULLY_PUBLISH_LIVE === 'true',
       webhook: 'POST /webhooks/publish-typefully',
-      notes: 'Dry-run default. Never sends publish_at. Live needs TYPEFULLY_PUBLISH_LIVE=true.',
+      notes: 'Publishes through Typefully v2 on confirmation.',
     };
   }
 }

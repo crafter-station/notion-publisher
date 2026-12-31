@@ -1,3 +1,4 @@
+import { providerFetch } from './provider-fetch';
 export {
   compilePostizDryRunPayload,
   type PostizDryRunInput,
@@ -41,7 +42,7 @@ export async function readPostizIntegrations(
     return { configured: false };
   const prefix = url.href.replace(/\/$/, '').replace(/\/api\/public\/v1$/, '');
   try {
-    const res = await fetch(prefix + '/api/public/v1/integrations', {
+    const res = await providerFetch(prefix + '/api/public/v1/integrations', {
       method: 'GET',
       redirect: 'manual',
       signal: AbortSignal.timeout(4500),

@@ -46,7 +46,6 @@ function present(row: Entry) {
     expired,
     stale,
     usable: row.status === 'approved_once' && !expired && !stale,
-    liveAllowed: false,
   };
 }
 async function entry(ctx: Ctx, id: string) {

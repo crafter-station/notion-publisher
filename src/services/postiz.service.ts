@@ -2,7 +2,6 @@ import { env } from '../config/env';
 import {
   ConnectorResult,
   isDryRun,
-  livePublishAllowed,
   PublishModeOptions,
 } from '../connectors/dry-run';
 import {
@@ -200,11 +199,7 @@ export function buildPostizCreatePayload(input: PostizCreateInput): {
     });
   }
 
-  let type: PostizPostType = input.type || (input.date ? 'schedule' : 'draft');
-  if (type === 'now') {
-    // Never emit immediate publish from the default builder.
-    type = input.date ? 'schedule' : 'draft';
-  }
+  const type: PostizPostType = input.type || (input.date ? 'schedule' : 'draft');
   if (type === 'schedule' && !input.date) {
     missing.push('date (ISO 8601) for type=schedule');
   }
@@ -258,8 +253,11 @@ export class PostizService {
     path: string,
     body?: unknown
   ): Promise<T> {
+    if (!this.headers.Authorization.trim()) throw new Error('Missing key: POSTIZ_API_KEY');
     const response = await fetch(`${this.base}${path}`, {
       method,
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
       headers: this.headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -282,12 +280,6 @@ export class PostizService {
     return this.request<unknown>('GET', '/integrations');
   }
 
-  /**
-   * Build + validate the exact POST /posts payload.
-   * Dry-run (default) does not call the create endpoint.
-   * Live requires POSTIZ_PUBLISH_LIVE=true and dryRun: false.
-   * Immediate type=now is never sent.
-   */
   async createPost(
     input: PostizCreateInput,
     options: PublishModeOptions = {}
@@ -297,7 +289,7 @@ export class PostizService {
       throw new Error(`Incomplete Postiz payload: ${missing.join('; ')}`);
     }
 
-    if (isDryRun(options) || !livePublishAllowed(env.POSTIZ_PUBLISH_LIVE)) {
+    if (isDryRun(options)) {
       return { dry_run: true, called_publish: false, payload };
     }
 

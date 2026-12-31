@@ -3,9 +3,9 @@ import { DistributorCapability } from './types';
 
 /**
  * Distributors by layer (publish channels):
- * - Events: luma (live); Eventbrite via composio (live · dry-run default); restream (live · dry-run only)
+ * - Events: luma (live); Eventbrite via composio; restream
  * - Products: gumroad (live), github (live · TheVeller Releases), myskool (discover)
- * - Social: postly (live), composio (live · Reddit), typefully (live · dry-run default), postiz (live · dry-run default)
+ * - Social: postly (live), composio (live · Reddit), typefully, postiz
  * - Music/Podcast: once (stub)
  */
 export const DISTRIBUTORS: DistributorCapability[] = [
@@ -27,25 +27,25 @@ export const DISTRIBUTORS: DistributorCapability[] = [
     id: 'luma',
     kind: 'other',
     status: 'live',
-    envKeys: ['LUMA_API_KEY', 'LUMA_PUBLISH_LIVE'],
+    envKeys: ['LUMA_API_KEY'],
     notes:
-      'Events layer (Luma / lu.ma). POST /webhooks/publish-luma is dry-run unless resolveLiveGate is live and LUMA_PUBLISH_LIVE=true. Creates events + optional cover via /v1/images/create-upload-url. Update/tickets out of v1.',
+      'Events layer (Luma / lu.ma). POST /webhooks/publish-luma requires ?live=true. Creates events + optional cover via /v1/images/create-upload-url. Update/tickets out of v1.',
   },
   {
     id: 'gumroad',
     kind: 'marketplace',
     status: 'live',
-    envKeys: ['GUMROAD_TOKEN', 'GUMROAD_PUBLISH_LIVE'],
+    envKeys: ['GUMROAD_TOKEN'],
     notes:
-      'Products layer. POST /webhooks/publish-gumroad and POST /webhooks/unpublish-gumroad are dry-run unless resolveLiveGate is live and GUMROAD_PUBLISH_LIVE=true. Digital storefront: draft/create/upload/publish/unpublish + autopilot.',
+      'Products layer. POST /webhooks/publish-gumroad and POST /webhooks/unpublish-gumroad require ?live=true. Digital storefront: draft/create/upload/publish/unpublish + autopilot.',
   },
   {
     id: 'github',
     kind: 'marketplace',
     status: 'live',
-    envKeys: ['GITHUB_TOKEN', 'GITHUB_PUBLISH_LIVE'],
+    envKeys: ['GITHUB_TOKEN'],
     notes:
-      'Products layer. Catalog + POST /webhooks/publish-github. Dry-run unless resolveLiveGate is live and GITHUB_PUBLISH_LIVE=true. Releases under TheVeller only (asset from Template/File).',
+      'Products layer. Catalog + POST /webhooks/publish-github. Confirm with ?live=true. Releases under TheVeller only (asset from Template/File).',
   },
   {
     id: 'myskool',
@@ -59,9 +59,9 @@ export const DISTRIBUTORS: DistributorCapability[] = [
     id: 'postly',
     kind: 'social',
     status: 'live',
-    envKeys: ['POSTLY_API_KEY', 'POSTLY_WORKSPACE_ID', 'POSTLY_TARGET_PLATFORMS', 'POSTLY_PUBLISH_LIVE'],
+    envKeys: ['POSTLY_API_KEY', 'POSTLY_WORKSPACE_ID', 'POSTLY_TARGET_PLATFORMS'],
     notes:
-      'Social layer. One Notion Image files set is a carousel (stable slide order) sent to every Postly network. 2+ images ignore video/GIF; 1 image + 1 video keeps the video. Dry-run reports accepted/trimmed/rejected per network (IG JPEG or lone Reel; FB multi-photo not Linked Carousel; Pinterest 1 pin or 2–5 carousel; LinkedIn File PDF as document; Threads 2–20 JPEG/PNG; TikTok photo 35 JPEG/WebP; Telegram album 10, GIF alone; WhatsApp/GBP 1 JPEG/PNG; unlisted cap 4 as no_rule). POST /webhooks/publish-postly and the Postly queue stay dry-run unless resolveLiveGate is live and POSTLY_PUBLISH_LIVE=true. POSTLY_QUEUE_ENABLED is off by default. Reddit is docs_only here — publish via Composio. Optional POSTLY_AUDIENCE_GROUP unused by default.',
+      'Postly publishes to exact account IDs. Check carousel compatibility in Preview and confirm with ?live=true.',
   },
   {
     id: 'composio',
@@ -69,7 +69,7 @@ export const DISTRIBUTORS: DistributorCapability[] = [
     status: 'live',
     envKeys: ['COMPOSIO_API_KEY'],
     notes:
-      'Source Tag Composio. Reddit (REDDIT_CREATE_REDDIT_POST) and Eventbrite (EVENTBRITE_CREATE_EVENT) via POST /webhooks/publish-composio. Dry-run default. Live needs COMPOSIO_PUBLISH_LIVE=true and resolveLiveGate. Multi-account: COMPOSIO_USER_ID + COMPOSIO_CONNECTED_ACCOUNT_ID / COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID.',
+      'Source Tag Composio. Reddit (REDDIT_CREATE_REDDIT_POST) and Eventbrite (EVENTBRITE_CREATE_EVENT) via POST /webhooks/publish-composio. Confirm with ?live=true. Multi-account: COMPOSIO_USER_ID + COMPOSIO_CONNECTED_ACCOUNT_ID / COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID.',
   },
   {
     id: 'typefully',
@@ -77,7 +77,7 @@ export const DISTRIBUTORS: DistributorCapability[] = [
     status: 'live',
     envKeys: ['TYPEFULLY_API_KEY', 'TYPEFULLY_SOCIAL_SET_ID'],
     notes:
-      'Social layer. Typefully v2 drafts: X, LinkedIn, Threads, Mastodon, Bluesky. Dry-run default (exact POST /v2/social-sets/{id}/drafts payload). Never sends publish_at — draft or plan_at only. Live needs TYPEFULLY_PUBLISH_LIVE=true.',
+      'Select X, LinkedIn, Threads, Mastodon or Bluesky in Channels. Confirm with ?live=true.',
   },
   {
     id: 'postiz',
@@ -85,7 +85,7 @@ export const DISTRIBUTORS: DistributorCapability[] = [
     status: 'live',
     envKeys: ['POSTIZ_API_KEY', 'POSTIZ_API_BASE', 'POSTIZ_INTEGRATIONS'],
     notes:
-      'Social layer. Public API POST /public/v1/posts. Wired channels: Discord, Slack, Mastodon, Skool, Twitch, Kick, Warpcast, Nostr, Lemmy, Listmonk. Dry-run default (exact payload, no create). Live needs POSTIZ_PUBLISH_LIVE=true. Prefer self-hosted POSTIZ_API_BASE — no paid cloud plan assumed. MySkool write stays out of scope.',
+      'Social layer. Public API POST /public/v1/posts. Wired channels: Discord, Slack, Mastodon, Skool, Twitch, Kick, Warpcast, Nostr, Lemmy, Listmonk. Confirm with ?live=true. Prefer self-hosted POSTIZ_API_BASE — no paid cloud plan assumed. MySkool write stays out of scope.',
   },
   {
     id: 'restream',
@@ -93,7 +93,7 @@ export const DISTRIBUTORS: DistributorCapability[] = [
     status: 'live',
     envKeys: ['RESTREAM_ACCESS_TOKEN', 'RESTREAM_CLIENT_ID', 'RESTREAM_CLIENT_SECRET', 'RESTREAM_REFRESH_TOKEN'],
     notes:
-      'Live multistream create/schedule only via POST /v2/user/events/new. Always dry-run — never calls create, never go-live. StreamYard excluded. OAuth token from env only.',
+      'Live multistream create/schedule only via POST /v2/user/events/new. This does not start a stream. StreamYard excluded. OAuth token from env only.',
   },
   {
     id: 'once',
@@ -115,7 +115,7 @@ export function getDistributor(id: string): DistributorCapability | undefined {
 export function getCapabilitiesSnapshot() {
   return {
     intent:
-      'Open Publisher with Notion CMS — events (Luma; Eventbrite via Composio; Restream dry-run), products (Gumroad, GitHub, Skool), social (Postly, Composio/Reddit, Typefully, Postiz), music/podcast (ONCE.app)',
+      'Open Publisher with Notion CMS — events (Luma; Eventbrite via Composio; Restream), products (Gumroad, GitHub, Skool), social (Postly, Composio/Reddit, Typefully, Postiz), music/podcast (ONCE.app)',
     layers: {
       events: ['luma', 'composio', 'restream'],
       products: ['gumroad', 'github', 'myskool'],

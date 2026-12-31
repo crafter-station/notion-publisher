@@ -1,3 +1,4 @@
+import { providerFetch } from './provider-fetch';
 import { ApiError, context, respond } from './context';
 
 // Dry-run link card metadata. Reads public Open Graph tags only.
@@ -116,7 +117,7 @@ async function readLimited(response: Response): Promise<string> {
 async function fetchHtml(start: URL, signal: AbortSignal): Promise<{ html: string; finalUrl: URL } | { reason: string }> {
   let current = start;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const response = await fetch(current.href, {
+    const response = await providerFetch(current.href, {
       redirect: 'manual',
       signal,
       headers: {
