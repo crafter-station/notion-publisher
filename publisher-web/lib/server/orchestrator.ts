@@ -1,5 +1,6 @@
 import { parseDestinations } from '../destination-formats';
 import { restreamPreview, RESTREAM_EVENT_SOURCE } from '../restream-preview';
+import { mapRestreamMedia } from '../restream-media';
 import { nativeRoutes, nativePreview } from './native-previews';
 import { STAGGER_MODES } from '../schedule-stagger';
 import {
@@ -413,10 +414,15 @@ function preview(
     }
     case 'restream': {
       const shared = title;
+      const attached = mediaIds.map((id) => media.find((item) => item.id === id) ?? { id, mime: '', bytes: 0 });
+      const source = attached.some((item) => item.mime.toLowerCase().startsWith('video/')) ? 'file' : 'encoder';
+      const mapped = mapRestreamMedia(attached, source, { storageFileId: s.restream_file_id });
       const request = restreamPreview({
         title: shared,
         description: text,
         settings: s,
+        source,
+        fileId: mapped.fileId,
       });
       const restreamTitle = request.body.title;
       need(restreamTitle, 'title_required');
@@ -424,13 +430,14 @@ function preview(
       need(Array.from(request.body.description ?? '').length <= 5000, 'caption_too_long');
       for (const issue of request.issues)
         if (!issues.includes(issue)) issues.push(issue);
-      need(!mediaIds.length, 'restream_local_media_unsupported');
+      need(!mapped.issues.length, 'restream_media_needs_review');
       payload = {
         baseUrl: 'https://api.restream.io',
         endpoint: request.endpoint,
         method: request.method,
         body: request.body,
         source: RESTREAM_EVENT_SOURCE,
+        ...(mapped.mapped.length ? { mediaSteps: mapped.mapped, mediaIssues: mapped.issues } : {}),
         notes: [
           'Creates an event preview without destinations. Destinations must be attached separately.',
           'No stream is started.',
