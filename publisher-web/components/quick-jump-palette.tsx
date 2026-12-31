@@ -22,6 +22,7 @@ import {
   Plug,
   Search,
   Settings,
+  Share2,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -214,6 +215,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     keywords: 'media library biblioteca imágenes vídeos archivos preflight',
     href: '/media',
     icon: Images,
+  },
+  {
+    id: 'route-providers',
+    group: 'routes',
+    label: 'Providers',
+    hint: '/providers',
+    keywords: 'providers proveedores accounts connections zernio typefully postly buffer metricool quota',
+    href: '/providers',
+    icon: Share2,
   },
   {
     id: 'route-connectors',

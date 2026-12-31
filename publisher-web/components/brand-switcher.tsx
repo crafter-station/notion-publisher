@@ -1,0 +1,116 @@
+'use client';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Check, ChevronsUpDown, Layers3 } from 'lucide-react';
+import Link from 'next/link';
+import { UNASSIGNED_BRAND, useBrandLibrary, type LibraryBrand } from '../lib/active-brand';
+
+function Avatar({ brand }: { brand?: LibraryBrand }) {
+  if (!brand) return <span className="bs-avatar" aria-hidden="true"><Layers3 size={14} /></span>;
+  const logo = brand.logo && (brand.logo.startsWith('https://') || (brand.logo.startsWith('/') && !brand.logo.startsWith('//'))) ? brand.logo : '';
+  const text = brand.name === 'TheVeller' ? 'TV' : brand.name === 'DistilledBrew' ? 'DB'
+    : brand.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <span className="bs-avatar" aria-hidden="true">
+      {logo ? <span className="bs-logo" style={{ backgroundImage: "url(" + JSON.stringify(logo) + ")" }} /> : text}
+    </span>
+  );
+}
+
+export function BrandSwitcher({
+  onChange, compact = false, shortcut = false,
+}: {
+  onChange: (id: string) => void;
+  compact?: boolean;
+  shortcut?: boolean;
+}) {
+  const { active, brands, error } = useBrandLibrary();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const brand = brands.find((b) => b.id === active);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    const target = root.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')
+      ?? root.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]');
+    target?.focus();
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [open]);
+
+  useEffect(() => {
+    if (!shortcut) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyB') {
+        if (!trigger.current?.offsetParent) return;
+        e.preventDefault();
+        setOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [shortcut]);
+
+  const options = [
+    ...brands.map((b) => ({ id: b.id, name: b.name, handle: b.handle, brand: b as LibraryBrand | undefined })),
+    { id: '', name: 'All brands', handle: '', brand: undefined },
+    { id: UNASSIGNED_BRAND, name: 'Unassigned drafts', handle: '', brand: undefined },
+  ];
+  const handleKey = (e: React.KeyboardEvent) => {
+        if (e.key === 'Escape' && open) {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+        if (open && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+          e.preventDefault();
+          const items = Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? []);
+          const at = items.indexOf(document.activeElement as HTMLButtonElement);
+          const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
+            : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+          items[next]?.focus();
+        }
+  };
+  return (
+    <div className={'bs' + (compact ? ' bs-compact' : '')} ref={root} data-brand-switcher={active || 'all'}
+    >
+      <button ref={trigger} type="button" className="bs-trigger" aria-label="Switch brand"
+        aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
+        aria-keyshortcuts="Alt+Shift+B"
+        onKeyDown={handleKey} title="Switch brand (Alt+Shift+B)"
+        onClick={() => setOpen((v) => !v)}>
+        <Avatar brand={brand} />
+        <span className="bs-label">
+          <strong>{brand?.name ?? (active === UNASSIGNED_BRAND ? 'Unassigned drafts' : 'All brands')}</strong>
+          {brand?.handle && <small>{brand.handle}</small>}
+        </span>
+        <ChevronsUpDown size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="bs-menu" id={id} role="menu" aria-label="Brands" tabIndex={-1} onKeyDown={handleKey}>
+          {options.map((o) => (
+            <button key={o.id || 'all'} type="button" role="menuitemradio" aria-checked={active === o.id}
+              data-brand-option={o.brand?.name ?? (o.id || 'all')}
+              onClick={() => {
+                setOpen(false);
+                trigger.current?.focus();
+                onChange(o.id);
+              }}>
+              <Avatar brand={o.brand} />
+              <span className="bs-label"><strong>{o.name}</strong>{o.handle && <small>{o.handle}</small>}</span>
+              {active === o.id && <Check size={14} aria-hidden="true" />}
+            </button>
+          ))}
+          {error && <p role="alert">{error}</p>}
+          <Link href="/connectors" role="menuitem" onClick={() => setOpen(false)}>Manage accounts</Link>
+        </div>
+      )}
+      {!open && error && <p className="bs-error" role="alert">{error}</p>}
+    </div>
+  );
+}

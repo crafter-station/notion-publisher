@@ -186,7 +186,7 @@ export function OrchestrationPanel({
   const t = useTranslations();
   const catalog = useList<Connector>('connectors');
   const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
-  const brand = record && storedBrand?.draftId === record.id ? storedBrand : null;
+  const brand = storedBrand && (record ? storedBrand.draftId === record.id : storedBrand.draftId === null) ? storedBrand : null;
   const scheduleInputRef = useRef<HTMLInputElement | null>(null);
   const publishRef = useRef<HTMLButtonElement | null>(null);
   const previewFnRef = useRef<() => void>(() => {});

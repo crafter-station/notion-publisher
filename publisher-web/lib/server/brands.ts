@@ -7,6 +7,7 @@ import { ApiError, context, respond } from './context';
 import { readInput } from './drafts';
 import { channelCatalog } from '../channels';
 import { defaultEnvVarName, routeText } from '../provider-instances';
+import { pickRoute, routeReceipt, toRouteAccount } from '../orchestration';
 import { ensureProviderInstancesTable, loadInstances } from './provider-instances';
 
 export type Brand = {
@@ -158,9 +159,31 @@ async function ready(db: D1Database, workspaceId: string) {
   await db.prepare('INSERT OR IGNORE INTO brand_seeds VALUES (?)').bind(workspaceId).run();
 }
 
+// Add Crafter Station once, including to workspaces seeded before it existed.
+// It starts without routes so it never publishes through another brand's accounts.
+async function ensureCrafterStation(db: D1Database, workspaceId: string) {
+  await db.prepare('CREATE TABLE IF NOT EXISTS brand_seed_extensions (workspace_id text NOT NULL, name text NOT NULL, PRIMARY KEY (workspace_id, name))').run();
+  const done = await db.prepare("SELECT 1 FROM brand_seed_extensions WHERE workspace_id=? AND name='crafter-station'").bind(workspaceId).first();
+  if (done) return;
+  await db.prepare("INSERT OR IGNORE INTO brands (id, workspace_id, name, handle, logo, timezone, created_at) VALUES (?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(), workspaceId, 'Crafter Station', '', '', 'America/Lima', new Date().toISOString()).run();
+  await db.prepare("INSERT OR IGNORE INTO brand_seed_extensions VALUES (?,'crafter-station')").bind(workspaceId).run();
+}
+
+export async function validateDraftBrand(db: D1Database, workspaceId: string, role: string | undefined, value: unknown): Promise<string> {
+  if (role === 'approver') throw new ApiError(403, 'editor_required', 'Editing access required.');
+  await ready(db, workspaceId);
+  const brand = typeof value === 'string'
+    ? await db.prepare('SELECT id FROM brands WHERE workspace_id=? AND id=?').bind(workspaceId, value).first<{ id: string }>()
+    : null;
+  if (!brand) throw new ApiError(400, 'brand_required', 'Choose an existing brand for this draft.');
+  return brand.id;
+}
+
 export async function getBrands(request: Request) {
   const ctx = await context(request);
   await ready(ctx.db, ctx.workspaceId);
+  await ensureCrafterStation(ctx.db, ctx.workspaceId);
   return respond({ brands: await listBrands(ctx.db, ctx.workspaceId) });
 }
 
@@ -261,23 +284,40 @@ export async function resolveDraft(request: Request) {
   if (!brand) throw new ApiError(409, 'brand_required', 'The brand of this draft no longer exists.');
   const owners = await ctx.db.prepare('SELECT id, brand_id FROM provider_instances WHERE workspace_id=?').bind(ctx.workspaceId).all<{ id: string; brand_id: string | null }>();
   const ownerOf = new Map(owners.results.map((o) => [o.id, o.brand_id]));
+  const instances = await loadInstances(ctx.db, ctx.workspaceId);
+  const accounts = instances.map(toRouteAccount);
   const resolutions = [];
   const now = new Date().toISOString();
   for (const channel of channels) {
-    const route = brand.routes.find((r) => r.channel === channel);
-    if (!route) {
+    const mapped = brand.routes.find((r) => r.channel === channel);
+    const pick = pickRoute({ brandId: brand.id, channel, preferredAccountId: mapped?.instanceId }, accounts);
+    if (!pick) {
       resolutions.push({ channel, resolved: false, reason: brand.name + ' has no account mapped for ' + channel + '. Manual handoff.' });
       continue;
     }
-    const owner = ownerOf.get(route.instanceId);
-    const mappedElsewhere = brands.some((b) => b.id !== brand.id && b.routes.some((r) => r.instanceId === route.instanceId));
+    const owner = ownerOf.get(pick.account.id);
+    const mappedElsewhere = brands.some((b) => b.id !== brand.id && b.routes.some((r) => r.instanceId === pick.account.id));
     if ((owner && owner !== brand.id) || mappedElsewhere) {
       resolutions.push({ channel, resolved: false, blocked: true, reason: 'Guard: this route points to another brand\'s account.' });
       continue;
     }
     await ctx.db.prepare('INSERT INTO publication_resolutions (id, workspace_id, draft_id, brand_id, channel_id, provider, instance_id, account_label, env_var_name, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-      .bind(crypto.randomUUID(), ctx.workspaceId, draftId, brand.id, channel, route.provider, route.instanceId, route.accountLabel, route.envVarName, now).run();
-    resolutions.push({ channel, resolved: true, brand: brand.name, provider: route.provider, providerLabel: route.providerLabel, instanceId: route.instanceId, accountLabel: route.accountLabel, envVarName: route.envVarName, routeText: routeText(route.providerLabel, brand.name), note: route.note });
+      .bind(crypto.randomUUID(), ctx.workspaceId, draftId, brand.id, channel, pick.account.provider, pick.account.id, pick.account.label, pick.account.envVarName, now).run();
+    const receipt = routeReceipt({ brandId: brand.id, channel, preferredAccountId: mapped?.instanceId }, pick);
+    resolutions.push({
+      channel,
+      resolved: true,
+      brand: brand.name,
+      provider: pick.account.provider,
+      providerLabel: pick.account.providerLabel,
+      instanceId: pick.account.id,
+      accountLabel: pick.account.label,
+      envVarName: pick.account.envVarName,
+      routeText: routeText(pick.account.providerLabel, brand.name),
+      explanation: pick.explanation,
+      receipt,
+      note: mapped?.note ?? '',
+    });
   }
   return respond({ draftId, brandId: brand.id, brand: brand.name, handle: brand.handle, resolutions, recorded: resolutions.filter((r) => r.resolved).length });
 }

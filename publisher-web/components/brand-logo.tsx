@@ -240,6 +240,7 @@ const PROVIDER_BRANDS: Record<string, BrandSpec> = {
   upload_post: { src: '/brands/upload-post.png', hex: '4F46E5', tile: true },
   zernio: { src: '/brands/zernio.png', hex: 'FF3B1F', tile: true },
   buffer: { src: '/brands/buffer.png', hex: '231F20', tile: true },
+  metricool: { hex: '7C3AED', path: 'M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 2.2l2.2 4.8H11l2.2-4.8zm3.3 0L20 20h-7.4l3.7-4.8z' },
   gameshipper: { hex: '7C3AED', path: 'M4 8h16v8a3 3 0 0 1-3 3h-1l-2-2h-4l-2 2H7a3 3 0 0 1-3-3V8zm3 3v2H5v-2h2zm9 0.5a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z' },
   gamepush: { hex: '0EA5E9', path: 'M12 2l9 5v10l-9 5-9-5V7l9-5zm0 4.2L6.5 9v6L12 17.8 17.5 15V9L12 6.2z' },
   deskifier: { hex: '6B7280', path: 'M3 5h18v11H3V5zm2 2v7h14V7H5zm3 11h8v2H8v-2z' },

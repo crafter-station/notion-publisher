@@ -15,10 +15,13 @@ import {
   Layers3,
   PenLine,
   Plug,
+  Share2,
   Database,
   ClipboardCheck,
   Settings,
 } from 'lucide-react';
+import { BrandSwitcher } from './brand-switcher';
+import { setActiveBrand } from '../lib/active-brand';
 import { QuickJumpPalette } from './quick-jump-palette';
 import { toggleAppTheme } from '../lib/theme';
 
@@ -31,6 +34,7 @@ const primaryPages = [
 
 const secondaryPages = [
   ['/media', 'Media', Images],
+  ['/providers', 'Providers', Share2],
   ['/connectors', 'Connectors', Plug],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],
@@ -155,6 +159,7 @@ function AppNav({
           </svg>
           <span>Open Publisher</span>
         </Link>
+        {path !== '/' && <BrandSwitcher compact onChange={setActiveBrand} shortcut />}
         <nav aria-label={t('Sections')}>
           {primaryPages.map(([href, label, Icon]) => (
             <Link
