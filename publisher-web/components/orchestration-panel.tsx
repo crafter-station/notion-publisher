@@ -826,7 +826,7 @@ export function OrchestrationPanel({
   }, [canSimulate, busy, batch]);
 
   return (
-    <section className="op op-panel op-card op-form">
+    <section className="op op-panel op-card op-form" data-simulation-panel="true">
       <h2>
         <Workflow size={17} />
         {batch ? 'Batch simulation' : 'Channel simulation'}

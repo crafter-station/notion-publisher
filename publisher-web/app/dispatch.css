@@ -12779,3 +12779,8 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
   min-width: 0;
   max-width: 100%;
 }
+
+/* Mobile composer: keep the simulation panel below the top controls. */
+[data-simulation-panel="true"] {
+  scroll-margin-top: 16px;
+}

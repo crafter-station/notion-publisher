@@ -2939,10 +2939,18 @@ export default function Home() {
               data-mobile-simulate-btn="true"
               onClick={() => {
                 if (view === 'preview') setView('write');
+                if (focusMode) setFocusMode(false);
                 requestAnimationFrame(() => {
-                  document
-                    .querySelector('.inspector')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  requestAnimationFrame(() => {
+                    const tools = document.querySelector<HTMLDetailsElement>('[data-inspector-tools="true"]');
+                    if (tools) tools.open = true;
+                    const panel = document.querySelector<HTMLElement>('[data-simulation-panel="true"]');
+                    for (let parent = panel?.parentElement; parent; parent = parent.parentElement) {
+                      if (parent instanceof HTMLDetailsElement) parent.open = true;
+                    }
+                    (panel ?? document.querySelector('.inspector'))
+                      ?.scrollIntoView({ behavior: 'instant', block: 'start' });
+                  });
                 });
               }}
             >
