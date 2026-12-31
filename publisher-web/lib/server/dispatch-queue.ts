@@ -194,7 +194,7 @@ async function checks(
   const [uploads, ledger, active] = await Promise.all([
     db
       .prepare(
-        `SELECT id,size AS bytes,declared_type AS mime,variant_group AS variantGroup FROM media_uploads WHERE workspace_id=? AND state='ready' AND id IN (SELECT value FROM json_each(?))`,
+        `SELECT id,size AS bytes,declared_type AS mime,variant_group AS variantGroup,file_name AS fileName FROM media_uploads WHERE workspace_id=? AND state='ready' AND id IN (SELECT value FROM json_each(?))`,
       )
       .bind(workspaceId, JSON.stringify(mediaIds))
       .all<MediaItem>(),

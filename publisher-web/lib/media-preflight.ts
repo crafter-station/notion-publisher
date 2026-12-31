@@ -1,4 +1,5 @@
 export type MediaItem = {
+  fileName?: string;
   id: string;
   bytes: number;
   mime: string;
