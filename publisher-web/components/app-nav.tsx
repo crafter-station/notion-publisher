@@ -16,6 +16,7 @@ import {
   PenLine,
   Plug,
   Share2,
+  Sparkles,
   Database,
   ClipboardCheck,
   Settings,
@@ -35,6 +36,7 @@ const primaryPages = [
 const secondaryPages = [
   ['/media', 'Media', Images],
   ['/providers', 'Providers', Share2],
+  ['/agents', 'Agents & Integrations', Sparkles],
   ['/connectors', 'Connectors', Plug],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],

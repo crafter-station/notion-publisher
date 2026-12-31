@@ -5,6 +5,7 @@ import './dispatch.css';
 import './composer-unified.css';
 import './studio-shell.css';
 import './composer-ai.css';
+import './agents.css';
 import { StudioShell } from '../components/app-nav';
 
 const geistSans = Geist({

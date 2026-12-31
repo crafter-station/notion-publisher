@@ -12,6 +12,7 @@ const spanish = {
   Media: 'Medios',
   Connectors: 'Conectores',
   Providers: 'Proveedores',
+  'Agents & Integrations': 'Agentes e integraciones',
   'Channel formats': 'Formatos de canales',
   Events: 'Eventos',
   Onboarding: 'Configuración inicial',

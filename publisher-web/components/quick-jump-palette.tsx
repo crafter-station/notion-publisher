@@ -226,6 +226,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     icon: Share2,
   },
   {
+    id: 'route-agents',
+    group: 'routes',
+    label: 'Agents & Integrations',
+    hint: '/agents',
+    keywords: 'agents agentes claude codex gemini mcp subscription cli integrations',
+    href: '/agents',
+    icon: Sparkles,
+  },
+  {
     id: 'route-connectors',
     group: 'routes',
     label: 'Connectors',

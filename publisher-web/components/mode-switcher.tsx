@@ -108,7 +108,7 @@ export function ModeSwitcher({
           className="mode-menu-item"
           render={
             <Link
-              href="/settings#agents"
+              href="/agents"
               onClick={(event) => {
                 if (!canNavigate()) event.preventDefault();
               }}
