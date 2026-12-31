@@ -1,13 +1,24 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 
+export type LibraryBrandRoute = {
+  channel: string;
+  instanceId?: string;
+  provider: string;
+  providerLabel: string;
+  accountLabel: string;
+  envVarName?: string;
+  note?: string;
+  routeText: string;
+};
+
 export type LibraryBrand = {
   id: string;
   name: string;
   handle: string;
   logo: string;
   timezone: string;
-  routes: { channel: string; provider: string; providerLabel: string; accountLabel: string; routeText: string }[];
+  routes: LibraryBrandRoute[];
 };
 export type LibraryPublication = {
   id: string; draftId: string; status: string; error: string | null; due: string | null;
@@ -28,6 +39,7 @@ type State = {
 };
 const KEY = 'open-publisher:active-brand';
 export const UNASSIGNED_BRAND = '__unassigned__';
+export const ACTIVE_BRAND_CHANGED_EVENT = 'open-publisher:active-brand-changed';
 
 const initial: State = { active: '', brands: [], assignments: {}, publications: [], extraDrafts: [], loaded: false, error: '' };
 let state = initial;
@@ -56,6 +68,9 @@ export function setActiveBrand(active: string) {
     // The current session still uses the selected brand.
   }
   emit({ active });
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ACTIVE_BRAND_CHANGED_EVENT, { detail: { active } }));
+  }
 }
 
 export async function refreshBrandLibrary(includeBrands = false) {
@@ -80,8 +95,20 @@ export async function refreshBrandLibrary(includeBrands = false) {
     if (!r.ok) throw new Error('Could not load brand assignments.');
     const d = (await r.json()) as { assignments: Record<string, string>; publications: LibraryPublication[]; extraDrafts: State['extraDrafts'] };
     if (seq !== sequence) return;
-    const active = state.active && state.active !== UNASSIGNED_BRAND && !state.brands.some((b) => b.id === state.active)
-      ? '' : state.active;
+    const active =
+      state.active &&
+      state.active !== UNASSIGNED_BRAND &&
+      state.brands.length > 0 &&
+      !state.brands.some((b) => b.id === state.active)
+        ? ''
+        : state.active;
+    if (active !== state.active) {
+      try {
+        localStorage.removeItem(KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
     emit({ extraDrafts: d.extraDrafts ?? [], assignments: d.assignments, publications: d.publications, loaded: true, error: '', active });
   } catch (e) {
     if (seq === sequence) emit({ error: e instanceof Error ? e.message : 'Could not load brands.' });
@@ -89,7 +116,11 @@ export async function refreshBrandLibrary(includeBrands = false) {
 }
 
 function onStorage(e: StorageEvent) {
-  if (e.key === KEY || e.key === null) emit({ active: readStored() });
+  if (e.key === KEY || e.key === null) {
+    const active = readStored();
+    emit({ active });
+    window.dispatchEvent(new CustomEvent(ACTIVE_BRAND_CHANGED_EVENT, { detail: { active } }));
+  }
 }
 function onRefresh() { void refreshBrandLibrary(); }
 function onFocus() { void refreshBrandLibrary(true); }
@@ -98,7 +129,13 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!initialized) {
     initialized = true;
-    state = { ...state, active: readStored() };
+    const stored = readStored();
+    if (stored !== state.active) {
+      state = { ...state, active: stored };
+      queueMicrotask(() => {
+        for (const l of listeners) l();
+      });
+    }
   }
   users++;
   if (users === 1) {

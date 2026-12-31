@@ -1,5 +1,5 @@
 'use client';
-import { useBrandLibrary, matchesBrand } from '../../lib/active-brand';
+import { UNASSIGNED_BRAND, useBrandLibrary, matchesBrand, setActiveBrand } from '../../lib/active-brand';
 import { Publications } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
@@ -162,7 +162,10 @@ export default function Queue() {
     const timer = window.setTimeout(() => setCopiedDraftId(null), 2000);
     return () => window.clearTimeout(timer);
   }, [copiedDraftId]);
-  const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
+  const [selectedRunState, setSelectedRunState] = useState<{
+    brand: string;
+    ids: string[];
+  }>({ brand: '', ids: [] });
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNotice, setBulkNotice] = useState('');
   const [bulkError, setBulkError] = useState('');
@@ -173,6 +176,20 @@ export default function Queue() {
   if (publicationSetId) filters.set('publicationSetId', publicationSetId);
   const allQueue = useList<Run>('queue?' + filters);
   const brandLibrary = useBrandLibrary();
+  const activeBrand = brandLibrary.brands.find((b) => b.id === brandLibrary.active);
+  const selectedRunIds =
+    selectedRunState.brand === brandLibrary.active ? selectedRunState.ids : [];
+  function setSelectedRunIds(
+    next: string[] | ((current: string[]) => string[]),
+  ) {
+    setSelectedRunState((prev) => {
+      const current = prev.brand === brandLibrary.active ? prev.ids : [];
+      return {
+        brand: brandLibrary.active,
+        ids: typeof next === 'function' ? next(current) : next,
+      };
+    });
+  }
   const queue = { ...allQueue, data: allQueue.data.filter((r) => matchesBrand(brandLibrary.active, r.draftId, brandLibrary.assignments)) };
   const { reload: reloadQueue } = queue;
   const catalog = useList<Connector>('connectors');
@@ -470,6 +487,19 @@ export default function Queue() {
           </Link>
         </div>
       </div>
+
+      {brandLibrary.active && (
+        <div className="op-brand-banner" data-brand-filter-banner="true" data-active-brand={activeBrand?.name ?? brandLibrary.active}>
+          <span>
+            Showing queue for{' '}
+            <strong>{activeBrand?.name ?? (brandLibrary.active === UNASSIGNED_BRAND ? 'Unassigned drafts' : 'Selected brand')}</strong>
+            {activeBrand?.handle ? ` (${activeBrand.handle})` : ''}
+          </span>
+          <div className="op-brand-banner-actions">
+            <button type="button" onClick={() => setActiveBrand('')}>Show all brands</button>
+          </div>
+        </div>
+      )}
 
       <Publications />
       <h2>Preview history</h2>

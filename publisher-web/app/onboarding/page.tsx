@@ -4,11 +4,18 @@ import { ProviderInstancesPanel } from '../../components/provider-instances-pane
 import { AgentSubscriptionPanel } from '../../components/agent-subscription-panel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ChannelLogo, ProviderLogo } from '../../components/brand-logo';
 import { ByoMcpPanel } from '../../components/byo-mcp-panel';
 import { useMcpMappedChannels } from '../../lib/use-mcp-mapped';
 import { request } from '../../components/dispatch-ui';
+import type { AgentCliId } from '../../lib/agent-cli-catalog';
+import {
+  refreshOnboardingStatus,
+  saveOnboardingAction,
+  useOnboardingStatus,
+} from '../../lib/use-onboarding';
 import {
   coverageLabels,
   coverageRows,
@@ -84,8 +91,12 @@ const healthText: Record<HealthState, string> = {
 };
 
 export default function Onboarding() {
+  const router = useRouter();
+  const onboarding = useOnboardingStatus();
   const [report, setReport] = useState<ProbeReport | null>(null);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [savingAction, setSavingAction] = useState<'skip' | 'complete' | 'agent' | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [tested, setTested] = useState<Record<string, string>>({});
   const rows = useMemo(() => coverageRows(), []);
@@ -94,7 +105,10 @@ export default function Onboarding() {
 
   const load = useCallback(async () => {
     try {
-      const data = await request<ProbeReport>('connectors/probe', 'POST', {});
+      const [data] = await Promise.all([
+        request<ProbeReport>('connectors/probe', 'POST', {}),
+        refreshOnboardingStatus(true),
+      ]);
       setReport(data);
       setError('');
     } catch (e) {
@@ -108,6 +122,35 @@ export default function Onboarding() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  const handleAgentDetected = useCallback(() => {
+    void refreshOnboardingStatus(true);
+  }, []);
+
+  async function chooseAgent(id: AgentCliId) {
+    setSavingAction('agent');
+    setActionError('');
+    try {
+      const current = onboarding.status?.state.chosenAgent ?? null;
+      await saveOnboardingAction({ chosenAgent: current === id ? null : id });
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Could not save agent choice.');
+    } finally {
+      setSavingAction(null);
+    }
+  }
+
+  async function finish(action: 'skip' | 'complete') {
+    setSavingAction(action);
+    setActionError('');
+    try {
+      await saveOnboardingAction({ action });
+      router.push('/');
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Could not save onboarding state.');
+      setSavingAction(null);
+    }
+  }
 
   async function test(key: string, connectorId?: string) {
     setTesting(key);
@@ -124,6 +167,7 @@ export default function Onboarding() {
           ? { ...prev, probedAt: data.probedAt, items: prev.items.map((i) => (i.connectorId === updated.connectorId ? updated : i)) }
           : prev;
       });
+      await refreshOnboardingStatus(true);
       const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       setTested((prev) => ({ ...prev, [key]: 'Tested ' + time }));
     } catch (e) {
@@ -135,9 +179,16 @@ export default function Onboarding() {
 
   const notionReady = report?.notion?.dryRunReadiness === 'ready';
   const pct = Math.round((summary.covered / summary.total) * 100);
+  const detected = onboarding.status?.detected ?? null;
+  const state = onboarding.status?.state ?? null;
+  const gateStatus = state?.completedAt
+    ? 'completed'
+    : state?.skippedAt
+      ? 'skipped'
+      : 'pending';
 
-  function channelHealth(channelId: string, state: CoverageState) {
-    if (state !== 'covered') return coverageLabels[state];
+  function channelHealth(channelId: string, stateVal: CoverageState) {
+    if (stateVal !== 'covered') return coverageLabels[stateVal];
     if (channelId === 'ProductHunt') return 'MCP preset, preview payload only';
     if (!report) return 'Checking';
     const items = report.items.filter((i) => i.channels.includes(channelId) && i.connectorId !== 'postiz');
@@ -148,13 +199,13 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="op op-page onboarding" data-onboarding="true">
-      {error === SIGN_IN_REQUIRED && <LocalSignIn />}
+    <div className="op op-page onboarding" data-onboarding="true" data-onboarding-status={gateStatus}>
+      {(error === SIGN_IN_REQUIRED || onboarding.unauthorized) && <LocalSignIn />}
       <div className="op-heading onboarding-heading">
         <div>
           <span className="op-kicker">Setup</span>
           <h1>Connect your sources and providers</h1>
-          <p>Choose your providers. Checks never publish.</p>
+          <p>Review what is already detected in this workspace, connect providers or a local AI agent, or skip straight to the Composer. Checks never publish.</p>
         </div>
         <div className="onboarding-coverage" data-coverage-meter="true" data-coverage-covered={summary.covered} data-coverage-total={summary.total}>
           <span className="coverage-meter-label">
@@ -168,6 +219,102 @@ export default function Onboarding() {
           </small>
         </div>
       </div>
+
+      <section className="onboarding-summary" data-onboarding-summary="true" aria-label="Detected workspace setup">
+        <div className="onboarding-summary-grid">
+          <div className="onboarding-summary-card" data-onboarding-detected="brands">
+            <span className="onboarding-summary-label">Brands</span>
+            <strong>
+              {detected ? `${detected.brands.count} configured` : 'Checking…'}
+            </strong>
+            <small>
+              {detected && detected.brands.items.length > 0
+                ? detected.brands.items.map((b) => b.name).join(', ')
+                : 'No brands detected yet'}
+            </small>
+            <Link href="/connectors#brands">Manage brands</Link>
+          </div>
+          <div className="onboarding-summary-card" data-onboarding-detected="providers">
+            <span className="onboarding-summary-label">Provider accounts</span>
+            <strong>
+              {detected
+                ? `${detected.providers.configured}/${detected.providers.total} configured`
+                : 'Checking…'}
+            </strong>
+            <small>
+              {detected
+                ? detected.providers.configured > 0
+                  ? 'Ready for publishing'
+                  : detected.providers.missingEnv > 0
+                    ? `${detected.providers.missingEnv} missing env keys`
+                    : 'No provider accounts added yet'
+                : 'Checking provider accounts'}
+            </small>
+            <Link href="/connectors">Connect apps</Link>
+          </div>
+          <div className="onboarding-summary-card" data-onboarding-detected="agents">
+            <span className="onboarding-summary-label">Local AI agents</span>
+            <strong>
+              {detected
+                ? detected.agents.loggedIn > 0
+                  ? `${detected.agents.loggedIn} logged in`
+                  : state?.chosenAgent
+                    ? `Selected: ${state.chosenAgent}`
+                    : 'None logged in'
+                : 'Checking…'}
+            </strong>
+            <small>
+              {detected
+                ? `${detected.agents.installed} installed · ${detected.agents.runtime}`
+                : 'Checking local CLIs'}
+            </small>
+            <Link href="/agents">Agents & Integrations</Link>
+          </div>
+          <div className="onboarding-summary-card" data-onboarding-detected="sources">
+            <span className="onboarding-summary-label">Sources</span>
+            <strong>{report ? (notionReady ? 'Notion configured' : 'Notion keys missing') : 'Checking…'}</strong>
+            <small>Notion CMS and RSS/JSON feeds</small>
+            <Link href="/sources">Open Sources</Link>
+          </div>
+        </div>
+        <div className="onboarding-actions" data-onboarding-actions="true">
+          <div className="onboarding-actions-meta">
+            <span className={'onboarding-status ' + (gateStatus === 'completed' ? 'is-ready' : '')}>
+              {gateStatus === 'completed'
+                ? 'Setup completed'
+                : gateStatus === 'skipped'
+                  ? 'Setup skipped'
+                  : 'First-run setup'}
+            </span>
+            {gateStatus !== 'pending' && (
+              <Link href="/" className="onboarding-link-btn" data-onboarding-open-composer="true">
+                Open Composer
+              </Link>
+            )}
+          </div>
+          <div className="onboarding-actions-buttons">
+            <button
+              type="button"
+              className="onboarding-test"
+              data-onboarding-skip="true"
+              disabled={savingAction !== null}
+              onClick={() => void finish('skip')}
+            >
+              {savingAction === 'skip' ? 'Skipping…' : 'Skip for now'}
+            </button>
+            <button
+              type="button"
+              className="op-primary onboarding-done-btn"
+              data-onboarding-done="true"
+              disabled={savingAction !== null}
+              onClick={() => void finish('complete')}
+            >
+              {savingAction === 'complete' ? 'Saving…' : 'Done'}
+            </button>
+          </div>
+        </div>
+        {actionError && <p className="onboarding-error" role="alert">{actionError}</p>}
+      </section>
 
       {error && error !== SIGN_IN_REQUIRED && <p className="onboarding-error">{error}</p>}
 
@@ -210,7 +357,7 @@ export default function Onboarding() {
           {PROVIDERS.map((p) => {
             const h = providerHealth(report, p.connectors);
             return (
-              <li key={p.key} data-provider={p.key} data-health={h.state}>
+              <li key={p.key} data-provider={p.key} data-health={p.connectors.length === 0 ? 'stub' : h.state}>
                 <ProviderLogo id={p.logo} size={20} />
                 <div className="onboarding-row-main">
                   <strong>{p.name}</strong>
@@ -225,10 +372,10 @@ export default function Onboarding() {
                   type="button"
                   className="onboarding-test"
                   data-test-provider={p.key}
-                  disabled={testing === p.key}
+                  disabled={p.connectors.length === 0 || testing === p.key}
                   onClick={() => void test(p.key, p.connectors.length === 1 ? p.connectors[0] : undefined)}
                 >
-                  {testing === p.key ? 'Testing…' : 'Test'}
+                  {p.connectors.length === 0 ? 'Preview only' : testing === p.key ? 'Testing…' : 'Test'}
                 </button>
                 {tested[p.key] && <small className="onboarding-tested">{tested[p.key]}</small>}
               </li>
@@ -271,7 +418,11 @@ export default function Onboarding() {
             <p>Use Claude Code, Codex CLI, or Gemini CLI already logged in on this Mac. No API keys.</p>
           </div>
         </header>
-        <AgentSubscriptionPanel />
+        <AgentSubscriptionPanel
+          chosenAgent={state?.chosenAgent ?? null}
+          onChooseAgent={(id) => void chooseAgent(id)}
+          onDetected={handleAgentDetected}
+        />
       </section>
 
       <section className="onboarding-step" data-onboarding-step="channels">
@@ -304,6 +455,30 @@ export default function Onboarding() {
         </p>
       </section>
       <ProviderInstancesPanel compact />
+
+      <footer className="onboarding-footer" data-onboarding-footer="true">
+        <p>You can return to Setup at any time from More → Onboarding / Setup or ⌘K.</p>
+        <div className="onboarding-actions-buttons">
+          <button
+            type="button"
+            className="onboarding-test"
+            data-onboarding-skip-footer="true"
+            disabled={savingAction !== null}
+            onClick={() => void finish('skip')}
+          >
+            {savingAction === 'skip' ? 'Skipping…' : 'Skip for now'}
+          </button>
+          <button
+            type="button"
+            className="op-primary onboarding-done-btn"
+            data-onboarding-done-footer="true"
+            disabled={savingAction !== null}
+            onClick={() => void finish('complete')}
+          >
+            {savingAction === 'complete' ? 'Saving…' : 'Done — Open Composer'}
+          </button>
+        </div>
+      </footer>
     </div>
   );
 }

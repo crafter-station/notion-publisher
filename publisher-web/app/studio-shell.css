@@ -44,8 +44,42 @@ html[data-theme='dark'] .publisher {
 .bs-menu [role='menuitemradio']:hover,
 .bs-menu [role='menuitemradio']:focus-visible,
 .bs-menu [aria-checked='true'] { background: var(--op-hover); outline: none; }
-.bs-menu a { display: block; margin-top: 4px; padding: 8px; border-top: 1px solid var(--op-line); color: var(--op-quiet); font-size: 12px; text-decoration: none; }
+.bs-menu a { display: block; padding: 8px; color: var(--op-quiet); font-size: 12px; text-decoration: none; border-radius: 6px; }
+.bs-menu a:hover { background: var(--op-hover); color: var(--op-ink); }
+.bs-menu-footer { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--op-line); display: grid; gap: 2px; }
+.bs-menu-action {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--op-ink);
+  font-size: 12px; font-weight: 500; text-align: left;
+}
+.bs-menu-action:hover, .bs-menu-action:focus-visible { background: var(--op-hover); outline: none; }
+.bs-create-form { display: grid; gap: 6px; padding: 6px; }
+.bs-create-form input {
+  width: 100%; min-width: 0; height: 30px; padding: 4px 8px;
+  border: 1px solid var(--op-line); border-radius: 6px;
+  background: var(--op-canvas); color: var(--op-ink); font-size: 12px;
+}
+.bs-create-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.bs-create-cancel, .bs-create-submit {
+  padding: 4px 10px; border-radius: 6px; border: 1px solid var(--op-line);
+  font-size: 12px; background: transparent; color: var(--op-ink);
+}
+.bs-create-submit { background: var(--op-blue); border-color: var(--op-blue); color: #fff; }
+.bs-create-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 .bs-menu p, .bs-error { padding: 4px 8px; margin: 0; color: var(--op-danger); font-size: 12px; }
+.op-brand-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin: 0 0 14px; padding: 8px 12px;
+  border: 1px solid var(--op-line); border-radius: 10px;
+  background: var(--op-surface, transparent); font-size: 13px; color: var(--op-ink);
+}
+.op-brand-banner small { color: var(--op-muted, var(--op-quiet)); font-size: 12px; }
+.op-brand-banner-actions { display: inline-flex; align-items: center; gap: 8px; }
+.op-brand-banner button {
+  padding: 4px 10px; border: 1px solid var(--op-line); border-radius: 6px;
+  background: transparent; color: var(--op-ink); font-size: 12px; cursor: pointer;
+}
+.op-brand-banner button:hover { border-color: var(--op-muted, var(--op-quiet)); }
 .bs-compact { width: 170px; flex: none; margin-left: 12px; z-index: 50; }
 .bs-compact .bs-trigger { min-height: 32px; padding: 4px 6px; }
 .bs-compact .bs-label small { display: none; }

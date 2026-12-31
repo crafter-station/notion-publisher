@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ChevronDown,
   Command,
+  Compass,
   Moon,
   Sun,
   Images,
@@ -23,6 +24,7 @@ import {
 import { BrandSwitcher } from './brand-switcher';
 import { setActiveBrand } from '../lib/active-brand';
 import { QuickJumpPalette } from './quick-jump-palette';
+import { OnboardingGate } from './onboarding-gate';
 import { toggleAppTheme } from '../lib/theme';
 
 const primaryPages = [
@@ -38,6 +40,7 @@ const secondaryPages = [
   ['/agents', 'Agents & Integrations', Sparkles],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],
+  ['/onboarding', 'Onboarding / Setup', Compass],
   ['/settings', 'Settings', Settings],
 ] as const;
 
@@ -89,6 +92,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
       <div className="op-app">
         <div className="op-app-body">
           <LocalSession />
+          <OnboardingGate />
           <AppNav locale={locale} onLocaleChange={changeLocale} />
           {children}
         </div>
@@ -167,7 +171,7 @@ function AppNav({
           </svg>
           <span>Open Publisher</span>
         </Link>
-        <BrandSwitcher compact onChange={setActiveBrand} shortcut />
+        <BrandSwitcher compact onChange={setActiveBrand} shortcut={path !== '/'} />
         <nav aria-label={t('Sections')}>
           {primaryPages.map(([href, label, Icon]) => (
             <Link

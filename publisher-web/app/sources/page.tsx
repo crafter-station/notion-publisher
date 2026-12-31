@@ -1,5 +1,10 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
+import {
+  UNASSIGNED_BRAND,
+  setActiveBrand,
+  useBrandLibrary,
+} from '../../lib/active-brand';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ChannelLogo, ProviderLogo } from '../../components/brand-logo';
 import { useEffect, useRef, useState } from 'react';
@@ -117,6 +122,16 @@ async function readConnection(provider: string, signal: AbortSignal): Promise<Co
 }
 export default function Sources() {
   const t = useTranslations();
+  const brandLibrary = useBrandLibrary();
+  const activeBrand = brandLibrary.brands.find((b) => b.id === brandLibrary.active);
+  const activeBrandId =
+    brandLibrary.active && brandLibrary.active !== UNASSIGNED_BRAND
+      ? brandLibrary.active
+      : undefined;
+  const activeBrandChannels = new Set(
+    (activeBrand?.routes ?? []).map((r) => r.channel),
+  );
+  const [brandChannelsOnly, setBrandChannelsOnly] = useState(false);
   const [importing, setImporting] = useState<string | null>(null);
   const [importError, setImportError] = useState('');
   async function openNotion(pageId: string) {
@@ -127,7 +142,10 @@ export default function Sources() {
       const response = await fetch('/api/v1/notion/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pageId }),
+        body: JSON.stringify({
+          pageId,
+          ...(activeBrandId ? { brandId: activeBrandId } : {}),
+        }),
       });
       const result = (await response.json()) as {
         id: string;
@@ -172,11 +190,12 @@ export default function Sources() {
       const response = await fetch('/api/v1/notion/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          row.source === 'local_fixture'
+        body: JSON.stringify({
+          ...(row.source === 'local_fixture'
             ? { fixtureId: row.id }
-            : { pageId: row.id },
-        ),
+            : { pageId: row.id }),
+          ...(activeBrandId ? { brandId: activeBrandId } : {}),
+        }),
       });
       const result = (await response.json()) as {
         id?: string;
@@ -311,6 +330,7 @@ export default function Sources() {
     : null;
   const visible = channelCatalog.filter(
     (c) =>
+      (!brandChannelsOnly || !activeBrand || activeBrandChannels.has(c.id)) &&
       (category === 'All' || familyForChannel(c.id) === category) &&
       (route === 'All' || c.routes.some((r) => r === route)) &&
       (c.name + ' ' + c.routes.join(' '))
@@ -363,6 +383,57 @@ export default function Sources() {
       <p className="op-layers-note" data-layers-note="true">
         Sources are where content comes from: Notion and RSS/JSON feeds only. Providers (Typefully, Postiz, MySkool, Restream and similar) are publishing routes. Channels (X, YouTube, Skool, Product Hunt and others) are destinations. The channel and provider lists below are shown for reference.
       </p>
+      {brandLibrary.active && (
+        <div
+          className="op-brand-banner"
+          data-brand-filter-banner="true"
+          data-active-brand={activeBrand?.name ?? brandLibrary.active}
+        >
+          <div>
+            <span>
+              Active brand:{' '}
+              <strong>
+                {activeBrand?.name ??
+                  (brandLibrary.active === UNASSIGNED_BRAND
+                    ? 'Unassigned drafts'
+                    : 'Selected brand')}
+              </strong>
+              {activeBrand?.handle ? ` (${activeBrand.handle})` : ''}
+            </span>
+            {activeBrand && (
+              <small>
+                {' '}
+                · {activeBrand.routes.length} mapped channel
+                {activeBrand.routes.length === 1 ? '' : 's'} · Imported drafts
+                will be assigned to {activeBrand.name}
+              </small>
+            )}
+          </div>
+          <div className="op-brand-banner-actions">
+            {activeBrand && activeBrand.routes.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={brandChannelsOnly}
+                data-sources-brand-channels-toggle="true"
+                onClick={() => setBrandChannelsOnly((v) => !v)}
+              >
+                {brandChannelsOnly
+                  ? `Showing ${activeBrand.name} channels`
+                  : `Filter to ${activeBrand.name} channels`}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setBrandChannelsOnly(false);
+                setActiveBrand('');
+              }}
+            >
+              Show all brands
+            </button>
+          </div>
+        </div>
+      )}
       <section id="feed-sources" className="feed-source-section" data-sources-feed="true">
         <h2>RSS/JSON feed</h2>
         <FeedSourcePanel />
