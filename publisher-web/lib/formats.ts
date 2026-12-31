@@ -38,7 +38,7 @@ export const formatMatrix: ChannelFormats[] = [
     formats: [
       { id: 'standard', label: 'Post', required: ['text or media'], limits: { chars: 280, media: NO_DATA }, source: X_COUNT, checked: CHECKED },
       { id: 'thread', label: 'Thread', required: ['2 or more posts'], limits: { chars: 280, media: NO_DATA }, source: X_COUNT, checked: CHECKED, note: 'Per post.' },
-      { id: 'long', label: 'Long post', required: ['text'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, note: 'Composer shows 25,000 for X Premium; official source not confirmed on the check date.' },
+      { id: 'long', label: 'Long post', required: ['text'], limits: { chars: 25000 }, source: 'https://web.archive.org/web/2026/https://help.x.com/en/using-x/types-of-posts', checked: CHECKED, note: 'X Help Center, read from an archived copy because the live page refused access.' },
       { id: 'article', label: 'Article', required: ['title', 'body'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
     ],
   },
@@ -48,7 +48,7 @@ export const formatMatrix: ChannelFormats[] = [
       { id: 'video', label: 'Long video', required: ['video', 'title'], limits: { chars: 5000, duration: NO_DATA }, source: 'https://developers.google.com/youtube/v3/docs/videos', checked: CHECKED, note: 'Title max 100 characters; description max 5,000 characters; tags total 500 characters.' },
       { id: 'short', label: 'Short', required: ['vertical or square video', 'title'], limits: { duration: 'Up to 3 minutes' }, source: YT_SHORTS, checked: CHECKED },
       { id: 'community', label: 'Community post', required: ['text or media'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
-      { id: 'live', label: 'Live', required: ['title'], limits: { duration: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'live', label: 'Live', required: ['title'], limits: { chars: 5000, duration: NO_DATA }, source: 'https://developers.google.com/youtube/v3/live/docs/liveBroadcasts', checked: CHECKED, note: 'Broadcast title max 100 characters; description max 5,000 characters.' },
     ],
   },
   {
@@ -109,7 +109,7 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'Devto',
     formats: [
-      { id: 'article', label: 'Article', required: ['title', 'body_markdown'], limits: { chars: NO_DATA }, source: 'https://developers.forem.com/api/v1', checked: CHECKED, note: 'The Forem API lists title and body_markdown; no length limit found.' },
+      { id: 'article', label: 'Article', required: ['title', 'body_markdown'], limits: { chars: NO_DATA }, source: 'https://developers.forem.com/api/v1', checked: CHECKED, note: 'The Forem API lists title and body_markdown and up to 4 tags; no character limit found.' },
     ],
   },
   {

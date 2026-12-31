@@ -6,12 +6,12 @@ Run 29, extended in run 30. Data file: `publisher-web/lib/formats.ts`. Sources c
 | --- | --- | --- | --- | --- | --- | --- |
 | X | Post | text or media | 280 | no hallado | | [X counting characters](https://docs.x.com/fundamentals/counting-characters) |
 | X | Thread | 2 or more posts | 280 per post | no hallado | | [X counting characters](https://docs.x.com/fundamentals/counting-characters) |
-| X | Long post | text | no hallado | | | no hallado (composer shows 25,000 for Premium, not confirmed) |
+| X | Long post | text | 25,000 | | | [X Help Center, archived copy](https://web.archive.org/web/2026/https://help.x.com/en/using-x/types-of-posts) (live page refused access) |
 | X | Article | title, body | no hallado | | | no hallado |
 | YouTube | Long video | video, title | title 100, description 5,000, tags 500 total | | no hallado | [YouTube Data API videos](https://developers.google.com/youtube/v3/docs/videos) |
 | YouTube | Short | vertical or square video, title | | | up to 3 minutes | [YouTube Help](https://support.google.com/youtube/answer/15424877) |
 | YouTube | Community post | text or media | no hallado | | | no hallado |
-| YouTube | Live | title | | | no hallado | no hallado |
+| YouTube | Live | title | title 100, description 5,000 | | no hallado | [YouTube LiveBroadcasts](https://developers.google.com/youtube/v3/live/docs/liveBroadcasts) |
 | Instagram | Feed post | image or video | no hallado | | | no hallado |
 | Instagram | Carousel | 2 or more images or videos | no hallado | up to 20 items | | [Instagram content publishing](https://developers.facebook.com/docs/instagram-platform/content-publishing) |
 | Instagram | Reel | video | no hallado | | no hallado | no hallado |
@@ -28,7 +28,7 @@ Run 29, extended in run 30. Data file: `publisher-web/lib/formats.ts`. Sources c
 | Mastodon | Post | text or media | 500 by default (admins can change it) | up to 4 images | | [Mastodon posting](https://docs.joinmastodon.org/user/posting/) |
 | Facebook | Page post | text or media | no hallado | no hallado | | no hallado |
 | Reddit | Post | title, subreddit | no hallado | | | no hallado (composer shows 40,000, not confirmed) |
-| dev.to | Article | title, body_markdown | no hallado | | | [Forem API](https://developers.forem.com/api/v1) (fields only, no length limit found) |
+| dev.to | Article | title, body_markdown | no hallado | | | [Forem API](https://developers.forem.com/api/v1) (fields and up to 4 tags; no character limit found) |
 | daily.dev | Squad post | text or link | no hallado | | | no hallado |
 | Pinterest | Pin | image or video, board | title 100, description 800, alt text 500 | | | [Pinterest API pins create](https://developers.pinterest.com/docs/api/v5/pins-create) |
 

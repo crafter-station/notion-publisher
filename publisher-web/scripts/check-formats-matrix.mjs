@@ -7,8 +7,11 @@ for (const ch of ['X', 'YouTube', 'Instagram', 'TikTok', 'LinkedIn', 'Bluesky', 
 assert(src.includes("'no hallado'"), 'unknown limits marked no hallado');
 const urls = [...src.matchAll(/'(https:\/\/[^']+)'/g)].map((m) => m[1]);
 assert(urls.length >= 6, 'official source urls present');
-assert(urls.every((u) => /^https:\/\/(docs\.x\.com|support\.google\.com|developers\.facebook\.com|docs\.joinmastodon\.org|developers\.forem\.com|developers\.pinterest\.com|developers\.google\.com|developers\.tiktok\.com|www\.linkedin\.com|github\.com\/bluesky-social)/.test(u)), 'sources are official');
+const officialPrefixes = ["https://docs.x.com/", "https://support.google.com/", "https://developers.facebook.com/", "https://docs.joinmastodon.org/", "https://developers.forem.com/", "https://developers.pinterest.com/", "https://developers.google.com/", "https://developers.tiktok.com/", "https://www.linkedin.com/", "https://github.com/bluesky-social/", "https://web.archive.org/web/2026/https://help.x.com/", "https://core.telegram.org/", "https://docs.discord.com/", "https://github.com/farcasterxyz/"];
+assert(urls.every((u) => officialPrefixes.some((prefix) => u.startsWith(prefix))), 'sources are official');
 
+assert(src.includes('chars: 25000'), 'X long post limit');
+assert(src.includes('Broadcast title max 100 characters; description max 5,000 characters.'), 'YouTube live limits');
 const base = process.env.TEST_BASE_URL || process.env.OPEN_PUBLISHER_TEST_URL || 'http://127.0.0.1:3000';
 const login = await fetch(base + '/signin-with-chatgpt?return_to=/', { redirect: 'manual' });
 const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin: base, 'content-type': 'application/json' };
