@@ -1,5 +1,6 @@
 import { context, handle, respond, ApiError } from '../../../../../lib/server/context';
 import { readInput } from '../../../../../lib/server/drafts';
+import { adaptCascade, suggestChannels } from '../../../../../lib/server/composer-cascade';
 import { refinePost, textInput } from '../../../../../lib/server/composer-ai';
 import { detectAgentClis, type AgentCliId } from '../../../../../lib/server/agent-cli';
 
@@ -28,6 +29,12 @@ export const POST = (request: Request) =>
     }
     const action = input.action as Record<string, unknown> | undefined;
     if (!action || typeof action !== 'object' || Array.isArray(action)) throw new ApiError(400, 'invalid_action', 'Choose an AI action.');
+    if (action.kind === 'cascade' || action.kind === 'suggest_channels') {
+      const result = action.kind === 'cascade'
+        ? await adaptCascade(action, agent as AgentCliId | 'auto')
+        : await suggestChannels(action, agent as AgentCliId | 'auto');
+      return respond({ ...result, agent: result.source.agent ?? null, mock: result.source.kind === 'mock' });
+    }
     if (action.kind !== 'refine') throw new ApiError(400, 'invalid_action', 'This AI action is not supported.');
     const instruction = textInput(action.instruction, 'Instruction', 2000, true);
     const result = await refinePost({

@@ -32,3 +32,32 @@ assert.equal(emptyRefine.status, 400);
 const badAgent = await refineCall({ agent: 'unknown', action: { kind: 'refine', channelId: 'X', current: 'Text', instruction: 'Condense' } });
 assert.equal(badAgent.status, 400);
 console.log('Refine check passed: mocked local agent, validation, no publishing.');
+
+// Channel suggestions and whole-cascade adaptation through the same mocked agent.
+const launch = await refineCall({ agent: 'auto', action: { kind: 'suggest_channels', body: 'Today we launch our open source editor on Product Hunt.', family: 'social' } });
+assert.equal(launch.status, 200);
+const launchData = await launch.json();
+assert.equal(launchData.mock, true);
+const suggested = launchData.suggestions.map((s) => s.channelId);
+assert.ok(suggested.includes('ProductHunt'));
+assert.ok(suggested.includes('GitHubReleases'));
+assert.ok(!suggested.includes('Restream') && !suggested.includes('Spotify'));
+
+const cascade = await refineCall({ agent: 'auto', action: { kind: 'cascade', primaryChannelId: 'X', body: 'A weekly update for our readers.', targets: ['X', 'LinkedIn', 'Threads'] } });
+assert.equal(cascade.status, 200);
+const cascadeData = await cascade.json();
+assert.deepEqual(cascadeData.variants.map((v) => v.channelId), ['X', 'LinkedIn', 'Threads']);
+assert.ok(cascadeData.variants.every((v) => v.text.startsWith('A weekly update for our readers.')));
+const perChannel = await refineCall({ agent: 'auto', action: {
+  kind: 'cascade', primaryChannelId: 'X', body: 'Original', targets: ['X', 'LinkedIn'],
+  fromCurrent: true, current: { LinkedIn: 'Custom LinkedIn copy' }, instruction: 'Condense',
+} });
+assert.equal(perChannel.status, 200);
+assert.ok((await perChannel.json()).variants[1].text.startsWith('Custom LinkedIn copy'));
+for (const action of [
+  { kind: 'suggest_channels', body: '', family: 'social' },
+  { kind: 'cascade', primaryChannelId: 'X', body: '', targets: ['X'] },
+  { kind: 'cascade', primaryChannelId: 'X', body: 'Text', targets: [] },
+  { kind: 'cascade', primaryChannelId: 'X', body: 'Text', targets: ['Unknown'] },
+]) assert.equal((await refineCall({ agent: 'auto', action })).status, 400);
+console.log('Cascade check passed: mocked channel suggestions, channel versions, validation.');

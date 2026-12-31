@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 import { verifyIsolation } from './test-server.mjs';
@@ -14,7 +15,7 @@ if (process.env.OPEN_PUBLISHER_TEST_DIR) {
 const SCREEN_DIR = process.env.OPEN_PUBLISHER_TEST_DIR
   ? join(process.env.OPEN_PUBLISHER_TEST_DIR, 'screens')
   : join(homedir(), 'build/open-publisher-night/screens');
-const ARTIFACTS = '/opt/cursor/artifacts';
+const ARTIFACTS = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : SCREEN_DIR;
 await mkdir(SCREEN_DIR, { recursive: true });
 await mkdir(ARTIFACTS, { recursive: true });
 
