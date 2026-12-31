@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, Search } from 'lucide-react';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { BRAND_CHANGED_EVENT, DraftBrandBar } from '../components/draft-brand-bar';
+import { useComposerAxis } from '../hooks/use-composer-axis';
 import { pickInstanceRoute, routeText } from '../lib/provider-instances';
 import { defaultInstanceRoute } from '../lib/destination-route';
 import { useTranslations } from '../lib/i18n';
@@ -173,6 +174,8 @@ export default function Home() {
   const [libraryView, setLibraryView] = useState<LibraryView>('drafts');
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>({ sort: 'updated-desc', platform: '', tag: '' });
   const [headerChannels, setHeaderChannels] = useState<HTMLDivElement | null>(null);
+  const [composerShell, setComposerShell] = useState<HTMLDivElement | null>(null);
+  useComposerAxis(composerShell);
   const activeForNew = library.active && library.active !== UNASSIGNED_BRAND ? library.active : '';
   const newDraftBrand = pendingBrand ?? activeForNew;
   const providerInstances = useProviderInstances();
@@ -1938,7 +1941,7 @@ export default function Home() {
             />
           )}
           {signedIn && <PublicationSetPicker value={publicationSet} onChange={setPublicationSet} onBusyChange={busy => {setSaving(busy); setSetOperation(busy);}} disabled={saving} canEdit={role === 'administrator' || role === 'editor'} />}
-          <div className="composer-shell uc-shell" data-view={view}>
+          <div className="composer-shell uc-shell" data-view={view} ref={setComposerShell}>
             <section className="composer">
               {focusMode && (
                 <div className="focus-mode-bar" data-focus-mode-bar="true">

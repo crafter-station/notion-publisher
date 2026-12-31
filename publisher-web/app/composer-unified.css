@@ -885,7 +885,8 @@ html .publisher.compact .mobile-mode-switcher { display: none; }
   display: block;
   max-width: 495px;
   margin: 0 auto 16px;
-  padding: 0 24px;
+  /* writing-area inline padding + avatar column (40px) + column gap (10px) */
+  padding: 0 24px 0 calc(24px + 50px);
   font-size: 12px;
   line-height: 18px;
   color: var(--op-quiet);
@@ -922,4 +923,21 @@ html .publisher.compact .mobile-mode-switcher { display: none; }
   height: 14px;
   padding: 0 4px;
   font-size: 10px;
+}
+
+/* ================================================================
+   #182 — Shared center axis and left edges
+   Everything in the column (edit tabs, brand header, post text, media,
+   per-post tools, status line) centers on the composer-shell axis; the
+   floating AI pill follows the same axis via --composer-axis-x.
+   ================================================================ */
+/* Edit tabs start at the post content column, aligned with brand name and text. */
+.publisher .composer-shell.uc-shell .uc-edit-tabs { padding-left: 50px; }
+/* Media sits under the post content column too. */
+.publisher .composer-shell.uc-shell .writing-area > .media-manager { margin-left: 50px; }
+/* Reserve room at the end of the scroll area so the floating pill never covers content. */
+.publisher .composer-shell.uc-shell .writing-area { padding-bottom: 24px; }
+.publisher .composer-shell.uc-shell > .composer { padding-bottom: 104px; }
+@media (max-width: 768px) {
+  .publisher .composer-status { padding: 0 12px 0 calc(12px + 50px); }
 }
