@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 import { verifyIsolation } from './test-server.mjs';
@@ -10,7 +10,7 @@ if (process.env.OPEN_PUBLISHER_TEST_DIR) {
   await verifyIsolation(base, process.env);
 }
 
-const ARTIFACTS = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : join(process.env.OPEN_PUBLISHER_TEST_DIR || '/tmp', 'screens');
+const ARTIFACTS = join(process.env.OPEN_PUBLISHER_TEST_DIR || tmpdir(), 'screens');
 await mkdir(ARTIFACTS, { recursive: true });
 
 const browser = await chromium.launch({
@@ -26,11 +26,6 @@ async function shoot(page, name) {
   const file = `channels-integrations-${label}-${name}.png`;
   const dest = join(ARTIFACTS, file);
   await page.screenshot({ path: dest, fullPage: true, animations: 'disabled' });
-  const isolated = process.env.OPEN_PUBLISHER_TEST_DIR;
-  if (isolated) {
-    await mkdir(join(isolated, 'screens'), { recursive: true });
-    await copyFile(dest, join(isolated, 'screens', file));
-  }
   return dest;
 }
 

@@ -14,12 +14,12 @@ import { ChannelLogo } from '../components/brand-logo';
 import { ConnectAppsLink } from '../components/connect-apps-rail';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
-import { CascadeAiToolbar, CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
+import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
+import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
 import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
-import { ProviderDryRuns } from '../components/provider-dry-run';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
@@ -71,7 +71,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Play, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -224,10 +224,8 @@ export default function Home() {
   const orchestrationRef = useRef<OrchestrationPanelHandle | null>(null);
   const [orchestrationAction, setOrchestrationAction] =
     useState<OrchestrationActionState>({
-      canPreview: false,
       canPublish: false,
       scheduled: false,
-      previewing: false,
       batch: false,
     });
   const [channelSettings, setChannelSettings] = useState<
@@ -735,6 +733,8 @@ export default function Home() {
       window.setTimeout(() => {
         window.dispatchEvent(new CustomEvent(CASCADE_AI_EVENT, { detail: command === 'ai-suggest-channels' ? 'suggest' : 'cascade' }));
       }, 120);
+    } else if (command === 'ai-chat') {
+      window.setTimeout(() => window.dispatchEvent(new Event(COMPOSER_CHAT_EVENT)), 120);
     } else if (command.startsWith('ai-')) {
       const trigger = document.querySelector<HTMLElement>('[data-ai-draft-trigger="0"]');
       const root = trigger?.closest('[data-ai-draft]');
@@ -1622,35 +1622,6 @@ export default function Home() {
                 <span>{t('Schedule')}</span>
               </button>
             )}
-            {mode === 'write' && (
-              <button
-                type="button"
-                className="topbar-preview-btn"
-                data-topbar-preview="true"
-                disabled={
-                  !orchestrationAction.canPreview ||
-                  orchestrationAction.previewing
-                }
-                title={
-                  orchestrationAction.previewing
-                    ? 'Preparing payload preview…'
-                    : !record || dirty
-                      ? 'Save the draft to preview the payload'
-                      : 'Preview the payload'
-                }
-                onClick={() => {
-                  if (focusMode) setFocusMode(false);
-                  orchestrationRef.current?.preview();
-                }}
-              >
-                <Play size={13} aria-hidden="true" />
-                <span>
-                  {orchestrationAction.previewing
-                    ? 'Preparing…'
-                    : t('Preview payload')}
-                </span>
-              </button>
-            )}
             {mode === 'write' && !orchestrationAction.scheduled && (
               <button type="button" data-topbar-publish="true" className="topbar-publish-btn"
                 disabled={!orchestrationAction.canPublish || hasBlockingErrors}
@@ -2528,31 +2499,6 @@ export default function Home() {
                       }}
                     />
                   )}
-                  {mode === 'write' && signedIn && (
-                    <CascadeAiToolbar
-                      key={draftSessionKey + ':' + (record?.id ?? 'new')}
-                      original={base}
-                      channels={selectedDestinations
-                        .filter((d, i, all) => all.findIndex((other) => other.channel === d.channel) === i)
-                        .map((d) => ({ id: d.channel, format: d.format, current: channelCopy(versions, base, d.channel, postizCopy && Object.hasOwn(postizFields, d.channel)) }))}
-                      family={contentType}
-                      brand={library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name}
-                      disabled={loading || role === 'approver'}
-                      onAddChannels={(ids) => {
-                        const added = ids
-                          .filter((id) => channelCatalog.some((c) => c.id === id) && !selectedDestinations.some((d) => d.channel === id))
-                          .map((id) => ({ channel: id, format: formatsFor(id)[0].id }));
-                        if (added.length) changeDestinations([...selectedDestinations, ...added]);
-                      }}
-                      onApply={(next) => {
-                        const mapped = Object.fromEntries(Object.entries(next).map(([id, text]) => [
-                          postizCopy && Object.hasOwn(postizFields, id) ? postizVersionKey(id) : id,
-                          text,
-                        ]));
-                        setVersions((prev) => ({ ...prev, ...mapped }));
-                      }}
-                    />
-                  )}
                   <MediaManager
                     key={draftSessionKey}
                     draftId={record?.id || null}
@@ -2628,24 +2574,13 @@ export default function Home() {
                   </>}
                   <details className="uc-secondary">
                     <summary>Checks and settings</summary>
-                <DraftLimitChecks
+                  <DraftLimitChecks
                     destinations={parseDestinations(channelSettings.destinations)}
                     title={title}
                     bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
                     settings={channelSettings}
                     hasMedia={mediaIds.length > 0}
                     mediaIds={mediaIds}
-                  />
-                  <ProviderDryRuns
-                    unsavedComposer
-                    defaultConnectors={connectorCatalog}
-                    draftId={record?.id ?? null}
-                    destinations={parseDestinations(channelSettings.destinations)}
-                    title={title}
-                    bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
-                    settings={channelSettings}
-                    mediaIds={mediaIds}
-                    onRestreamFileIdChange={(value) => setChannelSettings((prev) => ({ ...prev, restream_file_id: value }))}
                   />
                   {(editingOriginal ? inferFamilies(selectedDestinations) : selectedDestinations.filter((d) => d.channel === channel).map(familyForDestination))
                     .filter((family) => selectedDestinations.length > 0 || family !== 'social')
@@ -2904,7 +2839,6 @@ export default function Home() {
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
                 actionRef={orchestrationRef}
-                onPreviewed={refreshQueueCount}
                 onActionStateChange={setOrchestrationAction}
                 onSetting={(key, value) =>
                   setChannelSettings((prev) => {
@@ -3099,6 +3033,36 @@ export default function Home() {
             </div>
           </section>
         )}
+      {mode === 'write' && signedIn && (
+        <ComposerAssistant
+          draftId={record?.id ?? null}
+          title={title}
+          activeChannel={editingOriginal ? null : channel}
+          activeText={copy}
+          onApplyOriginal={(text) => setBase(text)}
+          key={draftSessionKey}
+          original={base}
+          channels={selectedDestinations
+            .filter((d, i, all) => all.findIndex((other) => other.channel === d.channel) === i)
+            .map((d) => ({ id: d.channel, format: d.format, current: channelCopy(versions, base, d.channel, postizCopy && Object.hasOwn(postizFields, d.channel)) }))}
+          family={contentType}
+          brand={library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name}
+          disabled={loading || role === 'approver'}
+          onAddChannels={(ids) => {
+            const added = ids
+              .filter((id) => channelCatalog.some((c) => c.id === id) && !selectedDestinations.some((d) => d.channel === id))
+              .map((id) => ({ channel: id, format: formatsFor(id)[0].id }));
+            if (added.length) changeDestinations([...selectedDestinations, ...added]);
+          }}
+          onApply={(next) => {
+            const mapped = Object.fromEntries(Object.entries(next).map(([id, text]) => [
+              postizCopy && Object.hasOwn(postizFields, id) ? postizVersionKey(id) : id,
+              text,
+            ]));
+            setVersions((prev) => ({ ...prev, ...mapped }));
+          }}
+        />
+      )}
       </section>
     </div>
   );

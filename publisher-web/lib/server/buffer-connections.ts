@@ -1,10 +1,14 @@
 import { env } from 'cloudflare:workers';
+import { vaultOverlay } from './credential-overlay';
 import type { ConnectionInventory } from './connections';
 import { jsonRequest } from './delivery-transport';
 import { discoverBuffer } from './buffer-adapter';
 
 export async function bufferConnections(): Promise<ConnectionInventory> {
-  const bindings = env as unknown as Record<string, unknown>;
+  const bindings: Record<string, unknown> = {
+    ...(env as unknown as Record<string, unknown>),
+    ...vaultOverlay(),
+  };
   const result: ConnectionInventory = {
     provider: 'buffer',
     state: 'missing_configuration',

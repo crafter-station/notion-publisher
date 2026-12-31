@@ -1640,7 +1640,7 @@ export function ChannelPreviewCard({
           </div>
           <div>
             <dt>Status</dt>
-            <dd>Draft only · {'{{SUBSTACK_PUBLICATION_URL}}'}</dd>
+            <dd>Draft · {'{{SUBSTACK_PUBLICATION_URL}}'}</dd>
           </div>
         </dl>
         <div className="op-pv-email-body">

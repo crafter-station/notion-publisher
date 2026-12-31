@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { installLoadedNavigation } from './composer-test-helpers.mjs';
 import { verifyIsolation } from './test-server.mjs';
@@ -9,10 +9,8 @@ import { base } from './local-test-url.mjs';
 
 await verifyIsolation(base, process.env);
 
-const screenDir = join(process.env.OPEN_PUBLISHER_TEST_DIR || '/tmp', 'screens');
-const artifactDir = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : screenDir;
+const screenDir = join(process.env.OPEN_PUBLISHER_TEST_DIR || tmpdir(), 'screens');
 await mkdir(screenDir, { recursive: true });
-await mkdir(artifactDir, { recursive: true });
 
 const desktop = { width: 1440, height: 900 };
 const mobile = { width: 390, height: 844 };
@@ -42,7 +40,6 @@ try {
     const file = name + '.png';
     const path = join(screenDir, file);
     await page.screenshot({ path, fullPage: true, animations: 'disabled' });
-    await copyFile(path, join(artifactDir, file));
   }
 
   for (const scenario of scenarios) {

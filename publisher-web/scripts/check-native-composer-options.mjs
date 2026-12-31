@@ -216,13 +216,19 @@ try {
   assert.equal(await authorInput.inputValue(), 'urn:li:organization:555', 'Author URN persists across reload');
   assert.equal(await thReply.inputValue(), 'mentioned_only', 'Reply control persists across reload');
 
-  const responsePromise = page.waitForResponse(
-    (res) => res.url().endsWith('/api/v1/drafts/' + draftId + '/orchestrate') && res.request().method() === 'POST',
-  );
-  await page.locator('.op-panel button.op-schedule').click();
-  const response = await responsePromise;
-  assert.equal(response.status(), 201);
-  const simulation = await response.json();
+  assert.equal(await page.locator('.op-panel button.op-schedule').count(), 0, 'Dry-run button must not appear in Composer UI');
+  const simulation = await page.evaluate(async (id) => {
+    const res = await fetch('/api/v1/drafts/' + id + '/orchestrate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        channels: ['LinkedIn', 'Threads'],
+        preferredConnectors: { LinkedIn: 'native_linkedin', Threads: 'native_threads' },
+      }),
+    });
+    if (res.status !== 201) throw new Error('Expected 201, got ' + res.status);
+    return res.json();
+  }, draftId);
   assert.equal(simulation.run.mode, 'dry_run');
   assert.equal(simulation.run.liveAllowed, undefined);
   const liItem = simulation.items.find((item) => item.connectorId === 'native_linkedin');

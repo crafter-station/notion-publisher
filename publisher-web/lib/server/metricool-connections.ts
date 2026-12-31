@@ -1,10 +1,14 @@
 import { env } from 'cloudflare:workers';
+import { vaultOverlay } from './credential-overlay';
 import type { ConnectionInventory } from './connections';
 import { jsonRequest } from './delivery-transport';
 import { discoverMetricool } from './metricool-adapter';
 
 export async function metricoolConnections(): Promise<ConnectionInventory> {
-  const bindings = env as unknown as Record<string, unknown>;
+  const bindings: Record<string, unknown> = {
+    ...(env as unknown as Record<string, unknown>),
+    ...vaultOverlay(),
+  };
   const result: ConnectionInventory = {
     provider: 'metricool',
     state: 'missing_configuration',
