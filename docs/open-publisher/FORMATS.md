@@ -229,4 +229,4 @@ Provider capability data, official URLs and check dates are in publisher-web/lib
 
 ## In-app page
 
-The read-only /formats page shows this matrix, with source links and check dates for each limit. Search and filter by channel or category. Open it from the composer Destinations panel, Connectors > Channels, /channels, or Cmd+K (Channel formats).
+The read-only /formats page shows this matrix, with source links for each known limit. Search and filter by channel or category, or use **Limit data** to find formats with missing values, formats with all limits classified, or archived sources. **Show verification details** reveals check dates, unknown required fields and searched pages. **Not applicable** is used only when the format itself excludes that type of content, such as uploaded video duration for TikTok photo posts and LinkedIn document posts. Other missing values remain unknown. Open it from the composer Destinations panel, Connectors > Channels, /channels, or Cmd+K (Channel formats).

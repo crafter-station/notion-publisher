@@ -1,3 +1,4 @@
+import { formatLimitState } from './format-display';
 import type { ChannelFormat } from './formats';
 import type { DestinationSelection } from './destination-formats';
 import { findMatrixFormat, formatLimitSources, unknownCheck, type CheckStatus, type LimitCheck } from './draft-limit-validation';
@@ -354,7 +355,12 @@ export function validateDraftMedia(d: DestinationSelection, media: DraftMedia[])
       return { status: 'ok', message };
     });
     checks.push(combine('media-duration', 'Duration', parts.map((p) => ({ ...p, message: p.message.trim() })), f, 'duration'));
-  } else checks.push(unknownCheck('media-duration', 'Duration', f));
+  } else {
+    const display = f ? formatLimitState(d.channel, f, 'duration') : undefined;
+    if (display?.state === 'na') {
+      checks.push({ id: 'media-duration', label: 'Duration', status: 'warning', message: display.exception.reason + ' Review the attached timed media.', sources: [display.exception.source], checked: display.exception.checked });
+    } else checks.push(unknownCheck('media-duration', 'Duration', f));
+  }
 
   if (f && rule.mimes) {
     const r = rule.mimes;

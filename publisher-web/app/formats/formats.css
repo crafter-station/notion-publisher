@@ -72,3 +72,14 @@
 .formats-providers p { color: var(--op-quiet); }
 .formats-provider-table { margin-top: 12px; }
 .formats-provider-table td { padding: 8px; overflow-wrap: anywhere; vertical-align: top; }
+
+.formats-filters { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
+.formats-view-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: 12px; color: var(--op-quiet); }
+.formats-view-options > label { display: inline-flex; align-items: center; gap: 8px; color: var(--op-ink); cursor: pointer; }
+.formats-view-options > button { margin-left: auto; }
+.formats-evidence.formats-inline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.formats-page [hidden] { display: none !important; }
+@media (max-width: 800px) {
+  .formats-filters { grid-template-columns: minmax(0, 1fr); }
+  .formats-view-options > button { margin-left: 0; }
+}

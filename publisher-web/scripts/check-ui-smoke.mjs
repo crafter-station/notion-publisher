@@ -1085,6 +1085,7 @@ try {
       missingDate: values.filter((v) => !v.querySelector('time[datetime]')).length,
       missingEvidence: values.filter((v) => {
         const unknown = v.querySelector('.formats-value-main [data-format-unknown]');
+        if (v.querySelector('[data-format-na]')) return !v.querySelector('a[href^="https://"]');
         return unknown ? unknown.textContent !== 'no hallado' : !v.querySelector('a[href^="https://"]');
       }).length,
     };
@@ -1093,6 +1094,19 @@ try {
   assert.equal(evidenceCheck.missingDate, 0, 'Every format limit shows its check date');
   assert.equal(evidenceCheck.missingEvidence, 0, 'Every format limit has a source or an unknown badge');
 
+  assert.equal(await xStandard.locator('time').isVisible(), false, 'Repeated check dates are hidden by default');
+  await formatsPage.locator('[data-formats-details="true"]').check();
+  assert.equal(await xStandard.locator('time').isVisible(), true, 'Verification details can be shown');
+  await formatsPage.locator('[data-formats-details="true"]').uncheck();
+  const dataFilter = formatsPage.locator('[data-formats-data-filter="true"]');
+  await dataFilter.selectOption('chars');
+  await formatsPage.locator('[data-formats-channel="Facebook"]').waitFor();
+  assert.equal(await formatsPage.locator('[data-formats-channel="X"] [data-format="standard"]').count(), 0);
+  assert.equal(await formatsPage.locator('[data-format-limit="chars"]').count(), await formatsPage.locator('[data-format-limit="chars"][data-format-state="unknown"]').count());
+  await dataFilter.selectOption('duration');
+  assert.equal(await formatsPage.locator('[data-formats-channel="TikTok"] [data-format="photo"]').count(), 0);
+  await formatsPage.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  assert.equal(await formatsPage.locator('[data-formats-channel="TikTok"] [data-format="photo"] [data-format-limit="duration"]').getAttribute('data-format-state'), 'na');
   const formatsSearch = formatsPage.locator('[data-formats-search="true"]');
   await formatsSearch.fill('Facebook');
   await page.waitForFunction(() => document.querySelectorAll('[data-formats-channel]').length === 1);
