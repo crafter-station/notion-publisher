@@ -1,0 +1,24 @@
+{
+  "name": "open-publisher-landing",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "catalog": "tsx scripts/build-catalog.ts",
+    "predev": "npm run catalog",
+    "dev": "vite",
+    "prebuild": "npm run catalog",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "check": "npm run catalog && node scripts/check-catalog.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
+    "simple-icons": "^16.42.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.5"
+  }
+}
