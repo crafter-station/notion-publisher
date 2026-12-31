@@ -62,6 +62,28 @@ export default defineConfig(async () => {
           new URL('./node_modules/pkce-challenge/dist/index.node.js', import.meta.url),
         ),
       },
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'lucide-react',
+        '@base-ui/react',
+        'clsx',
+        'class-variance-authority',
+        'cmdk',
+        'embla-carousel-react',
+        'input-otp',
+        'react-day-picker',
+        'react-markdown',
+        'react-resizable-panels',
+        'recharts',
+        'tailwind-merge',
+      ],
     },
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }

@@ -35,7 +35,7 @@ export function isCancelledError(
     if (msg === 'Failed to fetch') return true;
   }
   if (typeof err === 'string') {
-    if (err === 'Cancelled' || err === 'Canceled') return true;
+    if (err === 'Cancelled' || err === 'Canceled' || err === 'cancelled' || err === 'unmount' || err === 'superseded') return true;
   }
   return false;
 }
