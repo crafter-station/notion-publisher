@@ -398,7 +398,12 @@ export default function Connectors() {
   }, []);
 
   const catalog = useList<Connector>('connectors');
-  const [view, setView] = useState('Apps');
+  const [view, setView] = useState<'Apps' | 'Brands' | 'Connectors' | 'Channels'>(() => {
+    if (typeof window === 'undefined') return 'Apps';
+    const param = new URLSearchParams(window.location.search).get('view');
+    if (param === 'Brands' || param === 'Connectors' || param === 'Channels') return param;
+    return 'Apps';
+  });
 
   // Interactive Clean-Room Postiz Preview Payload Inspector state
   const [postizVariantId, setPostizVariantId] = useState<string>('x');
@@ -836,20 +841,24 @@ export default function Connectors() {
           </p>
         </div>
         <div className="op-row">
-          {(['Apps', 'Connectors', 'Channels'] as const).map((v) => (
+          {(['Apps', 'Brands', 'Connectors', 'Channels'] as const).map((v) => (
             <button
               type="button"
               key={v}
               aria-pressed={view === v}
+              data-connectors-view={v}
               onClick={() => setView(v)}
             >
-              {v === 'Apps' ? v : v + ' · ' + (v === 'Channels' ? channelCatalog.length : catalog.data.length)}
+              {v === 'Apps' || v === 'Brands'
+                ? v
+                : v + ' · ' + (v === 'Channels' ? channelCatalog.length : catalog.data.length)}
             </button>
           ))}
         </div>
       </div>
 
       {view === 'Apps' && <ConnectAppsCatalog embedded />}
+      {view === 'Brands' && <BrandsPanel />}
 
       {view === 'Connectors' && (
       <>
@@ -1746,7 +1755,7 @@ export default function Connectors() {
       )}
 
       {!needsSignIn && catalog.error && <p role="alert">{catalog.error}</p>}
-      {view === 'Connectors' ? (
+      {view === 'Connectors' && (
         <>
           <section
             className="op-group op-primary-providers-band"
@@ -1806,7 +1815,8 @@ export default function Connectors() {
             </section>
           )}
         </>
-      ) : (
+      )}
+      {view === 'Channels' && (
         <ChannelsIntegrationsStudio mode="full" connectors={catalog.data} />
       )}
       {view === 'Connectors' && (

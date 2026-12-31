@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ArrowUp, ArrowDown, MessageCircle, Share2, Link2 } from 'lucide-react';
+import { abortWithReason, isAbortError } from '../lib/abort';
 import { redditPreview } from '../lib/reddit-preview';
 import type { ConnectionInventory } from '../lib/server/connections';
 
@@ -41,14 +42,14 @@ export function RedditPreview({
       .then((identity) => {
         if (!controller.signal.aborted) setResult({ attempt, identity });
       })
-      .catch(() => {
-        if (!controller.signal.aborted)
+      .catch((error) => {
+        if (!isAbortError(error, controller.signal))
           setResult({
             attempt,
             error: 'Could not check the Reddit account.',
           });
       });
-    return () => controller.abort();
+    return () => abortWithReason(controller, 'Cancelled');
   }, [signedIn, attempt]);
   const account =
     identity?.state === 'read_verified'

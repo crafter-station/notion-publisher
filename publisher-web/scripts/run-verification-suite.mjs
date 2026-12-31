@@ -86,6 +86,8 @@ const CHECKS = [
   'check-event-fanout.mjs',
   'check-restream-preview.mjs',
   'check-platform-text.mjs',
+  'check-priority-bugs-unit.mjs',
+  'check-issue-159-e2e.mjs',
 ];
 
 function sleep(ms) {

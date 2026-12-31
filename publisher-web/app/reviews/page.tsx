@@ -1,5 +1,6 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
+import { abortWithReason, isAbortError } from '../../lib/abort';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
 import { Approvals } from '../../components/approvals';
@@ -28,9 +29,9 @@ export default function Reviews() {
         if (!controller.signal.aborted) setResult({status, attempt, items: data.items});
       })
       .catch(error => {
-        if (!controller.signal.aborted) setResult({status, attempt, items: [], error: error instanceof Error ? error.message : 'Could not load drafts.'});
+        if (!isAbortError(error, controller.signal)) setResult({status, attempt, items: [], error: error instanceof Error ? error.message : 'Could not load drafts.'});
       });
-    return () => controller.abort();
+    return () => abortWithReason(controller, 'Cancelled');
   }, [status, attempt]);
   useEffect(() => {
     const onDemoChanged = () => setAttempt((value) => value + 1);
