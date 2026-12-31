@@ -8,7 +8,7 @@ async function load(url) {
   if (cache.has(url.href)) return cache.get(url.href);
   const source = await readFile(url, 'utf8');
   let js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-  for (const match of [...js.matchAll(/from\s+['"](\.[^'"]+)['"]/g)]) {
+  for (const match of js.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
     const dep = await load(new URL(match[1] + '.ts', url));
     js = js.replace(match[0], 'from ' + JSON.stringify(dep));
   }
