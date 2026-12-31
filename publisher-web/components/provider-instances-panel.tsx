@@ -78,10 +78,10 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
       <header className="provider-instances-head">
         <div>
           <h2>Provider accounts</h2>
-          <p>Connect several accounts of the same provider. Each account has its own label, environment variable name and channels. Only names are stored, never values.</p>
+          <p>Connect several accounts of the same provider from Connect apps. Keys stay on this device. This list is a shortcut.</p>
         </div>
         <div className="provider-instances-actions">
-          <Link href="/providers">Open Providers</Link>
+          <Link href="/providers">Connect apps</Link>
           <button type="button" onClick={() => void load()} disabled={busy}>Refresh health</button>
         </div>
       </header>
