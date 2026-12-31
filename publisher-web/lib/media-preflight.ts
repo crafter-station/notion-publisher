@@ -40,7 +40,8 @@ const profiles: Record<string, [number, string[]]> = {
   luma: [5, images],
   composio_eventbrite: [5, images],
   once: [100, audio],
-  restream: [100, videos],
+  // Videos map to Restream Video Storage; images are separate event covers.
+  restream: [100, visual],
   skool: [5, images],
 };
 export function mediaProfile(channelId: string, connectorId: string) {

@@ -722,7 +722,13 @@ export function orchestrate(
       firstComment: firstComment || undefined,
     });
     const { payload, issues } = preview(
-      { ...draft, mediaIds: mediaPreflight.selectedIds },
+      {
+        ...draft,
+        mediaIds: connectorId === 'restream' ? [...new Set([
+          ...draft.mediaIds.filter((mediaId) => mediaPreflight.selectedIds.includes(mediaId) || mediaPreflight.rejected.some((item) => item.id === mediaId && item.reason !== 'larger_compatible_variant_selected') || !media.some((item) => item.id === mediaId)),
+          ...mediaPreflight.selectedIds,
+        ])] : mediaPreflight.selectedIds,
+      },
       target,
       text,
       media,
