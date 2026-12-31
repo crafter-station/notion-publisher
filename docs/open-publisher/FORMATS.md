@@ -247,6 +247,10 @@ When Restream is selected for a live destination, the preview includes the docum
 
 The provider preview panel stays open when all destinations are removed, and copying or downloading shows confirmation only while the preview matches the copied content. The /events page keeps each generated event card consistent with its generated request. If the form changes, the page marks that preview as outdated until it is generated again.
 
+## Batch simulation destinations
+
+Opening **Multi-channel batch** preselects the destinations chosen in the composer. Branded destinations that require manual handoff, blocked routes, and unavailable channels are listed and left unselected. You can change the batch selection; switching between active-channel and batch modes keeps that selection until the draft destinations or brand change. **Use draft destinations** restores the original selection. Drafts without composer destinations keep their previous initial selection.
+
 ## In-app page
 
 The read-only /formats page shows this matrix, with source links for each known limit. Search and filter by channel or category, or use **Limit data** to find formats with missing values, formats with all limits classified, or archived sources. **Show verification details** reveals check dates, unknown required fields and searched pages. **Not applicable** is used only when the format itself excludes that type of content, such as uploaded video duration for TikTok photo posts and LinkedIn document posts. Other missing values remain unknown. Open it from the composer Destinations panel, Connectors > Channels, /channels, or Cmd+K (Channel formats).
