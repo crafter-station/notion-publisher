@@ -235,6 +235,8 @@ Open **Provider dry-run previews** below the composer limit checks to choose a p
 
 When Restream is selected for a live destination, the preview includes the documented create-event request (POST /v2/user/events/new, https://developers.restream.io/events/event-create, checked 2026-12-31). Choose a third-party encoder or Restream Studio. The stream title replaces the draft title when provided. A shared description replaces the body text. Enter the start time with Z or a timezone offset, such as 2027-01-14T19:00:00-05:00; a time without an offset is flagged instead of guessing. Attached local files are not mapped to Restream storage or thumbnails. Dispatch dry-runs for Restream use the same request builder.
 
+The provider preview panel stays open when all destinations are removed, and copying or downloading shows confirmation only while the preview matches the copied content. The /events page keeps each generated event card consistent with its generated request. If the form changes, the page marks that preview as outdated until it is generated again.
+
 ## In-app page
 
 The read-only /formats page shows this matrix, with source links for each known limit. Search and filter by channel or category, or use **Limit data** to find formats with missing values, formats with all limits classified, or archived sources. **Show verification details** reveals check dates, unknown required fields and searched pages. **Not applicable** is used only when the format itself excludes that type of content, such as uploaded video duration for TikTok photo posts and LinkedIn document posts. Other missing values remain unknown. Open it from the composer Destinations panel, Connectors > Channels, /channels, or Cmd+K (Channel formats).

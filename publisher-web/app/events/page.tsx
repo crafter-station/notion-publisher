@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChannelLogo } from '../../components/brand-logo';
+import './events.css';
 
 type Target = {
   channel: string;
@@ -40,9 +41,12 @@ export default function EventsPage() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
   const [generatedFrom, setGeneratedFrom] = useState('');
+  const [pending, setPending] = useState(false);
   const set = (k: keyof typeof initial, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
 
   const fanOut = async () => {
+    if (pending) return;
+    setPending(true);
     setError('');
     setCopied('');
     try {
@@ -67,8 +71,11 @@ export default function EventsPage() {
     } catch {
       setTargets([]);
       setError('Could not generate the event preview. Try again.');
+    } finally {
+      setPending(false);
     }
   };
+  const shown: typeof initial = generatedFrom ? JSON.parse(generatedFrom) : initial;
 
   return (
     <main className="events-page" data-events-page="true">
@@ -92,13 +99,13 @@ export default function EventsPage() {
           <label>Ticket name<input value={form.ticketName} onChange={(e) => set('ticketName', e.target.value)} data-event-field="ticketName" /></label>
           <label>Ticket price (USD)<input type="number" min={0} value={form.ticketPrice} onChange={(e) => set('ticketPrice', Number(e.target.value))} data-event-field="ticketPrice" /></label>
         </div>
-        <button type="submit" data-event-fanout="true">Fan out event (dry-run)</button>
+        <button type="submit" data-event-fanout="true" disabled={pending}>{pending ? 'Generating preview…' : 'Fan out event (dry-run)'}</button>
       </form>
       {error && <p role="alert">{error}</p>}
       {targets.length > 0 && generatedFrom !== JSON.stringify(form) && (
         <output data-event-stale="true">The event changed after this preview was generated. Generate the preview again before copying its requests.</output>
       )}
-      {targets.length > 0 && form.venue && form.onlineUrl && (
+      {targets.length > 0 && shown.venue && shown.onlineUrl && (
         <p>Luma does not accept an in-person location and a meeting link together. The online link was added to the Luma description.</p>
       )}
       <section className="events-targets" data-event-targets="true">
@@ -109,13 +116,13 @@ export default function EventsPage() {
               <strong>{t.channelLabel} preview</strong>
               <span className="op-tag">{t.mode}</span>
             </header>
-            <div className="event-cover" style={coverStyle(form.coverUrl)}>{form.coverUrl ? null : <span>Cover</span>}</div>
-            <h2>{form.title || 'Untitled event'}</h2>
-            <p className="event-when">{form.start.replace('T', ' ')} to {form.end.replace('T', ' ')} ({form.timezone})</p>
-            <p className="event-where">{[form.venue, form.onlineUrl].filter(Boolean).join(' / ') || 'Location to be announced'}</p>
-            <p className="event-ticket">{form.ticketName}: {Number(form.ticketPrice) ? 'USD ' + form.ticketPrice : 'Free'}</p>
-            <p className="event-desc">{form.description}</p>
-            <small>via {t.provider}{t.envVarNames.length ? ' · env ' + t.envVarNames.join(', ') : ''}</small>
+            {/^https?:\/\//i.test(shown.coverUrl) && <div className="event-cover" style={coverStyle(shown.coverUrl)} />}
+            <h2>{shown.title || 'Untitled event'}</h2>
+            <p className="event-when">{shown.start.replace('T', ' ')} to {shown.end.replace('T', ' ')} ({shown.timezone})</p>
+            <p className="event-where">{[shown.venue, shown.onlineUrl].filter(Boolean).join(' / ') || 'Location to be announced'}</p>
+            <p className="event-ticket">{shown.ticketName}: {Number(shown.ticketPrice) ? 'USD ' + shown.ticketPrice : 'Free'}</p>
+            <p className="event-desc">{shown.description}</p>
+            <small className="event-route">via {t.provider}{t.envVarNames.length ? ' · env ' + t.envVarNames.join(', ') : ''}</small>
             {t.request && (
               <details>
                 <summary>Dry-run request: {t.request.method} {t.request.url}</summary>

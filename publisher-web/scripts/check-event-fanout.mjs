@@ -43,3 +43,7 @@ assert.equal(fanOutEvent(make({ venue: '', onlineUrl: 'https://example.com/live'
 assert.equal(make({ tickets: [null] }).tickets.length, 0);
 assert.equal(fanOutEvent(make({ timezone: 'Asia/Kolkata' }))[0].request.body.start_at, '2027-01-14T19:00:00+05:30');
 console.log('Event dry-run timezone and payload tests passed.');
+
+const eventPage = await readFile(new URL('../app/events/page.tsx', import.meta.url), 'utf8');
+assert.ok(eventPage.includes('const shown: typeof initial = generatedFrom ?'), 'Event cards use the generated snapshot.');
+assert.ok(!eventPage.slice(eventPage.indexOf('<section className="events-targets"')).includes('form.'), 'Event cards must not mix current form values with an earlier request.');
