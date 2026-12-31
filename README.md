@@ -61,7 +61,7 @@ Open Publisher is a local, agent-first publishing workspace with a web app (`pub
 
 ## 🧭 Brands, providers and formats
 
-Updated 30 December 2026 (America/Lima). The layers are defined in [LAYERS.md](./docs/open-publisher/LAYERS.md): **sources** provide content, **providers** publish on our behalf, and **channels** are the destinations.
+Updated 31 December 2026 (America/Lima). The layers are defined in [LAYERS.md](./docs/open-publisher/LAYERS.md): **sources** provide content, **providers** publish on our behalf, and **channels** are the destinations.
 
 ### Brands and multiple accounts
 
@@ -87,6 +87,9 @@ See [BRANDS.md](./docs/open-publisher/BRANDS.md) for account details and local s
 | Social | Composio | Social route to Reddit |
 | Social | Upload-Post, Zernio, Buffer | Dry-run request payloads through `POST /api/v1/provider-payloads` |
 | Events | Open Publisher (native) | `/events` prepares native dry-run requests for Luma, Eventbrite and Meetup, and a copy-ready manual handoff for Partiful |
+| Live streaming | Restream | Documented live destinations; dry-run create-event requests only |
+| Live streaming | Livepush | Documented live destinations; no delivery adapter |
+| Podcasts | Transistor, Buzzsprout | Documented podcast episode capabilities; no delivery adapter |
 | Games | Gameshipper (stub) | Steam, itch.io and GitHub Releases |
 | Games | GamePush (stub) | Web portals |
 | Games | Deskifier (stub) | Epic Games Store, with Steam and itch.io as backup |
@@ -97,11 +100,21 @@ See [PROVIDERS-BRANDS-RUN28.md](./docs/open-publisher/PROVIDERS-BRANDS-RUN28.md)
 
 Start the local web app and open `http://localhost:3000/formats`. This read-only page lists the formats of all 57 catalog channels: required fields, character limits, media and duration. Filter by channel or category, or search. Open it from the composer Destinations panel, Connectors > Channels, `/channels`, or Cmd+K (**Channel formats**).
 
-- Each documented limit links to its official source and shows the date it was checked. A value without an official source is marked `no hallado`, together with the pages searched.
+- Each documented limit links to its official source. **Show verification details** reveals the date checked and the pages searched for unknown values. A value without an official source is marked `no hallado`. **Not applicable** is used only when the format itself excludes that type of content.
+- **Limit data** filters formats by missing values, classified limits or archived sources.
 - Archived official sources are labeled **archived official**.
-- **Provider capabilities** shows which formats each provider officially documents and which remain unverified. Documentation does not confirm a live delivery.
+- **Provider capabilities** shows which formats each provider officially documents and which remain unverified. Filter these entries by provider or documentation status. Documentation does not confirm a live delivery.
 
 See [FORMATS.md](./docs/open-publisher/FORMATS.md).
+
+### Check a draft before handing it off
+
+1. Select destinations and formats in the composer. **Draft limit checks** compares the draft's text, titles, descriptions and attached media with documented limits. Warnings link to official sources; unknown limits are labeled unknown.
+2. For X, Bluesky, Threads and Mastodon, the editor counter uses the same counting rules as the draft checks. Use **Split into thread** when a post is too long; splitting preserves emoji sequences and explicit links.
+3. Open **Provider dry-run previews** to choose a provider for a destination, then copy or download the local preview. No credentials are required, saved routes do not change, and nothing is sent. Restream previews include the documented create-event request.
+4. For events, open `http://localhost:3000/events`. Times are interpreted in the event's timezone. Invalid or reversed times are rejected, and changing the form marks the generated preview as outdated.
+
+These checks do not prevent saving a draft.
 
 ### Dry-run gate
 
