@@ -8,7 +8,7 @@ export {
   zernioEnvVarName,
   zernioRegistration,
 } from './register';
-export { registerZernioAdapter } from './adapter';
+export { registerZernioAdapter } from '../../zernio-orchestration';
 export { discoverZernioInstanceChannels } from './discover';
 export {
   ZERNIO_CHANNEL_PLATFORMS,
