@@ -24,15 +24,16 @@ function resolveBin(bin) {
   return null;
 }
 
-function run(file, args, timeoutMs) {
+function run(file, args, timeoutMs, separateErrors = false) {
   return new Promise((resolve) => {
     const child = spawn(file, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1' } });
     let out = '';
+    let errorOut = '';
     const timer = setTimeout(() => { child.kill(); resolve({ code: -1, out }); }, timeoutMs);
     child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => { if (separateErrors) errorOut += d; else out += d; });
     child.on('error', (e) => { clearTimeout(timer); resolve({ code: -2, out: e.message }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code: code ?? -1, out }); });
+    child.on('close', (code) => { clearTimeout(timer); resolve({ code: code ?? -1, out: code === 0 ? out : out + errorOut }); });
   });
 }
 
@@ -74,7 +75,7 @@ async function generate(id, prompt) {
   if (!a) return { ok: false, text: '', message: 'Unknown agent CLI.' };
   const file = resolveBin(a.bin);
   if (!file) return { ok: false, text: '', message: a.label + ' is not installed.' };
-  const r = await run(file, a.generate(prompt), 120000);
+  const r = await run(file, a.generate(prompt), 120000, true);
   if (r.code !== 0) return { ok: false, text: '', message: a.label + ' exited with code ' + r.code + '. Check that it is logged in.' };
   return { ok: true, text: r.out.trim(), message: 'Generated with ' + a.label + ' using your local subscription.' };
 }
@@ -90,7 +91,10 @@ http.createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     let data = {};
     try { data = JSON.parse(body || '{}'); } catch {}
-    const result = await generate(data.agent, String(data.prompt || 'Reply with the single word: ready').slice(0, 4000));
+    const prompt = String(data.prompt || 'Reply with the single word: ready');
+    const result = prompt.length > 100000
+      ? { ok: false, text: '', message: 'The prompt is too long.' }
+      : await generate(data.agent, prompt);
     res.statusCode = result.ok ? 200 : 502;
     res.end(JSON.stringify(result));
     return;
