@@ -53,6 +53,12 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
           assert(text.startsWith('Route: ' + mapped.providerLabel + ' · '), channel + ': ' + text);
           assert.equal((await chip.innerText()).trim(), expectedChip);
           assert.equal(await detail.getAttribute('data-route-provider'), mapped.providerLabel);
+          if (channel === 'LinkedIn' && mapped.providerLabel === 'Postly') {
+            assert(text.includes('Postly supports LinkedIn post'), channel + ': ' + text);
+          }
+          if (channel === 'dailydev' && mapped.providerLabel === 'Postly') {
+            assert(text.includes('Unverified'), channel + ': ' + text);
+          }
           if (mapped.providerLabel !== 'Postiz') assert(!text.includes('Postiz'), channel + ': ' + text);
           return { detail: text, chip: await chip.innerText() };
         }
