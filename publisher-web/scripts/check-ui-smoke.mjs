@@ -269,6 +269,8 @@ try {
   await button('Insert into copy').click();
   await page.getByLabel('UTM campaign').fill('fotografia urbana');
   await button('Apply UTM to active channels').click();
+  await page.locator('[data-destination-chip="X"]').click();
+  await page.getByRole('tab', { name: /X \/ Twitter/ }).click();
   const taggedPost = await page.locator('#post-0').inputValue();
   assert(
     taggedPost.includes(
@@ -312,7 +314,8 @@ try {
   await page.locator('[data-preview-channel="X"]').waitFor();
   assert.equal(await page.locator('[data-destination-picker]').count(), 1, 'Composer must render one channel selector');
   assert.equal(await page.locator('.quick-channels, .op-pv-tabs').count(), 0);
-  await page.locator('[data-destination-chip="X"]').click();
+  if ((await page.locator('[data-destination-chip="X"]').getAttribute('aria-pressed')) !== 'true')
+    await page.locator('[data-destination-chip="X"]').click();
   await page.locator('[data-preview-channel="X"] .op-pv-verified').waitFor();
   await page.locator('[data-preview-channel="X"] .op-pv-x-actions').waitFor();
   await page
