@@ -398,12 +398,13 @@ export default function Connectors() {
   }, []);
 
   const catalog = useList<Connector>('connectors');
-  const [view, setView] = useState<'Apps' | 'Brands' | 'Connectors' | 'Channels'>(() => {
-    if (typeof window === 'undefined') return 'Apps';
+  const [view, setView] = useState<'Apps' | 'Brands' | 'Connectors' | 'Channels'>('Apps');
+  useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('view');
-    if (param === 'Brands' || param === 'Connectors' || param === 'Channels') return param;
-    return 'Apps';
-  });
+    if (param === 'Brands' || param === 'Connectors' || param === 'Channels') {
+      queueMicrotask(() => setView(param));
+    }
+  }, []);
 
   // Interactive Clean-Room Postiz Preview Payload Inspector state
   const [postizVariantId, setPostizVariantId] = useState<string>('x');
