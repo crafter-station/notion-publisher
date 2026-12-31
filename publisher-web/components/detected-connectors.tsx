@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations, type Label } from '../lib/i18n';
-import { channel } from '../lib/channel-labels';
 import { envVarHumanLabel } from '../lib/env-labels';
+import { isContentSource } from '../lib/layers';
 import { channelLabel, distinctAccountName } from '../lib/local-connector-channels';
 import {
   detectionSourceNames,
@@ -169,6 +169,10 @@ export function DetectedConnectors({
     const lookup = lookups[item.detectionId];
     const verified = lookup?.state === 'verified' ? lookup : null;
     const found = verified?.channels ?? item.discoveredChannels;
+    if (!found.length && !verified && !item.supportedChannels.length)
+      return isContentSource(item.providerId) ? (
+        <small data-content-only="true">{t('Provides content only. It has no publishing channels.')}</small>
+      ) : null;
     return (
       <div className="op-detected-channels">
         {found.length > 0 ? (
@@ -192,7 +196,7 @@ export function DetectedConnectors({
             <summary>
               {t('Supported by the provider')} · {item.supportedChannels.length}
             </summary>
-            <small>{item.supportedChannels.map((id) => channel(id)).join(', ')}</small>
+            <small>{item.supportedChannels.map((id) => channelLabel(id)).join(', ')}</small>
           </details>
         )}
       </div>
@@ -228,7 +232,7 @@ export function DetectedConnectors({
               {t('Still needed:')} {item.imported.missingEnvVars.map((name) => envVarHumanLabel(name)).join(', ')}
             </small>
           )}
-          {!reason && renderChannels(item)}
+          {renderChannels(item)}
           {notice && (
             <small role={notice.failed ? 'alert' : 'status'} data-detection-notice="true">
               {notice.text}

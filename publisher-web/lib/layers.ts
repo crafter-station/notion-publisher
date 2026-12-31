@@ -11,6 +11,8 @@ export const sources = [
   { id: 'feed', label: 'RSS/JSON feed' },
 ] as const;
 
+export const isContentSource = (id: string) => sources.some((source) => source.id === id);
+
 export const providerRoutes = [
   { id: 'typefully', label: 'Typefully' },
   { id: 'postiz', label: 'Postiz' },

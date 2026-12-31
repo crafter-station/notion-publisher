@@ -146,7 +146,10 @@ export async function listLocalConnectors(request: Request) {
             }
           : null,
         discoveredChannels: row ? storedChannels(row.discovered_channels_json) : [],
-        supportedChannels: definition?.channels ?? [],
+        // Providers without an account type here still have known channels, such as GitHub Releases.
+        supportedChannels:
+          definition?.channels ??
+          (Array.isArray(item.supportedChannels) ? item.supportedChannels.filter(isCatalogChannel) : []),
         channelLookup: Boolean(row || item.importable) && canLookUp(providerId),
       },
     ];

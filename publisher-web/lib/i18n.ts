@@ -126,6 +126,8 @@ const spanish = {
     'Importación eliminada. La clave original de este equipo no cambió.',
   'Channels in this account': 'Canales de esta cuenta',
   'This account has no connected channels.': 'Esta cuenta no tiene canales conectados.',
+  'Provides content only. It has no publishing channels.':
+    'Solo aporta contenido. No tiene canales de publicación.',
   'Supported by the provider': 'Compatibles con el proveedor',
   'Configured without a readable key, for example through browser sign-in.':
     'Configurado sin una clave legible, por ejemplo con inicio de sesión en el navegador.',
