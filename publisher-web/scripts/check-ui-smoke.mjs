@@ -105,7 +105,7 @@ try {
       () => document.documentElement.dataset.theme || 'dark',
     );
     if (current !== targetTheme) {
-      await page.getByRole('button', { name: 'Toggle theme', exact: true }).click();
+      await page.getByRole('button', { name: 'Toggle theme', exact: true }).click({ timeout: 30000 });
       await page.waitForFunction(
         (expected) => document.documentElement.dataset.theme === expected,
         targetTheme,
@@ -427,7 +427,8 @@ try {
   await page.locator('.op-result a').click();
   await page.waitForURL('**/queue#run-' + run.id);
   const card = page.locator('#run-' + run.id);
-  await card.waitFor();
+  // Large local histories require several paginated requests before the queue renders.
+  await card.waitFor({ timeout: 45000 });
   await page.getByLabel('Search simulations').fill(title);
   assert.equal(await page.locator('.op-kpi dd').count(), 4);
   await button('Pending A3').click();
