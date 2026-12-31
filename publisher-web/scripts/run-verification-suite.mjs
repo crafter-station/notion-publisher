@@ -53,6 +53,7 @@ const CHECKS = [
   'check-brands-two-typefully.mjs',
   'check-destination-route-unit.mjs',
   'check-default-provider-route.mjs',
+  'check-draft-batch-selection.mjs',
   'check-formats-matrix.mjs',
   'check-provider-capabilities.mjs',
   'check-channel-override.mjs',
