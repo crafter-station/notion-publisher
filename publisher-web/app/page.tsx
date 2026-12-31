@@ -2627,6 +2627,7 @@ export default function Home() {
                     return { ...prev, [key]: value };
                   })
                 }
+                onInsertOriginal={editingOriginal ? (content) => setBase((prev) => prev.trim() ? prev.trimEnd() + '\n\n' + content : content) : undefined}
                 onApplyAdaptedCopy={(nextVersions, nextSettings) => {
                   if (Object.keys(nextVersions).length) {
                     setVersions((prev) => ({ ...prev, ...nextVersions }));

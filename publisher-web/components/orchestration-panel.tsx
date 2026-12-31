@@ -145,6 +145,7 @@ type Props = {
   postiz: boolean;
   publicationSet: PublicationSetSnapshot | null;
   onSetting: (key: string, s: string) => void;
+  onInsertOriginal?: (content: string) => void;
   onApplyAdaptedCopy?: (
     nextVersions: Record<string, string>,
     nextSettings?: Record<string, string>,
@@ -177,6 +178,7 @@ export function OrchestrationPanel({
   publicationSet,
   onSetting,
   onApplyAdaptedCopy,
+  onInsertOriginal,
   actionRef,
   onActionStateChange,
   onPreviewed,
@@ -561,6 +563,12 @@ export function OrchestrationPanel({
 
   function appendSelectedSnippetToCopy() {
     if (!activeSnippet || !onApplyAdaptedCopy || !canEdit) return;
+    if (onInsertOriginal) {
+      onInsertOriginal(activeSnippet.content);
+      setSnippetNotice('Snippet "' + activeSnippet.name + '" inserted into original copy.');
+      setSnippetsError('');
+      return;
+    }
     const targets = channels.length ? channels : [channel];
     const nextVersions: Record<string, string> = {};
     for (const id of targets) {
