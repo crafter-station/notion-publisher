@@ -8,7 +8,7 @@ import {
   knownLimit,
   textRulesFor,
 } from './draft-limit-validation';
-import { matrixFor, NO_DATA, type ChannelFormat } from './formats';
+import { formatLimitKind, matrixFor, NO_DATA, type ChannelFormat, type FormatLimitField } from './formats';
 import type { PlatformTextUnit } from './platform-text';
 import { threadChannels } from './thread-content';
 
@@ -62,6 +62,29 @@ function notFound<T>(value: T, searched: string[], note?: string): Sourced<T> {
   return { value, kind: 'not_found', sources: searched, checked: CAPABILITY_CHECKED, note };
 }
 
+function independentKey(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, '');
+    if (host === 'github.com' || host === 'raw.githubusercontent.com') {
+      const owner = parsed.pathname.split('/').filter(Boolean)[0];
+      return 'github:' + (owner ?? host);
+    }
+    const parts = host.split('.');
+    return parts.slice(-2).join('.');
+  } catch {
+    return url;
+  }
+}
+
+function consensus<T>(value: T, sources: string[], note?: string): Sourced<T> {
+  const hosts = new Set(sources.map(independentKey));
+  if (hosts.size < 3) {
+    throw new Error('Consensus requires at least 3 independent sources, got ' + [...hosts].join(', '));
+  }
+  return { value, kind: 'consensus', sources, checked: CAPABILITY_CHECKED, note };
+}
+
 function opt(
   id: string,
   label: string,
@@ -99,6 +122,12 @@ const SLACK_SCHEDULE = 'https://docs.slack.dev/reference/methods/chat.scheduleMe
 const TG_SEND = 'https://core.telegram.org/bots/api#sendmessage';
 const WA_TEXT = 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages';
 const DISCORD_MSG = 'https://docs.discord.com/developers/resources/message';
+const BUFFER_LIMITS = 'https://support.buffer.com/articles/character-limits-for-each-social-network-mNDqsEV9Nf';
+const TYPEFULLY_API = 'https://support.typefully.com/en/articles/8718287-typefully-api';
+const POSTIZ_CREATE = 'https://docs.postiz.com/public-api/posts/create';
+const POSTIZ_PLATFORMS = 'https://docs.postiz.com/general/platforms/overview';
+const LATER_SCHEDULE = 'https://help.later.com/hc/en-us/articles/4406048030615-Schedule-and-Publish-Text-Posts-Without-Media-With-Later';
+const METRICOOL_LIMITS = 'https://help.metricool.com/character-limit-for-each-social-network-6e93w';
 
 const overlay: Record<string, Overlay> = {
   X: {
@@ -124,7 +153,7 @@ const overlay: Record<string, Overlay> = {
   Threads: {
     unit: 'characters',
     threads: official(true, [THREADS_POSTS, THREADS_PUBLISH], 'Replies via reply_to_id; composer treats four-newline posts as a thread.'),
-    scheduling: notFound(null, [THREADS_PUBLISH, THREADS_POSTS], 'Publishing reference has no scheduled_publish_time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, TYPEFULLY_API, POSTIZ_CREATE], 'Providers that can schedule Threads: Buffer, Typefully, Postiz. Native Threads publishing API has no scheduled_publish_time.'),
     options: [
       opt('threads_reply_control', 'Reply control', THREADS_PUBLISH, { values: ['everyone', 'accounts_you_follow', 'mentioned_only'] }),
       opt('quote_post_id', 'Quote post', THREADS_PUBLISH, { kind: 'id' }),
@@ -140,7 +169,7 @@ const overlay: Record<string, Overlay> = {
   Bluesky: {
     unit: 'graphemes',
     threads: official(true, [BSKY_POST], 'Reply chain via reply.root / reply.parent. Composer uses four-newline posts.'),
-    scheduling: notFound(null, [BSKY_POST], 'app.bsky.feed.post createRecord has no scheduled time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, TYPEFULLY_API, POSTIZ_CREATE], 'Providers that can schedule Bluesky: Buffer, Typefully, Postiz. Native app.bsky.feed.post createRecord has no scheduled time field.'),
     options: [
       opt('langs', 'Languages', BSKY_POST),
       opt('labels', 'Content labels', BSKY_POST),
@@ -165,7 +194,7 @@ const overlay: Record<string, Overlay> = {
   LinkedIn: {
     unit: 'characters',
     threads: notFound(null, [LI_POST, LI_POSTS_API], 'No official thread/carousel-of-posts API documented on the checked pages.'),
-    scheduling: notFound(null, [LI_POSTS_API, LI_POST], 'Community Management Posts API was searched; a native scheduledAt field was not confirmed here.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, TYPEFULLY_API, POSTIZ_CREATE], 'Providers that can schedule LinkedIn: Buffer, Typefully, Postiz. Native Community Management Posts API scheduledAt was not confirmed here.'),
     options: [
       opt('first_comment', 'First comment', LI_POST, { note: 'Composer auto-plug after the post is created.' }),
       opt('linkedin_visibility', 'Visibility', LI_POSTS_API, { values: ['PUBLIC', 'CONNECTIONS'] }),
@@ -175,7 +204,7 @@ const overlay: Record<string, Overlay> = {
   Instagram: {
     unit: 'characters',
     threads: notFound(null, [IG_MEDIA, IG_PUBLISH], 'Feed, carousel, reel and story are formats, not text threads.'),
-    scheduling: notFound(null, [IG_MEDIA, IG_PUBLISH], 'Instagram Graph publishing reference has no scheduled_publish_time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, LATER_SCHEDULE, POSTIZ_PLATFORMS], 'Providers that can schedule Instagram: Buffer, Later, Postiz. Native Instagram Graph publishing has no scheduled_publish_time. Later cannot schedule Instagram text-only posts.'),
     options: [
       opt('collaborators', 'Collaborators', IG_MEDIA),
       opt('location_id', 'Location', IG_MEDIA, { kind: 'id' }),
@@ -198,7 +227,7 @@ const overlay: Record<string, Overlay> = {
   TikTok: {
     unit: 'UTF-16 units',
     threads: notFound(null, [TIKTOK_VIDEO], 'Direct Post publishes one video or photo post, not a text thread.'),
-    scheduling: notFound(null, [TIKTOK_VIDEO], 'Direct Post reference has no scheduled publish time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, LATER_SCHEDULE, POSTIZ_PLATFORMS], 'Providers that can schedule TikTok: Buffer, Later, Postiz. Native Direct Post has no scheduled publish time. Later cannot schedule TikTok text-only posts.'),
     options: [
       opt('tiktok_privacy', 'Privacy level', TIKTOK_VIDEO, {
         values: ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
@@ -226,7 +255,7 @@ const overlay: Record<string, Overlay> = {
   Pinterest: {
     unit: 'characters',
     threads: notFound(null, [PIN_CREATE], 'Pins are single pins, not threads.'),
-    scheduling: notFound(null, [PIN_CREATE], 'pins-create has no scheduled publish time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, LATER_SCHEDULE, POSTIZ_PLATFORMS], 'Providers that can schedule Pinterest: Buffer, Later, Postiz. Native pins-create has no scheduled publish time. Later cannot schedule Pinterest text-only posts.'),
     options: [
       opt('pinterest_board', 'Board', PIN_CREATE, { kind: 'id', note: 'board_id is required to create a pin.' }),
       opt('link', 'Destination link', PIN_CREATE),
@@ -381,6 +410,13 @@ const overlay: Record<string, Overlay> = {
       opt('publish_date', 'Publish date', 'https://dev.vk.com/en/method/wall.post'),
     ],
   },
+  GoogleBusinessProfile: {
+    scheduling: consensus(
+      true,
+      [BUFFER_LIMITS, METRICOOL_LIMITS, POSTIZ_PLATFORMS],
+      'Providers that can schedule Google Business Profile: Buffer, Metricool, Postiz. Native localPosts has no scheduled time field confirmed here.',
+    ),
+  },
 };
 
 function searchedFrom(format: ChannelFormat | undefined): string[] {
@@ -399,16 +435,30 @@ function searchedFrom(format: ChannelFormat | undefined): string[] {
 
 function sourcedMatrixField(
   format: ChannelFormat | undefined,
-  kind: 'chars' | 'media' | 'duration',
+  field: FormatLimitField,
 ): Sourced<number | string | null> {
   if (!format) return notFound(null, []);
-  const raw = format.limits[kind];
-  const sources = formatLimitSources(format, kind);
+  const raw = format.limits[field];
+  const sources = formatLimitSources(format, field);
   if (!knownLimit(raw)) {
-    return notFound(null, format.searched?.[kind] ?? searchedFrom(format));
+    return notFound(null, format.searched?.[field] ?? searchedFrom(format));
   }
-  const archived = format.archived?.[kind];
-  return official(raw as number | string, sources.length ? sources : searchedFrom(format), archived);
+  const archived = format.archived?.[field];
+  const evidence = formatLimitKind(format, field);
+  const note = format.conflict?.[field] ?? archived;
+  const urls = sources.length ? sources : searchedFrom(format);
+  switch (evidence) {
+    case 'consensus':
+      return consensus(raw as number | string, urls, note);
+    case 'official':
+      return official(raw as number | string, urls, note);
+    case 'unknown':
+      return notFound(null, format.searched?.[field] ?? searchedFrom(format));
+    default: {
+      const exhaustive: never = evidence;
+      throw new Error('Unhandled format limit kind: ' + String(exhaustive));
+    }
+  }
 }
 
 function requiredSourced(format: ChannelFormat | undefined): Sourced<string[]> {
@@ -462,11 +512,11 @@ export function capabilityFor(channel: string, format?: string): ChannelCapabili
     : charsField.sources;
   const textKind: SourceKind = numeric === null
     ? 'not_found'
-    : charsField.kind === 'not_found' && !rule?.max
-      ? 'not_found'
-      : charsField.kind === 'official' || Boolean(rule?.max)
-        ? 'official'
-        : charsField.kind;
+    : charsField.kind === 'consensus'
+      ? 'consensus'
+      : charsField.kind === 'not_found' && !rule?.max
+        ? 'not_found'
+        : 'official';
   const unit = defaultUnit(channel, formatId);
   switch (textKind) {
     case 'official':
