@@ -41,8 +41,8 @@ Open Publisher is a local, agent-first publishing workspace with a web app (`pub
 | Layer | Meaning | Members |
 | --- | --- | --- |
 | **Sources** | Where content comes from | Notion (the database), RSS/JSON feeds |
-| **Providers** | Publishing routes that publish on our behalf | Postly, Typefully, Postiz, Composio, MySkool (route to Skool), Restream (multistream route to live channels), Gumroad, Luma, GitHub, ONCE, native adapters, manual handoff |
-| **Channels** | Destinations where content appears | X, LinkedIn, YouTube, Skool, Product Hunt, and the rest of the catalog (66 destinations, see `publisher-web/lib/channels.ts`) |
+| **Providers** | Publishing routes that publish on our behalf | Postly, Typefully, Zernio, Buffer, Metricool, Postiz, Composio, MySkool (route to Skool), Restream (multistream route to live channels), Gumroad, Luma, GitHub, ONCE, native adapters, manual handoff |
+| **Channels** | Destinations where content appears | X, LinkedIn, YouTube, Skool, Product Hunt, Snapchat, and the rest of the catalog (66 destinations, see `publisher-web/lib/channels.ts`) |
 
 - A provider is not a channel. MySkool is a provider that routes to the Skool channel. GitHub Releases is a channel.
 - Capability-based routing maps a channel plus a format to a provider (`publisher-web/lib/provider-capabilities.ts`). When no provider is verified for a format, the destination shows a manual handoff.
@@ -98,7 +98,7 @@ See [PROVIDERS-BRANDS-RUN28.md](./docs/open-publisher/PROVIDERS-BRANDS-RUN28.md)
 
 ### Formats and provider capabilities
 
-Start the local web app and open `http://localhost:3000/formats`. This read-only page lists the formats of all 57 catalog channels: required fields, character limits, media and duration. Filter by channel or category, or search. Open it from the composer Destinations panel, Connectors > Channels, `/channels`, or Cmd+K (**Channel formats**).
+Start the local web app and open `http://localhost:3000/formats`. This read-only page lists the formats of all 66 catalog channels: required fields, character limits, media and duration. Filter by channel or category, or search. Open it from the composer Destinations panel, Connectors > Channels, `/channels`, or Cmd+K (**Channel formats**).
 
 - Each documented limit links to its official source. **Show verification details** reveals the date checked and the pages searched for unknown values. A value without an official source is marked `no hallado`. **Not applicable** is used only when the format itself excludes that type of content.
 - **Limit data** filters formats by missing values, classified limits or archived sources.

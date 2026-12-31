@@ -15,6 +15,7 @@ export const WEBHOOK_ROUTES = [
   '/webhooks/publish-typefully',
   '/webhooks/draft-typefully',
   '/webhooks/publish-restream',
+  '/api/v1/webhooks/zernio',
 ] as const;
 
 export const MCP_TOOL_COUNT = 42;

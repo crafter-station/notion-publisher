@@ -16,7 +16,6 @@ import {
   type ConnectedAccount,
   type MappingStatus,
 } from '../lib/publishing-routes';
-import { providerCatalog } from '../lib/provider-catalog';
 import type { Connector } from './dispatch-ui';
 import { routes as connectorRoutes, provider as providerLabel } from './dispatch-ui';
 
@@ -153,10 +152,11 @@ export function ChannelsIntegrationsStudio({
             <option key={item.id} value={item.name}>{item.name}</option>
           ))}
         </select>
-        <div className="op-channels-view-toggle" role="group" aria-label="View">
+        <fieldset className="op-channels-view-toggle">
+          <legend className="sr-only">View</legend>
           <button type="button" aria-pressed={view === 'channels'} onClick={() => setView('channels')}>Channels</button>
           <button type="button" aria-pressed={view === 'matrix'} onClick={() => setView('matrix')}>Matrix</button>
-        </div>
+        </fieldset>
         <small>
           {visible.length} of {rows.length}
         </small>

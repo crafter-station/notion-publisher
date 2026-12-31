@@ -28,10 +28,12 @@ env.OPEN_PUBLISHER_MOCK_MULTIPLE='1';
 for(const name of ['X','Instagram']) assert.match((await target(name)).error,/Multiple accounts/);
 assert.match((await target('X','buffer')).error,/Multiple accounts/);
 assert.match((await target('X','metricool')).error,/Multiple accounts/);
+assert.match((await target('Snapchat','zernio')).error,/Multiple accounts/);
 assert.equal((await target('X',undefined,undefined,'2:x')).accountId,'2');
 assert.equal((await target('Instagram',undefined,undefined,'test-instagram2')).accountId,'test-instagram2');
+assert.equal((await target('Snapchat','zernio',undefined,'test-zernio-snapchat2')).accountId,'test-zernio-snapchat2');
 env.OPEN_PUBLISHER_MOCK_MULTIPLE='';
-for (const [channel,provider,mediaIds=[]] of [['X',undefined,['image']],['Instagram',undefined,['image']],['YouTube',undefined,['video']],['LumaEventPage'],['Eventbrite'],['Meetup'],['LinkedIn'],['Reddit'],['dailydev'],['Restream'],['Lemmy'],['Telegram','native_telegram'],['X','native_x'],['Devto'],['Mastodon','native_mastodon'],['Skool'],['X','buffer'],['X','metricool'],['LinkedIn','buffer'],['LinkedIn','metricool']]) {
+for (const [channel,provider,mediaIds=[]] of [['X',undefined,['image']],['Instagram',undefined,['image']],['YouTube',undefined,['video']],['LumaEventPage'],['Eventbrite'],['Meetup'],['LinkedIn'],['Reddit'],['dailydev'],['Restream'],['Lemmy'],['Telegram','native_telegram'],['X','native_x'],['Devto'],['Mastodon','native_mastodon'],['Skool'],['X','buffer'],['X','metricool'],['LinkedIn','buffer'],['LinkedIn','metricool'],['Snapchat','zernio',['image']]]) {
  const resolved=await target(channel,provider,event);
  const outcome=await deliver('fixture',resolved,{...content,event,mediaIds});
  assert.equal(outcome.status,'sent',channel+'/'+(provider??'default')+': '+outcome.error);
@@ -45,7 +47,11 @@ const future=new Date(Date.now()+3600_000).toISOString();
 assert.equal((await deliver('fixture',await target('X','buffer'),{...content,scheduledAt:future})).receipt,'test-buffer-post');
 assert.equal((await deliver('fixture',await target('X','metricool'),{...content,scheduledAt:future})).receipt,'99');
 for(const channel of ['HackerNews','Quora','Partiful','unknown']) assert.equal((await target(channel)).manual,true);
+const scheduled=await deliver('fixture',await target('Snapchat','zernio'),{...content,mediaIds:['image'],scheduledAt:'2031-12-31T13:00:00.000Z'});
+assert.equal(scheduled.status,'scheduled',scheduled.error);
+assert.equal(scheduled.receipt,'test-zernio-post');
 assert.match((await deliver('fixture',await target('Reddit'),{...content,mediaIds:['image']})).error,/unsupported/);
+assert.match((await deliver('fixture',await target('Snapchat','zernio'),content)).error,/requires attached/);
 assert.match((await deliver('fixture',await target('Instagram'),content)).error,/requires attached/);
 env.OPEN_PUBLISHER_MOCK_FAILURE='ambiguous';
 assert.equal((await deliver('fixture',await target('X'),content)).status,'unknown');

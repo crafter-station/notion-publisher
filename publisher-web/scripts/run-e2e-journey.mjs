@@ -133,8 +133,8 @@ async function waitForServerReady(server) {
   );
 }
 
-function runJourney() {
-  const scriptPath = resolve(scriptsDir, 'check-e2e-journey.mjs');
+function runScript(name) {
+  const scriptPath = resolve(scriptsDir, name);
   return new Promise((resolvePromise) => {
     const child = spawn(process.execPath, [scriptPath], {
       cwd: projectDir,
@@ -142,7 +142,7 @@ function runJourney() {
       stdio: 'inherit',
     });
     child.on('error', (error) => {
-      console.error('[e2e-journey] Failed to start check-e2e-journey.mjs:', error);
+      console.error(`[e2e-journey] Failed to start ${name}:`, error);
       resolvePromise(1);
     });
     child.on('close', (code) => {
@@ -183,11 +183,15 @@ async function main() {
   let exitCode = 1;
   try {
     await waitForServerReady(server);
-    await verifyIsolation(BASE_URL,isolated.env);
+    await verifyIsolation(BASE_URL, isolated.env);
     console.log(
       `[e2e-journey] Server ready at ${BASE_URL}. Running check-e2e-journey.mjs...\n`,
     );
-    exitCode = await runJourney();
+    exitCode = await runScript('check-e2e-journey.mjs');
+    if (exitCode === 0) {
+      console.log('[e2e-journey] Running check-zernio-e2e.mjs...\n');
+      exitCode = await runScript('check-zernio-e2e.mjs');
+    }
   } finally {
     process.removeListener('SIGINT', onSignal);
     process.removeListener('SIGTERM', onSignal);

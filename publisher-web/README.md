@@ -19,6 +19,7 @@ Open [the composer](http://127.0.0.1:3021/) or [Events](http://127.0.0.1:3021/ev
 | Destination | Server configuration |
 | --- | --- |
 | Typefully | `TYPEFULLY_API_KEY`. Pin `TYPEFULLY_SOCIAL_SET_ID` if more than one set is available. |
+| Zernio | `ZERNIO_API_KEY`, optional `ZERNIO_API_KEY_2` (and further `_N` keys or a brand suffix). Pin `ZERNIO_<CHANNEL>_ID` when several connected accounts match. Webhook secret `ZERNIO_WEBHOOK_SECRET`. Snapchat Spotlight and stories publish only through Zernio. |
 | Postly | `POSTLY_API_KEY`, `POSTLY_WORKSPACE_ID`. Pin `POSTLY_<CHANNEL>_ID` to a single social account when several match. |
 | Postiz | `POSTIZ_API_KEY`, optional `POSTIZ_BASE_URL` and `POSTIZ_<CHANNEL>_ID`. |
 | Reddit | `COMPOSIO_API_KEY`, `COMPOSIO_USER_ID`, `COMPOSIO_REDDIT_CONNECTED_ACCOUNT_ID` and a subreddit. |
@@ -31,7 +32,7 @@ Open [the composer](http://127.0.0.1:3021/) or [Events](http://127.0.0.1:3021/ev
 
 A brand selects a specific instance per channel. Its credential suffix also applies to workspace IDs, account pins and related settings. DistilledBrew uses `TYPEFULLY_API_KEY_DISTILLEDBREW`, `POSTLY_API_KEY_DISTILLEDBREW` and `POSTLY_WORKSPACE_ID_DISTILLEDBREW`. Missing mappings, ambiguous selections and changed routes stop delivery. Review any legacy daily.dev mapping to Postly and select a daily.dev instance instead.
 
-Typefully and Postly upload private image or video attachments from R2. Other adapters reject attached files. Instagram, TikTok and YouTube require media. YouTube needs one video and a title. First comments require Postly. Eventbrite supports online events with ticket quantities and no cover or physical venue. Configure attendee access separately. Meetup and Luma accept free tickets here.
+Typefully, Postly and Zernio upload private image or video attachments from R2. Other adapters reject attached files. Instagram, TikTok and YouTube require media. YouTube needs one video and a title. First comments require Postly. Eventbrite supports online events with ticket quantities and no cover or physical venue. Configure attendee access separately. Meetup and Luma accept free tickets here.
 
 Each channel has its own receipt or error. Retry only a definitive failure. For an unknown outcome or an interrupted write, check the provider first. The scheduler uses the original confirmed content even after edits and fails if account resolution changes. Cancel scheduled items from Queue. Preview history has no path to delivery.
 
@@ -105,7 +106,7 @@ and Typefully. A missing Postiz override inherits general channel copy, then
 shared body. `/api/v1/channels` exposes each key, Notion field and fallback for
 agents. Snapshot mapping v3 preserves v1/v2 merge baselines. Bidirectional Notion sync remains separate.
 
-Current destination catalog: 57 channels. Postiz contributes 34 registered
+Current destination catalog: 66 channels. Postiz contributes 34 registered
 integrations grouped by destination, including separate LinkedIn Page and
 Instagram Standalone variants plus Moltbook. `/api/v1/channels` exposes their
 exact identifiers in `postizIntegrations`; Sources shows each variant's account

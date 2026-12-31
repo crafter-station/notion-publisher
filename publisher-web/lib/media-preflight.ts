@@ -30,6 +30,7 @@ const profiles: Record<string, [number, string[]]> = {
   resend_email: [0, []],
   postly: [5, visual],
   typefully: [10, visual],
+  zernio: [500, visual],
   postiz: [100, visual],
   composio_linkedin: [100, visual],
   composio_reddit: [20, images],

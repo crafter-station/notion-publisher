@@ -53,7 +53,7 @@ const PROVIDERS: ProviderRow[] = [
   { key: 'restream', name: 'Restream', logo: 'restream', connectors: ['restream'], note: 'Live streams' },
   { key: 'once', name: 'ONCE', logo: 'once', connectors: ['once'], note: 'Music and podcast distribution' },
   { key: 'upload_post', name: 'Upload-Post', logo: 'upload_post', connectors: [], note: 'Social route: text posts to X, LinkedIn, Facebook, Threads, Bluesky and more. Preview adapter. Env UPLOAD_POST_API_KEY' },
-  { key: 'zernio', name: 'Zernio', logo: 'zernio', connectors: [], note: 'Social route (ex Late): several platforms in one request. Preview adapter. Env ZERNIO_API_KEY' },
+  { key: 'zernio', name: 'Zernio', logo: 'zernio', connectors: ['zernio'], note: 'Social route including Snapchat Spotlight and stories. Multi-account env ZERNIO_API_KEY, then ZERNIO_API_KEY_N for account N.' },
   { key: 'buffer', name: 'Buffer', logo: 'buffer', connectors: ['buffer'], note: 'GraphQL API. Discovers connected profiles. Env BUFFER_API_KEY. Multi-account: BUFFER_API_KEY_2' },
   { key: 'metricool', name: 'Metricool', logo: 'metricool', connectors: ['metricool'], note: 'REST scheduler. Advanced/Custom plan. Env METRICOOL_API_TOKEN + METRICOOL_USER_ID' },
 ];
