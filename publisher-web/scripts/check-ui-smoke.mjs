@@ -338,7 +338,7 @@ try {
       .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
       .waitFor();
   }
-  await page.getByRole('tab', { name: 'X / Twitter', exact: true }).click();
+  await page.locator('[data-composer-tab="X"]').click();
   await page.locator('[data-preview-channel="X"]').waitFor();
   await page.locator('.preview-area').scrollIntoViewIfNeeded();
   await page.screenshot({

@@ -770,6 +770,10 @@ try {
   assert.equal(createdPreset.name, customPresetName);
   assert.equal(createdPreset.liveAllowed, undefined);
 
+  // Persist the selected channels before reloading to verify the saved preset.
+  const presetDraftSave = page.locator('button.save-button').first();
+  if (await presetDraftSave.isEnabled()) await presetDraftSave.click();
+  await waitForSaved();
   await page.reload({ waitUntil: 'networkidle' });
   {
     const tools = page.locator('[data-inspector-tools="true"]');
