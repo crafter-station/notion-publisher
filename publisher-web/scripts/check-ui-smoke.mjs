@@ -997,6 +997,52 @@ try {
         mobileBarMetrics.minActionBtnHeight >= 44,
         `Mobile sticky bottom action bar buttons must have >=44px touch targets (got ${mobileBarMetrics.minActionBtnHeight}px)`,
       );
+      // Verify destination controls on narrow mobile screens.
+      const destinationViewport = page.viewportSize();
+      try {
+        for (const width of [320, 360, 390]) {
+          await page.setViewportSize({ ...destinationViewport, width });
+          const destinations = page.locator('[data-destination-picker="true"]').first();
+          await destinations.waitFor();
+          const metrics = await destinations.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const controls = [...el.querySelectorAll('button, select, a')]
+              .filter((control) => {
+                const rect = control.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0;
+              })
+              .map((control) => {
+                const rect = control.getBoundingClientRect();
+                const style = getComputedStyle(control);
+                return {
+                  name: (control.innerText || control.getAttribute('aria-label') || control.tagName).trim(),
+                  width: rect.width,
+                  height: rect.height,
+                  fontSize: parseFloat(style.fontSize),
+                  inside: rect.left >= box.left - 1 && rect.right <= box.right + 1,
+                  clipped: control.scrollWidth > control.clientWidth + 1,
+                };
+              });
+            return {
+              overflow: document.documentElement.scrollWidth - window.innerWidth,
+              pickerOverflow: el.scrollWidth - el.clientWidth,
+              controls,
+            };
+          });
+          assert(metrics.controls.length > 0, 'Destination controls must be visible');
+          assert(metrics.overflow <= 0, 'Mobile destination page overflow at ' + width + 'px');
+          assert(metrics.pickerOverflow <= 1, 'Destination picker overflow at ' + width + 'px');
+          for (const control of metrics.controls) {
+            const detail = width + 'px: ' + JSON.stringify(control);
+            assert(control.width >= 43.9 && control.height >= 43.9, 'Destination touch target below 44px at ' + detail);
+            assert(control.fontSize >= 13, 'Destination control text too small at ' + detail);
+            assert(control.inside && !control.clipped, 'Destination control clipped at ' + detail);
+          }
+        }
+      } finally {
+        await page.setViewportSize(destinationViewport);
+      }
+
       // Verify Mobile Drafts sheet open + Escape close
       await page.locator('[data-mobile-drafts-toggle="true"]').click();
       const draftsSheet = page.locator('[data-mobile-drafts-sheet="true"]');
