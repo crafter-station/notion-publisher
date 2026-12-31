@@ -2432,6 +2432,7 @@ export default function Home() {
                     bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
                     settings={channelSettings}
                     mediaIds={mediaIds}
+                    onRestreamFileIdChange={(value) => setChannelSettings((prev) => ({ ...prev, restream_file_id: value }))}
                   />
                   {inferFamilies(parseDestinations(channelSettings.destinations))
                     .filter((family) => parseDestinations(channelSettings.destinations).length > 0 || family !== 'social')
