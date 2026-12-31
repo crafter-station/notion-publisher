@@ -15,6 +15,7 @@ import {
   Layers3,
   PenLine,
   Plug,
+  Share2,
   Database,
   ClipboardCheck,
   Settings,
@@ -33,6 +34,7 @@ const primaryPages = [
 
 const secondaryPages = [
   ['/media', 'Media', Images],
+  ['/providers', 'Providers', Share2],
   ['/connectors', 'Connectors', Plug],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],

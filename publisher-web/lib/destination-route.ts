@@ -8,6 +8,7 @@ export type BrandRouteResolution = {
   blocked?: boolean;
   reason?: string;
   routeText?: string;
+  explanation?: string;
   brand?: string;
   provider?: string;
   providerLabel?: string;
@@ -27,6 +28,7 @@ export type DestinationRoute = {
   chip: string | null;
   chipSource: 'brand' | 'instance' | null;
   instanceId?: string;
+  explanation?: string;
 };
 
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -72,19 +74,25 @@ export function destinationRoute(
     const parsedProvider = r.routeText.startsWith('via ') ? r.routeText.slice(4).split(' · ')[0] : r.routeText;
     const providerLabel = r.providerLabel || parsedProvider;
     const provider = r.provider || providerLabel;
+    const selection = r.explanation || ('Selected for ' + (r.brand || context.brand) + '.');
     return {
-      detail: selectedDetail(channel, format, provider, providerLabel, 'Selected for ' + (r.brand || context.brand) + '.'),
+      detail: selectedDetail(channel, format, provider, providerLabel, selection),
       chip: r.routeText,
       chipSource: 'brand',
+      explanation: r.explanation,
     };
   }
   const picked = pickInstanceRoute(channel, instances);
   if (picked) {
+    const selection = picked.explanation
+      ? picked.explanation
+      : 'Default account ' + picked.accountLabel + '.';
     return {
-      detail: selectedDetail(channel, format, picked.provider, picked.providerLabel, 'Default account ' + picked.accountLabel + '.'),
+      detail: selectedDetail(channel, format, picked.provider, picked.providerLabel, selection),
       chip: routeText(picked.providerLabel, picked.accountLabel),
       chipSource: 'instance',
       instanceId: picked.instanceId,
+      explanation: picked.explanation,
     };
   }
   return { detail: routeForFormat(channel, format), chip: null, chipSource: null };

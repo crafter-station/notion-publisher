@@ -58,19 +58,47 @@ export function ComposerChannels({
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, [open]);
+  const instances = useProviderInstances();
   const brand = brandContext ? brands.find((b) => b.id === brandContext.brandId) ?? null : null;
   const selected = new Set(value.map((d) => d.channel));
+  const discoveredByBrand = brands.map((item) => ({
+    id: item.id,
+    name: item.name,
+    channels: [
+      ...item.routes.map((r) => ({
+        id: r.channel,
+        via: r.providerLabel + ' · ' + r.accountLabel,
+      })),
+      ...instances
+        .filter((inst) => inst.brandId === item.id)
+        .flatMap((inst) =>
+          (inst.discoveredChannels?.length ? inst.discoveredChannels : inst.channels.map((id) => ({ id }))).map((ch) => ({
+            id: typeof ch === 'string' ? ch : ch.id,
+            via: inst.providerLabel + ' · ' + inst.label,
+          })),
+        ),
+    ].filter((row, i, all) => channelCatalog.some((c) => c.id === row.id) && all.findIndex((x) => x.id === row.id) === i),
+  }));
   const mapped = brand?.routes.map((r) => r.channel).filter((id) => channelCatalog.some((c) => c.id === id)) ?? [];
-  const primary = (mapped.length ? [...mapped, ...defaults].filter((id, i, all) => all.indexOf(id) === i) : defaults).slice(0, Math.max(6, Math.min(8, mapped.length)));
+  const autoChannels = discoveredByBrand.find((g) => g.id === brand?.id)?.channels.map((c) => c.id) ?? [];
+  const primary = (mapped.length || autoChannels.length
+    ? [...mapped, ...autoChannels, ...defaults].filter((id, i, all) => all.indexOf(id) === i)
+    : defaults).slice(0, Math.max(6, Math.min(8, mapped.length || autoChannels.length)));
   const visible = [...primary, ...value.map((d) => d.channel).filter((id) => !primary.includes(id))];
   const toggle = (id: string) => {
     if (selected.has(id)) onChange(value.filter((d) => d.channel !== id));
     else onChange([...value, { channel: id, format: formatsFor(id)[0].id }]);
   };
   const account = (id: string) => {
-    if (!brand) return '';
-    const route = brand.routes.find((r) => r.channel === id);
-    return route ? brand.name + (brand.handle ? ' ' + brand.handle : '') + ' · ' + route.providerLabel : 'Manual handoff';
+    if (brand) {
+      const route = brand.routes.find((r) => r.channel === id);
+      if (route) return brand.name + (brand.handle ? ' ' + brand.handle : '') + ' · ' + route.providerLabel + ' · ' + route.accountLabel;
+    }
+    for (const group of discoveredByBrand) {
+      const found = group.channels.find((c) => c.id === id);
+      if (found) return group.name + ' · ' + found.via;
+    }
+    return brand ? 'Manual handoff' : '';
   };
   const matches = channelCatalog.filter((c) => (c.name + ' ' + c.id + ' ' + account(c.id)).toLowerCase().includes(query.trim().toLowerCase()));
   return (
@@ -116,6 +144,23 @@ export function ComposerChannels({
             </fieldset>
           </div>
           <div className="uc-directory-list">
+            {discoveredByBrand.filter((g) => g.channels.some((c) => matches.some((m) => m.id === c.id))).map((group) => (
+              <div key={group.id} className="uc-directory-group" data-channel-group-brand={group.name}>
+                <h3>{group.name}</h3>
+                {group.channels.filter((c) => matches.some((m) => m.id === c.id)).map((row) => {
+                  const c = channelCatalog.find((item) => item.id === row.id);
+                  if (!c) return null;
+                  return (
+                    <button key={group.id + row.id} type="button" data-discovered-channel={c.id} data-channel-via={row.via}
+                      aria-pressed={selected.has(c.id)} disabled={disabled} onClick={() => toggle(c.id)}>
+                      <AccountAvatar id={c.id} brand={brands.find((b) => b.id === group.id) ?? brand} />
+                      <span className="uc-directory-name">{c.name}<small>{group.name} · {row.via}</small></span>
+                      {selected.has(c.id) && <Check size={15} aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
             {matches.map((c) => (
               <button key={c.id} type="button" data-directory-channel={c.id} aria-pressed={selected.has(c.id)}
                 disabled={disabled} onClick={() => toggle(c.id)}>
@@ -204,7 +249,7 @@ export function ComposerChannelSettings({
             <span data-destination-route={id} data-route-provider={detail.provider ?? 'manual'}>{chip ?? detail.label}</span>
           </summary>
           <div>
-            <p>{detail.reason}</p>
+            <p data-route-explanation={id}>{detail.reason}</p>
             {chip && <p data-destination-instance-route={id} data-route-brand={chipSource === 'brand' ? brand?.brand : undefined}
               data-route-instance={chipSource === 'instance' ? instanceId : undefined}>{chip}</p>}
             <p data-destination-limit={id}>

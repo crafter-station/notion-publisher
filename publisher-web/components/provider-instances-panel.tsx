@@ -3,6 +3,7 @@
 // Multi-instance provider accounts: add another account, rename, edit channels, remove, health per instance.
 // Shows env var NAMES only, never values.
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   defaultEnvVarName,
   providerDefinitions,
@@ -79,7 +80,10 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
           <h2>Provider accounts</h2>
           <p>Connect several accounts of the same provider. Each account has its own label, environment variable name and channels. Only names are stored, never values.</p>
         </div>
-        <button type="button" onClick={() => void load()} disabled={busy}>Refresh health</button>
+        <div className="provider-instances-actions">
+          <Link href="/providers">Open Providers</Link>
+          <button type="button" onClick={() => void load()} disabled={busy}>Refresh health</button>
+        </div>
       </header>
 
       <form
