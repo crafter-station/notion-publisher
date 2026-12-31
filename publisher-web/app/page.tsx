@@ -12,6 +12,7 @@ import { CoverageMeter } from '../components/coverage-meter';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields, DestinationPicker } from '../components/destination-picker';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
+import { ProviderDryRuns } from '../components/provider-dry-run';
 import { inferFamilies, parseDestinations, serializeDestinations } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
@@ -2424,6 +2425,13 @@ export default function Home() {
                     bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
                     settings={channelSettings}
                     hasMedia={mediaIds.length > 0}
+                    mediaIds={mediaIds}
+                  />
+                  <ProviderDryRuns
+                    destinations={parseDestinations(channelSettings.destinations)}
+                    title={title}
+                    bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
+                    settings={channelSettings}
                     mediaIds={mediaIds}
                   />
                   {inferFamilies(parseDestinations(channelSettings.destinations))

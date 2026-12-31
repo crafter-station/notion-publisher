@@ -1,0 +1,101 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { channelCatalog } from '../lib/channels';
+import type { DestinationSelection } from '../lib/destination-formats';
+import { capabilityVerified, providerCapabilities } from '../lib/provider-capabilities';
+import { buildProviderDryRun, providersForDestination } from '../lib/provider-dry-run';
+import type { TextDraft } from '../lib/draft-limit-validation';
+import { useDraftMedia } from './use-draft-media';
+import './provider-dry-run.css';
+
+type Props = TextDraft & { mediaIds?: string[] };
+
+function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destination: DestinationSelection }) {
+  const options = providersForDestination(destination);
+  const key = destination.channel + '/' + destination.format;
+  const [choice, setChoice] = useState({ key: '', value: '' });
+  const initial = options[0]?.provider ?? '';
+  const wanted = choice.key === key ? choice.value : initial;
+  const selected = wanted === '' || options.some((c) => c.provider === wanted) ? wanted : initial;
+  const media = useDraftMedia(mediaIds, true);
+  const [message, setMessage] = useState('');
+  const preview = buildProviderDryRun(destination, selected || null, draft, media);
+  const json = JSON.stringify(preview, null, 2);
+  const name = channelCatalog.find((c) => c.id === destination.channel)?.name ?? destination.channel;
+  const alternatives = providerCapabilities.filter((c) => c.channel === destination.channel && !options.includes(c));
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(json);
+      setMessage('Copied dry-run preview.');
+    } catch {
+      setMessage('Clipboard unavailable. Select the preview text and copy it manually.');
+    }
+  }
+  function download() {
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'dry-run-' + destination.channel + '-' + destination.format + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage('Downloaded dry-run preview.');
+  }
+
+  return (
+    <div className="provider-dry-run-item" data-provider-dry-run={destination.channel}>
+      <strong>{name} <small>{destination.format}</small></strong>
+      <label>
+        <span>Provider to preview</span>
+        <select aria-label={'Provider preview for ' + name} value={selected} onChange={(e) => { setChoice({ key, value: e.target.value }); setMessage(''); }}>
+          {options.map((c) => (
+            <option key={c.provider} value={c.provider}>{c.provider}{capabilityVerified(c, destination.format) ? ' (documented)' : ' (unverified)'}</option>
+          ))}
+          <option value="">Manual handoff</option>
+        </select>
+      </label>
+      <p>{preview.implementation}</p>
+      {preview.capability === 'unverified' && <p className="provider-dry-run-warning">Support for this format is unverified (no official confirmation recorded).</p>}
+      {preview.sources.length > 0 && (
+        <p>Official documentation:{' '}
+          {preview.sources.map((url, i) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{i ? 'Additional source' : new URL(url).hostname}{i < preview.sources.length - 1 ? ', ' : ''}</a>)}
+          {' '}· Checked {preview.checked}
+        </p>
+      )}
+      {alternatives.length > 0 && (
+        <p>Other recorded formats:{' '}{alternatives.map((c) => c.provider + ' (' + (c.formats.join(', ') || 'none confirmed') + ')').join('; ')}.</p>
+      )}
+      {preview.missing.length > 0 && <ul className="provider-dry-run-warning">{preview.missing.map((m) => <li key={m}>{m}</li>)}</ul>}
+      <output data-provider-dry-run-status={preview.status}>
+        {preview.status === 'needs review' ? 'Needs review' : 'Preview prepared'} · {preview.warnings.length} {preview.warnings.length === 1 ? 'warning' : 'warnings'} · {preview.unknownChecks.length} unknown {preview.unknownChecks.length === 1 ? 'check' : 'checks'}
+      </output>
+      <details>
+        <summary>View dry-run preview</summary>
+        <pre data-provider-dry-run-json="true">{json}</pre>
+      </details>
+      <div className="provider-dry-run-actions">
+        <button type="button" className="op-button" onClick={() => void copy()}>Copy preview</button>
+        <button type="button" className="op-button" onClick={download}>Download JSON</button>
+        {(destination.channel === 'LumaEventPage' || destination.channel === 'Eventbrite') && <Link href="/events" className="op-inline-link">Prepare event details</Link>}
+      </div>
+      {message && <output>{message}</output>}
+    </div>
+  );
+}
+
+export function ProviderDryRuns({ destinations, ...props }: Props & { destinations: DestinationSelection[] }) {
+  const [open, setOpen] = useState(false);
+  if (!destinations.length) return null;
+  return (
+    <details className="provider-dry-runs" data-provider-dry-runs="true" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Provider dry-run previews ({destinations.length})</summary>
+      {open && (
+        <div className="provider-dry-runs-list">
+          <p>Generate local previews without credentials. Choosing a provider here does not change the saved route. Nothing is sent.</p>
+          {destinations.map((d) => <ProviderPreview key={d.channel} destination={d} {...props} />)}
+        </div>
+      )}
+    </details>
+  );
+}

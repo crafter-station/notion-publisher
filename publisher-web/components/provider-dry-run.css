@@ -1,0 +1,12 @@
+.provider-dry-runs { margin: 12px 0; padding: 12px; border: 1px solid var(--op-line, #2a2a2a); border-radius: 12px; min-width: 0; font-size: 12px; }
+.provider-dry-runs summary { cursor: pointer; }
+.provider-dry-runs > summary { font-weight: 600; }
+.provider-dry-runs-list { display: grid; gap: 12px; margin-top: 12px; }
+.provider-dry-runs-list > p, .provider-dry-run-item p { margin: 0; color: var(--op-quiet, #8a8a8a); }
+.provider-dry-run-item { display: grid; gap: 8px; border-top: 1px solid var(--op-line, #2a2a2a); padding-top: 12px; min-width: 0; overflow-wrap: anywhere; }
+.provider-dry-run-item label { display: grid; gap: 4px; }
+.provider-dry-run-item select { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--op-line); border-radius: 8px; background: var(--op-canvas); color: var(--op-ink); }
+.provider-dry-run-item pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; margin: 8px 0 0; }
+.provider-dry-run-item .provider-dry-run-warning { color: var(--op-amber, #d97706); margin: 0; }
+.provider-dry-run-item ul { padding-left: 18px; }
+.provider-dry-run-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
