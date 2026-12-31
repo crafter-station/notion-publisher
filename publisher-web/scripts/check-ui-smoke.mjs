@@ -1169,7 +1169,7 @@ try {
   await formatsPage.waitFor();
   const formatChannels = formatsPage.locator('[data-formats-channel]');
   const totalFormatChannels = await formatChannels.count();
-  assert.equal(totalFormatChannels, 57, 'Formats page lists every catalog channel');
+  assert.equal(totalFormatChannels, 58, 'Formats page lists every catalog channel');
   assert.equal(
     await formatsPage.locator('[data-formats-channel] input, [data-formats-channel] textarea, [data-formats-channel] select, [data-formats-channel] [contenteditable="true"]').count(),
     0,
@@ -1212,7 +1212,8 @@ try {
   await formatsSearch.fill('Facebook');
   await page.waitForFunction(() => document.querySelectorAll('[data-formats-channel]').length === 1);
   assert.equal(await formatChannels.getAttribute('data-formats-channel'), 'Facebook');
-  assert.equal(await formatChannels.locator('[data-format-limit="chars"] [data-format-unknown]').first().innerText(), 'no hallado');
+  assert.equal(await formatChannels.locator('[data-format-limit="chars"] [data-format-kind-badge="consensus"]').innerText(), 'Consensus');
+  assert.ok((await formatChannels.locator('[data-format-limit="chars"]').first().innerText()).includes('63,206'));
   await formatsSearch.fill('no-such-channel-zzzz');
   await formatsPage.locator('[data-formats-empty="true"]').waitFor();
   await formatsPage.getByRole('button', { name: 'Clear filters', exact: true }).click();
