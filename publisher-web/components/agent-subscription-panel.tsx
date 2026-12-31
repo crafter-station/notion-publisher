@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { AgentCliId, AgentCliStatus } from '../lib/agent-cli-catalog';
-import { isCancelledError } from '../lib/abort';
+import { abortWithReason, isCancelledError } from '../lib/abort';
 
 const loginLabels = { 'logged-in': 'Logged in', 'logged-out': 'Not logged in', unknown: 'Login unknown' } as const;
 
@@ -41,7 +41,7 @@ export function AgentSubscriptionPanel({
       .catch((err) => {
         if (!isCancelledError(err, abort.signal)) setAgents([]);
       });
-    return () => abort.abort();
+    return () => abortWithReason(abort, 'unmount');
   }, [onDetected]);
 
   async function test(id: AgentCliId) {

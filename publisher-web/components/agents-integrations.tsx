@@ -10,7 +10,7 @@ import {
   type AgentCliId,
   type AgentCliStatus,
 } from '../lib/agent-cli-catalog';
-import { isCancelledError } from '../lib/abort';
+import { abortWithReason, isCancelledError } from '../lib/abort';
 
 type Detection = {
   agents: AgentCliStatus[];
@@ -160,7 +160,7 @@ export function AgentsIntegrations() {
       .catch((err) => {
         if (!isCancelledError(err, abort.signal)) setAgents([]);
       });
-    return () => abort.abort();
+    return () => abortWithReason(abort, 'unmount');
   }, []);
 
   async function test(id: AgentCliId) {

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import type { AgentCliId } from './agent-cli-catalog';
 import type { OnboardingStatusPayload } from './onboarding';
-import { isCancelledError } from './abort';
+import { abortWithReason, isCancelledError } from './abort';
 
 export const ONBOARDING_CHANGED_EVENT = 'open-publisher:onboarding-changed';
 export const PROVIDER_INSTANCES_CHANGED_EVENT = 'open-publisher:provider-instances-changed';
@@ -34,8 +34,8 @@ function emit(next: Partial<StoreState>) {
 }
 
 export async function refreshOnboardingStatus(force = false): Promise<OnboardingStatusPayload | null> {
-  if (!force && inFlight) return inFlight;
-  currentAbort?.abort();
+  if (inFlight) return inFlight;
+  abortWithReason(currentAbort, 'superseded');
   const abort = new AbortController();
   currentAbort = abort;
   const seq = ++sequence;
@@ -119,7 +119,7 @@ function subscribe(listener: () => void) {
         window.removeEventListener(ONBOARDING_CHANGED_EVENT, onExternalChange);
         window.removeEventListener(PROVIDER_INSTANCES_CHANGED_EVENT, onExternalChange);
       }
-      currentAbort?.abort();
+      abortWithReason(currentAbort, 'unmount');
       currentAbort = null;
     }
   };
