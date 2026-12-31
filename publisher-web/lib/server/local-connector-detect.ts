@@ -869,7 +869,7 @@ async function scanInternal(
             ? async () => {
                 const res = await cliRunner('gh', ['auth', 'token'], 4000);
                 const token = res && res.code === 0 ? res.stdout.trim() : '';
-                return token && !isPlaceholderValue(token) ? { GITHUB_TOKEN: token } : {};
+                return token && !isPlaceholderValue(token) ? ({ GITHUB_TOKEN: token } as Record<string, string>) : ({} as Record<string, string>);
               }
             : undefined,
       }),
@@ -887,7 +887,7 @@ async function scanInternal(
           extractViaCli: async () => {
             const res = await cliRunner('gh', ['auth', 'token'], 4000);
             const token = res && res.code === 0 ? res.stdout.trim() : '';
-            return token && !isPlaceholderValue(token) ? { GITHUB_TOKEN: token } : {};
+            return token && !isPlaceholderValue(token) ? ({ GITHUB_TOKEN: token } as Record<string, string>) : ({} as Record<string, string>);
           },
         }),
       );
