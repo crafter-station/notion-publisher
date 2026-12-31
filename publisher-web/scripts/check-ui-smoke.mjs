@@ -332,7 +332,7 @@ try {
     await page.locator('[data-channel-add]').click();
     await page.locator('[data-directory-channel="' + channelAttr + '"]').click();
     await page.locator('[data-channel-add]').click();
-    await page.getByRole('tab', { name: tabLabel, exact: true }).click();
+    await page.getByRole('tab', { name: new RegExp('^' + tabLabel.replace('.', '\\.')) }).click();
     await page.locator(`[data-preview-channel="${channelAttr}"]`).waitFor();
     await page
       .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
@@ -857,12 +857,12 @@ try {
   assert.equal(await quickJumpDialog.getAttribute('aria-modal'), 'true');
   assert.equal(
     await quickJumpDialog.locator('[data-quick-jump-route]').count(),
-    14,
-    'Quick-Jump palette must list all 14 routes',
+    15,
+    'Quick-Jump palette must list all 15 routes',
   );
   assert.deepEqual(
     (await quickJumpDialog.locator('[data-quick-jump-route]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-quick-jump-route')))).sort((a, b) => a.localeCompare(b)),
-    ['/', '/analytics', '/calendar', '/channels', '/connectors', '/events', '/formats', '/media', '/onboarding', '/providers', '/queue', '/reviews', '/settings', '/sources'],
+    ['/', '/agents', '/analytics', '/calendar', '/channels', '/connectors', '/events', '/formats', '/media', '/onboarding', '/providers', '/queue', '/reviews', '/settings', '/sources'],
     'Quick-Jump palette must include every app page',
   );
   await quickJumpDialog.locator('[data-quick-jump-action="load-demo"]').waitFor();

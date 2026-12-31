@@ -2,10 +2,8 @@
 import { FeedSourcePanel } from '../../components/feed-source-panel';
 import { ProviderInstancesPanel } from '../../components/provider-instances-panel';
 import { AgentSubscriptionPanel } from '../../components/agent-subscription-panel';
-import { AiProviderHealth } from '../../components/ai-provider-health';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Check, CircleDashed, KeyRound } from 'lucide-react';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ChannelLogo, ProviderLogo } from '../../components/brand-logo';
 import { ByoMcpPanel } from '../../components/byo-mcp-panel';
@@ -67,15 +65,6 @@ const MCP_PRESETS = [
   },
 ];
 
-const AI_PROVIDERS = [
-  { id: 'openai', name: 'OpenAI', env: 'OPENAI_API_KEY' },
-  { id: 'anthropic', name: 'Anthropic', env: 'ANTHROPIC_API_KEY' },
-  { id: 'gemini', name: 'Google Gemini', env: 'GEMINI_API_KEY' },
-  { id: 'openrouter', name: 'OpenRouter', env: 'OPENROUTER_API_KEY' },
-  { id: 'oauth', name: 'Subscription sign-in', env: 'OAuth-style, coming later' },
-];
-
-
 type HealthState = 'ready' | 'keys_missing' | 'stub';
 
 function providerHealth(report: ProbeReport | null, ids: string[]): { state: HealthState; missing: string[]; ready: number } {
@@ -99,7 +88,6 @@ export default function Onboarding() {
   const [error, setError] = useState('');
   const [testing, setTesting] = useState<string | null>(null);
   const [tested, setTested] = useState<Record<string, string>>({});
-  const [aiSelected, setAiSelected] = useState<string[]>([]);
   const rows = useMemo(() => coverageRows(), []);
   const mcpMapped = useMcpMappedChannels();
   const summary = useMemo(() => coverageSummary(mcpMapped), [mcpMapped]);
@@ -120,13 +108,6 @@ export default function Onboarding() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
-
-  function toggleAi(id: string) {
-    setAiSelected((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      return next;
-    });
-  }
 
   async function test(key: string, connectorId?: string) {
     setTesting(key);
@@ -287,39 +268,10 @@ export default function Onboarding() {
           <span className="onboarding-step-num">4</span>
           <div>
             <h2>Connect your agent subscription</h2>
-            <p>Bring your own AI for channel suggestions and per-channel variants. Mark the ones you use.</p>
+            <p>Use Claude Code, Codex CLI, or Gemini CLI already logged in on this Mac. No API keys.</p>
           </div>
         </header>
         <AgentSubscriptionPanel />
-        <details className="agent-advanced-keys" data-ai-advanced="true">
-        <summary>Advanced: bring your own API key</summary>
-        <ul className="onboarding-ai" data-ai-providers="true">
-          {AI_PROVIDERS.map((ai) => {
-            const on = aiSelected.includes(ai.id);
-            return (
-              <li key={ai.id}>
-                <button
-                  type="button"
-                  className={'onboarding-ai-chip' + (on ? ' is-on' : '')}
-                  aria-pressed={on}
-                  data-ai-provider={ai.id}
-                  onClick={() => toggleAi(ai.id)}
-                >
-                  {on ? <Check size={14} aria-hidden="true" /> : <CircleDashed size={14} aria-hidden="true" />}
-                  <span>{ai.name}</span>
-                </button>
-                <small>
-                  <KeyRound size={11} aria-hidden="true" /> {ai.env}
-                </small>
-              </li>
-            );
-          })}
-        </ul>
-        </details>
-        <AiProviderHealth />
-        <p className="onboarding-footnote">
-          Keys stay in your local environment. This page never asks for, shows or stores a key value. Until an AI provider is connected, fan-out uses a deterministic local adapter.
-        </p>
       </section>
 
       <section className="onboarding-step" data-onboarding-step="channels">

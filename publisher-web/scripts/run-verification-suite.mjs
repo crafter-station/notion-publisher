@@ -55,6 +55,8 @@ const CHECKS = [
   'check-feed-source.mjs',
   'check-ai-draft.mjs',
   'check-ai-actions.mjs',
+  'check-agent-cli.mjs',
+  'check-agents-page.mjs',
   'check-provider-instances-brands.mjs',
   'check-brands-two-typefully.mjs',
   'check-destination-route-unit.mjs',
