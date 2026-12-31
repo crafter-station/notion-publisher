@@ -35,3 +35,9 @@
   .event-preview header { grid-template-columns: 20px minmax(0, 1fr); }
   .event-preview header .op-tag { grid-column: 2; justify-self: start; }
 }
+.events-form #event-identifiers { border: 1px solid var(--op-line); border-radius: 8px; padding: 12px; min-width: 0; }
+.events-form #event-identifiers > summary { cursor: pointer; }
+.event-setup { border: 1px solid var(--op-line); border-radius: 8px; padding: 12px; margin: 12px 0; font-size: 13px; overflow-wrap: anywhere; }
+.event-setup ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 12px; }
+.event-setup li p { margin: 4px 0 8px; line-height: 1.5; }
+.event-setup a { text-decoration: underline; text-underline-offset: 3px; }

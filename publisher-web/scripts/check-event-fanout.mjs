@@ -47,3 +47,39 @@ console.log('Event dry-run timezone and payload tests passed.');
 const eventPage = await readFile(new URL('../app/events/page.tsx', import.meta.url), 'utf8');
 assert.ok(eventPage.includes('const shown: typeof initial = generatedFrom ?'), 'Event cards use the generated snapshot.');
 assert.ok(!eventPage.slice(eventPage.indexOf('<section className="events-targets"')).includes('form.'), 'Event cards must not mix current form values with an earlier request.');
+
+const missingFields = (target) => (target.missingIdentifiers ?? []).map((item) => item.field);
+assert.deepEqual(missingFields(eventbrite), ['eventbriteOrganizationId']);
+assert.deepEqual(missingFields(meetup), ['meetupGroupUrlname', 'meetupVenueId']);
+assert.equal(luma.missingIdentifiers, undefined);
+assert.equal(partiful.missingIdentifiers, undefined);
+for (const target of [eventbrite, meetup]) {
+  for (const item of target.missingIdentifiers) {
+    assert.ok(item.hint);
+    assert.ok(item.source.startsWith('https://www.'));
+    assert.equal(item.checked, '2026-12-31');
+    assert.ok(JSON.stringify(target.request).includes(item.placeholder));
+  }
+}
+const covered = fanOutEvent(make({ coverUrl: 'https://example.com/cover.png' }));
+assert.deepEqual(missingFields(covered[2]), ['meetupGroupUrlname', 'meetupVenueId', 'meetupPhotoId']);
+const online = fanOutEvent(make({ venue: '', onlineUrl: 'https://example.com/live' }));
+assert.deepEqual(missingFields(online[2]), ['meetupGroupUrlname']);
+const completed = fanOutEvent(make({
+  coverUrl: 'https://example.com/cover.png',
+  eventbriteOrganizationId: ' 12345 ',
+  meetupGroupUrlname: 'community-builders',
+  meetupVenueId: '67890',
+  meetupPhotoId: '24680',
+}));
+assert.equal(completed[1].request.url, 'https://www.eventbriteapi.com/v3/organizations/12345/events/');
+assert.equal(completed[2].request.body.variables.input.groupUrlname, 'community-builders');
+assert.equal(completed[2].request.body.variables.input.venueId, '67890');
+assert.equal(completed[2].request.body.variables.input.featuredPhotoId, '24680');
+assert.deepEqual(missingFields(completed[1]), []);
+assert.deepEqual(missingFields(completed[2]), []);
+assert.deepEqual(missingFields(fanOutEvent(make({ eventbriteOrganizationId: '   ' }))[1]), ['eventbriteOrganizationId']);
+for (const value of ['..', '../other', 'https://www.eventbrite.com/', 'two values']) {
+  assert.ok(eventErrors(make({ eventbriteOrganizationId: value })).length, value);
+}
+console.log('Event identifier setup tests passed.');

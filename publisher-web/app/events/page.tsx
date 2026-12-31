@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChannelLogo } from '../../components/brand-logo';
+import type { EventMissingIdentifier } from '../../lib/event-fanout';
 import './events.css';
 
 type Target = {
@@ -15,6 +16,7 @@ type Target = {
   request: { method: string; url: string; body: unknown } | null;
   handoffText: string | null;
   source: string;
+  missingIdentifiers?: EventMissingIdentifier[];
 };
 
 function coverStyle(url: string) {
@@ -33,7 +35,18 @@ const initial = {
   coverUrl: '',
   ticketName: 'General admission',
   ticketPrice: 0,
+  eventbriteOrganizationId: '',
+  meetupGroupUrlname: '',
+  meetupVenueId: '',
+  meetupPhotoId: '',
 };
+
+const identifierFields = [
+  { key: 'eventbriteOrganizationId', label: 'Eventbrite organization ID' },
+  { key: 'meetupGroupUrlname', label: 'Meetup group URL name' },
+  { key: 'meetupVenueId', label: 'Meetup venue ID' },
+  { key: 'meetupPhotoId', label: 'Meetup photo ID' },
+] as const;
 
 export default function EventsPage() {
   const [form, setForm] = useState(initial);
@@ -62,6 +75,10 @@ export default function EventsPage() {
           venue: form.venue,
           onlineUrl: form.onlineUrl,
           coverUrl: form.coverUrl,
+          eventbriteOrganizationId: form.eventbriteOrganizationId,
+          meetupGroupUrlname: form.meetupGroupUrlname,
+          meetupVenueId: form.meetupVenueId,
+          meetupPhotoId: form.meetupPhotoId,
           tickets: [{ name: form.ticketName, price: Number(form.ticketPrice) || 0, currency: 'USD', quantity: null }],
         }),
       });
@@ -99,6 +116,15 @@ export default function EventsPage() {
           <label>Ticket name<input value={form.ticketName} onChange={(e) => set('ticketName', e.target.value)} data-event-field="ticketName" /></label>
           <label>Ticket price (USD)<input type="number" min={0} value={form.ticketPrice} onChange={(e) => set('ticketPrice', Number(e.target.value))} data-event-field="ticketPrice" /></label>
         </div>
+        <details data-event-identifiers="true" id="event-identifiers">
+          <summary>Eventbrite and Meetup identifiers (optional for dry-run)</summary>
+          <p>Enter identifier values only. Do not enter access tokens. These values stay in this form for the current preview and are not saved.</p>
+          <div className="events-row">
+            {identifierFields.map(({ key, label }) => (
+              <label key={key}>{label}<input value={form[key]} onChange={(e) => set(key, e.target.value)} data-event-field={key} autoComplete="off" /></label>
+            ))}
+          </div>
+        </details>
         <button type="submit" data-event-fanout="true" disabled={pending}>{pending ? 'Generating preview…' : 'Fan out event (dry-run)'}</button>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -122,6 +148,28 @@ export default function EventsPage() {
             <p className="event-where">{[shown.venue, shown.onlineUrl].filter(Boolean).join(' / ') || 'Location to be announced'}</p>
             <p className="event-ticket">{shown.ticketName}: {Number(shown.ticketPrice) ? 'USD ' + shown.ticketPrice : 'Free'}</p>
             <p className="event-desc">{shown.description}</p>
+            {t.missingIdentifiers && (
+              <div className="event-setup" data-event-setup={t.channel} data-event-missing={t.missingIdentifiers.length}>
+                {t.missingIdentifiers.length > 0 ? (
+                  <>
+                    <strong>Missing identifiers: replace these placeholders before using this request</strong>
+                    <ul>
+                      {t.missingIdentifiers.map((item) => (
+                        <li key={item.field} data-event-missing-field={item.field}>
+                          <strong>{item.label}</strong> <code>{item.placeholder}</code>
+                          <p>{item.hint} <a href={item.source} target="_blank" rel="noopener noreferrer">Official documentation</a> (checked {item.checked})</p>
+                          <button type="button" onClick={() => {
+                            const details = document.getElementById('event-identifiers') as HTMLDetailsElement | null;
+                            if (details) details.open = true;
+                            document.querySelector<HTMLInputElement>('[data-event-field="' + item.field + '"]')?.focus();
+                          }}>Add {item.label}</button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : <span>All identifiers used by this request are filled in. Their existence has not been checked with the provider.</span>}
+              </div>
+            )}
             <small className="event-route">via {t.provider}{t.envVarNames.length ? ' · env ' + t.envVarNames.join(', ') : ''}</small>
             {t.request && (
               <details>
