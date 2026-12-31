@@ -51,19 +51,7 @@ export default defineConfig(async () => {
 
   return {
     css: { postcss: { plugins: [
-    {
-      name: 'provider-fetch-worker',
-      enforce: 'pre' as const,
-      resolveId(source: string, importer?: string) {
-        if (
-          source === './provider-fetch-runtime' &&
-          importer?.split('?')[0].endsWith('/lib/server/provider-fetch.ts')
-        )
-          return fileURLToPath(
-            new URL('./lib/server/provider-fetch-worker.ts', import.meta.url),
-          );
-      },
-    },tailwindcss()] } },
+      tailwindcss()] } },
     resolve: {
       alias: {
         // pkce-challenge 5.0.1 has no "workerd"/"default" export condition, so the
@@ -77,6 +65,19 @@ export default defineConfig(async () => {
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,
     plugins: [
+    {
+      name: 'provider-fetch-worker',
+      enforce: 'pre' as const,
+      resolveId(source: string, importer?: string) {
+        if (
+          source === './provider-fetch-runtime' &&
+          importer?.split('?')[0].endsWith('/lib/server/provider-fetch.ts')
+        )
+          return fileURLToPath(
+            new URL('./lib/server/provider-fetch-worker.ts', import.meta.url),
+          );
+      },
+    },
       vinext(),
       sites(),
       cloudflare({
