@@ -39,6 +39,53 @@ for (const start of ['2027-01-14 19:00', '2027-01-14T19:00:00', '2027-02-30T19:0
   assert.equal(bad.request.body.scheduledFor, undefined, start);
 }
 const attached = buildProviderDryRun(d, 'Restream', draft(), [{ id: 'local', mime: 'image/png', bytes: 10 }]);
-assert.ok(attached.missing.some((v) => v.includes('Attached files')));
+assert.equal(attached.request.body.streamType, 'encoder');
+assert.equal(attached.request.mediaSteps[0].role, 'thumbnail');
 assert.deepEqual(Object.keys(attached.request.body).sort(), ['description', 'streamType', 'title']);
+assert.deepEqual(attached.request.mediaSteps[0].steps.map((step) => [step.method, step.url]), [
+  ['POST', 'https://api.restream.io/v2/user/events-thumbnails'],
+  ['GET', 'https://api.restream.io/v2/user/events-thumbnails/{thumbnailId}'],
+  ['PUT', 'https://api.restream.io/v2/user/events/{eventId}/thumbnail'],
+]);
+assert.equal(attached.request.mediaSteps[0].steps[0].headers['Content-Type'], 'image/png');
+assert.deepEqual(attached.request.mediaSteps[0].steps[0].body, { localMediaId: 'local', sendAs: 'raw file bytes' });
+
+const video = { id: 'local-video', fileName: 'replay.mp4', mime: 'video/mp4', bytes: 1000 };
+const cover = { id: 'cover', fileName: 'cover.png', mime: 'image/png', bytes: 1000 };
+const storageId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+const liveVideo = buildProviderDryRun(d, 'Restream', draft(), [video], 'encoder');
+assert.equal(liveVideo.request.body.streamType, 'encoder');
+assert.equal(liveVideo.request.mediaSteps[0].role, 'unused');
+assert.equal(liveVideo.status, 'needs review');
+
+const pendingVideo = buildProviderDryRun(d, 'Restream', draft(), [video, cover], 'file');
+assert.equal(pendingVideo.request.body.streamType, 'file');
+assert.equal(pendingVideo.request.body.fileId, '<Restream Video Storage file UUID>');
+assert.deepEqual(pendingVideo.request.mediaSteps.map((m) => m.role), ['video', 'thumbnail']);
+assert.equal(pendingVideo.status, 'needs review');
+
+const readyVideo = buildProviderDryRun(d, 'Restream', draft(), [video, cover], 'file', storageId);
+assert.deepEqual(readyVideo.request.body, { streamType: 'file', fileId: storageId, title: 'Draft title', description: 'Stream description' });
+assert.deepEqual(readyVideo.missing, []);
+assert.equal(readyVideo.liveAllowed, false);
+assert.equal(readyVideo.sent, false);
+assert.equal(readyVideo.request.body.loopsCount, undefined);
+
+for (const [files, id] of [
+  [[video, { ...video, id: 'second' }], storageId],
+  [[], ''],
+  [[video], 'local-video'],
+  [[{ ...cover, bytes: 21 * 1024 * 1024 }], ''],
+  [[cover, { ...cover, id: 'second-cover' }], ''],
+  [[{ id: 'audio', mime: 'audio/mpeg', bytes: 10 }], ''],
+]) {
+  const source = files.some((file) => file.mime.startsWith('video/')) || !files.length ? 'file' : 'encoder';
+  const result = buildProviderDryRun(d, 'Restream', draft(), files, source, id);
+  assert.equal(result.status, 'needs review', JSON.stringify(files));
+  assert.ok(result.missing.length, JSON.stringify(files));
+}
+const boundary = buildProviderDryRun(d, 'Restream', draft(), [{ ...cover, bytes: 20 * 1000 * 1000 }], 'studio');
+assert.deepEqual(boundary.missing, []);
+const near = buildProviderDryRun(d, 'Restream', draft(), [{ ...cover, bytes: 20 * 1000 * 1000 + 1 }], 'studio');
+assert.equal(near.status, 'needs review');
 console.log('Restream dry-run request tests passed.');
