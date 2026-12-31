@@ -15,6 +15,7 @@ import {
   Layers3,
   PenLine,
   Share2,
+  Sparkles,
   Database,
   ClipboardCheck,
   Settings,
@@ -34,9 +35,10 @@ const primaryPages = [
 const secondaryPages = [
   ['/media', 'Media', Images],
   ['/connectors', 'Channels & integrations', Share2],
+  ['/agents', 'Agents & Integrations', Sparkles],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],
-  ['/settings', 'Agents & integrations', Settings],
+  ['/settings', 'Settings', Settings],
 ] as const;
 
 const localeListeners = new Set<() => void>();

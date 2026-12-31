@@ -30,6 +30,7 @@ assert.deepEqual(missing, [], 'Channels without a real logo: ' + missing.join(',
 const providers = [
   'typefully',
   'postly',
+  'zernio',
   'composio',
   'postiz',
   'notion',

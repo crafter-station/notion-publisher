@@ -24,6 +24,8 @@ import {
   typefully,
   uploadBytes,
 } from './delivery-transport';
+import { publishZernioPost } from './zernio/posts';
+import { usesNativeSchedule } from './zernio/register';
 
 export { resolveTarget, type DeliveryTarget } from './delivery-target';
 
@@ -36,7 +38,7 @@ export type DeliveryContent = {
   scheduledAt?: string | null;
 };
 type Outcome = {
-  status: 'sent' | 'failed' | 'unknown' | 'manual';
+  status: 'sent' | 'failed' | 'unknown' | 'manual' | 'scheduled';
   receipt?: string;
   error?: string;
 };
@@ -320,7 +322,7 @@ async function publish(
   const headers = { Authorization: 'Bearer ' + key };
   if (
     content.mediaIds.length &&
-    !['typefully', 'postly', 'buffer', 'metricool'].includes(provider)
+    !['typefully', 'postly', 'zernio', 'buffer', 'metricool'].includes(provider)
   )
     throw new DeliveryError(
       'Attached media is unsupported by ' + provider + '. Nothing was sent.',
@@ -339,6 +341,8 @@ async function publish(
       return publishTypefully(workspace, target, content, key);
     case 'postly':
       return publishPostly(workspace, target, content, key, scope);
+    case 'zernio':
+      return publishZernioPost(workspace, target, content, key, mediaObject);
     case 'luma':
     case 'eventbrite':
     case 'meetup':
@@ -554,9 +558,13 @@ export async function deliver(
   if (target.manual) return { status: 'manual' };
   if (target.error) return { status: 'failed', error: target.error };
   try {
+    const receiptId = await publish(workspace, target, content);
     return {
-      status: 'sent',
-      receipt: await publish(workspace, target, content),
+      status:
+        content.scheduledAt && usesNativeSchedule(target.provider)
+          ? 'scheduled'
+          : 'sent',
+      receipt: receiptId,
     };
   } catch (error) {
     if (error instanceof DeliveryError)

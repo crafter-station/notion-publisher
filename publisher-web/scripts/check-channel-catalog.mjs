@@ -7,7 +7,8 @@ const {channelCatalog}=await import('data:text/javascript;base64,'+Buffer.from(j
 assert.equal(channelCatalog.length,66);
 assert.equal(new Set(channelCatalog.map(c=>c.id)).size,66);
 assert(channelCatalog.every(c=>/^[a-zA-Z0-9_-]{1,80}$/.test(c.id)));
-for(const id of ['X','LinkedIn','Instagram','YouTube','Reddit','Bluesky','Mastodon','Hashnode','Medium','Ghost','Substack','ProductHunt','HackerNews'])assert(channelCatalog.some(c=>c.id===id));
+for(const id of ['X','LinkedIn','Instagram','YouTube','Reddit','Bluesky','Mastodon','Hashnode','Medium','Ghost','Substack','ProductHunt','HackerNews','Snapchat'])assert(channelCatalog.some(c=>c.id===id));
+assert.deepEqual(channelCatalog.find(c=>c.id==='Snapchat').routes,['Zernio']);
 assert.equal(channelCatalog.find(c=>c.name==='YouTube Music').id,'YouTubeMusic');
 assert.equal(channelCatalog.find(c=>c.name==='Product Hunt').id,'ProductHunt');
 assert.equal(channelCatalog.find(c=>c.name==='Hacker News').id,'HackerNews');

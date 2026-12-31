@@ -119,7 +119,7 @@ try {
 
   const railTabs = page.locator('[data-rail-view-tabs="true"]');
   const queueBadge = railTabs.locator('a[href="/queue"] .rail-view-count');
-  assert.equal(await queueBadge.count(), 1, 'Queue tab must show an active run count');
+  await queueBadge.waitFor();
   const initialCount = Number(await queueBadge.innerText());
   assert(Number.isInteger(initialCount) && initialCount >= 0);
   const preflight = page.locator('[data-thread-preflight-pill="true"]');
@@ -1007,7 +1007,7 @@ try {
   await safetyPanel.locator('[data-safety-notion-invariants="true"]').waitFor();
   await safetyPanel.locator('[data-mcp-snippet="true"] pre').waitFor();
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
-  assert.equal(await safetyPanel.locator('[data-connector-audit]').count(), 33);
+  assert.equal(await safetyPanel.locator('[data-connector-audit]').count(), 34);
   await safetyPanel.locator('[data-safety-connectors="true"] summary').click();
 
   const connSelect = page.getByLabel('Connection type');
