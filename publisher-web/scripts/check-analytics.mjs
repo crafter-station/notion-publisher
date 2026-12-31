@@ -398,7 +398,7 @@ try {
   assert(api7d.summary.dedupWarnings >= 2);
   assert.equal(api7d.dailySeries.length, 7);
   assert.equal(api7d.coverage.totalConnectors, 34);
-  assert.equal(api7d.coverage.totalDestinations, 59);
+  assert.equal(api7d.coverage.totalDestinations, 66);
   assert(api7d.byChannel.some((c) => c.channel === 'X' && c.total >= 2));
   assert(
     api7d.byConnector.some(

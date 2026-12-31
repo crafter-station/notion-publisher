@@ -106,7 +106,7 @@ and Typefully. A missing Postiz override inherits general channel copy, then
 shared body. `/api/v1/channels` exposes each key, Notion field and fallback for
 agents. Snapshot mapping v3 preserves v1/v2 merge baselines. Bidirectional Notion sync remains separate.
 
-Current destination catalog: 59 channels. Postiz contributes 34 registered
+Current destination catalog: 66 channels. Postiz contributes 34 registered
 integrations grouped by destination, including separate LinkedIn Page and
 Instagram Standalone variants plus Moltbook. `/api/v1/channels` exposes their
 exact identifiers in `postizIntegrations`; Sources shows each variant's account

@@ -7,7 +7,6 @@ import { BrandsPanel } from '../../components/brands-panel';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
-  Search,
   ShieldCheck,
   Plug,
   ArrowUp,
@@ -26,8 +25,8 @@ import {
   Compass,
 } from 'lucide-react';
 import { channelCatalog } from '../../lib/channels';
+import { ChannelsIntegrationsStudio } from '../../components/channels-integrations';
 import { CoverageMeter } from '../../components/coverage-meter';
-import { channelCoverageState, coverageLabels } from '../../lib/coverage';
 import { postizIntegrations } from '../../lib/postiz-integrations';
 import {
   inspectPostizDryRun,
@@ -38,10 +37,8 @@ import type { DryRunReadiness, NotionReadiness } from '../../lib/connector-readi
 import {
   request,
   Badge,
-  Logo,
   provider,
   channel,
-  routes,
   useList,
   type Connector,
 } from '../../components/dispatch-ui';
@@ -401,8 +398,6 @@ export default function Connectors() {
   }, []);
 
   const catalog = useList<Connector>('connectors');
-  const [category, choose] = useState('All');
-  const [query, search] = useState('');
   const [view, setView] = useState('Connectors');
 
   // Interactive Clean-Room Postiz Preview Payload Inspector state
@@ -605,15 +600,6 @@ export default function Connectors() {
       setRoutingBusy(false);
     }
   }
-
-  const visible = channelCatalog.filter(
-    (c) =>
-      (category === 'All' || category === c.category) &&
-      [c.name, ...routes(catalog.data, c.id).map((i) => provider(i.id))]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.toLowerCase().trim()),
-  );
 
   const [selectedAccounts, setSelectedAccounts] = useState<Record<string, string>>({});
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
@@ -858,6 +844,8 @@ export default function Connectors() {
         </div>
       </div>
 
+      {view === 'Connectors' && (
+      <>
       <section
         className="op-card op-wizard"
         data-setup-wizard="true"
@@ -1752,6 +1740,8 @@ export default function Connectors() {
           </div>
         </section>
       </details>
+      </>
+      )}
 
       {!needsSignIn && catalog.error && <p role="alert">{catalog.error}</p>}
       {view === 'Connectors' ? (
@@ -1815,74 +1805,14 @@ export default function Connectors() {
           )}
         </>
       ) : (
+        <ChannelsIntegrationsStudio mode="full" connectors={catalog.data} />
+      )}
+      {view === 'Connectors' && (
         <>
-          <div className="op-tools op-row">
-            <Link href="/formats" className="op-inline-link" data-formats-link="true">View channel formats and limits</Link>
-            <label className="op-search">
-              <Search size={16} />
-              <input
-                type="search"
-                aria-label="Search channels or connectors"
-                placeholder="Search channels or connectors"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-            </label>
-            <select
-              aria-label="Category"
-              value={category}
-              onChange={(e) => choose(e.target.value)}
-            >
-              {['All', ...new Set(channelCatalog.map((c) => c.category))].map(
-                (c) => (
-                  <option key={c}>{c}</option>
-                ),
-              )}
-            </select>
-            <small>
-              {visible.length} of {channelCatalog.length} channels
-            </small>
-          </div>
-          <section className="op-card op-matrix">
-            <div>
-              <b>Channel</b>
-              <b>Primary route</b>
-              <b>Alternatives</b>
-              <b>Coverage</b>
-            </div>
-            {visible.map((c) => {
-              const [primary, ...others] = routes(catalog.data, c.id);
-              return (
-                <div key={c.id}>
-                  <strong>
-                    <Logo id={c.id} />
-                    {c.name}
-                    {channelCoverageState(c) !== 'covered' && (
-                      <em className="gap-label" data-gap-label={channelCoverageState(c)}>
-                        {coverageLabels[channelCoverageState(c)]}
-                      </em>
-                    )}
-                  </strong>
-                  <span>
-                    {primary ? provider(primary.id) : 'No available route'}
-                  </span>
-                  <span>
-                    {others.map((o) => provider(o.id)).join(' · ') ||
-                      'No fallback'}
-                  </span>
-                  {primary ? (
-                    <Badge value={primary.capabilityMode} />
-                  ) : (
-                    <span className="op-tag">Catalog only</span>
-                  )}
-                </div>
-              );
-            })}
-          </section>
+          <ProviderInstancesPanel />
+          <BrandsPanel />
         </>
       )}
-      <ProviderInstancesPanel />
-      <BrandsPanel />
     </div>
   );
 }

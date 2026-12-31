@@ -3,6 +3,8 @@
 // the first provider that supports the chosen destination format and explains why.
 // Verified means documented by the provider; it does not mean a live delivery was tested.
 
+import { auditedCapabilities } from './provider-capability-additions';
+
 export type ProviderCapability = {
   provider: string;
   channel: string;
@@ -1274,6 +1276,7 @@ export const providerCapabilities: ProviderCapability[] = [
     selectedRoutesOnly: true,
     sourceUrl: "https://news.ycombinator.com/newsguidelines.html",
   },
+  ...auditedCapabilities,
 ];
 
 export function capabilityVerified(capability: ProviderCapability | undefined, format: string): boolean {

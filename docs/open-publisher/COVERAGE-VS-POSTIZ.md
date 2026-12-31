@@ -12,7 +12,7 @@ Checked on 2026-12-30 (America/Lima).
 
 ## Open Publisher count
 
-- 59 destinations in `publisher-web/lib/channels.ts`. `scripts/check-channel-catalog.mjs` asserts 59 (updated for Zernio/Snapchat, 2026-12-31).
+- 66 destinations in `publisher-web/lib/channels.ts`. `scripts/check-channel-catalog.mjs` asserts 66 (Snapchat via Zernio; catalog curation 2026-12-31).
 
 ## Run 27 checklist (destinations Ignacio listed, checked 2026-12-30)
 

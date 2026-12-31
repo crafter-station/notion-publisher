@@ -1,6 +1,6 @@
 # Per-channel format matrix
 
-Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/lib/formats.ts`. Sources checked on 30 December 2026. A limit without an official source on that date is marked `no hallado`. Nothing here is invented.
+Run 29, extended in runs 30, 31, 33, 34, 35, 36 and the 31 December 2026 consensus pass. Data file: `publisher-web/lib/formats.ts`. Official sources first. When no official page prints a number, a value may be filled as **consensus** if at least three independent 2025–2026 sources agree. Remaining gaps stay `no hallado`. Nothing here is invented.
 
 | Channel | Format | Required | Chars | Media | Duration | Source |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/li
 | X | Long post | text | 25,000 (archived official) | Up to 20 photos, 1 animated GIF or 1 video | Video 0.5 seconds to 20 minutes; up to 6 hours with Premium | [X Help Center, archived official](https://web.archive.org/web/2026/https://help.x.com/en/using-x/types-of-posts) (live page refused access), [additional source](https://docs.x.com/x-api/media/quickstart/best-practices) **Archived official:** no current X source was found on 2026-12-30; may no longer be current. |
 | X | Article | title, body | no hallado | | | no hallado |
 | YouTube | Long video | video, title | title 100, description 5,000, tags 500 total | Video file up to 256 GB | Up to 15 minutes by default; verified accounts up to 12 hours | [YouTube Data API videos](https://developers.google.com/youtube/v3/docs/videos), [additional source](https://support.google.com/youtube/answer/71673?hl=en) |
-| YouTube | Short | vertical or square video, title | title 100 |  | up to 3 minutes | [YouTube Help](https://support.google.com/youtube/answer/15424877), [YouTube Help on Shorts](https://support.google.com/youtube/answer/10059070?hl=en) |
+| YouTube | Short | vertical or square video, title | title 100, description 5,000 |  | up to 3 minutes | [YouTube Help](https://support.google.com/youtube/answer/15424877), [YouTube Data API videos](https://developers.google.com/youtube/v3/docs/videos), [YouTube Help on Shorts](https://support.google.com/youtube/answer/10059070?hl=en) |
 | YouTube | Community post | text or media | no hallado | Up to 10 images, 16 MB each | | [official source](https://support.google.com/youtube/answer/7124474?hl=en) |
 | YouTube | Live | title | title 100, description 5,000 | | no hallado | [YouTube LiveBroadcasts](https://developers.google.com/youtube/v3/live/docs/liveBroadcasts) |
 | Instagram | Feed post | image or video | 2,200 (caption) | Image file size up to 8 MB | | [official source](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) |
@@ -25,7 +25,7 @@ Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/li
 | Bluesky | Thread | 2 or more posts | 300 graphemes per post | Up to 4 images per post | Video up to 10 minutes | [post lexicon](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json), [additional source](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/images.json), [additional source](https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts) |
 | Threads | Post | text or media | 500 | Carousel up to 20 images, videos or a mix; video up to 1 GB | Video up to 300 seconds (5 minutes) | [Threads posts](https://developers.facebook.com/docs/threads/posts), [additional source](https://developers.facebook.com/documentation/threads/posts) |
 | Mastodon | Post | text or media | 500 by default (admins can change it) | up to 4 images | | [Mastodon posting](https://docs.joinmastodon.org/user/posting/) |
-| Facebook | Page post | text or media | no hallado | Photo file up to 10 MB (Page Photos API) |  | [Graph API Page Photos](https://developers.facebook.com/docs/graph-api/reference/page/photos/) |
+| Facebook | Page post | text or media | 63,206 (consensus) | Photo file up to 10 MB (Page Photos API) |  | [Hootsuite, 15 Dec 2026](https://help.hootsuite.com/articles/en_US/Knowledge/create-fb), [Later, 26 Nov 2026](https://help.later.com/en/articles/14682817), [Sprout Social publishing guide](https://support.sproutsocial.com/hc/en-us/articles/38041398251021-Troubleshooting-Guide-for-Sprout-Social-Publishing-Workflows), [Graph API Page Photos](https://developers.facebook.com/docs/graph-api/reference/page/photos/) |
 | Reddit | Post | title, subreddit | title 300, body 40,000, Premium body 80,000 |  |  | [Reddit Help](https://support.reddithelp.com/hc/en-us/articles/360043034412-What-is-a-Reddit-Premium-subscription), [Reddit API](https://www.reddit.com/dev/api#POST_api_submit) |
 | dev.to | Article | title, body_markdown | title 128 (excluding whitespace), body 800 KB (bytes) |  |  | [Forem API](https://developers.forem.com/api/v1) (fields and up to 4 tags; no character limit found), [additional source](https://github.com/forem/forem/blob/main/app/models/article.rb) |
 | daily.dev | Squad post | text or link | title 250, body 20,000, link commentary 250 | | | [official source](https://api.daily.dev/public/v1/docs/json) |
@@ -36,7 +36,7 @@ Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/li
 
 | Substack | Post | no hallado | 1,000,000 | no hallado | no hallado | [official source](https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor) |
 | Substack | Note | no hallado | no hallado | no hallado | no hallado | no hallado |
-| Google Business Profile | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Google Business Profile | Post | no hallado | 1,500 (consensus) | no hallado | no hallado | [Buffer API character limits](https://developers.buffer.com/guides/character-limits.md), [Metricool character limits](https://help.metricool.com/character-limit-for-each-social-network-6e93w), [PostBoost GBP limit](https://postboost.co/learn/google-business-profile-post-character-limit.md) |
 | Telegram | Post | no hallado | 4,096 | Bot API multipart upload: photos up to 10 MB, other files up to 50 MB; by URL: photos up to 5 MB, other content up to 20 MB | no hallado | [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage), [official source](https://core.telegram.org/bots/api) |
 | WhatsApp | Post | no hallado | 4,096 | Cloud API: JPEG, PNG or static WebP images up to 5 MB; MP4 or 3GPP video up to 16 MB; audio up to 16 MB; PDF and other documents up to 100 MB | no hallado | [WhatsApp text messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages), [official source](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media) |
 | WordPress | Post | no hallado | no hallado | WordPress.com: reliable uploads up to 2 GB; VideoPress block up to 6 GB; self-hosted limits no hallado | no hallado | [official source](https://wordpress.com/support/accepted-filetypes/) |
@@ -51,7 +51,7 @@ Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/li
 | Luma Event Page | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Eventbrite | Post | no hallado | Summary 140 characters | no hallado | no hallado | [official source](https://www.eventbrite.com/platform/docs/create-events) |
 | Gumroad Storefront | Product | no hallado | no hallado | Free products: 250 MB total; products priced above $0.99: up to 20 GB per file | no hallado | [official source](https://gumroad.com/help/article/289-file-size-limits-on-gumroad) |
-| GitHub Releases | Post | no hallado | no hallado | Up to 1,000 release assets; each file under 2 GiB | no hallado | [official source](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) |
+| GitHub Releases | Post | no hallado | 125,000 (consensus) | Up to 1,000 release assets; each file under 2 GiB | no hallado | [official source](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), [ncipollo/release-action#493](https://github.com/ncipollo/release-action/issues/493), [skypilot-org/skypilot#7079](https://github.com/skypilot-org/skypilot/pull/7079), [glyph bodylimit.go](https://raw.githubusercontent.com/akira-toriyama/glyph/v8.0.1/internal/cli/bodylimit.go) |
 | Skool | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Spotify | Music release | no hallado | no hallado | Cover art: TIFF, PNG or JPG; 640 to 10,000 px wide and tall; 1:1 aspect ratio; sRGB | no hallado | [official source](https://support.spotify.com/us/artists/article/cover-art-requirements/) |
 | Apple Music | Music release | no hallado | no hallado | Cover art: JPG, PNG or GIF; perfect square; at least 4,000 x 4,000 px | no hallado | [official source](https://artists.apple.com/support/1120-cover-art) |
@@ -70,7 +70,7 @@ Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/li
 | Kick | Live | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Dribbble | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Listmonk | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
-| Moltbook | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Moltbook | Post | title | 40,000 (title 300) | no hallado | no hallado | [Moltbook skill.md](https://www.moltbook.com/skill.md) |
 | Product Hunt | Launch | no hallado | Name 40 characters; tagline 60 characters; description 500 characters | Thumbnail: JPG, PNG or GIF up to 2 MB | no hallado | [official source](https://www.producthunt.com/launch/preparing-for-launch) |
 | Quora | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Hacker News | Submission | no hallado | no hallado | no hallado | no hallado | no hallado |
@@ -80,6 +80,13 @@ Run 29, extended in runs 30, 31, 33, 34, 35 and 36. Data file: `publisher-web/li
 | Indie Hackers | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Kit | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | beehiiv | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Meetup | Event | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Partiful | Event | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Apple Podcasts | Podcast episode | no hallado | no hallado | no hallado | no hallado | no hallado |
+| CrazyGames | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Poki | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Newgrounds | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Epic Games | Game | no hallado | no hallado | no hallado | no hallado | no hallado |
 
 ## Composer
 
@@ -144,7 +151,7 @@ Checked on 2026-12-30. These values remain no hallado.
 - LinkedIn / Document / duration: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
 - LinkedIn / Article / media: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
 - LinkedIn / Article / duration: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
-- Facebook / Page post / chars: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/feed/, https://www.facebook.com/business/help/942827662903020, https://www.facebook.com/help/196388487708234, https://www.facebook.com/help/175534758557103
+- Facebook / Page post / chars: filled as consensus 63,206 on 2026-12-31 (see Consensus fills). Official Meta pages searched remain: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/feed/, https://www.facebook.com/business/help/942827662903020, https://www.facebook.com/help/196388487708234, https://www.facebook.com/help/175534758557103
 - Facebook / Page post / duration: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/videos/, https://developers.facebook.com/docs/graph-api/reference/video/, https://developers.facebook.com/docs/video-api/overview/
 
 
@@ -154,7 +161,7 @@ Checked on 2026-12-30.
 
 - Reddit / Post / title: 300 characters ([current Reddit API](https://www.reddit.com/dev/api#POST_api_submit)). Replaces the archived repository source.
 - X / Long post / chars: 25,000, **archived official**. Archived official source. No current X source confirming this limit was found on 2026-12-30; this value may no longer be current. Current pages checked: https://help.x.com/en/using-x/types-of-posts, https://help.x.com/en/using-x/x-premium, https://docs.x.com/x-api/posts/manage-tweets/integrate, https://docs.x.com/fundamentals/counting-characters
-- YouTube / Short / chars: title 100 characters ([official source](https://support.google.com/youtube/answer/10059070?hl=en)).
+- YouTube / Short / chars: title 100 characters ([official source](https://support.google.com/youtube/answer/10059070?hl=en)). Description 5,000 filled on 2026-12-31 from the YouTube Data API videos resource.
 - Facebook / Page post / media: photo file up to 10 MB ([official source](https://developers.facebook.com/docs/graph-api/reference/page/photos/)).
 - LinkedIn / Article / chars: 125,000 ([official source](https://www.linkedin.com/help/linkedin/answer/a522483)).
 - dev.to / Article / title: 128 characters excluding whitespace ([official source](https://github.com/forem/forem/blob/main/app/models/article.rb)).
@@ -175,7 +182,7 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 
 - Substack / Post: media, duration. Searched: https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor
 - Substack / Note: chars, media, duration. Searched: https://support.substack.com/hc/en-us/articles/14564821756308-Getting-started-on-Substack-Notes
-- Google Business Profile / Post: chars, media, duration. Searched: https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts, https://support.google.com/business/answer/7342169?hl=en
+- Google Business Profile / Post: media, duration. Searched: https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts, https://support.google.com/business/answer/7342169?hl=en
 - Telegram / Post: duration. Searched: https://core.telegram.org/bots/api, https://core.telegram.org/bots/api
 - WhatsApp / Post: duration. Searched: https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media, https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages
 - WordPress / Post: chars, duration. Searched: https://wordpress.com/support/accepted-filetypes/, https://developer.wordpress.org/rest-api/reference/posts/
@@ -190,7 +197,7 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 - Luma Event Page / Post: chars, media, duration. Searched: https://docs.luma.com/reference/post_v1-events-create, https://help.luma.com/p/creating-an-event
 - Eventbrite / Post: media, duration. Searched: https://www.eventbrite.com/platform/docs/create-events, https://www.eventbrite.com/platform/api#/reference/event/create/create-an-event
 - Gumroad Storefront / Product: chars, duration. Searched: https://gumroad.com/help/article/289-file-size-limits-on-gumroad
-- GitHub Releases / Post: chars, duration. Searched: https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases, https://docs.github.com/en/rest/releases/releases#create-a-release
+- GitHub Releases / Post: duration. Searched: https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases, https://docs.github.com/en/rest/releases/releases#create-a-release
 - Skool / Post: chars, media, duration. Searched: https://help.skool.com/article/67-how-to-setup-categories, https://myskool.xyz/
 - Spotify / Music release: chars, duration. Searched: https://support.spotify.com/us/artists/article/cover-art-requirements/, https://support.spotify.com/us/artists/article/audio-file-delivery/
 - Apple Music / Music release: chars, duration. Searched: https://artists.apple.com/support/1120-cover-art
@@ -209,7 +216,7 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 - Kick / Live: chars, media, duration. Searched: https://docs.kick.com/apis/channels
 - Dribbble / Post: chars, media, duration. Searched: https://developer.dribbble.com/v2/shots/, https://developer.dribbble.com/v2/attachments/
 - Listmonk / Post: chars, media, duration. Searched: https://listmonk.app/docs/apis/campaigns/
-- Moltbook / Post: chars, media, duration. Searched: https://postiz.com
+- Moltbook / Post: media, duration. Searched: https://www.moltbook.com/skill.md, https://postiz.com
 - Product Hunt / Launch: duration. Searched: https://www.producthunt.com/launch/preparing-for-launch
 - Quora / Post: chars, media, duration. Searched: https://business.quora.com/resources/writing-on-quora-as-a-business
 - Hacker News / Submission: chars, media, duration. Searched: https://news.ycombinator.com/newsfaq.html, https://news.ycombinator.com/newsguidelines.html
@@ -220,9 +227,38 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 - Kit / Post: chars, media, duration. Searched: https://developers.kit.com/api-reference/broadcasts/create-a-broadcast
 - beehiiv / Post: chars, media, duration. Searched: https://developers.beehiiv.com/api-reference/posts/create
 
+## Consensus fills (31 December 2026)
+
+Checked 2026-12-31. Consensus requires three independent 2025–2026 sources that agree. Provider help centers (Buffer, Hootsuite, Sprout Social, Later, Postiz, Typefully, Metricool) count as independent. Conflicts are retained; a number is filled only when at least three sources agree on it.
+
+- Facebook / Page post / chars: **63,206 consensus**. [Hootsuite, updated 15 Dec 2026](https://help.hootsuite.com/articles/en_US/Knowledge/create-fb), [Later, edited 26 Nov 2026](https://help.later.com/en/articles/14682817), [Sprout Social publishing troubleshooting](https://support.sproutsocial.com/hc/en-us/articles/38041398251021-Troubleshooting-Guide-for-Sprout-Social-Publishing-Workflows). Conflict retained: Buffer help/API caps Facebook at 5,000 when scheduling; Metricool lists 16,192. No Meta official page states a number.
+- Google Business Profile / Post / chars: **1,500 consensus**. [Buffer API](https://developers.buffer.com/guides/character-limits.md), [Metricool](https://help.metricool.com/character-limit-for-each-social-network-6e93w), [PostBoost, 21 Nov 2026](https://postboost.co/learn/google-business-profile-post-character-limit.md).
+- GitHub Releases / Post / chars: **125,000 consensus**. Three independent 2025–2026 sources quote the same GitHub API 422 (`body is too long (maximum is 125000 characters)`): [ncipollo/release-action#493](https://github.com/ncipollo/release-action/issues/493), [skypilot-org/skypilot#7079](https://github.com/skypilot-org/skypilot/pull/7079), [glyph bodylimit.go, measured 11 Aug 2026](https://raw.githubusercontent.com/akira-toriyama/glyph/v8.0.1/internal/cli/bodylimit.go). GitHub REST docs do not print the max.
+- YouTube / Short / description: **5,000 official** from [YouTube Data API videos](https://developers.google.com/youtube/v3/docs/videos) (same description field as other videos). Title remains 100 official.
+
+Scheduling via providers (consensus true; native APIs still lack a schedule field). Recorded providers:
+
+- Threads, Bluesky: Buffer, Typefully, Postiz
+- Instagram, TikTok, Pinterest: Buffer, Later, Postiz
+
+Native scheduling confirmed on official 2025–2026 help (scheduling true, kind official):
+
+- LinkedIn: [LinkedIn Help: Schedule posts](https://www.linkedin.com/help/linkedin/answer/a1347212) (10 minutes to 3 months). Providers Buffer, Typefully and Postiz also schedule LinkedIn.
+- Google Business Profile: [Create & manage posts](https://support.google.com/business/answer/7342763?hl=en) (“Schedule this post”). Providers Buffer, Metricool and Postiz also schedule GBP.
+- Reddit: [Scheduled and Recurring Posts](https://support.reddithelp.com/hc/en-us/articles/15484443169556-Scheduled-and-Recurring-Posts) (moderators; updated 6 Oct 2026). `api/submit` has no schedule field. Providers Sprout Social and Postiz also schedule Reddit.
+- Substack: [Schedule an article](https://support.substack.com/hc/en-us/articles/360037870412-How-do-I-schedule-an-article-to-publish-for-a-future-date-on-Substack) (updated 13 May 2026). Buffer and Typefully schedule Notes only.
+
+Official body fill this pass:
+
+- Moltbook / Post / chars: **40,000 official** (title 300 required) from [moltbook.com/skill.md](https://www.moltbook.com/skill.md), checked 2026-12-31. Scheduling stays `not_found` (Postiz lists Moltbook; Posts API has no schedule field).
+
+Telegram scheduling stays `not_found`: Publer and Postiz list Telegram, but the third 2026 write-up is a scheduler blog, not a listed-provider help center, and the official telegram.org schedule post is 2019.
+
+Rows that still have fewer than three agreeing sources stay `no hallado` (Instagram story captions, X Articles, YouTube community, Substack Notes, CMS/music/commerce bodies, Telegram/Discord scheduling, and others listed above).
+
 ## Composer text checks
 
-The composer shows **Draft limit checks** below the destination fields. It checks each selected destination and format using this matrix, including channel-specific copies, title and description fields. Warnings link to the official source. A missing official limit is shown as unknown and is not treated as a pass. The checks do not block saving or dry-run.
+The composer shows **Draft limit checks** below the destination fields. It checks each selected destination and format using this matrix, including channel-specific copies, title and description fields. Each check is labeled Official or Consensus. Official over-limit in the composer is an error and blocks Schedule and Publish; consensus over-limit is a warning and does not block. A missing limit is shown as unknown and is not treated as a pass. The draft-limit panel itself does not block saving or dry-run.
 
 The editor counter and **Auto-split** use the same counting rules for X, Bluesky, Threads and Mastodon, including the selected format when that channel is a destination. For standard X posts and threads, text is normalized to NFC; emoji sequences and many non-Latin characters count as 2, and detected HTTP(S) links and links without a protocol count as 23 ([twitter-text v3 configuration](https://raw.githubusercontent.com/twitter/twitter-text/master/config/v3.json), checked 2026-12-31). Links without a protocol, such as example.com, follow the extraction rules in [twitter-text](https://github.com/twitter/twitter-text/blob/30e2430d90cff3b46393ea54caf511441983c260/js/src/extractUrlsWithIndices.js) (checked 2026-12-31); email addresses and hashtags are counted as ordinary text. Splitting also keeps these detected X links together. Bluesky counts visible characters (graphemes). Splitting keeps emoji sequences and explicit links together.
 
@@ -258,4 +294,6 @@ Opening **Multi-channel batch** preselects the destinations chosen in the compos
 
 ## In-app page
 
-The read-only /formats page shows this matrix, with source links for each known limit. Search and filter by channel or category, or use **Limit data** to find formats with missing values, formats with all limits classified, or archived sources. **Show verification details** reveals check dates, unknown required fields and searched pages. **Not applicable** is used only when the format itself excludes that type of content, such as uploaded video duration for TikTok photo posts and LinkedIn document posts. Other missing values remain unknown. Open it from the composer Destinations panel, Connectors > Channels, /channels, or Cmd+K (Channel formats).
+The read-only /formats page shows this matrix, with source links for each known limit and an **Official** or **Consensus** badge (or **no hallado**). Search and filter by channel or category, or use **Limit data** to find formats with missing values, formats with all limits classified, or archived sources. **Show verification details** reveals check dates, unknown required fields and searched pages. **Not applicable** is used only when the format itself excludes that type of content, such as uploaded video duration for TikTok photo posts and LinkedIn document posts. Other missing values remain unknown. Open it from the composer Destinations panel, Connectors > Channels, /channels, or Cmd+K (Channel formats).
+
+Official over-limit in the composer is an error and blocks Schedule and Publish. Consensus over-limit is a warning and does not block.

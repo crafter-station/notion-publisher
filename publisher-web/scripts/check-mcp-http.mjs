@@ -45,7 +45,7 @@ try {
    assert.equal(JSON.parse(removed.content[0].text).error.code,access==='read'?'token_read_only':'media_not_found');
    const deniedRun=await client.callTool({name:'orchestrate_draft',arguments:{id:crypto.randomUUID(),channels:['X']}});
    assert.equal(JSON.parse(deniedRun.content[0].text).error.code,access==='read'?'token_read_only':'draft_not_found');
-   const catalog=await client.callTool({name:'publisher_list_channels',arguments:{}});assert(!catalog.isError);assert.equal(JSON.parse(catalog.content[0].text).items.length,59);
+   const catalog=await client.callTool({name:'publisher_list_channels',arguments:{}});assert(!catalog.isError);assert.equal(JSON.parse(catalog.content[0].text).items.length,66);
    const pushTool=tools.tools.find(t=>t.name==='publisher_push_notion');assert(pushTool);assert.equal(pushTool.annotations.readOnlyHint,false);assert.equal(pushTool.annotations.openWorldHint,true);assert(pushTool.inputSchema.required.includes('remoteEditedAt'));
    const missing=await client.callTool({name:'publisher_push_notion',arguments:{id:'nonexistent-mcp-fixture',revision:1,remoteEditedAt:'2026-09-14T00:00:00.000Z'}});assert.equal(missing.isError,true);assert.equal(JSON.parse(missing.content[0].text).error.code,access==='read'?'token_read_only':'notion_link_missing');
    const recoveryTool=tools.tools.find(t=>t.name==='publisher_reconcile_notion');assert(recoveryTool);assert.equal(recoveryTool.annotations.readOnlyHint,false);

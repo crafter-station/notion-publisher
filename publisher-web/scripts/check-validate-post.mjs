@@ -60,8 +60,39 @@ const mastodonLink = body('Mastodon', 'a'.repeat(476) + ' https://example.com/')
 assert.equal(mastodonLink.blocking, false, 'Mastodon counts a URL as 23');
 assert.equal(body('Mastodon', 'a'.repeat(477) + ' https://example.com/').blocking, true);
 
-const facebookUnknown = body('Facebook', 'a'.repeat(70000));
-assert.ok(!facebookUnknown.errors.some((item) => item.code === 'text_limit'), 'Facebook chars stay not found');
+const facebookOver = body('Facebook', 'a'.repeat(63207));
+assert.equal(facebookOver.capability.text.kind, 'consensus');
+assert.equal(facebookOver.capability.text.value, 63206);
+assert.ok(facebookOver.warnings.some((item) => item.code === 'text_limit'), 'Facebook over-limit is a consensus warning');
+assert.equal(facebookOver.errors.filter((item) => item.code === 'text_limit').length, 0);
+assert.equal(facebookOver.blocking, false, 'consensus over-limit does not block');
+
+const gbpOver = body('GoogleBusinessProfile', 'a'.repeat(1501));
+assert.equal(gbpOver.capability.text.kind, 'consensus');
+assert.equal(gbpOver.blocking, false);
+assert.ok(gbpOver.warnings.some((item) => item.code === 'text_limit'));
+
+const ytShortOver = validate(
+  {
+    body: 'a'.repeat(5001),
+    title: 'A short',
+    media: [{ id: '1', mime: 'video/mp4', bytes: 1000, width: 1080, height: 1920 }],
+  },
+  { channel: 'YouTube', format: 'short' },
+);
+assert.equal(ytShortOver.capability.text.kind, 'official');
+assert.equal(ytShortOver.capability.text.value, 5000);
+assert.ok(ytShortOver.errors.some((item) => item.code === 'text_limit'), 'official YouTube Short description over-limit blocks');
+assert.equal(ytShortOver.blocking, true);
+
+const moltbookOver = validate({ title: 'Hello', body: 'a'.repeat(40001) }, 'Moltbook');
+assert.equal(moltbookOver.capability.text.kind, 'official');
+assert.equal(moltbookOver.capability.text.value, 40000);
+assert.equal(moltbookOver.blocking, true);
+assert.ok(moltbookOver.errors.some((item) => item.code === 'text_limit'));
+
+const storyUnknown = validate({ body: 'a'.repeat(5000), media: [{ id: '1', mime: 'image/jpeg', bytes: 1000 }] }, { channel: 'Instagram', format: 'story' });
+assert.equal(storyUnknown.capability.text.kind, 'not_found', 'a single Buffer story-caption source does not fill Instagram story');
 
 const reddit = validate(
   { body: 'Hello', title: 'Title', settings: {} },

@@ -44,7 +44,9 @@ assert.equal(check('Mastodon', 'post', { body: 'a'.repeat(477) + ' https://examp
 assert.equal(check('Mastodon', 'post', { body: 'a'.repeat(476) + ' https://example.com/' + 'b'.repeat(300) }).status, 'ok');
 
 assert.equal(check('YouTube', 'short', { title: 'a'.repeat(101) }, 'title').status, 'warning');
-assert.equal(check('YouTube', 'short', { title: 'ok' }, 'body').status, 'unknown');
+assert.equal(check('YouTube', 'short', { title: 'ok' }, 'body').status, 'ok');
+assert.equal(check('YouTube', 'short', { title: 'ok', body: 'a'.repeat(5001) }, 'body').status, 'warning');
+assert.equal(check('YouTube', 'short', { title: 'ok' }, 'body').kind, 'official');
 assert.equal(check('YouTube', 'video', { settings: { shared_description: 'a'.repeat(5001) } }, 'description').status, 'warning');
 assert.equal(check('ProductHunt', 'launch', { title: 'a'.repeat(41), settings: { producthunt_tagline: 'a'.repeat(61) } }, 'tagline').status, 'warning');
 assert.equal(check('ProductHunt', 'launch', { title: 'a'.repeat(41) }, 'title').status, 'warning');
@@ -56,7 +58,14 @@ assert.equal(check('Tumblr', 'post', { body: 'a'.repeat(4097) }, 'paragraph').st
 assert.equal(check('Telegram', 'post', { body: 'a'.repeat(1025) }).status, 'ok');
 assert.equal(check('Telegram', 'post', { body: 'a'.repeat(1025), hasMedia: true }).status, 'warning');
 
-for (const channel of ['Facebook', 'Quora', 'HackerNews']) {
+const facebookOk = check('Facebook', 'post', { body: 'text' });
+assert.equal(facebookOk.status, 'ok');
+assert.equal(facebookOk.kind, 'consensus');
+assert.ok(facebookOk.sources.length >= 3);
+const facebookOver = check('Facebook', 'post', { body: 'a'.repeat(63207) });
+assert.equal(facebookOver.status, 'warning');
+assert.equal(facebookOver.kind, 'consensus');
+for (const channel of ['Quora', 'HackerNews']) {
   const c = check(channel, channel === 'HackerNews' ? 'submission' : 'post', { body: 'text' });
   assert.equal(c.status, 'unknown');
   assert.match(c.message, /no hallado/);
@@ -68,7 +77,7 @@ const all = validateDraftText(
   formatMatrix.flatMap((c) => c.formats.slice(0, 1).map((f) => ({ channel: c.channel, format: f.id }))),
   { title: 'Title', bodyFor: () => 'Body', settings: {} },
 );
-assert.equal(all.length, 59);
+assert.equal(all.length, 66);
 for (const r of all) for (const c of r.checks) {
   if (c.status === 'ok' || c.status === 'warning') {
     assert.ok(c.sources.length > 0, r.channel + ' ' + c.id + ' has a source');
