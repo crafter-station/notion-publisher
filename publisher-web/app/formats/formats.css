@@ -64,3 +64,11 @@
 .formats-searched { max-width: 100%; overflow-wrap: anywhere; }
 .formats-searched summary { cursor: pointer; }
 .formats-searched a { display: block; margin-top: 4px; }
+
+.formats-archived { white-space: nowrap; max-width: 100%; }
+.formats-archived-note { color: var(--op-amber); overflow-wrap: anywhere; }
+.formats-providers { margin-top: 16px; padding: 12px; min-width: 0; }
+.formats-providers summary { cursor: pointer; font-weight: 500; }
+.formats-providers p { color: var(--op-quiet); }
+.formats-provider-table { margin-top: 12px; }
+.formats-provider-table td { padding: 8px; overflow-wrap: anywhere; vertical-align: top; }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChannelLogo } from '../../components/brand-logo';
 import { channelCatalog } from '../../lib/channels';
 import { formatMatrix, NO_DATA, type ChannelFormat } from '../../lib/formats';
+import { providerCapabilities } from '../../lib/provider-capabilities';
 import './formats.css';
 
 function UnknownBadge() {
@@ -53,6 +54,12 @@ function LimitValue({ kind, label, value, format }: {
       </span>
       <span className="formats-evidence">
         {urls.length > 0 ? <Sources urls={urls} /> : <span>No official source</span>}
+        {!unknown && format.archived?.[kind] && (
+          <>
+            <span className="op-tag formats-unknown formats-archived" data-format-archived={kind}>archived official</span>
+            <span className="formats-archived-note">{format.archived[kind]}</span>
+          </>
+        )}
         {unknown && format.searched?.[kind] && (
           <details className="formats-searched" data-format-searched={kind}>
             <summary>searched: {format.searched[kind]!.length} {format.searched[kind]!.length === 1 ? 'page' : 'pages'}</summary>
@@ -185,6 +192,38 @@ export default function FormatsPage() {
           </section>
         ))}
       </div>
+      <details className="op-card formats-providers" data-provider-capabilities="true">
+        <summary>Provider capabilities</summary>
+        <p>Documented means the provider&apos;s official documentation confirms the format. It does not confirm a live delivery.</p>
+        <table className="formats-table formats-provider-table">
+          <thead>
+            <tr><th>Provider</th><th>Channel</th><th>Documented formats</th><th>Unverified formats</th><th>Source</th></tr>
+          </thead>
+          <tbody>
+            {providerCapabilities
+              .filter((c) => !selected || c.channel === selected)
+              .map((c) => {
+                const documented = c.verified ? c.formats.filter((f) => !c.unverifiedFormats?.includes(f)) : [];
+                const unverified = [...(c.verified ? c.unverifiedFormats ?? [] : c.formats.length ? c.formats : ['channel']), ...(c.unconfirmedFormats ?? [])];
+                return (
+                  <tr key={c.provider + ':' + c.channel} data-provider-capability={c.provider} data-capability-channel={c.channel}>
+                    <td>{c.provider}</td>
+                    <td>{channelCatalog.find((ch) => ch.id === c.channel)?.name ?? c.channel}</td>
+                    <td>{documented.length ? documented.join(', ') : 'None'}</td>
+                    <td>{unverified.length ? 'unverified: ' + unverified.join(', ') : 'None recorded'}</td>
+                    <td>
+                      <span className="formats-evidence">
+                        {c.sourceUrl ? <Sources urls={[c.sourceUrl]} /> : <span>No official source</span>}
+                        <span>Checked <time dateTime={c.checked}>{c.checked}</time></span>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
+      </details>
+
     </div>
   );
 }
