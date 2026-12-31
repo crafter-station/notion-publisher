@@ -16,6 +16,7 @@ const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === 'seatbelt';
 const localBindingConfig = {
   vars: Object.fromEntries(
     ['OPEN_PUBLISHER_PROVIDER_MOCK', 'OPEN_PUBLISHER_MOCK_KEYS', 'OPEN_PUBLISHER_AI_MOCK',
+     'OPEN_PUBLISHER_AGENT_CLI_MOCK',
      'OPEN_PUBLISHER_SCHEDULER_TOKEN', 'OPEN_PUBLISHER_MOCK_MULTIPLE', 'OPEN_PUBLISHER_MOCK_MISSING', 'OPEN_PUBLISHER_MOCK_FAILURE']
       .filter(key => process.env[key]).map(key => [key, process.env[key]!])),
   main: 'vinext/server/fetch-handler',
