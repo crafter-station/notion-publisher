@@ -101,8 +101,9 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
         if (!wasOpen) await tools.locator(':scope > summary').click();
         const panel = page.locator('[data-publication-panel="true"]');
         const targets = await panel.locator('[data-publish-targets]').innerText();
-        for (const label of ['X / Twitter', 'LinkedIn', 'Facebook']) {
-          assert(targets.includes(label), name + ': publishing targets include ' + label + ': ' + targets);
+        const published = targets.replace(/^Publishing to\s*/, '').split(', ').map((label) => label.trim());
+        for (const [channel, label] of [['X', 'X / Twitter'], ['LinkedIn', 'LinkedIn'], ['Facebook', 'Facebook']]) {
+          assert.equal(published.includes(label), channels.includes(channel), name + ': publishing target ' + label + ' matches the selected channels: ' + targets);
         }
         if (!wasOpen) await tools.locator(':scope > summary').click();
       }
