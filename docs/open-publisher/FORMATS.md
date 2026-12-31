@@ -231,6 +231,12 @@ The same composer panel checks attached files for media count, file size and vid
 
 Provider capability data, official URLs and check dates are in publisher-web/lib/provider-capabilities.ts and in the Provider capabilities section of /formats. Filter that section by provider or documentation status. Podcast entries describe podcast episodes, not music releases. ONCE distribution to Deezer and GamePush distribution to Poki and Newgrounds remain unconfirmed. Adding documentation does not change default routes or enable live publishing.
 
+## Default routes for drafts without a brand
+
+Drafts without a brand use one default route in the destination list, visual channel cards, provider previews, simulation panel, and dry-run dispatch. The channel keeps its usual dispatch connector when that connector has documented support for the selected format. Otherwise Open Publisher chooses the first documented available connector among Postly, Typefully, and Postiz, then any other documented dispatch connector. If no connector has documented support, it keeps the usual dispatch connector and labels the preview as unverified.
+
+For example, a standard X post uses Typefully, while a LinkedIn post, Facebook post, or YouTube video uses Postly. Brand routes, workspace routing rules, pinned publication sets, Postiz copy mode, and explicit connector choices retain their priority. When a branded draft has no resolved route and dispatch receives no explicit connector, dispatch uses this same default.
+
 ## Provider dry-run previews
 
 When a draft has a brand, the visual channel previews in the composer show that brand's name and handle. Their route labels show the brand's provider, or manual handoff when no account is mapped. Postiz copy mode retains its Postiz route label. When the brand has a route for the channel, the visual card and the initial simulation selection use that provider. The card runs its media and caption checks against that provider and shows the result when files are attached. These media sizes are the local planning values in publisher-web/lib/media-preflight.ts. An explicit connector choice in the simulation panel still takes priority.
