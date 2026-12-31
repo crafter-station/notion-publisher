@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Loopback bridge that lets the local dev server detect and call local agent CLIs.
 // The Cloudflare dev runtime cannot spawn processes, so this Node process does it.
-// It binds 127.0.0.1 only, never reads credential files, and reports login state
-// only from each CLI's own status command.
+// It binds 127.0.0.1 only and reports login state only from each CLI's own status command.
+// It also lists connectors configured on this Mac (names only) and, for an explicit
+// import, returns that one credential encrypted with the vault master key.
+// Requests sent by web pages are rejected.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { loadOrCreateMasterKeyHex } from './credential-master-node.mjs';
 
 const PORT = Number(process.env.AGENT_BRIDGE_PORT || 3119);
 const AGY_BIN = 'agy';
@@ -259,17 +262,103 @@ async function generate(id, prompt) {
   return { ok: true, text: r.out.trim(), message: 'Generated with ' + a.label + ' using your local subscription.' };
 }
 
+const MAX_BODY_BYTES = 1_000_000;
+const ALLOWED_HOSTS = new Set(['127.0.0.1:' + PORT, 'localhost:' + PORT]);
+
+// Browsers attach Origin or Sec-Fetch-Site to requests made by pages; the app's server does not.
+// The Host check stops DNS rebinding, where a page's own hostname resolves to 127.0.0.1.
+function fromWebPage(req) {
+  const site = req.headers['sec-fetch-site'];
+  return Boolean(req.headers.origin) || (site !== undefined && site !== 'none') || !ALLOWED_HOSTS.has(req.headers.host || '');
+}
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) return null;
+    chunks.push(chunk);
+  }
+  try {
+    const data = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    return data && typeof data === 'object' ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+// The detector is TypeScript shared with the app, so load it through tsx on first use.
+let connectorModules;
+function loadConnectorModules() {
+  connectorModules ??= (async () => {
+    const { tsImport } = await import('tsx/esm/api');
+    const [detect, seal, vault] = await Promise.all([
+      tsImport('../lib/server/local-connector-detect.ts', import.meta.url),
+      tsImport('../lib/bridge-seal.ts', import.meta.url),
+      tsImport('../lib/credential-crypto.ts', import.meta.url),
+    ]);
+    return { ...detect, ...seal, ...vault };
+  })();
+  connectorModules.catch(() => { connectorModules = undefined; });
+  return connectorModules;
+}
+
+async function listLocalConnectors() {
+  const { detectLocalConnectors } = await loadConnectorModules();
+  return { status: 200, body: { items: (await detectLocalConnectors()).items } };
+}
+
+async function extractLocalConnector(data) {
+  const detectionId = typeof data?.detectionId === 'string' ? data.detectionId : '';
+  const nonce = typeof data?.nonce === 'string' ? data.nonce : '';
+  if (!detectionId || nonce.length < 16) return { status: 400, body: { error: 'invalid_request' } };
+  const { extractLocalConnectorSecrets, sealBridgePayload, parseMasterKey } = await loadConnectorModules();
+  const found = await extractLocalConnectorSecrets(detectionId);
+  if (!found) return { status: 404, body: { error: 'detection_not_found' } };
+  if (!Object.keys(found.credentials).length) return { status: 409, body: { error: 'no_credential' } };
+  const sealed = await sealBridgePayload(
+    { nonce, detectionId, credentials: found.credentials },
+    parseMasterKey(loadOrCreateMasterKeyHex()),
+  );
+  return { status: 200, body: { sealed } };
+}
+
+async function answerConnectors(res, operation) {
+  let result;
+  try {
+    result = await operation();
+  } catch {
+    // Never forward the reason: parser and process errors can quote file contents.
+    result = { status: 500, body: { error: 'local_connectors_failed' } };
+  }
+  res.statusCode = result.status;
+  res.end(JSON.stringify(result.body));
+}
+
 http.createServer(async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  if (fromWebPage(req)) {
+    res.statusCode = 403;
+    res.end(JSON.stringify({ error: 'forbidden' }));
+    return;
+  }
+  if (req.method === 'GET' && req.url === '/local-connectors') {
+    await answerConnectors(res, listLocalConnectors);
+    return;
+  }
+  if (req.method === 'POST' && req.url === '/local-connectors/extract') {
+    const data = await readJson(req);
+    await answerConnectors(res, () => extractLocalConnector(data));
+    return;
+  }
   if (req.method === 'GET' && req.url === '/agents') {
     res.end(JSON.stringify(await detect()));
     return;
   }
   if (req.method === 'POST' && req.url === '/run') {
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    let data = {};
-    try { data = JSON.parse(body || '{}'); } catch {}
+    const data = (await readJson(req)) ?? {};
     const prompt = String(data.prompt || 'Reply with the single word: ready');
     const result = prompt.length > 100000
       ? { ok: false, text: '', message: 'The prompt is too long.' }
