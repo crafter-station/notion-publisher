@@ -24,6 +24,7 @@ import { BrandSwitcher } from './brand-switcher';
 import { setActiveBrand } from '../lib/active-brand';
 import { QuickJumpPalette } from './quick-jump-palette';
 import { toggleAppTheme } from '../lib/theme';
+import { ConnectAppsRail } from './connect-apps-rail';
 
 const primaryPages = [
   ['/', 'Composer', PenLine],
@@ -34,11 +35,11 @@ const primaryPages = [
 
 const secondaryPages = [
   ['/media', 'Media', Images],
-  ['/providers', 'Providers', Share2],
+  ['/providers', 'Channels & integrations', Share2],
   ['/connectors', 'Connectors', Plug],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],
-  ['/settings', 'Settings', Settings],
+  ['/settings', 'Agents & integrations', Settings],
 ] as const;
 
 const localeListeners = new Set<() => void>();
@@ -86,9 +87,14 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
 
   return (
     <LocaleContext value={locale}>
-      <LocalSession />
-      <AppNav locale={locale} onLocaleChange={changeLocale} />
-      {children}
+      <div className="op-app">
+        <ConnectAppsRail />
+        <div className="op-app-body">
+          <LocalSession />
+          <AppNav locale={locale} onLocaleChange={changeLocale} />
+          {children}
+        </div>
+      </div>
     </LocaleContext>
   );
 }

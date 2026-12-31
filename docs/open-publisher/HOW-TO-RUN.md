@@ -8,7 +8,7 @@
 
 - **Node.js:** `>= 22.13.0` (verified on `v22.23.1`)
 - **npm:** bundled with Node.js
-- **Local D1 (SQLite):** managed automatically by `wrangler` / `vinext` using `publisher-web/wrangler.local.json` and the 19 Drizzle SQL migrations in `publisher-web/drizzle/` (`0000_dapper_cannonball` through `0018_media_dimensions`).
+- **Local D1 (SQLite):** managed automatically by `wrangler` / `vinext` using `publisher-web/wrangler.local.json` and the 20 Drizzle SQL migrations in `publisher-web/drizzle/` (`0000_dapper_cannonball` through `0019_credential_vault`).
 - **Playwright Chromium (optional, for UI smoke screenshots):** installed via `playwright` devDependency or pointed to an existing binary via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
 Install dependencies once per workspace:

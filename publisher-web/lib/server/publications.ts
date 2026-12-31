@@ -7,6 +7,7 @@ import { ApiError, context, database, hashToken, respond } from './context';
 import { readInput, serializeDraft } from './drafts';
 import { deliver, resolveTarget, type DeliveryContent, type DeliveryTarget } from './delivery';
 import { routeTargets } from './orchestrator';
+import { runWithVault } from './credential-resolver';
 
 const bindings = env as unknown as Record<string, string>;
 const transport = bindings.OPEN_PUBLISHER_PROVIDER_MOCK === '1' ? 'test' : 'provider';
@@ -69,11 +70,11 @@ async function send(db:D1Database,row:Row) {
   const {target,draftId,provider,content,selected}=snapshot;
   let result:Awaited<ReturnType<typeof deliver>>;
   try {
-    const current=await resolveTarget(db,workspace,draftId,target.channel,provider,content.event,selected);
+    const current=await runWithVault(db,workspace,()=>resolveTarget(db,workspace,draftId,target.channel,provider,content.event,selected));
     if(JSON.stringify(current)!==JSON.stringify(target)) {
       result={status:'failed',error:'Account or brand route changed. Review and confirm again.'};
     } else {
-      result=await deliver(workspace,target,content);
+      result=await runWithVault(db,workspace,()=>deliver(workspace,target,content));
     }
   } catch {
     result={status:'unknown',error:'Delivery could not be verified. Check the provider before posting again.'};
