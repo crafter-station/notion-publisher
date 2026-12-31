@@ -57,9 +57,9 @@ const FOREM = 'https://github.com/forem/forem/blob/main/app/models/article.rb';
 // Field-specific values transcribed from the sourced format matrix.
 const special: Record<string, TextRules> = {
   'X/standard': {
-    body: { max: 280, unit: 'X weighted characters', note: 'X counts most Latin characters as 1, emoji and many other characters as 2, and each link as 23. Links without http:// or https:// may be counted differently on X.' } },
+    body: { max: 280, unit: 'X weighted characters', note: 'X counts most Latin characters as 1, emoji and many other characters as 2, and each detected link, with or without http:// or https://, as 23.' } },
   'X/thread': {
-    body: { max: 280, unit: 'X weighted characters', note: 'X counts most Latin characters as 1, emoji and many other characters as 2, and each link as 23. Links without http:// or https:// may be counted differently on X.' } },
+    body: { max: 280, unit: 'X weighted characters', note: 'X counts most Latin characters as 1, emoji and many other characters as 2, and each detected link, with or without http:// or https://, as 23.' } },
   'X/long': { body: 'inline' },
   'YouTube/video': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
   'YouTube/live': { body: 'description', title: { max: 100 }, description: { max: 5000 } },
