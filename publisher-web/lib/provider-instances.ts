@@ -3,6 +3,12 @@
 // Each instance has a label, an environment variable NAME (never a value) and its own channels.
 // Layers: sources (Notion, RSS/JSON feeds) -> providers (publishing routes, with instances) -> channels (destinations).
 
+import { listProviderAdapters, pickRoute, toRouteAccount } from './orchestration/index';
+import { routeText } from './orchestration/route-text';
+import type { AccountQuota, AccountStatus, DiscoveredChannel } from './orchestration/types';
+
+export { routeText };
+
 export type ProviderDefinition = {
   id: string;
   label: string;
@@ -12,27 +18,14 @@ export type ProviderDefinition = {
   status: 'existing' | 'preview adapter' | 'stub';
 };
 
-const social = ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon'];
-
-export const providerDefinitions: ProviderDefinition[] = [
-  { id: 'native_dailydev', label: 'daily.dev', envBase: 'DAILY_DEV_TOKEN', channels: ['dailydev'], kind: 'social', status: 'existing' },
-  { id: 'postly', label: 'Postly', envBase: 'POSTLY_API_KEY', channels: ['X', 'LinkedIn', 'Instagram', 'Facebook', 'Threads', 'TikTok', 'YouTube', 'Pinterest', 'Bluesky', 'Mastodon', 'GoogleBusinessProfile', 'Telegram'], kind: 'social', status: 'existing' },
-  { id: 'typefully', label: 'Typefully', envBase: 'TYPEFULLY_API_KEY', channels: [...social, 'Substack'], kind: 'social', status: 'existing' },
-  { id: 'postiz', label: 'Postiz', envBase: 'POSTIZ_API_KEY', channels: ['X', 'LinkedIn', 'Instagram', 'Facebook', 'Threads', 'TikTok', 'YouTube', 'Pinterest', 'Bluesky', 'Mastodon', 'Discord', 'Slack', 'Telegram', 'Reddit', 'Skool'], kind: 'social', status: 'existing' },
-  { id: 'composio', label: 'Composio', envBase: 'COMPOSIO_API_KEY', channels: ['Reddit', 'LinkedIn', 'Telegram', 'Discord', 'YouTube', 'Eventbrite'], kind: 'other', status: 'existing' },
-  { id: 'upload_post', label: 'Upload-Post', envBase: 'UPLOAD_POST_API_KEY', channels: ['TikTok', 'Instagram', 'YouTube', 'Facebook', 'LinkedIn', 'X', 'Threads', 'Pinterest', 'Bluesky', 'Reddit', 'GoogleBusinessProfile', 'Discord', 'Telegram'], kind: 'social', status: 'preview adapter' },
-  { id: 'zernio', label: 'Zernio', envBase: 'ZERNIO_API_KEY', channels: ['X', 'Instagram', 'TikTok', 'LinkedIn', 'Facebook', 'YouTube', 'Threads', 'Pinterest', 'Bluesky', 'Reddit', 'Telegram', 'WhatsApp', 'GoogleBusinessProfile'], kind: 'social', status: 'preview adapter' },
-  { id: 'buffer', label: 'Buffer', envBase: 'BUFFER_API_KEY', channels: ['Facebook', 'Instagram', 'TikTok', 'LinkedIn', 'Threads', 'Bluesky', 'YouTube', 'Pinterest', 'GoogleBusinessProfile', 'Mastodon', 'X', 'Substack'], kind: 'social', status: 'preview adapter' },
-  { id: 'myskool', label: 'MySkool', envBase: 'SKOOL_API_KEY', channels: ['Skool'], kind: 'other', status: 'existing' },
-  { id: 'restream', label: 'Restream', envBase: 'RESTREAM_ACCESS_TOKEN', channels: ['Restream', 'YouTube', 'Twitch', 'Kick', 'Facebook', 'LinkedIn', 'X', 'TikTok', 'Instagram'], kind: 'other', status: 'existing' },
-  { id: 'once', label: 'ONCE', envBase: 'ONCE_API_KEY', channels: ['Spotify', 'AppleMusic', 'YouTubeMusic', 'AmazonMusic', 'Tidal', 'Deezer'], kind: 'other', status: 'stub' },
-  { id: 'gumroad', label: 'Gumroad', envBase: 'GUMROAD_TOKEN', channels: ['GumroadStorefront'], kind: 'other', status: 'existing' },
-  { id: 'luma', label: 'Luma', envBase: 'LUMA_API_KEY', channels: ['LumaEventPage'], kind: 'events', status: 'existing' },
-  { id: 'open_publisher_events', label: 'Open Publisher Events', envBase: 'EVENTBRITE_API_TOKEN', channels: ['LumaEventPage', 'Eventbrite'], kind: 'events', status: 'preview adapter' },
-  { id: 'gameshipper', label: 'Gameshipper', envBase: 'GAMESHIPPER_API_KEY', channels: ['Steam', 'itchio', 'GitHubReleases'], kind: 'games', status: 'stub' },
-  { id: 'gamepush', label: 'GamePush', envBase: 'GAMEPUSH_API_KEY', channels: [], kind: 'games', status: 'stub' },
-  { id: 'deskifier', label: 'Deskifier', envBase: 'DESKIFIER_API_KEY', channels: ['Steam', 'itchio'], kind: 'games', status: 'stub' },
-];
+export const providerDefinitions: ProviderDefinition[] = listProviderAdapters().map((adapter) => ({
+  id: adapter.id,
+  label: adapter.label,
+  envBase: adapter.envBase,
+  channels: adapter.supportedChannels,
+  kind: adapter.kind,
+  status: adapter.implementation,
+}));
 
 export const providerDefinition = (id: string) => providerDefinitions.find((p) => p.id === id);
 
@@ -47,6 +40,11 @@ export type ProviderInstance = {
   health: 'configured' | 'missing_env' | 'not_checked';
   createdAt: string;
   updatedAt: string;
+  brandId?: string | null;
+  status?: AccountStatus;
+  statusMessage?: string;
+  quota?: AccountQuota;
+  discoveredChannels?: DiscoveredChannel[];
 };
 
 export function defaultEnvVarName(provider: string, position: number) {
@@ -54,34 +52,75 @@ export function defaultEnvVarName(provider: string, position: number) {
   return position <= 1 ? base : base + '_' + position;
 }
 
-export function routeText(providerLabel: string, accountLabel: string) {
-  return 'via ' + providerLabel + ' \u00b7 ' + accountLabel;
-}
-
 export type ChannelMapEntry = {
   channel: string;
-  routes: { instanceId: string; provider: string; providerLabel: string; accountLabel: string; envVarName: string; health: ProviderInstance['health'] }[];
+  routes: {
+    instanceId: string;
+    provider: string;
+    providerLabel: string;
+    accountLabel: string;
+    envVarName: string;
+    health: ProviderInstance['health'];
+    brandId?: string | null;
+    quota?: AccountQuota;
+  }[];
 };
+
+function instanceChannels(inst: ProviderInstance): string[] {
+  const discovered = inst.discoveredChannels?.map((c) => c.id) ?? [];
+  return [...new Set([...inst.channels, ...discovered])];
+}
 
 export function aggregateChannelMap(instances: ProviderInstance[]): ChannelMapEntry[] {
   const map = new Map<string, ChannelMapEntry>();
   for (const inst of instances) {
-    for (const channel of inst.channels) {
+    for (const channel of instanceChannels(inst)) {
       const entry = map.get(channel) ?? { channel, routes: [] };
-      entry.routes.push({ instanceId: inst.id, provider: inst.provider, providerLabel: inst.providerLabel, accountLabel: inst.label, envVarName: inst.envVarName, health: inst.health });
+      entry.routes.push({
+        instanceId: inst.id,
+        provider: inst.provider,
+        providerLabel: inst.providerLabel,
+        accountLabel: inst.label,
+        envVarName: inst.envVarName,
+        health: inst.health,
+        brandId: inst.brandId,
+        quota: inst.quota,
+      });
       map.set(channel, entry);
     }
   }
   return [...map.values()].sort((a, b) => a.channel.localeCompare(b.channel));
 }
 
-// Picks provider + instance for a channel. Configured instances win, then provider order.
+function healthFromStatus(status: AccountStatus | undefined, fallback: ProviderInstance['health']): ProviderInstance['health'] {
+  switch (status) {
+    case 'connected':
+      return 'configured';
+    case 'missing_env':
+      return 'missing_env';
+    case 'error':
+    case 'disconnected':
+      return fallback === 'configured' ? 'not_checked' : fallback;
+    case undefined:
+      return fallback;
+    default: {
+      const _exhaustive: never = status;
+      return _exhaustive;
+    }
+  }
+}
+
+// Picks provider + instance for a channel. Quota, capability and adapter rank, then configured health.
 export function pickInstanceRoute(channel: string, instances: ProviderInstance[], preferredProviders: string[] = []) {
-  const routes = aggregateChannelMap(instances).find((e) => e.channel === channel)?.routes ?? [];
-  if (!routes.length) return null;
-  const score = (r: (typeof routes)[number]) => {
-    const pref = preferredProviders.indexOf(r.provider);
-    return (r.health === 'configured' ? 0 : 100) + (pref < 0 ? 50 : pref);
+  const pick = pickRoute({ channel, preferredProviders }, instances.map(toRouteAccount));
+  if (!pick) return null;
+  return {
+    instanceId: pick.account.id,
+    provider: pick.account.provider,
+    providerLabel: pick.account.providerLabel,
+    accountLabel: pick.account.label,
+    envVarName: pick.account.envVarName,
+    health: healthFromStatus(pick.account.status, 'not_checked'),
+    explanation: pick.explanation,
   };
-  return [...routes].sort((a, b) => score(a) - score(b))[0];
 }
