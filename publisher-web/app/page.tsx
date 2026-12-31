@@ -25,6 +25,7 @@ import { inferFamilies, familyForDestination, formatsFor, parseDestinations, ser
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { isCancelledError } from '../lib/abort';
 import {
   OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT,
   getSidebarCollapsedServerSnapshot,
@@ -469,7 +470,7 @@ export default function Home() {
           );
         setDrafts(data.items);
       })
-      .catch((e) => setMessage(e.message));
+      .catch((e) => { if (!isCancelledError(e)) setMessage(e instanceof Error ? e.message : 'Could not load drafts.'); });
     void fetch('/api/v1/connectors')
       .then(async (r) => {
         if (!r.ok) return;
@@ -977,8 +978,8 @@ export default function Home() {
           );
         }
       })
-      .catch((error) => {
-        if (active) setMessage(error.message);
+      .catch((error: unknown) => {
+        if (active && !isCancelledError(error)) setMessage(error instanceof Error ? error.message : 'Could not open this draft.');
       })
       .finally(() => {
         if (active) setLoading(false);

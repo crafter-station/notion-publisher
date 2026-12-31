@@ -10,6 +10,7 @@ import {
   type AgentCliId,
   type AgentCliStatus,
 } from '../lib/agent-cli-catalog';
+import { isCancelledError } from '../lib/abort';
 
 type Detection = {
   agents: AgentCliStatus[];
@@ -142,10 +143,10 @@ export function AgentsIntegrations() {
   }
 
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/v1/ai/agents')
+    const abort = new AbortController();
+    fetch('/api/v1/ai/agents', { signal: abort.signal })
       .then(async (response) => {
-        if (cancelled) return;
+        if (abort.signal.aborted) return;
         if (response.status === 401) {
           setNeedsSignIn(true);
           setAgents([]);
@@ -156,12 +157,10 @@ export function AgentsIntegrations() {
         setAgents(data.agents);
         setRuntime(data.runtime);
       })
-      .catch(() => {
-        if (!cancelled) setAgents([]);
+      .catch((err) => {
+        if (!isCancelledError(err, abort.signal)) setAgents([]);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => abort.abort();
   }, []);
 
   async function test(id: AgentCliId) {

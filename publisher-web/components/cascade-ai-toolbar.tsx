@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Layers, Sparkles, X } from 'lucide-react';
-import { abortWithReason, isAbortError } from '../lib/abort';
+import { abortWithReason, isCancelledError } from '../lib/abort';
 import { refineActions, type ComposerAiSource } from '../lib/composer-ai';
 import { channelCatalog } from '../lib/channels';
 
@@ -94,7 +94,7 @@ export function CascadeAiToolbar(props: {
         .map((v) => v.channelId)
         .filter((id) => action.kind !== 'suggest_channels' || !channels.some((c) => c.id === id)));
     } catch (e) {
-      if (!isAbortError(e, abort.signal)) {
+      if (!isCancelledError(e, abort.signal)) {
         setError(e instanceof Error ? e.message : 'The AI action failed.');
       }
     } finally {
@@ -122,7 +122,7 @@ export function CascadeAiToolbar(props: {
         setAgents(available);
       })
       .catch((e) => {
-        if (!isAbortError(e, agentsAbort.signal)) setAgents([]);
+        if (!isCancelledError(e, agentsAbort.signal)) setAgents([]);
       });
     if (next === 'suggest') {
       if (original.trim()) void suggest();
