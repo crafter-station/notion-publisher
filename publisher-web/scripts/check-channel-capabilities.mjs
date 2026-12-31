@@ -28,13 +28,13 @@ const { capabilityFor, catalogCapabilities, CAPABILITY_CHECKED } = await import(
 assert.equal(channelCatalog.length, 59, 'catalog has 59 channels');
 assert.equal(formatMatrix.length, 59, 'matrix covers 59 channels');
 assert.deepEqual(
-  [...formatMatrix.map((row) => row.channel)].sort(),
-  [...channelCatalog.map((row) => row.id)].sort(),
+  formatMatrix.map((row) => row.channel).sort((a, b) => a.localeCompare(b)),
+  channelCatalog.map((row) => row.id).sort((a, b) => a.localeCompare(b)),
   'capability matrix covers every catalog channel',
 );
 
 const all = catalogCapabilities();
-assert.ok(all.length >= 58, 'catalogCapabilities returns every format');
+assert.ok(all.length >= 59, 'catalogCapabilities returns every format');
 for (const cap of all) {
   assert.match(cap.text.checked, /^\d{4}-\d{2}-\d{2}$/, cap.channel + ' text checked date');
   assert.match(cap.threads.checked, /^\d{4}-\d{2}-\d{2}$/, cap.channel + ' threads checked date');
