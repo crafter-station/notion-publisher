@@ -34,9 +34,10 @@ Postly and Typefully stay the base providers. Added as dry-run routes:
 | --- | --- | --- |
 | Upload-Post | `POST https://api.upload-post.com/api/upload_text`, `Authorization: Apikey`, body `user`, `platform[]`, `title` | https://docs.upload-post.com/api/upload-text |
 | Zernio (ex Late) | `POST /v2/posts`, body `content`, `isDraft`, `platforms[{platform, accountId}]` | https://docs.zernio.com/quickstart.mdx |
-| Buffer | GraphQL `createPost(input: { text, channelId, schedulingType, mode })` | https://developers.buffer.com/examples/create-text-post.html |
+| Buffer | GraphQL `createPost` (`shareNow` / `customScheduled`) at https://api.buffer.com | https://developers.buffer.com/examples/create-text-post.html (checked 2026-12-31). Live adapter in `lib/server/buffer-adapter.ts`. |
+| Metricool | REST `POST /v2/scheduler/posts` with `X-Mc-Auth` | https://help.metricool.com/en/article/how-to-use-the-api-1dsj5wh (checked 2026-12-31). Live adapter in `lib/server/metricool-adapter.ts`. Advanced/Custom only. |
 
-Dry-run payloads: `POST /api/v1/provider-payloads` with `{ provider, text, channels }`. Onboarding shows the three cards with official logos from each brand site favicon or app icon.
+Dry-run payloads: `POST /api/v1/provider-payloads` with `{ provider, text, channels }`. Onboarding shows Buffer and Metricool as publishing connectors. Upload-Post and Zernio remain preview adapters. See `docs/open-publisher/BUFFER-METRICOOL.md`.
 
 ## Native events provider
 

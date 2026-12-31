@@ -26,6 +26,8 @@ Open [the composer](http://127.0.0.1:3021/) or [Events](http://127.0.0.1:3021/ev
 | Events | `LUMA_API_KEY`, `EVENTBRITE_API_TOKEN` plus organization ID, or `MEETUP_ACCESS_TOKEN` plus group URL name. |
 | Restream | `RESTREAM_ACCESS_TOKEN` creates an event without starting the stream. |
 | Native | `X_USER_ACCESS_TOKEN`, `DEVTO_API_KEY`, `TELEGRAM_BOT_TOKEN` with `TELEGRAM_CHAT_ID`, or `MASTODON_ACCESS_TOKEN` with `MASTODON_BASE_URL`. MySkool needs `SKOOL_API_KEY` and `SKOOL_GROUP_ID`. |
+| Buffer | `BUFFER_API_KEY` (GraphQL at api.buffer.com). Extra orgs: `BUFFER_API_KEY_2`. Pin `BUFFER_X_ID`. Public HTTPS media URLs only. See [BUFFER-METRICOOL.md](../docs/open-publisher/BUFFER-METRICOOL.md). |
+| Metricool | `METRICOOL_API_TOKEN` and `METRICOOL_USER_ID` (Advanced/Custom). Extra brands: `_2` suffix. Pin `METRICOOL_X_ID=1:twitter`. Public HTTPS media URLs only. |
 
 A brand selects a specific instance per channel. Its credential suffix also applies to workspace IDs, account pins and related settings. DistilledBrew uses `TYPEFULLY_API_KEY_DISTILLEDBREW`, `POSTLY_API_KEY_DISTILLEDBREW` and `POSTLY_WORKSPACE_ID_DISTILLEDBREW`. Missing mappings, ambiguous selections and changed routes stop delivery. Review any legacy daily.dev mapping to Postly and select a daily.dev instance instead.
 

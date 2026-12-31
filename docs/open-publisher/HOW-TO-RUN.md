@@ -194,6 +194,10 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 | `TYPEFULLY_API_KEY` | Optional Typefully API key |
 | `TYPEFULLY_SOCIAL_SET_ID` | Typefully social set ID |
 | `TYPEFULLY_JOURNAL_DIRECTORY` | Local Typefully draft journal directory |
+| `BUFFER_API_KEY` | Optional Buffer GraphQL API key (publish.buffer.com/settings/api). Extra accounts: `BUFFER_API_KEY_2` |
+| `METRICOOL_API_TOKEN` | Optional Metricool API token (Advanced/Custom). Pair with `METRICOOL_USER_ID` |
+| `METRICOOL_USER_ID` | Metricool user id query parameter |
+| `METRICOOL_BLOG_ID` | Optional Metricool brand (blog) id |
 | `RESTREAM_ACCESS_TOKEN` | Optional Restream OAuth access token |
 | `RESTREAM_CLIENT_ID` | Optional Restream OAuth client ID |
 | `RESTREAM_CLIENT_SECRET` | Optional Restream OAuth client secret |
