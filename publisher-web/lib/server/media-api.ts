@@ -79,6 +79,9 @@ async function inventory(ctx: Awaited<ReturnType<typeof context>>, id: string) {
     partBytes: MEDIA_PART_BYTES,
     parts: parts.results,
     attached,
+    width: row.width ?? null,
+    height: row.height ?? null,
+    durationSec: row.duration_sec ?? null,
     metadataOnly: !row.upload_id && row.state === 'ready',
     publishingVerified: false,
   };

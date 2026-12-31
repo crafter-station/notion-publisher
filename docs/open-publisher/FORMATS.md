@@ -219,6 +219,10 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 
 The composer shows **Draft limit checks** below the destination fields. It checks each selected destination and format using this matrix, including channel-specific copies, title and description fields. Warnings link to the official source. A missing official limit is shown as unknown and is not treated as a pass. The checks do not block saving or dry-run.
 
+## Composer media checks
+
+The same composer panel checks attached files for media count, file size and video duration, and checks documented file types and cover dimensions where available. Video duration and image dimensions come from stored upload metadata or are read by the browser from the private file. If a platform limit or a file measurement is unavailable, the check is unknown. Limits that depend on an account, plan or file role explain that condition. Where the recorded limit uses MB or GB, a file between the decimal and binary interpretations receives a warning. Explicit MiB and GiB limits use binary units.
+
 ## Provider capabilities
 
 Provider capability data, official URLs and check dates are in publisher-web/lib/provider-capabilities.ts and in the Provider capabilities section of /formats.

@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { channelCatalog } from '../lib/channels';
 import type { DestinationSelection } from '../lib/destination-formats';
 import { checkTotals, validateDraftText, type DestinationChecks, type LimitCheck, type TextDraft } from '../lib/draft-limit-validation';
+import { validateDraftMedia } from '../lib/draft-media-validation';
+import { useDraftMedia } from './use-draft-media';
 import './draft-limit-checks.css';
 
 function CheckRow({ check }: { check: LimitCheck }) {
@@ -10,7 +12,7 @@ function CheckRow({ check }: { check: LimitCheck }) {
     <li className="draft-limit-check" data-limit-check={check.id} data-limit-status={check.status}>
       <span className="draft-limit-status">{check.status === 'warning' ? 'Warning' : check.status === 'unknown' ? 'Unknown' : check.status === 'na' ? 'Not applicable' : 'Within limit'}</span>
       <span className="draft-limit-content">
-        <strong>{check.label}</strong> <span>{check.message}</span>
+        <strong>{check.label}</strong>{' '}<span>{check.message}</span>
         {check.sources.length > 0 && (
           <span className="draft-limit-sources">
             {check.sources.map((url, i) => (
@@ -48,7 +50,10 @@ export function LimitChecksView({ results }: { results: DestinationChecks[] }) {
             {visible.length > 0 && <ul>{visible.map((c) => <CheckRow key={c.id} check={c} />)}</ul>}
             {other.length > 0 && (
               <details className="draft-limit-other">
-                <summary>{other.filter((c) => c.status === 'unknown').length} unknown {other.filter((c) => c.status === 'unknown').length === 1 ? 'limit' : 'limits'}: {other.map((c) => c.label).join(', ')}</summary>
+                <summary>
+          {other.filter((c) => c.status === 'unknown').length} unknown {other.filter((c) => c.status === 'unknown').length === 1 ? 'check' : 'checks'}
+          {other.some((c) => c.status === 'na') ? ', ' + other.filter((c) => c.status === 'na').length + ' not applicable' : ''}: {other.map((c) => c.label).join(', ')}
+        </summary>
                 <ul>{other.map((c) => <CheckRow key={c.id} check={c} />)}</ul>
               </details>
             )}
@@ -59,6 +64,14 @@ export function LimitChecksView({ results }: { results: DestinationChecks[] }) {
   );
 }
 
-export function DraftLimitChecks({ destinations, ...draft }: TextDraft & { destinations: DestinationSelection[] }) {
-  return <LimitChecksView results={validateDraftText(destinations, draft)} />;
+export function DraftLimitChecks({ destinations, mediaIds, ...draft }: TextDraft & { destinations: DestinationSelection[]; mediaIds?: string[] }) {
+  const media = useDraftMedia(mediaIds, destinations.length > 0);
+  const mediaState = media.map((m) => m.mime);
+  const results = validateDraftText(destinations, mediaIds ? { ...draft, hasMedia: mediaIds.length > 0, mediaTypes: mediaState } : draft);
+  if (mediaIds) {
+    results.forEach((result, index) => {
+      result.checks.push(...validateDraftMedia(destinations[index], media));
+    });
+  }
+  return <LimitChecksView results={results} />;
 }

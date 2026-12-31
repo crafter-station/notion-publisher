@@ -22,3 +22,8 @@
 .draft-limit-check[data-limit-status="warning"] .draft-limit-status { color: #d97706; }
 .draft-limit-sources { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; color: var(--op-quiet, #8a8a8a); }
 .draft-limit-other summary { cursor: pointer; color: var(--op-quiet, #8a8a8a); }
+.draft-limit-destination h3 small { margin-left: 6px; }
+@media (max-width: 480px) {
+  .draft-limit-check { grid-template-columns: 1fr; gap: 2px; }
+  .draft-limit-check .draft-limit-status { font-size: 11px; }
+}
