@@ -481,7 +481,7 @@ export function ChannelPreviewCard({
   );
 
   const routePill = (
-    <span className="op-tag route">
+    <span className="op-tag route" title={'Route · ' + providerName(effectiveConnector) + (instanceRoute ? ' · ' + instanceRoute : '')}>
       Route · {providerName(effectiveConnector)}
       {instanceRoute ? (
         <span data-preview-instance-route={channelId}> · {instanceRoute}</span>

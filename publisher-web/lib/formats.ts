@@ -1,4 +1,4 @@
-// Run 29: per-channel format matrix. Limits come only from official sources checked on 2026-12-30.
+// Run 29 and run 30: per-channel format matrix. Limits come only from official sources checked on 2026-12-30.
 // Unknown limits are 'no hallado'. Composer formats stay in lib/destination-formats.ts; this file documents them.
 import { formatsFor } from './destination-formats';
 
@@ -45,7 +45,7 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'YouTube',
     formats: [
-      { id: 'video', label: 'Long video', required: ['video', 'title'], limits: { chars: NO_DATA, duration: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'video', label: 'Long video', required: ['video', 'title'], limits: { chars: 5000, duration: NO_DATA }, source: 'https://developers.google.com/youtube/v3/docs/videos', checked: CHECKED, note: 'Title max 100 characters; description max 5,000 characters; tags total 500 characters.' },
       { id: 'short', label: 'Short', required: ['vertical or square video', 'title'], limits: { duration: 'Up to 3 minutes' }, source: YT_SHORTS, checked: CHECKED },
       { id: 'community', label: 'Community post', required: ['text or media'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
       { id: 'live', label: 'Live', required: ['title'], limits: { duration: NO_DATA }, source: NO_DATA, checked: CHECKED },
@@ -80,6 +80,48 @@ export const formatMatrix: ChannelFormats[] = [
     formats: [
       { id: 'post', label: 'Post', required: ['text or embed'], limits: { chars: 300, media: 'Up to 4 images' }, source: BSKY_POST + ' and ' + BSKY_IMAGES, checked: CHECKED, note: '300 graphemes (maxGraphemes), 3,000 maxLength.' },
       { id: 'thread', label: 'Thread', required: ['2 or more posts'], limits: { chars: 300 }, source: BSKY_POST, checked: CHECKED, note: 'Per post.' },
+    ],
+  },
+  {
+    channel: 'Threads',
+    formats: [
+      { id: 'post', label: 'Post', required: ['text or media'], limits: { chars: 500, media: 'Carousel up to 20 images, videos or a mix' }, source: 'https://developers.facebook.com/docs/threads/posts', checked: CHECKED, note: 'Text posts are limited to 500 characters.' },
+    ],
+  },
+  {
+    channel: 'Mastodon',
+    formats: [
+      { id: 'post', label: 'Post', required: ['text or media'], limits: { chars: 500, media: 'Up to 4 images' }, source: 'https://docs.joinmastodon.org/user/posting/', checked: CHECKED, note: 'Default character limit is 500; server admins can change it. Links count as 23 characters.' },
+    ],
+  },
+  {
+    channel: 'Facebook',
+    formats: [
+      { id: 'post', label: 'Page post', required: ['text or media'], limits: { chars: NO_DATA, media: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Reddit',
+    formats: [
+      { id: 'post', label: 'Post', required: ['title', 'subreddit'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, note: 'Composer shows 40,000 for the body; official source not confirmed on the check date.' },
+    ],
+  },
+  {
+    channel: 'Devto',
+    formats: [
+      { id: 'article', label: 'Article', required: ['title', 'body_markdown'], limits: { chars: NO_DATA }, source: 'https://developers.forem.com/api/v1', checked: CHECKED, note: 'The Forem API lists title and body_markdown; no length limit found.' },
+    ],
+  },
+  {
+    channel: 'dailydev',
+    formats: [
+      { id: 'post', label: 'Squad post', required: ['text or link'], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+    ],
+  },
+  {
+    channel: 'Pinterest',
+    formats: [
+      { id: 'pin', label: 'Pin', required: ['image or video', 'board'], limits: { chars: 800 }, source: 'https://developers.pinterest.com/docs/api/v5/pins-create', checked: CHECKED, note: 'API maxLength: title 100, description 800, alt text 500.' },
     ],
   },
 ];
