@@ -2424,6 +2424,7 @@ export default function Home() {
                     bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
                     settings={channelSettings}
                     hasMedia={mediaIds.length > 0}
+                    mediaIds={mediaIds}
                   />
                   {inferFamilies(parseDestinations(channelSettings.destinations))
                     .filter((family) => parseDestinations(channelSettings.destinations).length > 0 || family !== 'social')

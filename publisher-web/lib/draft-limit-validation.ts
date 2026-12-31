@@ -96,9 +96,21 @@ export type TextDraft = {
   bodyFor: (channel: string) => string;
   settings: Record<string, string>;
   hasMedia?: boolean | ((channel: string) => boolean);
+  mediaTypes?: string[];
 };
 
 const num = (n: number) => n.toLocaleString('en-US');
+function singularUnit(unit: TextUnit, count: number): string {
+  if (count !== 1) return unit;
+  const singular: Record<TextUnit, string> = {
+    characters: 'character',
+    graphemes: 'grapheme',
+    'UTF-16 units': 'UTF-16 unit',
+    'UTF-8 bytes': 'UTF-8 byte',
+    'Mastodon characters': 'Mastodon character',
+  };
+  return singular[unit];
+}
 
 export function unknownCheck(id: string, label: string, format: ChannelFormat | undefined, detail?: string): LimitCheck {
   return {
@@ -158,7 +170,7 @@ export function validateDraftText(destinations: DestinationSelection[], draft: T
           ? (over.length ? over.map((x) => 'Post ' + (x.i + 1) + ': ' + num(x.c)).join(', ') : 'Longest post: ' + num(count)) + ' / ' + num(rule.max) + ' ' + unit
           : num(count) + ' / ' + num(rule.max) + ' ' + unit,
       ];
-      if (over.length) details.push('Exceeds the limit by ' + num(count - rule.max) + ' ' + unit + '.');
+      if (over.length) details.push('Exceeds the limit by ' + num(count - rule.max) + ' ' + singularUnit(unit, count - rule.max) + '.');
       if (rule.note) details.push(rule.note);
         if (d.channel === 'X' && field === 'body' && (Array.from(values.join(' ')).some((c) => (c.codePointAt(0) ?? 0) > 127) || values.join(' ').includes('http'))) {
         details.push('X may count links and some Unicode characters differently.');
@@ -175,7 +187,8 @@ export function validateDraftText(destinations: DestinationSelection[], draft: T
     if (media && d.channel === 'Telegram') {
       bodyRule = { max: 1024, source: 'https://core.telegram.org/bots/api', note: 'Caption limit for a message with attached media.' };
     } else if (media && d.channel === 'WhatsApp') {
-      bodyRule = { max: 1024, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages', note: 'Caption limit for an image message.' };
+      const imagesOnly = !draft.mediaTypes || (draft.mediaTypes.length > 0 && draft.mediaTypes.every((mime) => mime.startsWith('image/')));
+      bodyRule = imagesOnly ? { max: 1024, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages', note: 'Caption limit for an image message.' } : undefined;
     }
     let bodyLabel = parts.length > 1 ? 'Thread posts' : 'Text';
     const s = special[d.channel + '/' + d.format];
