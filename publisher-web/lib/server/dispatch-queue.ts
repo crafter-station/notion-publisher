@@ -519,11 +519,13 @@ export async function listQueue(request: Request) {
       connector: z.enum(connectorIds).optional(),
       publicationSetId: z.uuid().optional(),
       after: z.uuid().optional(),
+      limit: z.enum(['25', '50', '100', '250', '500']).optional(),
     })
     .safeParse(Object.fromEntries(params));
   if (!filters.success)
     throw new ApiError(400, 'invalid_filter', 'Invalid queue filter.');
-  const { status, connector, publicationSetId, after } = filters.data;
+  const { status, connector, publicationSetId, after, limit } = filters.data;
+  const pageSize = limit ? Number(limit) : 25;
   const cursor = after ? await loadRun(ctx, after) : null;
   const rows = await ctx.db
     .prepare(`SELECT r.id,r.draft_id,r.draft_revision,d.title AS draft_title,r.publication_set_id,r.mode,r.status,r.scheduled_at,
@@ -539,7 +541,7 @@ export async function listQueue(request: Request) {
         WHERE a.workspace_id=r.workspace_id AND a.draft_id=r.draft_id AND a.draft_revision=r.draft_revision
         AND a.channel_id=i.channel_id AND a.account_label=COALESCE(i.account_label,'') ORDER BY a.rowid DESC LIMIT 1),'pending'),
       'duplicateWarning',CASE WHEN r.status!='canceled' AND EXISTS(
-        SELECT 1 FROM dispatch_items other JOIN dispatch_runs active ON active.id=other.run_id
+        SELECT 1 FROM dispatch_runs active CROSS JOIN dispatch_items other ON other.run_id=active.id
         WHERE active.workspace_id=r.workspace_id AND active.draft_id=r.draft_id AND active.status!='canceled'
         AND COALESCE(other.diagnostics_json->>'duplicateBlocked',0)=0 AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
         THEN 'active_dispatch_exists' END)) FROM dispatch_items i WHERE i.run_id=r.id) AS summaries
@@ -552,7 +554,7 @@ export async function listQueue(request: Request) {
     )
     AND (? IS NULL OR EXISTS(SELECT 1 FROM dispatch_items WHERE run_id=r.id AND connector_id=?))
     AND (? IS NULL OR r.publication_set_id=?)
-    AND (? IS NULL OR (r.created_at,r.id)<(?,?)) ORDER BY r.created_at DESC,r.id DESC LIMIT 26`)
+    AND (? IS NULL OR (r.created_at,r.id)<(?,?)) ORDER BY r.created_at DESC,r.id DESC LIMIT ?`)
     .bind(
       ctx.workspaceId,
       status ?? null,
@@ -567,9 +569,10 @@ export async function listQueue(request: Request) {
       after ?? null,
       cursor?.created_at ?? null,
       after ?? null,
+      pageSize + 1,
     )
     .all<Row & { summaries: string }>();
-  const items = rows.results.slice(0, 25).map((row) => {
+  const items = rows.results.slice(0, pageSize).map((row) => {
     const parsed = (
       JSON.parse(row.summaries) as Array<
         Record<string, unknown> & { _ord?: number }
@@ -581,7 +584,7 @@ export async function listQueue(request: Request) {
   });
   return respond({
     items,
-    nextCursor: rows.results.length > 25 ? items.at(-1)?.id : null,
+    nextCursor: rows.results.length > pageSize ? items.at(-1)?.id : null,
   });
 }
 
@@ -628,7 +631,7 @@ export async function exportQueueHandoff(request: Request) {
           WHERE a.workspace_id=r.workspace_id AND a.draft_id=r.draft_id AND a.draft_revision=r.draft_revision
           AND a.channel_id=i.channel_id AND a.account_label=COALESCE(i.account_label,'') ORDER BY a.rowid DESC LIMIT 1),'pending'),
         'duplicateWarning',CASE WHEN r.status!='canceled' AND EXISTS(
-          SELECT 1 FROM dispatch_items other JOIN dispatch_runs active ON active.id=other.run_id
+          SELECT 1 FROM dispatch_runs active CROSS JOIN dispatch_items other ON other.run_id=active.id
           WHERE active.workspace_id=r.workspace_id AND active.draft_id=r.draft_id AND active.status!='canceled'
           AND COALESCE(other.diagnostics_json->>'duplicateBlocked',0)=0 AND other.channel_id=i.channel_id AND other.account_label IS i.account_label AND other.id!=i.id)
           THEN 'active_dispatch_exists' END

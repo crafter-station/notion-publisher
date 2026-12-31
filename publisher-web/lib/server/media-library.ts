@@ -78,13 +78,37 @@ export async function listMedia(request: Request) {
       u.file_name AS fileName, u.declared_type AS declaredType, u.size,
       u.variant_group AS variantGroup, u.width, u.height,
       u.duration_sec AS durationSec, u.created_at AS createdAt,
-      u.upload_id IS NULL AS metadataOnly, ${attached} AS attached,
-      (SELECT json_group_array(channel_id) FROM (${selectedChannels} ORDER BY i.channel_id)) AS channels
+      u.upload_id IS NULL AS metadataOnly, 0 AS attached,
+      '[]' AS channels
     FROM media_uploads u JOIN drafts owner ON owner.id=u.draft_id AND owner.workspace_id=u.workspace_id
     WHERE u.workspace_id=? AND u.state='ready' AND u.declared_type LIKE ?
     ORDER BY u.created_at DESC, u.file_name, u.id`)
     .bind(ctx.workspaceId, kind ? kind + '/%' : '%')
     .all<AssetRow>();
+  // Compute usage once per request instead of scanning the workspace for every file.
+  const [attachedRows, channelRows] = await Promise.all([
+    ctx.db
+      .prepare("SELECT DISTINCT m.value AS id FROM drafts d, json_each(d.media_ids) m WHERE d.workspace_id=? AND d.media_ids!='[]'")
+      .bind(ctx.workspaceId)
+      .all<{ id: string }>(),
+    ctx.db
+      .prepare(
+        "SELECT m.value AS id, i.channel_id AS channelId FROM dispatch_runs r JOIN dispatch_items i ON i.run_id=r.id, json_each(i.diagnostics_json, '$.mediaPreflight.selectedIds') m WHERE r.workspace_id=? AND r.status!='canceled' GROUP BY m.value, i.channel_id ORDER BY i.channel_id",
+      )
+      .bind(ctx.workspaceId)
+      .all<{ id: string; channelId: string }>(),
+  ]);
+  const attachedIds = new Set(attachedRows.results.map((row) => row.id));
+  const channelsByMedia = new Map<string, string[]>();
+  for (const row of channelRows.results) {
+    const channels = channelsByMedia.get(row.id);
+    if (channels) channels.push(row.channelId);
+    else channelsByMedia.set(row.id, [row.channelId]);
+  }
+  for (const row of rows.results) {
+    row.attached = attachedIds.has(row.id) ? 1 : 0;
+    row.channels = JSON.stringify(channelsByMedia.get(row.id) ?? []);
+  }
   const canEdit =
     ctx.role !== 'approver' && (!('access' in ctx) || ctx.access === 'write');
   const items = rows.results
