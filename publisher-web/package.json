@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test:dry-run": "node scripts/run-verification-suite.mjs",
     "test:ui-smoke": "node scripts/run-ui-smoke.mjs",
-    "test:local-connectors": "node scripts/check-local-connector-bridge.mjs && node scripts/run-local-connectors-e2e.mjs",
+    "test:local-connectors": "node scripts/check-local-connector-channels.mjs && node scripts/check-local-connector-bridge.mjs && node scripts/run-local-connectors-e2e.mjs",
     "test:e2e-journey": "node scripts/run-e2e-journey.mjs",
     "db:generate": "drizzle-kit generate",
     "agents:bridge": "node scripts/agent-cli-bridge.mjs",

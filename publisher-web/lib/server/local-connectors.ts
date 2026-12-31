@@ -1,7 +1,6 @@
 // Connectors already configured on this Mac: list, import on click, read channels, undo.
 // Listing and channel lookups never store a credential. Import only ever adds rows, in
 // credential names nothing else uses, so existing accounts, brands and routes are untouched.
-import { channelCatalog } from '../channels';
 import { envSuffix, fieldEnvName, instanceFieldNames, providerAuth } from '../credential-fields';
 import {
   detectionSourceNames,
@@ -12,6 +11,7 @@ import {
   type LocalDetectionsResponse,
   type LocalImportResponse,
 } from '../local-connector-detect';
+import { isCatalogChannel, mergeChannels } from '../local-connector-channels';
 import { defaultQuotaFor } from '../orchestration';
 import { defaultEnvVarName, providerDefinition } from '../provider-instances';
 import { connectionReaders } from './connection-readers';
@@ -92,10 +92,12 @@ function storedChannels(raw: string | null | undefined): LocalChannel[] {
   try {
     const rows: unknown = JSON.parse(raw || '[]');
     if (!Array.isArray(rows)) return [];
-    return rows.flatMap((row: { id?: unknown; displayName?: unknown; source?: unknown } | null) =>
-      row && typeof row.id === 'string' && row.source === 'discovered'
-        ? [{ id: row.id, ...(typeof row.displayName === 'string' ? { name: row.displayName } : {}) }]
-        : [],
+    return mergeChannels(
+      rows.flatMap((row: { id?: unknown; displayName?: unknown; source?: unknown } | null) =>
+        row && typeof row.id === 'string' && row.source === 'discovered'
+          ? [{ channel: row.id, name: row.displayName }]
+          : [],
+      ),
     );
   } catch {
     return [];
@@ -319,33 +321,19 @@ export async function undoLocalImport(request: Request, instanceId: string) {
   return respond({ removed: true, instanceId, detectionId: row.detection_id });
 }
 
-const simplify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
-const CHANNEL_IDS = new Map(channelCatalog.map((item) => [simplify(item.id), item.id]));
-const CHANNEL_ALIASES: Record<string, string> = {
-  twitter: 'X',
-  googlebusiness: 'GoogleBusinessProfile',
-  googlemybusiness: 'GoogleBusinessProfile',
-  gmb: 'GoogleBusinessProfile',
-  linkedinpage: 'LinkedIn',
-  instagramstandalone: 'Instagram',
-};
-function canonicalChannel(raw: string): string {
-  const key = simplify(raw);
-  return CHANNEL_ALIASES[key] ?? CHANNEL_IDS.get(key) ?? raw;
-}
-
 type Lookup = { state: LocalChannelsResponse['state']; channels: LocalChannel[] };
 
 /** Read-only account lookup with exactly these credentials, never the app's own. */
 async function lookUpChannels(provider: string, credentials: Record<string, string>): Promise<Lookup> {
   const envBase = providerDefinition(provider)?.envBase ?? '';
+  const secrets = Object.values(credentials);
   // Blank the provider's other fields so a reader cannot mix in another account's ids.
   const blanks = Object.fromEntries(slotNames(provider, envBase).map((name) => [name, '']));
   return withVault({ ...blanks, ...credentials }, async (): Promise<Lookup> => {
     if (provider === 'zernio') {
       try {
         const rows = await discoverZernioInstanceChannels(envBase, false);
-        return { state: 'verified', channels: rows.map((row) => ({ id: row.id, name: row.displayName })) };
+        return { state: 'verified', channels: mergeChannels(rows.map((row) => ({ channel: row.id, name: row.displayName })), secrets) };
       } catch {
         return { state: 'failed', channels: [] };
       }
@@ -353,13 +341,8 @@ async function lookUpChannels(provider: string, credentials: Record<string, stri
     const inventory = await connectionReaders[READERS[provider]]();
     if (inventory.state !== 'read_verified')
       return { state: inventory.state === 'read_failed' ? 'failed' : inventory.state, channels: [] };
-    const channels = new Map<string, LocalChannel>();
-    for (const account of inventory.accounts) {
-      if (!account.connected || account.hidden) continue;
-      const id = canonicalChannel(account.channel);
-      if (!channels.has(id)) channels.set(id, { id, name: account.name });
-    }
-    return { state: 'verified', channels: [...channels.values()] };
+    const visible = inventory.accounts.filter((account) => account.connected && !account.hidden);
+    return { state: 'verified', channels: mergeChannels(visible, secrets) };
   });
 }
 
@@ -393,7 +376,7 @@ export async function readLocalConnectorChannels(request: Request) {
       .prepare('UPDATE provider_instances SET discovered_channels_json=?, channels_json=?, updated_at=? WHERE workspace_id=? AND id=?')
       .bind(
         JSON.stringify(
-          channels.map((item) => ({ id: item.id, nativeId: item.id, displayName: item.name, source: 'discovered' })),
+          channels.map((item) => ({ id: item.id, nativeId: item.id, displayName: item.name ?? item.id, source: 'discovered' })),
         ),
         JSON.stringify(usable.length ? usable : definition.channels),
         new Date().toISOString(),

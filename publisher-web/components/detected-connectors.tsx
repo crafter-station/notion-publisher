@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslations, type Label } from '../lib/i18n';
 import { channel } from '../lib/channel-labels';
 import { envVarHumanLabel } from '../lib/env-labels';
+import { channelLabel, distinctAccountName } from '../lib/local-connector-channels';
 import {
   detectionSourceNames,
   type LocalBridgeState,
@@ -173,12 +174,15 @@ export function DetectedConnectors({
         {found.length > 0 ? (
           <div className="op-detected-line" data-discovered-channels={found.length}>
             <span>{t('Channels in this account')}</span>
-            {found.map((entry) => (
-              <span key={entry.id} className="op-detected-chip" title={entry.name}>
-                <ChannelLogo id={entry.id} size={12} />
-                {channel(entry.id)}
-              </span>
-            ))}
+            {found.map((entry) => {
+              const account = distinctAccountName(entry, item.displayName);
+              return (
+                <span key={entry.id} className="op-detected-chip" data-channel={entry.id}>
+                  <ChannelLogo id={entry.id} size={12} />
+                  {channelLabel(entry.id) + (account ? ' · ' + account : '')}
+                </span>
+              );
+            })}
           </div>
         ) : (
           verified && <small>{t('This account has no connected channels.')}</small>

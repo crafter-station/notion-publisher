@@ -13674,6 +13674,8 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
   border: 1px solid var(--op-line);
   border-radius: 999px;
   color: var(--op-ink);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .op-detected summary { display: list-item; list-style: disclosure-closed inside; font-size: 12px; color: var(--op-quiet); cursor: pointer; }
 .op-detected details[open] > summary { list-style-type: disclosure-open; }
