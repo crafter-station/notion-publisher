@@ -2628,6 +2628,8 @@ export default function Home() {
                   </div>
                   <ChannelPreviewCard
                     channelId={channel}
+                    brandDraftId={record?.id ?? null}
+                    keepConnectorRoute={isPostizCopy}
                     instanceRoute={previewInstanceRoute(channel)}
                     connectorId={
                       isPostizCopy
@@ -2687,6 +2689,8 @@ export default function Home() {
                   </div>
   <ChannelPreviewCard
     channelId={channel}
+    brandDraftId={record?.id ?? null}
+    keepConnectorRoute={isPostizCopy}
     instanceRoute={previewInstanceRoute(channel)}
     connectorId={
       isPostizCopy
