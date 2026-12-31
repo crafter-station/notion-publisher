@@ -55,6 +55,9 @@
   color: var(--op-quiet);
 }
 .op-channels-view-toggle {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
   display: inline-flex;
   border: 1px solid var(--op-line);
   border-radius: 8px;
