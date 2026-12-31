@@ -1,4 +1,5 @@
 'use client';
+import { Plug } from 'lucide-react';
 import {
   siApplemusic,
   siApplepodcasts,
@@ -7,7 +8,6 @@ import {
   siDeezer,
   siDevdotto,
   siDiscord,
-  siDailydotdev,
   siDribbble,
   siEpicgames,
   siFacebook,
@@ -18,16 +18,20 @@ import {
   siGoogle,
   siGumroad,
   siHashnode,
+  siHootsuite,
   siInstagram,
   siKick,
   siLemmy,
+  siListmonk,
   siMastodon,
   siMeetup,
   siMedium,
   siMewe,
+  siNewgrounds,
   siNotion,
   siPandora,
   siPinterest,
+  siPostiz,
   siProducthunt,
   siQuora,
   siReddit,
@@ -63,13 +67,15 @@ type BrandSpec = {
   src?: string;
   // Dark artwork that needs a light tile to stay visible on dark surfaces.
   tile?: boolean;
+  icon?: 'plug';
+  letter?: string;
 };
 
 // Official brand SVGs for platforms not bundled in simple-icons (or trademark-omitted).
 const CUSTOM_BRANDS: Record<string, BrandSpec> = {
   LinkedIn: {
     hex: '0A66C2',
-    path: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z',
+    path: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C0 .774 23.2 0 22.222 0h.003z',
   },
   Slack: {
     hex: '4A154B',
@@ -86,12 +92,16 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
   LumaEventPage: {
     src: '/brands/luma.png',
     hex: 'FF5C8D',
-    path: 'M12 2c.62 4.95 4.05 8.38 9 9-4.95.62-8.38 4.05-9 9-.62-4.95-4.05-8.38-9-9 4.95-.62 8.38-4.05 9-9z',
   },
   Skool: {
     src: '/brands/skool.png',
     hex: 'F8C630',
-    path: 'M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm-7 9.18V16c0 2.21 3.13 4 7 4s7-1.79 7-4v-3.82L12 16l-7-3.82z',
+  },
+  MySkool: {
+    // Official MySkool mark from https://myskool.xyz/icon.svg (checked 2026-12-31). Distinct from Skool.
+    src: '/brands/myskool.svg',
+    tile: true,
+    hex: '263397',
   },
   Whop: {
     // Official Whop app icon from https://whop.com/apple-icon.png (checked 2026-12-30).
@@ -100,36 +110,26 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
     hex: 'FA4616',
   },
   Nostr: {
+    // Official Nostr mark from https://nostr.com (checked 2026-12-31).
+    src: '/brands/nostr.png',
+    tile: true,
     hex: '8E30EB',
-    path: 'M12 2C7.03 2 3 6.03 3 11v9.5a1.5 1.5 0 0 0 2.46 1.15L8 19.5l2.54 2.15a1.5 1.5 0 0 0 1.92 0L15 19.5l2.54 2.15A1.5 1.5 0 0 0 20 20.5V11c0-4.97-4.03-9-8-9zm-2.5 8.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z',
-  },
-  Listmonk: {
-    hex: '0055D4',
-    path: 'M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9zm0 4a5 5 0 1 1-5 5 5 5 0 0 1 5-5zm0 2.5A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5z',
   },
   Moltbook: {
     src: '/brands/moltbook.png',
     hex: 'F97316',
-    path: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 17.5v-12zm2.5-.5a.5.5 0 0 0-.5.5v10.17c.16-.11.33-.17.5-.17H18V5H6.5zM8 8h8v1.8H8V8zm0 3.2h6v1.8H8v-1.8z',
   },
   Typefully: {
     src: '/brands/typefully.png',
     hex: '0E8BF1',
-    path: 'M20.7 3.3c-3.9.2-8.4 2.1-11.5 5.2-2.6 2.6-4.1 5.9-4.5 9.1L3 19.3l1.7 1.7 1.7-1.7c3.2-.4 6.5-1.9 9.1-4.5 3.1-3.1 5-7.6 5.2-11.5zm-6.8 9.9c-1.8 1.8-4.1 3-6.5 3.4l5.4-5.4 1.4 1.4-1.3 1.3c.3-.2.7-.4 1-.7zm2.2-2.3l-2.3-2.3c1.6-1.4 3.5-2.4 5.4-2.8-.4 1.9-1.4 3.8-2.8 5.4l-.3-.3z',
   },
   Postly: {
     src: '/brands/postly.png',
     hex: '2563EB',
-    path: 'M4 4h9.5a5.5 5.5 0 0 1 0 11H8v5H4V4zm4 4v3h5.5a1.5 1.5 0 0 0 0-3H8z',
   },
   Composio: {
     src: '/brands/composio.svg',
     hex: '4F46E5',
-    path: 'M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.6 8 12 11.7 5.4 8 12 4.3zM5 9.9l6 3.3v6.5l-6-3.3V9.9zm14 0v6.5l-6 3.3v-6.5l6-3.3z',
-  },
-  Postiz: {
-    hex: '7C3AED',
-    path: 'M3 11.5L20.5 3l-5.2 18-3.6-6.2L3 11.5zm8.9 1.6l2.2 3.8 2.9-10-8.8 4.3 3.7 1.9z',
   },
   Beehiiv: {
     // Official beehiiv favicon from https://beehiiv.com (checked 2026-12-30).
@@ -146,58 +146,88 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
   Restream: {
     src: '/brands/restream.png',
     hex: '2563EB',
-    path: 'M4 5h10a5 5 0 0 1 2.2 9.48L20 20h-4.4l-3.3-5H8v5H4V5zm4 3.5V12h5.8a1.75 1.75 0 0 0 0-3.5H8z',
   },
   ONCE: {
     src: '/brands/once.png',
     tile: true,
     hex: '111113',
     darkMono: true,
-    path: 'M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9zm0 4a5 5 0 1 1-5 5 5 5 0 0 1 5-5z',
-  },
-  Meetup: {
-    hex: 'ED1C40',
-    path: 'M12 3a6 6 0 0 1 5.7 4.1A5 5 0 0 1 20 16.5 6.5 6.5 0 0 1 8 19.3 5.5 5.5 0 0 1 5 9.2 6 6 0 0 1 12 3z',
   },
   Partiful: {
+    // Official Partiful apple-touch icon from https://partiful.com (checked 2026-12-31).
+    src: '/brands/partiful.png',
+    tile: true,
     hex: '7C5CFF',
-    path: 'M12 3l2.4 6.8H22l-5.6 4.2 2.2 6.8L12 16.6 5.4 20.8l2.2-6.8L2 9.8h7.6z',
   },
   Poki: {
+    // Official Poki app icon from https://poki.com (checked 2026-12-31).
+    src: '/brands/poki.png',
+    tile: true,
     hex: 'F5C518',
-    path: 'M6 4h8a6 6 0 0 1 0 12H10v4H6V4zm4 3.2v5.6h4a2.8 2.8 0 0 0 0-5.6H10z',
   },
   CrazyGames: {
+    // Official CrazyGames favicon from https://imgs.crazygames.com (checked 2026-12-31).
+    src: '/brands/crazygames.png',
+    tile: true,
     hex: '7B5CFA',
-    path: 'M4 6h6l2 4 2-4h6v12h-5V12l-3 6-3-6v6H4V6z',
-  },
-  Newgrounds: {
-    hex: 'FFC82C',
-    path: 'M3 5h18v4H8v2h10v4H8v4H3V5z',
   },
   Transistor: {
+    // Official Transistor favicon from https://transistor.fm (checked 2026-12-31).
+    src: '/brands/transistor.png',
+    tile: true,
     hex: '3C5BFF',
-    path: 'M8 4h8v2H8V4zm-2 4h12v12H6V8zm4 3v6h2v-6h-2zm4 0v6h2v-6h-2z',
   },
   Buzzsprout: {
+    // Official Buzzsprout favicon from https://www.buzzsprout.com (checked 2026-12-31).
+    src: '/brands/buzzsprout.png',
+    tile: true,
     hex: 'F36C21',
-    path: 'M12 3a6 6 0 0 1 6 6c0 4-6 12-6 12S6 13 6 9a6 6 0 0 1 6-6zm0 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   },
   Livepush: {
+    // Official Livepush favicon from https://livepush.io (checked 2026-12-31).
+    src: '/brands/livepush.png',
+    tile: true,
     hex: 'FF4D4D',
-    path: 'M4 10h4v8H4v-8zm6-4h4v12h-4V6zm6 6h4v6h-4v-6zM8 4l8 4-8 4V4z',
   },
-  Hootsuite: {
-    hex: '143059',
-    path: 'M4 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm16 0a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM8 16h8v2H8v-2z',
+  dailydev: {
+    // Official daily.dev apple-touch-icon from https://daily.dev (checked 2026-12-31). siDailydotdev is magenta, not white.
+    src: '/brands/dailydev.png',
+    tile: true,
+    hex: 'CE3DF3',
+  },
+  GameShipper: {
+    // Official GameShipper mark from https://gameshipper.com (checked 2026-12-31).
+    src: '/brands/gameshipper.svg',
+    tile: true,
+    hex: '7C3AED',
+  },
+  GamePush: {
+    // Official GamePush mark from https://gamepush.com (checked 2026-12-31).
+    src: '/brands/gamepush.png',
+    tile: true,
+    hex: '0EA5E9',
+  },
+  Deskifier: {
+    // Official Deskifier mark from https://deskifier.com (checked 2026-12-31).
+    src: '/brands/deskifier.svg',
+    tile: true,
+    hex: '6B7280',
   },
   Native: {
     hex: 'A1A1AA',
-    path: 'M5 5h14v14H5V5zm2 2v10h10V7H7z',
+    letter: 'N',
   },
   Manual: {
     hex: 'A1A1AA',
-    path: 'M7 4h10v2H7V4zm0 4h10v2H7V8zm0 4h7v2H7v-2z',
+    letter: 'M',
+  },
+  OpenPublisher: {
+    hex: '2E9EFF',
+    letter: 'OP',
+  },
+  BringYourOwnMcp: {
+    hex: 'A1A1AA',
+    icon: 'plug',
   },
 };
 
@@ -269,10 +299,10 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   Nostr: CUSTOM_BRANDS.Nostr,
   Kick: fromSi(siKick),
   Dribbble: fromSi(siDribbble),
-  Listmonk: CUSTOM_BRANDS.Listmonk,
+  Listmonk: fromSi(siListmonk),
   Moltbook: CUSTOM_BRANDS.Moltbook,
   ProductHunt: fromSi(siProducthunt),
-  dailydev: fromSi(siDailydotdev),
+  dailydev: CUSTOM_BRANDS.dailydev,
   Quora: fromSi(siQuora),
   HackerNews: fromSi(siYcombinator),
   LemonSqueezy: fromSi(siLemonsqueezy),
@@ -287,7 +317,7 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   ApplePodcasts: fromSi(siApplepodcasts),
   CrazyGames: CUSTOM_BRANDS.CrazyGames,
   Poki: CUSTOM_BRANDS.Poki,
-  Newgrounds: CUSTOM_BRANDS.Newgrounds,
+  Newgrounds: fromSi(siNewgrounds),
   EpicGames: fromSi(siEpicgames, true),
   Snapchat: fromSi(siSnapchat),
 };
@@ -297,21 +327,22 @@ const PROVIDER_BRANDS: Record<string, BrandSpec> = {
   zernio: { src: '/brands/zernio.png', hex: 'FF3B1F', tile: true },
   buffer: { src: '/brands/buffer.png', hex: '231F20', tile: true },
   metricool: { src: '/brands/metricool.svg', hex: '6C2BD9', tile: true },
-  gameshipper: { hex: '7C3AED', path: 'M4 8h16v8a3 3 0 0 1-3 3h-1l-2-2h-4l-2 2H7a3 3 0 0 1-3-3V8zm3 3v2H5v-2h2zm9 0.5a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z' },
-  gamepush: { hex: '0EA5E9', path: 'M12 2l9 5v10l-9 5-9-5V7l9-5zm0 4.2L6.5 9v6L12 17.8 17.5 15V9L12 6.2z' },
-  deskifier: { hex: '6B7280', path: 'M3 5h18v11H3V5zm2 2v7h14V7H5zm3 11h8v2H8v-2z' },
-  open_publisher_events: { hex: 'F97316', path: 'M7 2h2v2h6V2h2v2h3v18H4V4h3V2zm-1 8v10h12V10H6z' },
+  gameshipper: CUSTOM_BRANDS.GameShipper,
+  gamepush: CUSTOM_BRANDS.GamePush,
+  deskifier: CUSTOM_BRANDS.Deskifier,
+  open_publisher_events: CUSTOM_BRANDS.OpenPublisher,
   typefully: CUSTOM_BRANDS.Typefully,
   postly: CUSTOM_BRANDS.Postly,
   composio: CUSTOM_BRANDS.Composio,
-  postiz: CUSTOM_BRANDS.Postiz,
+  postiz: fromSi(siPostiz),
   notion: fromSi(siNotion, true),
   resend_email: fromSi(siResend, true),
   gumroad: fromSi(siGumroad),
   github: fromSi(siGithub, true),
   luma: CUSTOM_BRANDS.LumaEventPage,
   restream: CUSTOM_BRANDS.Restream,
-  skool: CUSTOM_BRANDS.Skool,
+  skool: CUSTOM_BRANDS.MySkool,
+  myskool: CUSTOM_BRANDS.MySkool,
   once: CUSTOM_BRANDS.ONCE,
   native_x: CHANNEL_BRANDS.X,
   native_linkedin: CHANNEL_BRANDS.LinkedIn,
@@ -326,12 +357,13 @@ const PROVIDER_BRANDS: Record<string, BrandSpec> = {
   native_substack: CHANNEL_BRANDS.Substack,
   native_producthunt: CHANNEL_BRANDS.ProductHunt,
   native_hackernews: CHANNEL_BRANDS.HackerNews,
+  native_dailydev: CUSTOM_BRANDS.dailydev,
   native: CUSTOM_BRANDS.Native,
   transistor: CUSTOM_BRANDS.Transistor,
   buzzsprout: CUSTOM_BRANDS.Buzzsprout,
   livepush: CUSTOM_BRANDS.Livepush,
-  hootsuite: CUSTOM_BRANDS.Hootsuite,
-  bring_your_own_mcp: CHANNEL_BRANDS.ProductHunt,
+  hootsuite: fromSi(siHootsuite),
+  bring_your_own_mcp: CUSTOM_BRANDS.BringYourOwnMcp,
   manual_handoff: CUSTOM_BRANDS.Manual,
   resend: fromSi(siResend, true),
   composio_reddit: CHANNEL_BRANDS.Reddit,
@@ -342,6 +374,15 @@ const PROVIDER_BRANDS: Record<string, BrandSpec> = {
   composio_eventbrite: CHANNEL_BRANDS.Eventbrite,
 };
 
+function specForChannel(id: string): BrandSpec | undefined {
+  if (Object.hasOwn(CHANNEL_BRANDS, id)) return CHANNEL_BRANDS[id];
+  const lower = id.toLowerCase();
+  for (const [key, spec] of Object.entries(CHANNEL_BRANDS)) {
+    if (key.toLowerCase() === lower) return spec;
+  }
+  return PROVIDER_BRANDS[lower];
+}
+
 function renderSpec(
   spec: BrandSpec,
   size: number,
@@ -349,39 +390,42 @@ function renderSpec(
   className: string | undefined,
   dataId: string,
 ) {
+  const pad = Math.max(2, Math.round(size * 0.18));
+  const framed =
+    'op-brand-logo is-framed' +
+    (monochrome ? ' is-mono' : '') +
+    (spec.darkMono ? ' is-dark-mono' : '') +
+    (spec.src && spec.tile ? ' has-src-tile' : '') +
+    (spec.letter ? ' has-letter' : '') +
+    (className ? ' ' + className : '');
   return (
     <span
-      className={
-        'op-brand-logo' +
-        (monochrome ? ' is-mono' : '') +
-        (spec.darkMono ? ' is-dark-mono' : '') +
-        (className ? ' ' + className : '')
-      }
+      className={framed}
       data-brand-logo={dataId}
-      style={
-        monochrome
-          ? { width: size, height: size }
-          : {
-              width: size,
-              height: size,
-              color: '#' + spec.hex,
-            }
-      }
+      style={{
+        width: size,
+        height: size,
+        boxSizing: 'border-box',
+        padding: pad,
+        ...(monochrome ? {} : { color: '#' + spec.hex }),
+      }}
       aria-hidden="true"
     >
       {spec.src ? (
         <span
-          className={
-            'op-brand-logo-img' + (spec.tile ? ' has-tile' : '')
-          }
+          className={'op-brand-logo-img' + (spec.tile ? ' has-tile' : '')}
           style={{
             backgroundImage: 'url(' + JSON.stringify(spec.src) + ')',
           }}
         />
+      ) : spec.icon === 'plug' ? (
+        <Plug size={Math.max(10, Math.round(size * 0.62))} strokeWidth={2} />
+      ) : spec.letter ? (
+        <span className="op-brand-logo-letter">{spec.letter}</span>
       ) : (
         <svg
-          width={size}
-          height={size}
+          width="100%"
+          height="100%"
           viewBox={spec.viewBox ?? '0 0 24 24'}
           fill="currentColor"
           focusable="false"
@@ -389,6 +433,28 @@ function renderSpec(
           <path d={spec.path} />
         </svg>
       )}
+    </span>
+  );
+}
+
+function FallbackLogo({
+  id,
+  size,
+  className,
+}: {
+  id: string;
+  size: number;
+  className?: string;
+}) {
+  return (
+    <span
+      className={'op-brand-logo is-framed is-mono has-letter' + (className ? ' ' + className : '')}
+      data-brand-logo={id}
+      data-brand-fallback="true"
+      style={{ width: size, height: size, boxSizing: 'border-box', padding: Math.max(2, Math.round(size * 0.18)) }}
+      aria-hidden="true"
+    >
+      <span className="op-brand-logo-letter">{id.charAt(0).toUpperCase()}</span>
     </span>
   );
 }
@@ -404,22 +470,8 @@ export function ChannelLogo({
   monochrome?: boolean;
   className?: string;
 }) {
-  const spec = CHANNEL_BRANDS[id] ?? PROVIDER_BRANDS[id.toLowerCase()];
-  if (!spec) {
-    return (
-      <span
-        className={'op-brand-logo is-mono' + (className ? ' ' + className : '')}
-        data-brand-logo={id}
-        data-brand-fallback="true"
-        style={{ width: size, height: size }}
-        aria-hidden="true"
-      >
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="12" cy="12" r="8" />
-        </svg>
-      </span>
-    );
-  }
+  const spec = specForChannel(id);
+  if (!spec) return <FallbackLogo id={id} size={size} className={className} />;
   return renderSpec(spec, size, monochrome, className, id);
 }
 
@@ -437,28 +489,16 @@ export function ProviderLogo({
   const normalized = id.toLowerCase();
   const spec =
     PROVIDER_BRANDS[normalized] ??
-    CHANNEL_BRANDS[id] ??
+    specForChannel(id) ??
     (normalized.startsWith('composio')
       ? CUSTOM_BRANDS.Composio
-      : undefined);
-  if (!spec) {
-    return (
-      <span
-        className={'op-brand-logo is-mono' + (className ? ' ' + className : '')}
-        data-brand-logo={id}
-        data-brand-fallback="true"
-        style={{ width: size, height: size }}
-        aria-hidden="true"
-      >
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="12" cy="12" r="8" />
-        </svg>
-      </span>
-    );
-  }
+      : normalized.startsWith('native_')
+        ? specForChannel(normalized.slice('native_'.length))
+        : undefined);
+  if (!spec) return <FallbackLogo id={id} size={size} className={className} />;
   return renderSpec(spec, size, monochrome, className, id);
 }
 
 export function hasRealChannelLogo(id: string): boolean {
-  return Object.hasOwn(CHANNEL_BRANDS, id);
+  return Boolean(specForChannel(id));
 }

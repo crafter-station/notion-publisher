@@ -94,7 +94,8 @@ const AUTH: Record<string, ProviderAuth> = {
     fields: [apiKey('COMPOSIO_API_KEY'), textField('COMPOSIO_USER_ID', 'User id', false)],
   },
   upload_post: { mode: 'api_key', keyUrl: 'https://upload-post.com', fields: [apiKey('UPLOAD_POST_API_KEY')] },
-  myskool: { mode: 'api_key', fields: [apiKey('SKOOL_API_KEY')] },
+  myskool: { mode: 'api_key', fields: [apiKey('SKOOL_API_KEY', 'MySkool API key')] },
+  skool: { mode: 'api_key', fields: [apiKey('SKOOL_API_KEY', 'MySkool API key')] },
   restream: {
     mode: 'oauth',
     keyUrl: 'https://restream.io/settings/api',
@@ -182,4 +183,16 @@ export function authBadge(mode: AuthMode): 'OAuth' | 'API key' {
       return _exhaustive;
     }
   }
+}
+
+export function fieldLabelForEnv(envKey: string): string | undefined {
+  for (const auth of Object.values(AUTH)) {
+    for (const field of auth.fields) {
+      if (envKey === field.envBase || envKey.startsWith(field.envBase + '_')) {
+        const extra = envKey.slice(field.envBase.length).replace(/^_/, '');
+        return extra ? field.label + ' · ' + extra : field.label;
+      }
+    }
+  }
+  return undefined;
 }
