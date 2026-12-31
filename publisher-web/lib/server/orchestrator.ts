@@ -1,3 +1,4 @@
+import { restreamPreview, RESTREAM_EVENT_SOURCE } from '../restream-preview';
 import { nativeRoutes, nativePreview } from './native-previews';
 import { STAGGER_MODES } from '../schedule-stagger';
 import {
@@ -410,17 +411,31 @@ function preview(
       break;
     }
     case 'restream': {
-      need(title.trim(), 'title_required');
-      need(Array.from(title).length <= 100, 'title_too_long');
-      need(Array.from(text).length <= 5000, 'caption_too_long');
-      payload = {
-        endpoint: '/v2/user/events',
-        method: 'POST',
-        title,
+      const shared = title;
+      const request = restreamPreview({
+        title: shared,
         description: text,
-        scheduled_for: s.event_start ?? null,
-        cover_media_id: mediaIds[0] ?? null,
-        is_record_only: true,
+        settings: s,
+      });
+      const restreamTitle = request.body.title;
+      need(restreamTitle, 'title_required');
+      need(Array.from(restreamTitle).length <= 100, 'title_too_long');
+      need(Array.from(request.body.description ?? '').length <= 5000, 'caption_too_long');
+      for (const issue of request.issues)
+        if (!issues.includes(issue)) issues.push(issue);
+      need(!mediaIds.length, 'restream_local_media_unsupported');
+      payload = {
+        baseUrl: 'https://api.restream.io',
+        endpoint: request.endpoint,
+        method: request.method,
+        body: request.body,
+        source: RESTREAM_EVENT_SOURCE,
+        notes: [
+          'Creates an event preview without destinations. Destinations must be attached separately.',
+          'No stream is started.',
+        ],
+        dryRun: true,
+        liveAllowed: false,
       };
       break;
     }

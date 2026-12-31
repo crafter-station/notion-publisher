@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import type { RestreamSource } from '../lib/restream-preview';
 import { channelCatalog } from '../lib/channels';
 import type { DestinationSelection } from '../lib/destination-formats';
 import { capabilityVerified, providerCapabilities } from '../lib/provider-capabilities';
@@ -18,9 +19,10 @@ function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destinat
   const initial = options[0]?.provider ?? '';
   const wanted = choice.key === key ? choice.value : initial;
   const selected = wanted === '' || options.some((c) => c.provider === wanted) ? wanted : initial;
+  const [restreamSource, setRestreamSource] = useState<RestreamSource>('encoder');
   const media = useDraftMedia(mediaIds, true);
   const [message, setMessage] = useState('');
-  const preview = buildProviderDryRun(destination, selected || null, draft, media);
+  const preview = buildProviderDryRun(destination, selected || null, draft, media, restreamSource);
   const json = JSON.stringify(preview, null, 2);
   const name = channelCatalog.find((c) => c.id === destination.channel)?.name ?? destination.channel;
   const alternatives = providerCapabilities.filter((c) => c.channel === destination.channel && !options.includes(c));
@@ -56,6 +58,23 @@ function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destinat
         </select>
       </label>
       <p>{preview.implementation}</p>
+      {preview.request && (
+        <>
+          <label>
+            <span>Restream stream source</span>
+            <select aria-label={'Restream stream source for ' + name} value={restreamSource} onChange={(e) => { setRestreamSource(e.target.value === 'studio' ? 'studio' : 'encoder'); setMessage(''); }}>
+              <option value="encoder">Third-party encoder</option>
+              <option value="studio">Restream Studio</option>
+            </select>
+          </label>
+          <p data-provider-request="true">
+            {preview.request.method} {preview.request.url}. {' '}
+            {preview.request.body.scheduledFor ? 'Scheduled for ' + preview.request.body.scheduledFor + '. ' : 'No valid scheduled start included. '}
+            Set the stream title and start time in the Stream fields. Destinations must be attached separately in Restream.{' '}
+            <a href={preview.request.source} target="_blank" rel="noopener noreferrer">Restream API documentation</a>
+          </p>
+        </>
+      )}
       {preview.capability === 'unverified' && <p className="provider-dry-run-warning">Support for this format is unverified (no official confirmation recorded).</p>}
       {preview.sources.length > 0 && (
         <p>Official documentation:{' '}

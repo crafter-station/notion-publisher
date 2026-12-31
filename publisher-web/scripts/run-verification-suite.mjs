@@ -60,6 +60,7 @@ const CHECKS = [
   'check-format-display.mjs',
   'check-provider-dry-run.mjs',
   'check-event-fanout.mjs',
+  'check-restream-preview.mjs',
 ];
 
 function sleep(ms) {

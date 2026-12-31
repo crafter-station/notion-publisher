@@ -79,7 +79,7 @@ export const contentTypes: ContentType[] = [
     channels: ['Twitch', 'Kick', 'YouTube', 'X', 'Discord', 'Bluesky'],
     hint: 'Go-live announcements. Twitch and Kick are route ready, credentials pending.',
     fields: [
-      { key: 'stream_start', label: 'Start time', placeholder: 'YYYY-MM-DD HH:MM', max: 40 },
+      { key: 'stream_start', label: 'Start time', placeholder: '2027-01-14T19:00:00-05:00', max: 40 },
       { key: 'stream_title', label: 'Stream title', placeholder: 'Title shown on the stream', max: 140 },
       { key: 'stream_category', label: 'Category', placeholder: 'Software and Game Development', max: 120 },
       { key: 'stream_platforms', label: 'Platforms (via Restream)', placeholder: 'Twitch, YouTube, Kick', max: 200 },
