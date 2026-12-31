@@ -35,7 +35,7 @@ export async function ensureCredentialVault(db: D1Database) {
     .run();
 }
 
-function masterKeyBytes(): Uint8Array {
+export function masterKeyBytes(): Uint8Array {
   const raw = (env as unknown as Record<string, unknown>).OPEN_PUBLISHER_MASTER_KEY;
   if (typeof raw !== 'string' || !raw.trim()) {
     throw new ApiError(
@@ -129,6 +129,22 @@ export async function writeVaultSecret(
     .bind(workspaceId, envVarName, sealed.ciphertext, sealed.iv, sealed.hint, now)
     .run();
   return { envVarName, hint: sealed.hint };
+}
+
+/**
+ * Statement that adds a vault row and fails when the name is taken, for use in db.batch().
+ * The hint stays empty so no part of the credential reaches an API response.
+ */
+export async function vaultInsertStatement(
+  db: D1Database,
+  workspaceId: string,
+  envVarName: string,
+  value: string,
+): Promise<D1PreparedStatement> {
+  const sealed = await encryptSecret(value.trim(), masterKeyBytes());
+  return db
+    .prepare('INSERT INTO credential_vault (workspace_id, env_var_name, ciphertext, iv, hint, updated_at) VALUES (?,?,?,?,?,?)')
+    .bind(workspaceId, envVarName, sealed.ciphertext, sealed.iv, '', new Date().toISOString());
 }
 
 export async function deleteVaultSecrets(db: D1Database, workspaceId: string, envVarNames: string[]) {

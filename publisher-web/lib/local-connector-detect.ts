@@ -25,8 +25,6 @@ export type DetectedConnector = {
   sourceKind: DetectionSourceKind;
   /** Status relative to Open Publisher's local vault and configured env. */
   status: DetectedConnectorStatus;
-  /** Safe redacted hint (e.g. "••••9a1f" or "gh CLI (@user)"). Never raw keys. */
-  redactedHint: string;
   /** Environment variable NAMES that Import will store in the AES-GCM vault (never values). */
   envVarNames: string[];
   /** True when a local credential is available to import on explicit user click. */
@@ -48,24 +46,71 @@ export type LocalConnectorDetectResponse = {
   publishingLayerNote: string;
 };
 
-export type LocalConnectorImportResponse = {
-  imported: boolean;
+/**
+ * Where detection stands for this app instance.
+ * - ready: the local bridge answered.
+ * - offline: the bridge is not running.
+ * - outdated: a bridge is running but predates connector detection.
+ * - remote: the app is not being used from this machine, so nothing is probed.
+ * - error: the bridge answered with something unusable.
+ */
+export type LocalBridgeState = 'ready' | 'offline' | 'outdated' | 'remote' | 'error';
+
+export type LocalImportState =
+  | 'available'
+  | 'imported'
+  /** The tool is configured, but no readable credential was found. */
+  | 'no_credential'
+  /** A credential exists, but Open Publisher has no provider account type for it. */
+  | 'not_supported';
+
+export type LocalChannel = { id: string; name?: string };
+
+/** One row of GET /api/v1/local-connectors. Names and metadata only. */
+export type LocalDetection = {
   detectionId: string;
   providerId: string;
   displayName: string;
-  sourceLabel: string;
-  storedEnvVars: string[];
-  hints: { envVarName: string; hint: string }[];
-  instanceId: string | null;
-  status: string;
-  discoveredChannels: {
-    id: string;
-    nativeId: string;
-    handle?: string;
-    displayName?: string;
-    source: 'discovered' | 'declared' | 'mock';
-  }[];
-  publishingLayerNote: string;
+  sourceKind: DetectionSourceKind;
+  envVarNames: string[];
+  importState: LocalImportState;
+  imported: { instanceId: string; label: string; missingEnvVars: string[] } | null;
+  /** Read from the source's own account. Never filled from the provider catalog. */
+  discoveredChannels: LocalChannel[];
+  /** What the provider could publish to, whether or not this account has it. */
+  supportedChannels: string[];
+  /** True when a read-only account lookup exists for this provider. */
+  channelLookup: boolean;
+};
+
+export type LocalDetectionsResponse = {
+  bridge: LocalBridgeState;
+  items: LocalDetection[];
+};
+
+export type LocalImportResponse = {
+  outcome: 'imported' | 'already_imported' | 'already_connected';
+  detectionId: string;
+  instanceId: string;
+  label: string;
+  missingEnvVars: string[];
+};
+
+export type LocalChannelsResponse = {
+  detectionId: string;
+  state: 'verified' | 'failed' | 'missing_configuration' | 'subscription_required';
+  channels: LocalChannel[];
+};
+
+export const detectionSourceNames: Record<DetectionSourceKind, string> = {
+  claude_code_mcp: 'Claude Code',
+  cursor_mcp: 'Cursor',
+  codex_mcp: 'Codex',
+  gemini_mcp: 'Gemini',
+  antigravity_mcp: 'Antigravity',
+  cli: 'CLI',
+  local_config: 'Local config',
+  local_env: 'Environment',
 };
 
 export const PUBLISHING_LAYER_NOTE =

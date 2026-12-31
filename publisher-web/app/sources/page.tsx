@@ -18,6 +18,7 @@ import type {
 } from '../../lib/notion-bridge-preview';
 import { EmptyStateCard } from '../../components/empty-state-card';
 import { FeedSourcePanel } from '../../components/feed-source-panel';
+import { DetectedConnectors } from '../../components/detected-connectors';
 
 type SourceProbeReport = {
   notion?: NotionReadiness;
@@ -636,6 +637,8 @@ export default function Sources() {
           </div>
         )}
       </section>
+
+      <DetectedConnectors variant="sources" />
 
       <section id="cms" className="settings-card">
         <div className="source-heading">

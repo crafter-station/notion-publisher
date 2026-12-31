@@ -60,6 +60,8 @@ const CHECKS = [
   'check-ai-actions.mjs',
   'check-agent-cli.mjs',
   'check-agent-cli-unit.mjs',
+  'check-local-connector-bridge.mjs',
+  'check-local-connector-channels.mjs',
   'check-agents-page.mjs',
   'check-provider-instances-brands.mjs',
   'check-brands-two-typefully.mjs',
