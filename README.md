@@ -41,7 +41,7 @@ Open Publisher is a local, agent-first publishing workspace with a web app (`pub
 | Layer | Meaning | Members |
 | --- | --- | --- |
 | **Sources** | Where content comes from | Notion (the database), RSS/JSON feeds |
-| **Providers** | Publishing routes that publish on our behalf | Postly, Typefully, Postiz, Composio, MySkool (route to Skool), Restream (multistream route to live channels), Gumroad, Luma, GitHub, ONCE, native adapters, manual handoff |
+| **Providers** | Publishing routes that publish on our behalf | Postly, Typefully, Zernio, Buffer, Metricool, Postiz, Composio, MySkool (route to Skool), Restream (multistream route to live channels), Gumroad, Luma, GitHub, ONCE, native adapters, manual handoff |
 | **Channels** | Destinations where content appears | X, LinkedIn, YouTube, Skool, Product Hunt, Snapchat, and the rest of the catalog (59 destinations, see `publisher-web/lib/channels.ts`) |
 
 - A provider is not a channel. MySkool is a provider that routes to the Skool channel. GitHub Releases is a channel.
@@ -162,7 +162,7 @@ The Content OS webhook requires an authenticated `POST /webhooks/publish?live=tr
 Favicons: [`docs/assets/logos/`](./docs/assets/logos/).
 
 **The product value is the destination layer:** one workspace orchestrates multiple
-providers to reach 58 mapped channels. A provider is not a channel, and mapped
+providers to reach 59 mapped channels. A provider is not a channel, and mapped
 coverage does not prove a connected account or permission to publish.
 
 **Web UI:** [`publisher-web/`](./publisher-web) has a dark channel catalog with all
