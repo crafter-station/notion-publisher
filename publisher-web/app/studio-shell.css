@@ -331,7 +331,10 @@ html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) {
 .publisher .topbar .sl-header-channels fieldset.uc-accounts {
   flex: 0 1 auto;
   flex-wrap: nowrap;
-  gap: 6px;
+  /* Flex gap is measured between border boxes. Selected rings are drawn inset
+     and the check badge overhangs at most 3.5px (offset + halo), so 10px
+     always leaves >= 6px of visible space between neighbours. */
+  gap: 10px;
   min-width: 0;
   /* Room for the check badge (top/right overhang + halo) so overflow never clips it. */
   padding: 5px 5px 4px 2px;
@@ -380,7 +383,8 @@ html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) {
 }
 .publisher .topbar .sl-header-channels .uc-account[aria-pressed='true'] {
   border-color: var(--op-blue);
-  box-shadow: 0 0 0 1px var(--op-blue);
+  /* Inset so the 2px ring stays inside the 30px circle and never eats the gap. */
+  box-shadow: inset 0 0 0 1px var(--op-blue);
   background: var(--op-surface);
 }
 .publisher .topbar .sl-header-channels .uc-account[aria-pressed='true'] .uc-avatar {
@@ -389,10 +393,10 @@ html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) {
 }
 .publisher .topbar .sl-header-channels .uc-check {
   z-index: 1;
-  top: -3px;
-  right: -3px;
-  width: 13px;
-  height: 13px;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
   box-shadow: 0 0 0 1.5px var(--op-canvas);
 }
 .publisher .topbar .sl-header-channels .uc-check svg { width: 8px; height: 8px; }
