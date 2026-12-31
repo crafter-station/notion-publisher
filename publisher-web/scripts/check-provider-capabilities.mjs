@@ -18,7 +18,7 @@ async function load(url) {
 }
 const root = new URL('../lib/', import.meta.url);
 const { providerCapabilities, capabilityVerified, routeForFormat } = await import(await load(new URL('provider-capabilities.ts', root)));
-const { destinationRoute } = await import(await load(new URL('destination-route.ts', root)));
+const { destinationRoute, brandPreviewRouteLabel } = await import(await load(new URL('destination-route.ts', root)));
 const { formatsFor } = await import(await load(new URL('destination-formats.ts', root)));
 
 const official = {
@@ -108,4 +108,17 @@ for (const channel of ['Spotify', 'Steam', 'LumaEventPage', 'GitHubReleases']) {
 assert.equal(capabilityVerified(providerCapabilities.find((c) => c.provider === 'Transistor' && c.channel === 'Spotify'), 'post'), false);
 assert.equal(capabilityVerified(providerCapabilities.find((c) => c.provider === 'Restream' && c.channel === 'YouTube'), 'live'), true);
 assert.equal(providerCapabilities.find((c) => c.provider === 'ONCE' && c.channel === 'Deezer').status, 'unverified');
+const previewBrand = {
+  brand: 'DistilledBrew',
+  resolutions: {
+    X: { channel: 'X', resolved: true, provider: 'typefully', providerLabel: 'Typefully', routeText: 'via Typefully · DistilledBrew' },
+    Facebook: { channel: 'Facebook', resolved: false, reason: 'DistilledBrew has no account mapped for Facebook. Manual handoff.' },
+    LinkedIn: { channel: 'LinkedIn', resolved: true, blocked: true, routeText: 'via Postly · DistilledBrew', reason: 'Blocked account.' },
+  },
+};
+assert.equal(brandPreviewRouteLabel('X', previewBrand).text, 'Route · Typefully · DistilledBrew');
+assert.equal(brandPreviewRouteLabel('Facebook', previewBrand).text, 'Manual handoff');
+assert.match(brandPreviewRouteLabel('Facebook', previewBrand).title, /no account mapped/);
+assert.equal(brandPreviewRouteLabel('LinkedIn', previewBrand).text, 'Blocked');
+assert.equal(brandPreviewRouteLabel('Threads', previewBrand).text, 'Resolving route');
 console.log('Provider capability evidence tests passed for ' + providerCapabilities.length + ' entries.');
