@@ -1,8 +1,9 @@
 'use client';
+import { useBrandLibrary, matchesBrand } from '../../lib/active-brand';
 import { Publications, PublishAction } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   CalendarClock,
   CalendarDays,
@@ -140,8 +141,13 @@ export default function Calendar() {
 
 function LocalCalendar() {
   const t = useTranslations();
-  const queue = useList<Run>('queue');
-  const drafts = useList<Draft>('drafts');
+  const allQueue = useList<Run>('queue');
+  const allDrafts = useList<Draft>('drafts');
+  const brandLibrary = useBrandLibrary();
+  const queueData = useMemo(() => allQueue.data.filter((r) => matchesBrand(brandLibrary.active, r.draftId, brandLibrary.assignments)), [allQueue.data, brandLibrary.active, brandLibrary.assignments]);
+  const draftData = useMemo(() => allDrafts.data.filter((d) => matchesBrand(brandLibrary.active, d.id, brandLibrary.assignments)), [allDrafts.data, brandLibrary.active, brandLibrary.assignments]);
+  const queue = useMemo(() => ({ ...allQueue, data: queueData }), [allQueue, queueData]);
+  const drafts = useMemo(() => ({ ...allDrafts, data: draftData }), [allDrafts, draftData]);
   const catalog = useList<Connector>('connectors');
   const { reload: reloadQueue } = queue;
   const { reload: reloadDrafts } = drafts;

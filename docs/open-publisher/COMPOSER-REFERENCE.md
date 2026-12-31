@@ -54,3 +54,13 @@ Typefully's signed-in and Postly's signed-in composer styles were not measured d
 5. Publishing and payload Preview use exactly the same selected channels.
 
 The Open Publisher implementation keeps its own dark and light theme tokens. Sizes and layout proposed for Open Publisher, distinct from the measured reference values: 36px account avatars, 40px tabs, 24px gutter between editor and preview, two equal columns on desktop, stacked columns below 900px, and a 150ms color transition.
+
+## Typefully shell and brands
+
+The primary visual reference is [the Typefully live map](reference/typefully-2026-12-31/MAP.md).
+The same directory contains the earlier specification and screenshots.
+
+- The sidebar is 260 px wide. Its brand switcher persists in the browser and filters the draft library, queue, calendar, and planning views.
+- New drafts use the active brand. The composer brand selector also works before the first save.
+- Drafts, Queue, and Posted show drafts according to confirmed publication records. Filters support search, sorting, platforms, and shared tags.
+- Alt+1, Alt+2, and Alt+3 switch library views. Press / to filter drafts, Alt+Shift+B to switch brands, and Cmd/Ctrl+. to start a new draft.

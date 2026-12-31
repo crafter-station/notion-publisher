@@ -1,3 +1,4 @@
+import { validateDraftBrand } from '../../../../lib/server/brands';
 import { ApiError, context, handle, respond } from '../../../../lib/server/context';
 import {
   parseDraft,
@@ -26,13 +27,18 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   return handle(async () => {
     const ctx = await context(request, true),
-      input = parseDraft(await readInput(request)),
+      raw = await readInput(request),
+      input = parseDraft(raw),
       id = crypto.randomUUID(),
       now = new Date().toISOString();
     if (input.mediaIds && input.mediaIds !== '[]')
       throw new ApiError(400, 'save_draft_first', 'Save the draft before uploading and attaching files.');
+    const requestedBrand = (raw as { brandId?: unknown }).brandId;
+    const brandId = requestedBrand === undefined || requestedBrand === null
+      ? null
+      : await validateDraftBrand(ctx.db, ctx.workspaceId, ctx.role, requestedBrand);
     const publicationSet = await resolveDraftPublicationSet(ctx, input.publicationSet);
-    await ctx.db
+    const insert = ctx.db
       .prepare(
         'INSERT INTO drafts (id,workspace_id,title,body,versions,channel_settings,publication_set,status,revision,created_by,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?,?)',
       )
@@ -49,8 +55,16 @@ export async function POST(request: Request) {
         ctx.userId,
         now,
         now,
-      )
-      .run();
+      );
+    if (brandId) {
+      await ctx.db.batch([
+        insert,
+        ctx.db.prepare('INSERT INTO draft_brands (workspace_id, draft_id, brand_id, updated_at) VALUES (?,?,?,?)')
+          .bind(ctx.workspaceId, id, brandId, now),
+      ]);
+    } else {
+      await insert.run();
+    }
     return respond({ id, revision: 1, status: 'draft', updated_at: now }, 201);
   });
 }

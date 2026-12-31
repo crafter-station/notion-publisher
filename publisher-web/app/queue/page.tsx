@@ -1,4 +1,5 @@
 'use client';
+import { useBrandLibrary, matchesBrand } from '../../lib/active-brand';
 import { Publications } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
@@ -170,7 +171,9 @@ export default function Queue() {
   if (status) filters.set('status', status);
   if (connector) filters.set('connector', connector);
   if (publicationSetId) filters.set('publicationSetId', publicationSetId);
-  const queue = useList<Run>('queue?' + filters);
+  const allQueue = useList<Run>('queue?' + filters);
+  const brandLibrary = useBrandLibrary();
+  const queue = { ...allQueue, data: allQueue.data.filter((r) => matchesBrand(brandLibrary.active, r.draftId, brandLibrary.assignments)) };
   const { reload: reloadQueue } = queue;
   const catalog = useList<Connector>('connectors');
   const sets = useList<PublicationSetSummary>('sets');

@@ -12,12 +12,12 @@ import { defaultConnectorFromCatalog, previewProviderForConnector, type DefaultC
 import { useDraftMedia } from './use-draft-media';
 import './provider-dry-run.css';
 
-type Props = TextDraft & { defaultConnectors?: DefaultConnector[]; draftId?: string | null; mediaIds?: string[]; onRestreamFileIdChange?: (value: string) => void };
+type Props = TextDraft & { unsavedComposer?: boolean; defaultConnectors?: DefaultConnector[]; draftId?: string | null; mediaIds?: string[]; onRestreamFileIdChange?: (value: string) => void };
 
-function ProviderPreview({ destination, defaultConnectors, draftId, mediaIds, onRestreamFileIdChange, ...draft }: Props & { destination: DestinationSelection }) {
+function ProviderPreview({ unsavedComposer, destination, defaultConnectors, draftId, mediaIds, onRestreamFileIdChange, ...draft }: Props & { destination: DestinationSelection }) {
   const options = providersForDestination(destination);
   const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
-  const brand = draftId && storedBrand?.draftId === draftId ? storedBrand : null;
+  const brand = storedBrand && (draftId ? storedBrand.draftId === draftId : unsavedComposer && storedBrand.draftId === null) ? storedBrand : null;
   const route = brandPreviewRoute(destination, brand);
   const resolution = brand?.resolutions[destination.channel];
   const useDefault = !brand && defaultConnectors !== undefined && defaultConnectors.length > 0;

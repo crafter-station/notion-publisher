@@ -46,7 +46,7 @@ async function ensure(db:D1Database) {
 function item(row:Row) {
   const {target,content,scheduledAt}:Snapshot=JSON.parse(row.snapshot);
   const {channel,provider,account,brand}=target;
-  return {id:row.id,title:content.title,channel,provider,account,brand,scheduledAt,
+  return {id:row.id,draftId:(JSON.parse(row.snapshot) as Snapshot).draftId,brandId:target.brandId,title:content.title,channel,provider,account,brand,scheduledAt,
     status:row.status,error:row.error??undefined,receipt:row.receipt??undefined};
 }
 
