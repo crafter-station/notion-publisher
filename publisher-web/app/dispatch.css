@@ -12737,3 +12737,36 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
   overflow-wrap: anywhere;
 }
 .destination-selected li > .destination-instance-route { flex: 0 1 auto; max-width: 100%; white-space: normal; }
+
+/* Composer controls that previously had no visible field outline. */
+.draft-brand-bar select,
+.destination-selected select,
+.destination-more select,
+.derived-field input {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--op-strong);
+  border-radius: 8px;
+  background: var(--op-surface);
+  color: var(--op-ink);
+  font-size: 12px;
+}
+.destination-more select { border-radius: 999px; }
+.derived-field input { width: 100%; }
+.draft-brand-bar select:focus-visible,
+.destination-selected select:focus-visible,
+.destination-more select:focus-visible,
+.derived-field input:focus-visible {
+  outline: 2px solid var(--op-blue);
+  outline-offset: 2px;
+}
+.draft-brand-bar select:disabled,
+.destination-selected select:disabled,
+.destination-more select:disabled,
+.derived-field input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
