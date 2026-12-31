@@ -233,7 +233,7 @@ Provider capability data, official URLs and check dates are in publisher-web/lib
 
 ## Provider dry-run previews
 
-When a draft has a brand, the visual channel previews in the composer show that brand's name and handle. Their route labels show the brand's provider, or manual handoff when no account is mapped. Postiz copy mode retains its Postiz route label.
+When a draft has a brand, the visual channel previews in the composer show that brand's name and handle. Their route labels show the brand's provider, or manual handoff when no account is mapped. Postiz copy mode retains its Postiz route label. When the brand has a route for the channel, the visual card and the initial simulation selection use that provider. The card runs its media and caption checks against that provider and shows the result when files are attached. These media sizes are the local planning values in publisher-web/lib/media-preflight.ts. An explicit connector choice in the simulation panel still takes priority.
 
 Open **Provider dry-run previews** below the composer limit checks to choose a provider for each selected destination. If the draft has a brand, each preview starts with that brand's provider. Destinations without a mapped account, or with a blocked route, start as manual handoffs; users can still choose another provider for comparison only. The preview lists missing required content, limit warnings and unknown checks, and can be copied or downloaded as JSON. No credentials are required. The preview does not change the saved route and never sends content. Stub and documentation-only providers are labeled as such.
 

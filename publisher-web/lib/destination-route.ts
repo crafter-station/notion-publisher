@@ -1,5 +1,5 @@
 import { capabilityVerified, providerCapabilities, routeForFormat, type RouteDecision } from './provider-capabilities';
-import { pickInstanceRoute, routeText, type ProviderInstance } from './provider-instances';
+import { pickInstanceRoute, providerDefinitions, routeText, type ProviderInstance } from './provider-instances';
 
 export type BrandRouteResolution = {
   channel: string;
@@ -103,4 +103,18 @@ export function brandPreviewRouteLabel(channel: string, context: BrandRouteConte
   const parsed = r.routeText.startsWith('via ') ? r.routeText.slice(4).split(' · ')[0] : r.routeText;
   const provider = r.providerLabel || r.provider || parsed;
   return { text: 'Route · ' + provider + ' · ' + (r.brand || context.brand), title: 'Route · ' + provider + ' · ' + r.routeText };
+}
+
+/** Dispatch connector for a resolved brand route, or null when the brand has no usable route. */
+export function brandConnector(channel: string, context: BrandRouteContext | null): string | null {
+  const r = context?.resolutions[channel];
+  if (!r || !r.resolved || r.blocked || !r.routeText) return null;
+  const parsed = r.routeText.startsWith('via ') ? r.routeText.slice(4).split(' · ')[0] : r.routeText;
+  const raw = (r.provider || r.providerLabel || parsed).trim();
+  const normalized = raw.toLowerCase();
+  const definition = providerDefinitions.find((p) => p.id === normalized || p.label.toLowerCase() === normalized);
+  const provider = definition?.id ?? normalized;
+  if (provider === 'composio') return 'composio_' + (channel === 'Eventbrite' ? 'eventbrite' : channel.toLowerCase());
+  if (provider === 'myskool') return 'skool';
+  return provider || null;
 }
