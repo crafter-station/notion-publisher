@@ -12723,3 +12723,17 @@ html:not([data-theme='light']) .op-pv-bluesky .op-pv-avatar-bsky {
   min-width: 0;
 }
 .op-pv .op-tag.route > span[data-preview-instance-route] { white-space: nowrap; }
+
+/* Run 33: keep destination details and route chips inside the picker */
+.destination-picker,
+.destination-selected { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.destination-selected li { flex-wrap: wrap; min-width: 0; row-gap: 2px; }
+.destination-selected li > .destination-route {
+  order: 1;
+  flex: 0 0 100%;
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.destination-selected li > .destination-instance-route { flex: 0 1 auto; max-width: 100%; white-space: normal; }
