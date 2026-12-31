@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { LocalSignIn } from './local-sign-in';
 import {
   AGENT_ACCESS,
@@ -31,12 +32,7 @@ type Prefs = {
 };
 
 const PREFS_KEY = 'op-agent-prefs';
-
-const loginLabels = {
-  'logged-in': 'Logged in',
-  'logged-out': 'Not logged in',
-  unknown: 'Login unknown',
-} as const;
+const PREFS_EVENT = 'op-agent-prefs-change';
 
 function defaultPrefs(): Prefs {
   return {
@@ -45,8 +41,6 @@ function defaultPrefs(): Prefs {
     features: { refine: true, cascade: false, chat: false, suggest: false },
   };
 }
-
-const PREFS_EVENT = 'op-agent-prefs-change';
 
 function parsePrefs(raw: string): Prefs {
   const fallback = defaultPrefs();
@@ -115,10 +109,8 @@ function runtimeNote(runtime: string): string {
       return 'Run this app on your Mac, then start the bridge: npm run agents:bridge';
     case 'node':
       return 'Detected on this machine.';
-    case 'mock':
-      return '';
     default:
-      return runtime ? '' : '';
+      return '';
   }
 }
 
@@ -273,253 +265,261 @@ export function AgentsIntegrations() {
   const note = runtimeNote(runtime);
   const mcp = useMemo(() => mcpSnippet(mcpClient, origin), [mcpClient, origin]);
   const noneInstalled = Boolean(agents && agents.every((agent) => !agent.installed));
+  const readyCount = (agents ?? []).filter((agent) => agent.installed && agent.login === 'logged-in').length;
+  const loginCount = (agents ?? []).filter((agent) => agent.installed && agent.login !== 'logged-in').length;
+  const missingCount = (agents ?? []).filter((agent) => !agent.installed).length;
+  const autoReady = (agents ?? []).find((agent) => agent.installed && agent.login === 'logged-in');
+  const defaultId = prefs.defaultAgent === 'auto' ? autoReady?.id : prefs.defaultAgent;
 
   if (needsSignIn) {
     return (
-      <div className="agents-page" data-agents-page="true">
+      <div className="op op-page op-studio op-agents-studio" data-agents-page="true">
         <LocalSignIn />
       </div>
     );
   }
 
   return (
-    <div className="agents-page" data-agents-page="true" data-agent-runtime={runtime}>
-      <header className="agents-hero">
-        <p className="agents-kicker">Workspace</p>
-        <h1>Agents & Integrations</h1>
-        <p>
-          Connect the agent CLI you already pay for. Open Publisher uses that login on this Mac.
-          It never asks you to paste a key.
-        </p>
+    <section
+      className="op op-page op-studio op-agents-studio"
+      data-agents-page="true"
+      data-agent-runtime={runtime}
+      aria-label="Agents and integrations"
+    >
+      <header className="op-agents-head">
+        <div>
+          <span className="op-kicker">Agents and integrations</span>
+          <h2>Local agent CLIs</h2>
+          <p>
+            Uses the Claude Code, Codex, or Gemini CLI you already pay for on this Mac. It never asks you to paste a
+            key.
+          </p>
+        </div>
+        <div className="op-agents-counts" aria-label="CLI status counts">
+          <span>
+            {agents ? readyCount : 0}
+            <small>Ready</small>
+          </span>
+          <span>
+            {agents ? loginCount : 0}
+            <small>Need login</small>
+          </span>
+          <span>
+            {agents ? missingCount : 0}
+            <small>Missing</small>
+          </span>
+        </div>
       </header>
 
-      <section className="agents-section">
-        <div className="agents-toolbar">
-          <h2>Your subscription</h2>
-          <button type="button" data-agent-refresh="true" onClick={() => void detect()}>
-            Detect again
-          </button>
-          {note && <small data-agent-runtime-note="true">{note}</small>}
-        </div>
-        {agents === null && (
-          <p className="agents-empty" data-agent-loading="true">
-            Detecting local CLIs.
-          </p>
-        )}
-        {noneInstalled && (
-          <p className="agents-empty" data-agent-empty="true">
-            No agent CLI found. Install one command below, log in, then detect again.
-          </p>
-        )}
-        <ul className="agents-cards">
-          {(agents ?? []).map((agent) => {
-            const pill = statusLabel(agent);
-            const result = tests[agent.id];
-            const command = !agent.installed ? agent.installCommand : agent.login === 'logged-out' ? agent.loginCommand : '';
-            const commandKind = !agent.installed ? 'install' : 'login';
+      <div className="op-agents-lead">
+        <label>
+          Default
+          <select
+            value={prefs.defaultAgent}
+            data-agent-default="true"
+            onChange={(event) =>
+              setPrefs((prev) => ({ ...prev, defaultAgent: event.target.value as Prefs['defaultAgent'] }))
+            }
+          >
+            <option value="auto">Auto (first ready CLI)</option>
+            {(agents ?? []).map((agent) => (
+              <option key={agent.id} value={agent.id} disabled={!agent.installed}>
+                {agent.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ol data-agent-fallback="true" aria-label="Fallback order">
+          {prefs.fallback.map((id, index) => {
+            const agent = (agents ?? []).find((item) => item.id === id);
             return (
-              <li
-                key={agent.id}
-                className="agent-card"
-                data-agent-cli={agent.id}
-                data-agent-installed={agent.installed ? 'true' : 'false'}
-                data-agent-login={agent.login}
-              >
-                <div className="agent-card-head">
-                  <strong>{agent.label}</strong>
-                  <code>{agent.command}</code>
-                  <span className={'agent-pill is-' + pill.kind}>{pill.text}</span>
-                </div>
-                <div className="agent-meta">
-                  {agent.installed ? <span data-agent-version={agent.id}>{agent.version}</span> : <span>Not installed</span>}
-                  {agent.installed && <span>{loginLabels[agent.login]}</span>}
-                </div>
-                {command && (
-                  <div className="agent-command">
-                    <div className="agent-command-row">
-                      <code data-agent-command={agent.id} data-agent-command-kind={commandKind}>
-                        {command}
-                      </code>
-                      <button
-                        type="button"
-                        data-agent-copy={agent.id}
-                        onClick={() => void copy(command, agent.id + '-' + commandKind)}
-                      >
-                        Copy
-                      </button>
-                    </div>
-                    {copied === agent.id + '-' + commandKind && <output>Copied</output>}
-                    {copied === 'failed:' + agent.id + '-' + commandKind && (
-                      <output>Could not copy. Select the command and copy it.</output>
-                    )}
-                  </div>
-                )}
-                {agent.installed && (
-                  <div className="agent-command-row">
-                    <button
-                      type="button"
-                      className="agents-primary"
-                      data-agent-test={agent.id}
-                      disabled={busy !== null}
-                      onClick={() => void test(agent.id)}
-                    >
-                      {busy === agent.id ? 'Testing' : 'Test'}
-                    </button>
-                    {result && 'error' in result && (
-                      <small className="agent-test-result is-fail" data-agent-test-result={agent.id}>
-                        {result.error}
-                      </small>
-                    )}
-                    {result && !('error' in result) && (
-                      <small
-                        className={'agent-test-result ' + (result.ok ? 'is-ok' : 'is-fail')}
-                        data-agent-test-result={agent.id}
-                        data-agent-latency={result.latencyMs}
-                        data-agent-model={result.model || ''}
-                      >
-                        {result.ok
-                          ? 'Ready in ' + result.latencyMs + ' ms · ' + (result.model || agent.label)
-                          : result.message}
-                      </small>
-                    )}
-                  </div>
-                )}
+              <li key={id} data-agent-fallback-item={id}>
+                <span>
+                  {index + 1} {agent?.label || id}
+                </span>
+                <button type="button" aria-label={'Move ' + (agent?.label || id) + ' up'} disabled={index === 0} onClick={() => moveFallback(id, -1)}>
+                  <ChevronUp size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={'Move ' + (agent?.label || id) + ' down'}
+                  disabled={index === prefs.fallback.length - 1}
+                  onClick={() => moveFallback(id, 1)}
+                >
+                  <ChevronDown size={14} aria-hidden="true" />
+                </button>
               </li>
             );
           })}
-        </ul>
-      </section>
+        </ol>
+        <button type="button" data-agent-refresh="true" onClick={() => void detect()}>
+          Detect again
+        </button>
+        {note && <small data-agent-runtime-note="true">{note}</small>}
+      </div>
 
-      <section className="agents-section">
-        <h2>Default and fallback</h2>
-        <p>
-          Refine Auto uses the first logged-in CLI. Pick a specific CLI in the composer to override.
-          This order is saved on this browser for cascade and chat when they ship.
+      {agents === null && (
+        <p className="op-agents-empty" data-agent-loading="true">
+          Detecting local CLIs.
         </p>
-        <div className="agents-fallback">
-          <label>
-            Default
-            <select
-              value={prefs.defaultAgent}
-              data-agent-default="true"
-              onChange={(event) =>
-                setPrefs((prev) => ({ ...prev, defaultAgent: event.target.value as Prefs['defaultAgent'] }))
-              }
+      )}
+      {noneInstalled && (
+        <p className="op-agents-empty" data-agent-empty="true">
+          No agent CLI found. Copy an install command, log in, then detect again.
+        </p>
+      )}
+
+      <ul className="op-agents-cards">
+        {(agents ?? []).map((agent) => {
+          const pill = statusLabel(agent);
+          const result = tests[agent.id];
+          const command = !agent.installed ? agent.installCommand : agent.login === 'logged-out' ? agent.loginCommand : '';
+          const commandKind = !agent.installed ? 'install' : 'login';
+          const isDefault = defaultId === agent.id;
+          return (
+            <li
+              key={agent.id}
+              className={'op-agent-card' + (isDefault ? ' is-default' : '')}
+              data-agent-cli={agent.id}
+              data-agent-installed={agent.installed ? 'true' : 'false'}
+              data-agent-login={agent.login}
             >
-              <option value="auto">Auto (first ready CLI)</option>
-              {(agents ?? []).map((agent) => (
-                <option key={agent.id} value={agent.id} disabled={!agent.installed}>
-                  {agent.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ol data-agent-fallback="true">
-            {prefs.fallback.map((id, index) => {
-              const agent = (agents ?? []).find((item) => item.id === id);
-              return (
-                <li key={id} data-agent-fallback-item={id}>
-                  <span>
-                    {index + 1}. {agent?.label || id}
-                  </span>
-                  <button type="button" disabled={index === 0} onClick={() => moveFallback(id, -1)}>
-                    Move up
+              <div className="op-agent-card-title">
+                <strong>{agent.label}</strong>
+                <em data-status={pill.kind}>{pill.text}</em>
+              </div>
+              <p>
+                <code>{agent.command}</code>
+                {agent.installed ? (
+                  <span data-agent-version={agent.id}>{agent.version}</span>
+                ) : (
+                  <span>Not installed</span>
+                )}
+                {isDefault && <span>Default</span>}
+              </p>
+              {command && (
+                <div className="op-agent-command">
+                  <code data-agent-command={agent.id} data-agent-command-kind={commandKind}>
+                    {command}
+                  </code>
+                  <button type="button" data-agent-copy={agent.id} onClick={() => void copy(command, agent.id + '-' + commandKind)}>
+                    Copy
                   </button>
+                  {copied === agent.id + '-' + commandKind && <output>Copied</output>}
+                  {copied === 'failed:' + agent.id + '-' + commandKind && (
+                    <output>Could not copy. Select the command and copy it.</output>
+                  )}
+                </div>
+              )}
+              {agent.installed && (
+                <div className="op-agent-test">
                   <button
                     type="button"
-                    disabled={index === prefs.fallback.length - 1}
-                    onClick={() => moveFallback(id, 1)}
+                    data-agent-test={agent.id}
+                    disabled={busy !== null}
+                    onClick={() => void test(agent.id)}
                   >
-                    Move down
+                    {busy === agent.id ? 'Testing' : 'Test'}
                   </button>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      </section>
+                  {result && 'error' in result && (
+                    <small className="is-fail" data-agent-test-result={agent.id}>
+                      {result.error}
+                    </small>
+                  )}
+                  {result && !('error' in result) && (
+                    <small
+                      className={result.ok ? 'is-ok' : 'is-fail'}
+                      data-agent-test-result={agent.id}
+                      data-agent-latency={result.latencyMs}
+                      data-agent-model={result.model || ''}
+                    >
+                      {result.ok
+                        ? result.latencyMs + ' ms · ' + (result.model || agent.label)
+                        : result.message}
+                    </small>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
-      <section className="agents-section">
-        <h2>What this agent powers</h2>
-        <p>Turn off a ready feature to hide it from your own workflow later. Planned features stay off until they ship.</p>
-        <ul className="agents-features">
+      <section className="op-agents-secondary">
+        <h3>What this agent powers</h3>
+        <p>Refine is ready in the composer. Planned features stay off until they ship.</p>
+        <ul className="op-agents-features">
           {AGENT_FEATURES.map((feature) => {
             const planned = feature.status === 'planned';
             const on = planned ? false : !!prefs.features[feature.id];
             return (
               <li key={feature.id} data-agent-feature={feature.id} data-agent-feature-status={feature.status}>
-                <div className="agent-feature-row">
+                <div>
                   <strong>{feature.label}</strong>
-                  {planned && <span className="agents-planned">Planned{'spec' in feature ? ' · ' + feature.spec : ''}</span>}
-                  <label className="agents-switch">
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      disabled={planned}
-                      data-agent-feature-toggle={feature.id}
-                      onChange={(event) =>
-                        setPrefs((prev) => ({
-                          ...prev,
-                          features: { ...prev.features, [feature.id]: event.target.checked },
-                        }))
-                      }
-                    />
-                    {on ? 'On' : 'Off'}
-                  </label>
+                  {planned && <span className="op-agents-planned">Planned{'spec' in feature ? ' · ' + feature.spec : ''}</span>}
+                  {'href' in feature && feature.href && !planned && (
+                    <Link href={feature.href} className="op-inline-link">
+                      Open composer
+                    </Link>
+                  )}
                 </div>
                 <small>{feature.detail}</small>
-                {'href' in feature && feature.href && !planned && <Link href={feature.href}>Open composer</Link>}
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={planned}
+                    data-agent-feature-toggle={feature.id}
+                    onChange={(event) =>
+                      setPrefs((prev) => ({
+                        ...prev,
+                        features: { ...prev.features, [feature.id]: event.target.checked },
+                      }))
+                    }
+                  />
+                  {on ? 'On' : 'Off'}
+                </label>
               </li>
             );
           })}
         </ul>
       </section>
 
-      <section className="agents-section">
-        <h2>Let your agent use Open Publisher</h2>
+      <section className="op-agents-secondary">
+        <h3>Let your agent use Open Publisher</h3>
         <p>
-          Same workspace through the CLI, the local API, or MCP. Replace values in angle brackets.
-          Create a personal token in Settings. Planned wrappers stay labeled planned.
+          Same workspace through the CLI, the local API, or MCP. Replace values in angle brackets. Create a personal
+          token in Settings. Planned wrappers stay labeled planned.
         </p>
-        <ul className="agents-access">
+        <ul className="op-agents-access">
           {AGENT_ACCESS.map((item) => (
-            <li key={item.id} className="agents-access-card" data-agent-access={item.id} data-agent-access-status={item.status}>
-              <div className="agent-feature-row">
+            <li key={item.id} data-agent-access={item.id} data-agent-access-status={item.status}>
+              <div>
                 <strong>{item.label}</strong>
                 {item.status === 'planned' && (
-                  <span className="agents-planned">Planned{'spec' in item ? ' · ' + item.spec : ''}</span>
+                  <span className="op-agents-planned">Planned{'spec' in item ? ' · ' + item.spec : ''}</span>
                 )}
               </div>
               <small>{item.detail}</small>
               {item.id === 'cli' && item.status === 'ready' && (
-                <>
-                  <pre className="agents-snippet" data-agent-snippet="cli">
-                    {cliSnippet()}
-                  </pre>
-                  <div className="agents-copy-row">
-                    <output>{copied === 'cli' ? 'Copied' : ''}</output>
-                    <button type="button" data-agent-copy-snippet="cli" onClick={() => void copy(cliSnippet(), 'cli')}>
-                      Copy
-                    </button>
-                  </div>
-                </>
+                <Snippet
+                  id="cli"
+                  text={cliSnippet()}
+                  copied={copied}
+                  onCopy={() => void copy(cliSnippet(), 'cli')}
+                />
               )}
               {item.id === 'api' && item.status === 'ready' && (
-                <>
-                  <pre className="agents-snippet" data-agent-snippet="api">
-                    {apiSnippet(origin)}
-                  </pre>
-                  <div className="agents-copy-row">
-                    <output>{copied === 'api' ? 'Copied' : ''}</output>
-                    <button type="button" data-agent-copy-snippet="api" onClick={() => void copy(apiSnippet(origin), 'api')}>
-                      Copy
-                    </button>
-                  </div>
-                </>
+                <Snippet
+                  id="api"
+                  text={apiSnippet(origin)}
+                  copied={copied}
+                  onCopy={() => void copy(apiSnippet(origin), 'api')}
+                />
               )}
               {item.id === 'mcp' && item.status === 'ready' && (
                 <>
-                  <div className="agents-tabs" role="tablist" aria-label="MCP client">
+                  <div className="op-agents-tabs" role="tablist" aria-label="MCP client">
                     {(['claude', 'codex', 'cursor'] as const).map((client) => (
                       <button
                         key={client}
@@ -533,21 +533,47 @@ export function AgentsIntegrations() {
                       </button>
                     ))}
                   </div>
-                  <pre className="agents-snippet" data-agent-snippet="mcp" data-agent-mcp-client={mcpClient}>
-                    {mcp}
-                  </pre>
-                  <div className="agents-copy-row">
-                    <output>{copied === 'mcp' ? 'Copied' : ''}</output>
-                    <button type="button" data-agent-copy-snippet="mcp" onClick={() => void copy(mcp, 'mcp')}>
-                      Copy
-                    </button>
-                  </div>
+                  <Snippet
+                    id="mcp"
+                    text={mcp}
+                    copied={copied}
+                    onCopy={() => void copy(mcp, 'mcp')}
+                    extra={{ 'data-agent-mcp-client': mcpClient }}
+                  />
                 </>
               )}
             </li>
           ))}
         </ul>
       </section>
-    </div>
+    </section>
+  );
+}
+
+function Snippet({
+  id,
+  text,
+  copied,
+  onCopy,
+  extra,
+}: {
+  id: string;
+  text: string;
+  copied: string;
+  onCopy: () => void;
+  extra?: Record<string, string>;
+}) {
+  return (
+    <>
+      <pre className="op-agents-snippet" data-agent-snippet={id} {...extra}>
+        {text}
+      </pre>
+      <div className="op-agents-copy">
+        <output>{copied === id ? 'Copied' : ''}</output>
+        <button type="button" data-agent-copy-snippet={id} onClick={onCopy}>
+          Copy
+        </button>
+      </div>
+    </>
   );
 }
