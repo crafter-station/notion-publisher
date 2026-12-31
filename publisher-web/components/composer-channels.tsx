@@ -102,7 +102,7 @@ export function ComposerChannels({
   };
   const matches = channelCatalog.filter((c) => (c.name + ' ' + c.id + ' ' + account(c.id)).toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <section className="uc-selector" data-destination-picker="true" aria-label="Channel accounts">
+    <section className="uc-selector" data-destination-picker="true" data-selected-destinations={value.map((d) => d.channel).join(',')} aria-label="Channel accounts">
       <div className="uc-selector-row">
         {children}
         <fieldset className="uc-accounts" aria-label="Select channels">
@@ -178,13 +178,14 @@ export function ComposerChannels({
 }
 
 export function ComposerTabs({
-  channels, original, channel, versions, onChange,
+  channels, original, channel, versions, onChange, errors,
 }: {
   channels: string[];
   original: boolean;
   channel: string;
   versions: Record<string, string>;
   onChange: (id: string | null) => void;
+  errors?: Record<string, string[]>;
 }) {
   const ids: (string | null)[] = [null, ...channels];
   return (
@@ -203,9 +204,17 @@ export function ComposerTabs({
         return (
           <button key={id ?? 'original'} type="button" role="tab" id={'composer-tab-' + (id ?? 'original')}
             data-composer-tab={id ?? 'original'} aria-selected={active} tabIndex={active ? 0 : -1}
+            data-has-error={id !== null && errors?.[id]?.length ? 'true' : undefined}
             aria-controls="composer-copy-panel" onClick={() => onChange(id)}>
             {id === null ? 'All/Original' : <><ChannelLogo id={id} size={14} /><span>{channelLabel(id)}</span>
-              {(versions[id] !== undefined || versions['postiz_' + id] !== undefined) && <span className="uc-custom-dot" aria-label="Custom copy" />}</>}
+              {errors?.[id]?.length ? (
+                <span
+                  className="uc-channel-error"
+                  data-channel-error={id}
+                  title={errors[id].join('\n')}
+                  aria-label={channelLabel(id) + ' has ' + errors[id].length + (errors[id].length === 1 ? ' error' : ' errors')}
+                >!</span>
+              ) : (versions[id] !== undefined || versions['postiz_' + id] !== undefined) && <span className="uc-custom-dot" aria-label="Custom copy" />}</>}
           </button>
         );
       })}

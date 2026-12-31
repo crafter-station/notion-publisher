@@ -346,6 +346,12 @@ export const formatMatrix: ChannelFormats[] = [
     ],
   },
   {
+    channel: 'Moltbook',
+    formats: [
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://postiz.com'], media: ['https://postiz.com'], duration: ['https://postiz.com'] } },
+    ],
+  },
+  {
     channel: 'ProductHunt',
     formats: [
       { id: 'launch', label: 'Launch', required: [NO_DATA], limits: { chars: 'Name 40 characters; tagline 60 characters; description 500 characters', media: 'Thumbnail: JPG, PNG or GIF up to 2 MB' }, source: 'https://www.producthunt.com/launch/preparing-for-launch', checked: CHECKED, limitSources: { chars: 'https://www.producthunt.com/launch/preparing-for-launch', media: 'https://www.producthunt.com/launch/preparing-for-launch' }, note: 'Launch tags are required, up to 3. Other required fields: no hallado.', searched: { duration: ['https://www.producthunt.com/launch/preparing-for-launch'] } },
