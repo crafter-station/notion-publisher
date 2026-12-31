@@ -1856,6 +1856,7 @@ export default function Connectors() {
       ) : (
         <>
           <div className="op-tools op-row">
+            <Link href="/formats" className="op-inline-link" data-formats-link="true">View channel formats and limits</Link>
             <label className="op-search">
               <Search size={16} />
               <input

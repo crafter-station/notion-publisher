@@ -1,4 +1,5 @@
 import { GAME_PROPOSALS, GAME_PROVIDER_STUBS, gameRoutesFor } from '../../lib/game-proposals';
+import Link from 'next/link';
 import { ProviderLogo } from '../../components/brand-logo';
 
 export const metadata = { title: 'Game publishing proposals | Open Publisher' };
@@ -13,6 +14,7 @@ export default function ChannelsPage() {
           <p>
             Proposed destinations for the Game content type. None of them has a route yet, so nothing is sent and they do not count toward channel coverage.
           </p>
+          <Link href="/formats" className="op-inline-link" data-formats-link="true">View channel formats and limits</Link>
         </div>
       </div>
       <ul className="game-proposal-list">

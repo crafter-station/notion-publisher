@@ -225,6 +225,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     icon: Plug,
   },
   {
+    id: 'route-formats',
+    group: 'routes',
+    label: 'Channel formats',
+    hint: '/formats',
+    keywords: 'formats formatos channels canales limits limites character characters source',
+    href: '/formats',
+    icon: FileText,
+  },
+  {
     id: 'route-reviews',
     group: 'routes',
     label: 'Reviews',
