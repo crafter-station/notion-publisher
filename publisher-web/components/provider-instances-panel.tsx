@@ -81,7 +81,7 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
           <p>Connect several accounts of the same provider from Connect apps. Keys stay on this device. This list is a shortcut.</p>
         </div>
         <div className="provider-instances-actions">
-          <Link href="/providers">Connect apps</Link>
+          <Link href="/connectors">Connect apps</Link>
           <button type="button" onClick={() => void load()} disabled={busy}>Refresh health</button>
         </div>
       </header>

@@ -234,7 +234,7 @@ const specs: Spec[] = [
     fallbackRank: 160,
     kind: 'games',
     implementation: 'stub',
-    supportedChannels: [],
+    supportedChannels: ['CrazyGames', 'Poki', 'Newgrounds'],
     media: ['text'],
     scheduling: false,
     quota: unlimited,

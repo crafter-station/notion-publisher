@@ -45,18 +45,21 @@ async function shot(page, name) {
 
 try {
   const page = await browser.newPage({ viewport: desktop });
-  await page.goto(base + '/signin-with-chatgpt?return_to=/providers');
-  await page.goto(base + '/providers', { waitUntil: 'networkidle' });
+  await page.goto(base + '/signin-with-chatgpt?return_to=/connectors');
+  await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-connect-apps-page]');
   await page.waitForSelector('[data-provider-card="zernio"]');
-  assert(await page.locator('[data-connect-apps]').count() >= 1, 'Connect apps rail');
   await shot(page, 'connect-apps-catalog-desktop');
 
   await page.setViewportSize(mobile);
-  await page.goto(base + '/providers', { waitUntil: 'networkidle' });
+  await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-provider-card="zernio"]');
   await shot(page, 'connect-apps-catalog-mobile');
   await page.setViewportSize(desktop);
+
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  assert(await page.locator('.rail [data-connect-apps]').count() >= 1, 'Connect apps in drafts sidebar');
+  assert.equal(await page.locator('[data-connect-apps-rail]').count(), 0, 'No extra empty left rail');
 
   await page.goto(base + '/?draft=' + draftId, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-destination-picker]');
@@ -99,6 +102,8 @@ try {
     return n >= 2;
   });
   await shot(page, 'connect-zernio-detail-two-accounts');
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  await page.waitForSelector('[data-connect-apps-count="2"]');
 
   const leak = await call('GET', 'provider-instances');
   const blob = JSON.stringify(leak.data);

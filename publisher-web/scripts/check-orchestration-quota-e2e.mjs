@@ -33,10 +33,12 @@ assert.equal((await call('PUT', 'drafts/' + draftId + '/brand', { brandId })).st
 const resolved = await call('POST', 'brands/resolve', { draftId, channels: ['X'] });
 assert.equal(resolved.data.resolutions[0].instanceId, idB);
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+});
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
-await page.goto(base + '/signin-with-chatgpt?return_to=/providers');
-await page.goto(base + '/providers', { waitUntil: 'networkidle' });
+await page.goto(base + '/signin-with-chatgpt?return_to=/connectors');
+await page.goto(base + '/connectors', { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-providers-page]');
 await page.waitForSelector('[data-provider-card="zernio"]');
 const accounts = page.locator('[data-provider-instance-provider-id="zernio"]');
