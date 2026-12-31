@@ -225,7 +225,7 @@ The same composer panel checks attached files for media count, file size and vid
 
 ## Provider capabilities
 
-Provider capability data, official URLs and check dates are in publisher-web/lib/provider-capabilities.ts and in the Provider capabilities section of /formats.
+Provider capability data, official URLs and check dates are in publisher-web/lib/provider-capabilities.ts and in the Provider capabilities section of /formats. Filter that section by provider or documentation status. Podcast entries describe podcast episodes, not music releases. ONCE distribution to Deezer and GamePush distribution to Poki and Newgrounds remain unconfirmed. Adding documentation does not change default routes or enable live publishing.
 
 ## In-app page
 

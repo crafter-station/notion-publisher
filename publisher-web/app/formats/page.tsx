@@ -89,6 +89,16 @@ function LimitValue({ kind, label, channel, format, showDetails }: {
   );
 }
 
+const extraChannelNames: Record<string, string> = {
+  CrazyGames: 'CrazyGames',
+  Poki: 'Poki',
+  Newgrounds: 'Newgrounds',
+  EpicGames: 'Epic Games Store',
+  ApplePodcasts: 'Apple Podcasts',
+  Meetup: 'Meetup',
+  Partiful: 'Partiful',
+};
+
 function normalize(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -99,6 +109,8 @@ export default function FormatsPage() {
   const [category, setCategory] = useState('');
   const [dataFilter, setDataFilter] = useState<FormatDataFilter>('');
   const [showDetails, setShowDetails] = useState(false);
+  const [providerFilter, setProviderFilter] = useState('');
+  const [providerStatus, setProviderStatus] = useState('');
   const entries = useMemo(() => formatMatrix.map((entry) => {
     const catalog = channelCatalog.find((c) => c.id === entry.channel);
     return { ...entry, name: catalog?.name ?? entry.channel, category: catalog?.category ?? '' };
@@ -240,26 +252,48 @@ export default function FormatsPage() {
           </section>
         ))}
       </div>
-      <details className="op-card formats-providers" data-provider-capabilities="true">
+      <details className="op-card formats-providers" data-provider-capabilities="true" id="providers">
         <summary>Provider capabilities</summary>
         <p>Documented means the provider&apos;s official documentation confirms the format. It does not confirm a live delivery.</p>
+        <div className="formats-provider-filters">
+          <label htmlFor="provider-filter">
+            <span>Provider</span>
+            <select id="provider-filter" value={providerFilter} onChange={(e) => setProviderFilter(e.target.value)} data-provider-filter="true">
+              <option value="">All providers</option>
+              {[...new Set(providerCapabilities.map((c) => c.provider))].sort().map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <label htmlFor="provider-status-filter">
+            <span>Documentation</span>
+            <select id="provider-status-filter" value={providerStatus} onChange={(e) => setProviderStatus(e.target.value)} data-provider-status-filter="true">
+              <option value="">All entries</option>
+              <option value="documented">Documented</option>
+              <option value="unverified">Has unverified formats</option>
+            </select>
+          </label>
+        </div>
         <table className="formats-table formats-provider-table">
           <thead>
             <tr><th>Provider</th><th>Channel</th><th>Documented formats</th><th>Unverified formats</th><th>Source</th></tr>
           </thead>
           <tbody>
             {providerCapabilities
-              .filter((c) => !selected || c.channel === selected)
+              .filter((c) => (!selected || c.channel === selected) && (!providerFilter || c.provider === providerFilter))
+              .filter((c) => {
+                if (providerStatus === 'documented') return c.verified;
+                if (providerStatus === 'unverified') return !c.verified || Boolean(c.unverifiedFormats?.length || c.unconfirmedFormats?.length);
+                return true;
+              })
               .map((c) => {
                 const documented = c.verified ? c.formats.filter((f) => !c.unverifiedFormats?.includes(f)) : [];
                 const unverified = [...(c.verified ? c.unverifiedFormats ?? [] : c.formats.length ? c.formats : ['channel']), ...(c.unconfirmedFormats ?? [])];
                 return (
                   <tr key={c.provider + ':' + c.channel} data-provider-capability={c.provider} data-capability-channel={c.channel}>
                     <td>{c.provider}</td>
-                    <td>{channelCatalog.find((ch) => ch.id === c.channel)?.name ?? c.channel}</td>
+                    <td>{channelCatalog.find((ch) => ch.id === c.channel)?.name ?? extraChannelNames[c.channel] ?? c.channel}</td>
                     <td>{documented.length ? documented.join(', ') : 'None'}</td>
                     <td>
-                      {unverified.length ? 'unverified: ' + unverified.join(', ') : 'None recorded'}
+                      {unverified.length ? (c.verified ? 'unverified: ' : 'no hallado (unverified): ') + unverified.join(', ') : 'None recorded'}
                       {unverified.length > 0 && c.searched && c.searched.length > 0 && (
                         <details className="formats-searched" data-capability-searched="true">
                           <summary>searched: {c.searched.length} {c.searched.length === 1 ? 'page' : 'pages'}</summary>
@@ -270,6 +304,7 @@ export default function FormatsPage() {
                     <td>
                       <span className="formats-evidence">
                         {c.sourceUrl ? <Sources urls={[c.sourceUrl, ...(c.additionalSourceUrls ?? [])]} /> : <span>No official source</span>}
+                        <span className="formats-provider-description">{c.source}</span>
                         <span>Checked <time dateTime={c.checked}>{c.checked}</time></span>
                       </span>
                     </td>
