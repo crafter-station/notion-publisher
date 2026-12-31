@@ -6,7 +6,7 @@ export type SocialProviderId = 'upload_post' | 'zernio' | 'buffer' | 'metricool'
 
 export const socialProviderDocs: Record<SocialProviderId, { label: string; source: string; checked: string }> = {
   upload_post: { label: 'Upload-Post', source: 'https://docs.upload-post.com/api/upload-text (POST /api/upload_text, Authorization: Apikey)', checked: '2026-12-30' },
-  zernio: { label: 'Zernio', source: 'https://docs.zernio.com/quickstart.mdx (POST /v2/posts with content, isDraft, platforms[{platform, accountId}])', checked: '2026-12-30' },
+  zernio: { label: 'Zernio', source: 'https://docs.zernio.com/quickstart.mdx (POST /v2/posts with content, mediaItems, platforms[{platform, accountId}], publishNow or scheduledFor, Idempotency-Key)', checked: '2026-12-31' },
   buffer: { label: 'Buffer', source: 'https://developers.buffer.com/examples/create-text-post.html (GraphQL mutation createPost with text, channelId, schedulingType, mode shareNow|customScheduled)', checked: '2026-12-31' },
   metricool: { label: 'Metricool', source: 'https://help.metricool.com/en/article/how-to-use-the-api-1dsj5wh (POST /v2/scheduler/posts, X-Mc-Auth, userId, blogId)', checked: '2026-12-31' },
 };
@@ -20,6 +20,7 @@ const uploadPostPlatforms: Record<string, string> = {
 const zernioPlatforms: Record<string, string> = {
   X: 'twitter', Instagram: 'instagram', TikTok: 'tiktok', LinkedIn: 'linkedin', Facebook: 'facebook', YouTube: 'youtube', Threads: 'threads',
   Pinterest: 'pinterest', Bluesky: 'bluesky', Reddit: 'reddit', Telegram: 'telegram', WhatsApp: 'whatsapp', GoogleBusinessProfile: 'googlebusiness',
+  Snapchat: 'snapchat', Discord: 'discord', Slack: 'slack',
 };
 
 const bufferChannels = new Set(['Facebook', 'Instagram', 'TikTok', 'LinkedIn', 'Threads', 'Bluesky', 'YouTube', 'Pinterest', 'GoogleBusinessProfile', 'Mastodon', 'X', 'Substack']);
@@ -80,13 +81,12 @@ export function buildSocialProviderPayload(provider: SocialProviderId, input: { 
       const supported = input.channels.filter((c) => zernioPlatforms[c]);
       return {
         ...base,
-        url: 'https://zernio.com/api/v2/posts',
-        headers: { Authorization: 'Bearer $' + envName, 'Content-Type': 'application/json' },
+        url: 'https://api.zernio.com/v2/posts',
+        headers: { Authorization: 'Bearer $' + envName, 'Content-Type': 'application/json', 'Idempotency-Key': '<publication uuid>' },
         body: {
           content: input.text,
-          isDraft: true,
           platforms: supported.map((c) => ({ platform: zernioPlatforms[c], accountId: '<connected ' + c + ' account id>' })),
-          ...(input.scheduledAt ? { scheduledFor: input.scheduledAt } : {}),
+          ...(input.scheduledAt ? { scheduledFor: input.scheduledAt } : { publishNow: true }),
         },
         supportedChannels: supported,
         unsupportedChannels: input.channels.filter((c) => !zernioPlatforms[c]),

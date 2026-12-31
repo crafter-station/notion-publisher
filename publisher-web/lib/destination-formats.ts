@@ -42,6 +42,11 @@ export const destinationFormats: Record<string, DestinationFormat[]> = {
     { id: 'photo', label: 'Photo carousel', limit: 2200, uses: ['title'] },
     { id: 'live', label: 'Live', uses: ['title'] },
   ],
+  Snapchat: [
+    { id: 'spotlight', label: 'Spotlight', limit: 160, uses: ['title'] },
+    { id: 'story', label: 'Story', uses: [] },
+    { id: 'saved_story', label: 'Saved story', uses: ['title'] },
+  ],
   LinkedIn: [
     { id: 'post', label: 'Post', limit: 3000, uses: [] },
     { id: 'document', label: 'Document', limit: 3000, uses: ['title'] },

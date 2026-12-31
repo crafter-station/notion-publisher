@@ -11,6 +11,7 @@ const previewNames: Record<string, string> = {
   once: 'ONCE',
   restream: 'Restream',
   skool: 'MySkool',
+  zernio: 'Zernio',
   native_hackernews: 'Hacker News',
 };
 const preferredAlternatives = ['postly', 'typefully', 'postiz'];

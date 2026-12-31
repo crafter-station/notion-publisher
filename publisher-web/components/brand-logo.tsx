@@ -84,6 +84,11 @@ const CUSTOM_BRANDS: Record<string, BrandSpec> = {
     hex: 'FF5C8D',
     path: 'M12 2c.62 4.95 4.05 8.38 9 9-4.95.62-8.38 4.05-9 9-.62-4.95-4.05-8.38-9-9 4.95-.62 8.38-4.05 9-9z',
   },
+  Snapchat: {
+    hex: 'FFFC00',
+    tile: true,
+    path: 'M12 2c3.3 0 6 2.1 6 6.1 0 1.5-.3 2.8-.6 4.1.9.7 2 1.6 2.6 2.4.6.8.4 1.8-.6 2.1-.8.3-1.2.8-1.2 1.4 0 1.2.6 2.3 1.3 3.3.4.6 0 1.4-.8 1.4-.4 0-.7-.2-.9-.6-.6-.9-1.4-1.6-2.4-2.1-.6.2-1.3.3-2.4.3s-1.8-.1-2.4-.3c-1 .5-1.8 1.2-2.4 2.1-.2.4-.5.6-.9.6-.8 0-1.2-.8-.8-1.4.7-1 1.3-2.1 1.3-3.3 0-.6-.4-1.1-1.2-1.4-1-.3-1.2-1.3-.6-2.1.6-.8 1.7-1.7 2.6-2.4-.3-1.3-.6-2.6-.6-4.1C6 4.1 8.7 2 12 2z',
+  },
   Skool: {
     src: '/brands/skool.png',
     hex: 'F8C630',
@@ -190,6 +195,7 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
   GoogleBusinessProfile: fromSi(siGoogle),
   Telegram: fromSi(siTelegram),
   WhatsApp: fromSi(siWhatsapp),
+  Snapchat: CUSTOM_BRANDS.Snapchat,
   WordPress: fromSi(siWordpress),
   Ghost: fromSi(siGhost, true),
   Hashnode: fromSi(siHashnode),
@@ -239,6 +245,7 @@ const CHANNEL_BRANDS: Record<string, BrandSpec> = {
 const PROVIDER_BRANDS: Record<string, BrandSpec> = {
   upload_post: { src: '/brands/upload-post.png', hex: '4F46E5', tile: true },
   zernio: { src: '/brands/zernio.png', hex: 'FF3B1F', tile: true },
+  native_zernio: { src: '/brands/zernio.png', hex: 'FF3B1F', tile: true },
   buffer: { src: '/brands/buffer.png', hex: '231F20', tile: true },
   metricool: { src: '/brands/metricool.svg', hex: '6C2BD9', tile: true },
   gameshipper: { hex: '7C3AED', path: 'M4 8h16v8a3 3 0 0 1-3 3h-1l-2-2h-4l-2 2H7a3 3 0 0 1-3-3V8zm3 3v2H5v-2h2zm9 0.5a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z' },
