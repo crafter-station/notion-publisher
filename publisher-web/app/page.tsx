@@ -71,7 +71,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, MessageSquare, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Save, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -1565,6 +1565,20 @@ export default function Home() {
             {mode !== 'write' && (
               <strong>{mode === 'plan' ? t('Plan') : t('Analyze')}</strong>
             )}
+            {mode === 'write' && (
+              <button
+                type="button"
+                className="topbar-manage-channels-btn"
+                title="Manage channels"
+                aria-label="Manage channels"
+                onClick={() => {
+                  const btn = document.querySelector<HTMLButtonElement>('[data-uc-add-channel]');
+                  btn?.click();
+                }}
+              >
+                <Plus size={14} aria-hidden="true" />
+              </button>
+            )}
           </div>
           <div className="topbar-actions">
             <small className="save-status" data-saved={!!record && !dirty && !saving} aria-live="polite">
@@ -1581,32 +1595,49 @@ export default function Home() {
             {mode === 'write' && (
               <button
                 type="button"
-                className="focus-toggle-button"
+                className="topbar-icon-btn"
+                aria-pressed={view === 'preview'}
+                title={view === 'preview' ? 'Back to editor' : 'Preview'}
+                onClick={() => setView(view === 'preview' ? 'write' : 'preview')}
+              >
+                <Eye size={15} aria-hidden="true" />
+              </button>
+            )}
+            {mode === 'write' && (
+              <button
+                type="button"
+                className="topbar-icon-btn"
+                title="Open AI chat"
+                aria-label="Open AI chat"
+                onClick={() => document.dispatchEvent(new CustomEvent(COMPOSER_CHAT_EVENT))}
+              >
+                <MessageSquare size={15} aria-hidden="true" />
+              </button>
+            )}
+            {mode === 'write' && (
+              <button
+                type="button"
+                className="focus-toggle-button topbar-icon-btn"
                 data-focus-toggle="true"
                 aria-pressed={focusMode}
                 title={focusMode ? 'Exit Focus mode (Esc)' : 'Toggle Focus mode (Cmd+Shift+F)'}
                 onClick={() => setFocusMode((current) => !current)}
               >
                 {focusMode ? (
-                  <Minimize2 size={14} aria-hidden="true" />
+                  <Minimize2 size={15} aria-hidden="true" />
                 ) : (
-                  <Maximize2 size={14} aria-hidden="true" />
+                  <Maximize2 size={15} aria-hidden="true" />
                 )}
-                <span>{focusMode ? t('Exit focus') : t('Focus')}</span>
-                <kbd aria-hidden="true" data-shortcut="⌘⇧F" />
               </button>
             )}
             <button
-              className="save-button"
+              className="save-button topbar-icon-btn"
               disabled={saving || !dirty || !signedIn}
+              title={saving ? 'Saving…' : 'Save draft (⌘S)'}
+              aria-label={saving ? 'Saving…' : 'Save draft'}
               onClick={save}
             >
-              {loading
-                ? 'Opening…'
-                : saving
-                  ? (setOperation ? 'Processing set…' : 'Saving…')
-                  : t('Save draft')}
-              {!saving && <kbd aria-hidden="true" data-shortcut="⌘S" />}
+              <Save size={15} aria-hidden="true" />
             </button>
             {mode === 'write' && (
               <button
@@ -2158,7 +2189,7 @@ export default function Home() {
                 <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
               </ComposerChannels>
               {headerTabs ? createPortal(
-                <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} />,
+                <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} iconOnly />,
                 headerTabs,
               ) : null}
               <div className="composer-panes" id="composer-copy-panel" role="tabpanel" aria-labelledby={'composer-tab-' + (editingOriginal ? 'original' : channel)}>
@@ -2731,7 +2762,12 @@ export default function Home() {
                   </div>
                 </div>
               <div className="preview-area uc-preview">
-                <div className="uc-preview-head">Preview</div>
+                <div className="uc-preview-head">
+                  <span>Preview</span>
+                  <button type="button" title="Close preview" aria-label="Close preview" onClick={() => setView('write')}>
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </div>
                 {(editingOriginal && selectedDestinations.length
                   ? sortChannelIdsByPopularity(
                       selectedDestinations.map((d) => d.channel),
