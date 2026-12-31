@@ -53,7 +53,7 @@ function LimitValue({ kind, label, value, format }: {
         {unknown ? <UnknownBadge /> : <strong>{typeof value === 'number' ? value.toLocaleString('en-US') : value}</strong>}
       </span>
       <span className="formats-evidence">
-        {urls.length > 0 ? <Sources urls={urls} /> : <span>Source: <UnknownBadge /></span>}
+        {urls.length > 0 ? <Sources urls={urls} /> : <span>No official source</span>}
         <span>Checked <time dateTime={format.checked}>{format.checked}</time></span>
       </span>
     </div>
@@ -97,22 +97,22 @@ export default function FormatsPage() {
       </div>
 
       <div className="op-card formats-filters">
-        <label>
+        <label htmlFor="formats-search">
           <span>Search channels</span>
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by channel name" data-formats-search="true" />
+          <Input id="formats-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by channel name" data-formats-search="true" />
         </label>
-        <label>
+        <label htmlFor="formats-channel">
           <span>Channel</span>
-          <NativeSelect value={selected} onChange={(e) => setSelected(e.target.value)} data-formats-channel-filter="true">
+          <NativeSelect id="formats-channel" value={selected} onChange={(e) => setSelected(e.target.value)} data-formats-channel-filter="true">
             <NativeSelectOption value="">All channels</NativeSelectOption>
             {[...entries].sort((a, b) => a.name.localeCompare(b.name)).map((e) => (
               <NativeSelectOption key={e.channel} value={e.channel}>{e.name}</NativeSelectOption>
             ))}
           </NativeSelect>
         </label>
-        <label>
+        <label htmlFor="formats-category">
           <span>Category</span>
-          <NativeSelect value={category} onChange={(e) => setCategory(e.target.value)} data-formats-category-filter="true">
+          <NativeSelect id="formats-category" value={category} onChange={(e) => setCategory(e.target.value)} data-formats-category-filter="true">
             <NativeSelectOption value="">All categories</NativeSelectOption>
             {categories.map((c) => <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>)}
           </NativeSelect>
@@ -122,9 +122,9 @@ export default function FormatsPage() {
         )}
       </div>
 
-      <p className="formats-count" role="status" data-formats-count={visible.length}>
+      <output className="formats-count" data-formats-count={visible.length}>
         {visible.length} of {entries.length} channels
-      </p>
+      </output>
 
       {visible.length === 0 && (
         <div className="op-card formats-empty" data-formats-empty="true">No channels match these filters.</div>
@@ -162,7 +162,7 @@ export default function FormatsPage() {
                           <span className="formats-evidence">
                             {sourceLinks(format.source).length > 0
                               ? <Sources urls={sourceLinks(format.source)} />
-                              : <span>Source: <UnknownBadge /></span>}
+                              : <span>No official source</span>}
                             <span>Checked <time dateTime={format.checked}>{format.checked}</time></span>
                           </span>
                         </div>
