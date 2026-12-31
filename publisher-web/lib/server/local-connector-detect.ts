@@ -3,11 +3,11 @@
 // SECURITY INVARIANTS:
 // - Never log, print, expose in API responses, or commit any secret/token/key.
 // - Never create, edit, or touch any global config files (~/.claude, ~/.cursor, ~/.codex, ~/.gemini, etc.).
+// - Never read ~/.claude/settings.json.
 // - Read local configs in memory only.
 // - Credentials are extracted ONLY inside extractLocalConnectorSecrets() on explicit user click
 //   and immediately stored in Open Publisher's local AES-GCM vault.
 
-import { secretHint } from '../credential-crypto';
 import { catalogCopy, providerAuth } from '../credential-fields';
 import { providerDefinitions } from '../provider-instances';
 import {
@@ -316,13 +316,6 @@ function buildCatalogRules(): ProviderCatalogRule[] {
 }
 
 const CATALOG_RULES = buildCatalogRules();
-
-/** Redacts a secret into a safe hint (never reveals prefix or short values). */
-export function redactSecretHint(value: string): string {
-  const trimmed = value.trim();
-  if (trimmed.length < 8) return '••••';
-  return '••••' + secretHint(trimmed);
-}
 
 /** Rejects placeholder strings like <KEY>, ${VAR}, YOUR_API_KEY, etc. */
 function isPlaceholderValue(value: string): boolean {
@@ -718,23 +711,15 @@ function makeDetection(
   credentials: Record<string, string>,
   existingEnvVars: Set<string>,
   opts: {
-    customHint?: string;
     importableOverride?: boolean;
     extractViaCli?: () => Promise<Record<string, string>>;
   } = {},
 ): InternalDetection {
   const credentialKeys = Object.keys(credentials);
-  const hasPrimary = Boolean(credentials[rule.primaryEnvVar]);
-  const importable = opts.importableOverride ?? (hasPrimary || credentialKeys.length > 0);
+  // A user or workspace id without its key is not a usable credential.
+  const importable = opts.importableOverride ?? Boolean(credentials[rule.primaryEnvVar]);
   const alreadyConnected = existingEnvVars.has(rule.primaryEnvVar);
   const envVarNames = credentialKeys.length > 0 ? credentialKeys : [rule.primaryEnvVar];
-
-  const primarySecret = credentials[rule.primaryEnvVar] ?? (credentialKeys[0] ? credentials[credentialKeys[0]] : '');
-  const redactedHint =
-    opts.customHint ??
-    (primarySecret
-      ? redactSecretHint(primarySecret)
-      : 'MCP server configured (no inline key)');
 
   const status: DetectedConnector['status'] = alreadyConnected
     ? 'imported'
@@ -750,7 +735,6 @@ function makeDetection(
       sourceLabel,
       sourceKind,
       status,
-      redactedHint,
       envVarNames,
       importable,
       alreadyConnected,
@@ -789,6 +773,12 @@ async function scanInternal(
     if (!prev.meta.importable && item.meta.importable) {
       byKey.set(key, item);
     } else if (prev.meta.importable && item.meta.importable) {
+      // Two different accounts share this source: keep the first one whole. Merging would pair
+      // one account's key with another account's workspace or user id.
+      const primary = CATALOG_RULES.find((r) => r.providerId === item.meta.providerId)?.primaryEnvVar ?? '';
+      const prevKey = prev.credentials[primary];
+      const nextKey = item.credentials[primary];
+      if (prevKey && nextKey && prevKey !== nextKey) return;
       // Merge any extra env vars (e.g. COMPOSIO_USER_ID alongside COMPOSIO_API_KEY)
       const mergedCreds = { ...prev.credentials, ...item.credentials };
       const mergedNames = [...new Set([...prev.meta.envVarNames, ...item.meta.envVarNames])];
@@ -807,7 +797,6 @@ async function scanInternal(
     sourceLabel: string;
   }> = [
     { relPath: '.claude.json', sourceKind: 'claude_code_mcp', sourceLabel: 'Detected in Claude Code MCP config' },
-    { relPath: '.claude/settings.json', sourceKind: 'claude_code_mcp', sourceLabel: 'Detected in Claude Code MCP config' },
     { relPath: '.claude/settings.local.json', sourceKind: 'claude_code_mcp', sourceLabel: 'Detected in Claude Code MCP config' },
     { relPath: '.cursor/mcp.json', sourceKind: 'cursor_mcp', sourceLabel: 'Detected in Cursor MCP config' },
     { relPath: '.gemini/settings.json', sourceKind: 'gemini_mcp', sourceLabel: 'Detected in Gemini MCP config' },
@@ -856,13 +845,8 @@ async function scanInternal(
   if (ghHost) {
     const creds: Record<string, string> = {};
     if (ghHost.oauthToken) creds.GITHUB_TOKEN = ghHost.oauthToken;
-    const userPart = ghHost.user ? `gh CLI (@${ghHost.user})` : 'gh CLI';
-    const hint = ghHost.oauthToken
-      ? `${userPart} · ${redactSecretHint(ghHost.oauthToken)}`
-      : `${userPart} · Keychain token`;
     addDetection(
       makeDetection(githubRule, 'cli', 'Detected in GitHub CLI (gh)', creds, existingEnvVars, {
-        customHint: hint,
         importableOverride: Boolean(ghHost.oauthToken) || Boolean(cliRunner),
         extractViaCli:
           !ghHost.oauthToken && cliRunner
@@ -877,12 +861,8 @@ async function scanInternal(
   } else if (cliRunner) {
     const statusRes = await cliRunner('gh', ['auth', 'status'], 4000);
     if (statusRes && statusRes.code === 0) {
-      const combined = statusRes.stdout + '\n' + (statusRes.stderr ?? '');
-      const userMatch = combined.match(/account\s+([A-Za-z0-9-]+)\b/i);
-      const userLabel = userMatch ? `gh CLI (@${userMatch[1]})` : 'gh CLI (logged in)';
       addDetection(
         makeDetection(githubRule, 'cli', 'Detected in GitHub CLI (gh)', {}, existingEnvVars, {
-          customHint: userLabel,
           importableOverride: true,
           extractViaCli: async () => {
             const res = await cliRunner('gh', ['auth', 'token'], 4000);
