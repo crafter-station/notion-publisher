@@ -1,4 +1,5 @@
 import { mockProviders } from './delivery-transport';
+import { env } from 'cloudflare:workers';
 // Subscription-first AI: detect local agent CLIs and run generation through them.
 // Login state is inferred only from each CLI's own status command output.
 // Credential files and tokens are never read, copied or returned.
@@ -37,8 +38,16 @@ async function fromBridge(body: { agent: AgentCliId; prompt: string } | null): P
 }
 
 function mockMode(): boolean {
-  const v = typeof process !== 'undefined' ? process.env?.OPEN_PUBLISHER_AGENT_CLI_MOCK : undefined;
-  return mockProviders || v === '1';
+  const bound = (env as unknown as Record<string, unknown> | undefined)?.OPEN_PUBLISHER_AGENT_CLI_MOCK;
+  const v = typeof bound === 'string' ? bound : typeof process !== 'undefined' ? process.env?.OPEN_PUBLISHER_AGENT_CLI_MOCK : undefined;
+  // Isolated checks may opt in to one real agent call while publishing remains mocked.
+  if (v === 'off') return false;
+  return mockProviders || v === '1' || v === 'unavailable';
+}
+
+function agentsUnavailable(): boolean {
+  const bound = (env as unknown as Record<string, unknown> | undefined)?.OPEN_PUBLISHER_AGENT_CLI_MOCK;
+  return bound === 'unavailable' || (typeof process !== 'undefined' && process.env?.OPEN_PUBLISHER_AGENT_CLI_MOCK === 'unavailable');
 }
 
 type Runner = (bin: string, args: string[], timeoutMs: number) => Promise<{ code: number; out: string } | null>;
@@ -51,19 +60,20 @@ async function nodeRunner(): Promise<Runner | null> {
         try {
           const child = cp.spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1' } });
           let out = '';
+          let errorOut = '';
           const timer = setTimeout(() => {
             child.kill();
             resolve({ code: -1, out });
           }, timeoutMs);
           child.stdout.on('data', (d: Uint8Array) => (out += String(d)));
-          child.stderr.on('data', (d: Uint8Array) => (out += String(d)));
+          child.stderr.on('data', (d: Uint8Array) => (errorOut += String(d)));
                     child.on('error', (e: Error) => {
             clearTimeout(timer);
             resolve({ code: -2, out: 'spawn-error: ' + e.message });
           });
           child.on('close', (code: number | null) => {
             clearTimeout(timer);
-            resolve({ code: code ?? -1, out });
+            resolve({ code: code ?? -1, out: code === 0 && out.trim() ? out : out + errorOut });
           });
         } catch (e) {
           resolve({ code: -3, out: 'throw: ' + String(e) });
@@ -92,7 +102,10 @@ export async function detectAgentClis(): Promise<{ agents: AgentCliStatus[]; run
   if (mockMode()) {
     return {
       runtime: 'mock',
-      agents: AGENTS.map((a, i) => ({
+      agents: agentsUnavailable() ? AGENTS.map((a) => ({
+        id: a.id, label: a.label, command: a.bin, installed: false, version: null,
+        login: 'logged-out' as const, loginCheck: 'mock',
+      })) : AGENTS.map((a, i) => ({
         id: a.id,
         label: a.label,
         command: a.bin,
@@ -147,6 +160,7 @@ export async function detectAgentClis(): Promise<{ agents: AgentCliStatus[]; run
 export async function runAgentCli(id: AgentCliId, prompt: string): Promise<{ ok: boolean; text: string; message: string }> {
   const agent = AGENTS.find((a) => a.id === id);
   if (!agent) return { ok: false, text: '', message: 'Unknown agent CLI.' };
+  if (mockMode() && agentsUnavailable()) return { ok: false, text: '', message: 'No agent CLI is available.' };
   if (mockMode()) return { ok: true, text: '[mock ' + agent.label + '] ' + prompt.slice(0, 80), message: 'Mock agent CLI response (tests).' };
   const bridgedRun = await fromBridge({ agent: id, prompt });
   if (bridgedRun) return bridgedRun as { ok: boolean; text: string; message: string };

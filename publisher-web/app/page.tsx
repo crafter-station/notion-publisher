@@ -12,6 +12,7 @@ import { useTranslations } from '../lib/i18n';
 import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
 import { AiDraftPopover } from '../components/ai-draft-popover';
+import { RefinePost } from '../components/refine-post';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
 import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
@@ -2248,6 +2249,16 @@ export default function Home() {
                                   setVersions((prev) => ({ ...prev, [channelId]: variant }));
                                   addSuggestedChannel(channelId);
                                 }}
+                              />
+                              <RefinePost
+                                key={draftSessionKey + ':' + (editingOriginal ? 'original' : channel) + ':' + index + ':' + (record?.id ?? '')}
+                                postIndex={index}
+                                current={post}
+                                channel={channel}
+                                format={selectedDestinations.find((d) => d.channel === channel)?.format}
+                                brand={library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name}
+                                disabled={loading || role === 'approver'}
+                                onApply={(text) => updatePosts(posts.map((value, i) => (i === index ? text : value)))}
                               />
                             </div>
                             {posts.length > 1 && (

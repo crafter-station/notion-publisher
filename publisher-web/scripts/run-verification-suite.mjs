@@ -51,6 +51,7 @@ const CHECKS = [
   'check-byo-mcp-and-cli.mjs',
   'check-feed-source.mjs',
   'check-ai-draft.mjs',
+  'check-ai-actions.mjs',
   'check-provider-instances-brands.mjs',
   'check-brands-two-typefully.mjs',
   'check-destination-route-unit.mjs',
