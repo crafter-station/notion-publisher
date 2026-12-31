@@ -67,7 +67,7 @@ Run 29, extended in runs 30, 31, 33, 34, 35, 36 and the 31 December 2026 consens
 | Kick | Live | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Dribbble | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Listmonk | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
-| Moltbook | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
+| Moltbook | Post | title | 40,000 (title 300) | no hallado | no hallado | [Moltbook skill.md](https://www.moltbook.com/skill.md) |
 | Product Hunt | Launch | no hallado | Name 40 characters; tagline 60 characters; description 500 characters | Thumbnail: JPG, PNG or GIF up to 2 MB | no hallado | [official source](https://www.producthunt.com/launch/preparing-for-launch) |
 | Quora | Post | no hallado | no hallado | no hallado | no hallado | no hallado |
 | Hacker News | Submission | no hallado | no hallado | no hallado | no hallado | no hallado |
@@ -206,7 +206,7 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 - Kick / Live: chars, media, duration. Searched: https://docs.kick.com/apis/channels
 - Dribbble / Post: chars, media, duration. Searched: https://developer.dribbble.com/v2/shots/, https://developer.dribbble.com/v2/attachments/
 - Listmonk / Post: chars, media, duration. Searched: https://listmonk.app/docs/apis/campaigns/
-- Moltbook / Post: chars, media, duration. Searched: https://postiz.com
+- Moltbook / Post: media, duration. Searched: https://www.moltbook.com/skill.md, https://postiz.com
 - Product Hunt / Launch: duration. Searched: https://www.producthunt.com/launch/preparing-for-launch
 - Quora / Post: chars, media, duration. Searched: https://business.quora.com/resources/writing-on-quora-as-a-business
 - Hacker News / Submission: chars, media, duration. Searched: https://news.ycombinator.com/newsfaq.html, https://news.ycombinator.com/newsguidelines.html
@@ -228,11 +228,23 @@ Checked 2026-12-31. Consensus requires three independent 2025–2026 sources tha
 
 Scheduling via providers (consensus true; native APIs still lack a schedule field). Recorded providers:
 
-- Threads, Bluesky, LinkedIn: Buffer, Typefully, Postiz
+- Threads, Bluesky: Buffer, Typefully, Postiz
 - Instagram, TikTok, Pinterest: Buffer, Later, Postiz
-- Google Business Profile: Buffer, Metricool, Postiz
 
-Rows that still have fewer than three agreeing sources stay `no hallado` (Instagram story captions, X Articles, YouTube community, Substack Notes, CMS/music/commerce bodies, Reddit/Telegram/Discord scheduling, and others listed above).
+Native scheduling confirmed on official 2025–2026 help (scheduling true, kind official):
+
+- LinkedIn: [LinkedIn Help: Schedule posts](https://www.linkedin.com/help/linkedin/answer/a1347212) (10 minutes to 3 months). Providers Buffer, Typefully and Postiz also schedule LinkedIn.
+- Google Business Profile: [Create & manage posts](https://support.google.com/business/answer/7342763?hl=en) (“Schedule this post”). Providers Buffer, Metricool and Postiz also schedule GBP.
+- Reddit: [Scheduled and Recurring Posts](https://support.reddithelp.com/hc/en-us/articles/15484443169556-Scheduled-and-Recurring-Posts) (moderators; updated 6 Oct 2026). `api/submit` has no schedule field. Providers Sprout Social and Postiz also schedule Reddit.
+- Substack: [Schedule an article](https://support.substack.com/hc/en-us/articles/360037870412-How-do-I-schedule-an-article-to-publish-for-a-future-date-on-Substack) (updated 13 May 2026). Buffer and Typefully schedule Notes only.
+
+Official body fill this pass:
+
+- Moltbook / Post / chars: **40,000 official** (title 300 required) from [moltbook.com/skill.md](https://www.moltbook.com/skill.md), checked 2026-12-31. Scheduling stays `not_found` (Postiz lists Moltbook; Posts API has no schedule field).
+
+Telegram scheduling stays `not_found`: Publer and Postiz list Telegram, but the third 2026 write-up is a scheduler blog, not a listed-provider help center, and the official telegram.org schedule post is 2019.
+
+Rows that still have fewer than three agreeing sources stay `no hallado` (Instagram story captions, X Articles, YouTube community, Substack Notes, CMS/music/commerce bodies, Telegram/Discord scheduling, and others listed above).
 
 ## Composer text checks
 

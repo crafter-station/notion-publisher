@@ -47,16 +47,54 @@
       "kind": "official",
       "sources": ["https://developers.google.com/youtube/v3/docs/videos"],
       "note": "Description field is the same 5,000 as other YouTube videos. Title remains 100 official."
+    },
+    {
+      "channel": "Moltbook",
+      "format": "post",
+      "field": "chars",
+      "value": 40000,
+      "kind": "official",
+      "sources": ["https://www.moltbook.com/skill.md"],
+      "note": "Official Posts API: title max 300 (required); content max 40,000. Fetched 2026-12-31."
+    }
+  ],
+  "schedulingOfficial": [
+    {
+      "channel": "LinkedIn",
+      "source": "https://www.linkedin.com/help/linkedin/answer/a1347212",
+      "providers": ["Buffer", "Typefully", "Postiz"]
+    },
+    {
+      "channel": "GoogleBusinessProfile",
+      "source": "https://support.google.com/business/answer/7342763?hl=en",
+      "providers": ["Buffer", "Metricool", "Postiz"]
+    },
+    {
+      "channel": "Reddit",
+      "source": "https://support.reddithelp.com/hc/en-us/articles/15484443169556-Scheduled-and-Recurring-Posts",
+      "providers": ["Sprout Social", "Postiz"],
+      "note": "Native scheduler is moderator scheduled/recurring posts. api/submit has no schedule field."
+    },
+    {
+      "channel": "Substack",
+      "source": "https://support.substack.com/hc/en-us/articles/360037870412-How-do-I-schedule-an-article-to-publish-for-a-future-date-on-Substack",
+      "providers": ["Buffer", "Typefully"],
+      "note": "Native web schedules articles/podcasts/video up to 3 months. Buffer and Typefully schedule Notes only."
     }
   ],
   "schedulingConsensus": [
     { "channel": "Threads", "providers": ["Buffer", "Typefully", "Postiz"] },
     { "channel": "Bluesky", "providers": ["Buffer", "Typefully", "Postiz"] },
-    { "channel": "LinkedIn", "providers": ["Buffer", "Typefully", "Postiz"] },
     { "channel": "Instagram", "providers": ["Buffer", "Later", "Postiz"] },
     { "channel": "TikTok", "providers": ["Buffer", "Later", "Postiz"] },
-    { "channel": "Pinterest", "providers": ["Buffer", "Later", "Postiz"] },
-    { "channel": "GoogleBusinessProfile", "providers": ["Buffer", "Metricool", "Postiz"] }
+    { "channel": "Pinterest", "providers": ["Buffer", "Later", "Postiz"] }
+  ],
+  "schedulingNotFound": [
+    {
+      "channel": "Telegram",
+      "providers": ["Publer", "Postiz"],
+      "note": "Fewer than 3 listed-provider 2025-2026 sources. Official telegram.org schedule post is 2019."
+    }
   ],
   "bodyStillNotFound": [
     "Instagram/story",
@@ -87,7 +125,6 @@
     "Kick/live",
     "Dribbble/post",
     "Listmonk/post",
-    "Moltbook/post",
     "Quora/post",
     "HackerNews/submission",
     "LemonSqueezy/post",

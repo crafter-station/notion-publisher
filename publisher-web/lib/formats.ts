@@ -64,6 +64,7 @@ const POSTBOOST_GBP = 'https://postboost.co/learn/google-business-profile-post-c
 const GH_RELEASE_NCIPOLLO = 'https://github.com/ncipollo/release-action/issues/493';
 const GH_RELEASE_SKYPILOT = 'https://github.com/skypilot-org/skypilot/pull/7079';
 const GH_RELEASE_GLYPH = 'https://raw.githubusercontent.com/akira-toriyama/glyph/v8.0.1/internal/cli/bodylimit.go';
+const MOLTBOOK_SKILL = 'https://www.moltbook.com/skill.md';
 const X_COUNT = 'https://docs.x.com/fundamentals/counting-characters';
 const YT_SHORTS = 'https://support.google.com/youtube/answer/15424877';
 const YT_VIDEOS = 'https://developers.google.com/youtube/v3/docs/videos';
@@ -380,7 +381,7 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'Moltbook',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED, searched: { chars: ['https://postiz.com'], media: ['https://postiz.com'], duration: ['https://postiz.com'] } },
+      { id: 'post', label: 'Post', required: ['title'], limits: { chars: 40000 }, source: MOLTBOOK_SKILL, checked: CONSENSUS_CHECKED, limitSources: { chars: MOLTBOOK_SKILL }, note: 'Official Posts API: title max 300 characters (required); content max 40,000 characters.', searched: { media: [MOLTBOOK_SKILL, 'https://postiz.com'], duration: [MOLTBOOK_SKILL, 'https://postiz.com'] } },
     ],
   },
   {

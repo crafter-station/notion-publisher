@@ -111,6 +111,7 @@ const FB_FEED = 'https://developers.facebook.com/docs/graph-api/reference/page/f
 const IG_MEDIA = 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media';
 const IG_PUBLISH = 'https://developers.facebook.com/docs/instagram-platform/content-publishing';
 const LI_POST = 'https://www.linkedin.com/help/linkedin/answer/a528176';
+const LI_SCHEDULE = 'https://www.linkedin.com/help/linkedin/answer/a1347212';
 const LI_POSTS_API = 'https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api';
 const BSKY_POST = 'https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json';
 const TIKTOK_VIDEO = 'https://developers.tiktok.com/doc/content-posting-api-reference-direct-post';
@@ -118,6 +119,10 @@ const YT_VIDEOS = 'https://developers.google.com/youtube/v3/docs/videos';
 const YT_SHORTS = 'https://support.google.com/youtube/answer/15424877';
 const PIN_CREATE = 'https://developers.pinterest.com/docs/api/v5/pins-create';
 const REDDIT_SUBMIT = 'https://www.reddit.com/dev/api#POST_api_submit';
+const REDDIT_SCHEDULE = 'https://support.reddithelp.com/hc/en-us/articles/15484443169556-Scheduled-and-Recurring-Posts';
+const GBP_POSTS = 'https://support.google.com/business/answer/7342763?hl=en';
+const SUBSTACK_SCHEDULE = 'https://support.substack.com/hc/en-us/articles/360037870412-How-do-I-schedule-an-article-to-publish-for-a-future-date-on-Substack';
+const MOLTBOOK_SKILL = 'https://www.moltbook.com/skill.md';
 const SLACK_SCHEDULE = 'https://docs.slack.dev/reference/methods/chat.scheduleMessage/';
 const TG_SEND = 'https://core.telegram.org/bots/api#sendmessage';
 const WA_TEXT = 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages';
@@ -127,7 +132,6 @@ const TYPEFULLY_API = 'https://support.typefully.com/en/articles/8718287-typeful
 const POSTIZ_CREATE = 'https://docs.postiz.com/public-api/posts/create';
 const POSTIZ_PLATFORMS = 'https://docs.postiz.com/general/platforms/overview';
 const LATER_SCHEDULE = 'https://help.later.com/hc/en-us/articles/4406048030615-Schedule-and-Publish-Text-Posts-Without-Media-With-Later';
-const METRICOOL_LIMITS = 'https://help.metricool.com/character-limit-for-each-social-network-6e93w';
 
 const overlay: Record<string, Overlay> = {
   X: {
@@ -194,7 +198,7 @@ const overlay: Record<string, Overlay> = {
   LinkedIn: {
     unit: 'characters',
     threads: notFound(null, [LI_POST, LI_POSTS_API], 'No official thread/carousel-of-posts API documented on the checked pages.'),
-    scheduling: consensus(true, [BUFFER_LIMITS, TYPEFULLY_API, POSTIZ_CREATE], 'Providers that can schedule LinkedIn: Buffer, Typefully, Postiz. Native Community Management Posts API scheduledAt was not confirmed here.'),
+    scheduling: official(true, [LI_SCHEDULE], 'LinkedIn Help: schedule a post 10 minutes to 3 months ahead. Providers Buffer, Typefully and Postiz also schedule LinkedIn. Community Management Posts API scheduledAt was not confirmed here.'),
     options: [
       opt('first_comment', 'First comment', LI_POST, { note: 'Composer auto-plug after the post is created.' }),
       opt('linkedin_visibility', 'Visibility', LI_POSTS_API, { values: ['PUBLIC', 'CONNECTIONS'] }),
@@ -265,7 +269,7 @@ const overlay: Record<string, Overlay> = {
   Reddit: {
     unit: 'characters',
     threads: notFound(null, [REDDIT_SUBMIT], 'api/submit creates one link or self post, not a thread.'),
-    scheduling: notFound(null, [REDDIT_SUBMIT], 'api/submit has no scheduled time field.'),
+    scheduling: official(true, [REDDIT_SCHEDULE], 'Reddit Help (updated 6 Oct 2026): moderators with Manage Posts & Comments can schedule and recur posts. api/submit has no scheduled time field. Providers Sprout Social and Postiz also schedule Reddit.'),
     options: [
       opt('reddit_flair', 'Flair', REDDIT_SUBMIT, { kind: 'id', note: 'flair_id / flair_text.' }),
       opt('over_18', 'NSFW', REDDIT_SUBMIT, { kind: 'boolean' }),
@@ -357,7 +361,7 @@ const overlay: Record<string, Overlay> = {
   },
   Substack: {
     threads: notFound(null, ['https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor']),
-    scheduling: notFound(null, ['https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor']),
+    scheduling: official(true, [SUBSTACK_SCHEDULE], 'Substack Help, updated 13 May 2026: schedule articles, podcasts and video on web up to 3 months. Buffer and Typefully schedule Notes only.'),
     options: [
       opt('substack_subtitle', 'Subtitle', 'https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor'),
     ],
@@ -411,11 +415,16 @@ const overlay: Record<string, Overlay> = {
     ],
   },
   GoogleBusinessProfile: {
-    scheduling: consensus(
+    scheduling: official(
       true,
-      [BUFFER_LIMITS, METRICOOL_LIMITS, POSTIZ_PLATFORMS],
-      'Providers that can schedule Google Business Profile: Buffer, Metricool, Postiz. Native localPosts has no scheduled time field confirmed here.',
+      [GBP_POSTS],
+      'Google Business Profile Help: Schedule this post. Providers Buffer, Metricool and Postiz also schedule GBP. localPosts REST scheduled time field was not confirmed here.',
     ),
+  },
+  Moltbook: {
+    unit: 'characters',
+    threads: notFound(null, [MOLTBOOK_SKILL], 'Posts API creates one post, not a thread.'),
+    scheduling: notFound(null, [MOLTBOOK_SKILL, POSTIZ_PLATFORMS], 'Posts API has no scheduled time field. Postiz lists Moltbook as one source only.'),
   },
 };
 

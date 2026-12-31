@@ -82,6 +82,7 @@ const special: Record<string, TextRules> = {
   'Whop/product': { body: 'description', title: { max: 80 }, description: { max: 1500 } },
   'Farcaster/post': { body: { max: 1024, unit: 'UTF-8 bytes' } },
   'ProductHunt/launch': { body: 'description', title: { max: 40, label: 'Product name' }, description: { max: 500 }, tagline: { max: 60, label: 'Tagline' } },
+  'Moltbook/post': { body: { max: 40000 }, title: { max: 300 } },
 };
 
 export function countText(text: string, rule: Pick<Rule, 'unit' | 'excludeWhitespace' | 'trim'> = {}): number {
