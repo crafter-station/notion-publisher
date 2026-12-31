@@ -321,6 +321,10 @@ Never commit or print secret values. Configure local variables in `.env` (root b
 
 ---
 
+### Large local histories
+
+The media library computes attachment and simulation usage once per request. Queue and review pages fetch queue history in pages of 250 runs; the queue API still returns 25 by default and accepts a limit of 25, 50, 100, 250, or 500. The queue page initially renders 50 matching simulations and offers **Show more simulations** for older ones. Search, filters, and exports still cover the complete matching history, and direct links to an older simulation open that simulation.
+
 ## 5. Dry-Run Behavior & `resolveLiveGate` Safety Guarantees
 
 ### Root Backend (`src/connectors/live-gate.ts`)
