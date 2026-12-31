@@ -415,7 +415,7 @@ function preview(
     case 'restream': {
       const shared = title;
       const attached = mediaIds.map((id) => media.find((item) => item.id === id) ?? { id, mime: '', bytes: 0 });
-      const source = attached.some((item) => item.mime.toLowerCase().startsWith('video/')) ? 'file' : 'encoder';
+      const source = attached.some((item) => item.mime.toLowerCase().startsWith('video/')) || s.restream_file_id?.trim() ? 'file' : 'encoder';
       const mapped = mapRestreamMedia(attached, source, { storageFileId: s.restream_file_id });
       const request = restreamPreview({
         title: shared,

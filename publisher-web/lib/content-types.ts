@@ -83,6 +83,7 @@ export const contentTypes: ContentType[] = [
       { key: 'stream_title', label: 'Stream title', placeholder: 'Title shown on the stream', max: 140 },
       { key: 'stream_category', label: 'Category', placeholder: 'Software and Game Development', max: 120 },
       { key: 'stream_platforms', label: 'Platforms (via Restream)', placeholder: 'Twitch, YouTube, Kick', max: 200 },
+      { key: 'restream_file_id', label: 'Restream Video Storage file ID (optional)', placeholder: 'UUID from Restream Video Storage', max: 100 },
       { key: 'stream_thumbnail_url', label: 'Thumbnail URL', placeholder: 'https://.../thumbnail.png', max: 500 },
     ],
     previewChannel: 'Twitch',

@@ -10,17 +10,19 @@ import type { TextDraft } from '../lib/draft-limit-validation';
 import { useDraftMedia } from './use-draft-media';
 import './provider-dry-run.css';
 
-type Props = TextDraft & { mediaIds?: string[] };
+type Props = TextDraft & { mediaIds?: string[]; onRestreamFileIdChange?: (value: string) => void };
 
-function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destination: DestinationSelection }) {
+function ProviderPreview({ destination, mediaIds, onRestreamFileIdChange, ...draft }: Props & { destination: DestinationSelection }) {
   const options = providersForDestination(destination);
   const key = destination.channel + '/' + destination.format;
   const [choice, setChoice] = useState({ key: '', value: '' });
   const initial = options[0]?.provider ?? '';
   const wanted = choice.key === key ? choice.value : initial;
   const selected = wanted === '' || options.some((c) => c.provider === wanted) ? wanted : initial;
-  const [restreamSource, setRestreamSource] = useState<RestreamSource>('encoder');
-  const [restreamStorageFileId, setRestreamStorageFileId] = useState('');
+  const [chosenRestreamSource, setRestreamSource] = useState<RestreamSource | null>(null);
+  const [localRestreamFileId, setLocalRestreamFileId] = useState('');
+  const restreamStorageFileId = onRestreamFileIdChange ? (draft.settings.restream_file_id ?? '') : localRestreamFileId;
+  const restreamSource: RestreamSource = chosenRestreamSource ?? (draft.settings.restream_file_id?.trim() ? 'file' : 'encoder');
   const media = useDraftMedia(mediaIds, true);
   const [notice, setNotice] = useState({ text: '', json: '' });
   const preview = buildProviderDryRun(destination, selected || null, draft, media, restreamSource, restreamStorageFileId);
@@ -77,11 +79,16 @@ function ProviderPreview({ destination, mediaIds, ...draft }: Props & { destinat
               <input
                 aria-label={'Restream Video Storage file ID for ' + name}
                 value={restreamStorageFileId}
-                onChange={(e) => { setRestreamStorageFileId(e.target.value); setMessage(''); }}
+                onChange={(e) => { setRestreamSource('file'); if (onRestreamFileIdChange) onRestreamFileIdChange(e.target.value); else setLocalRestreamFileId(e.target.value); setMessage(''); }}
                 placeholder="UUID from Restream Video Storage"
                 autoComplete="off"
+                maxLength={100}
               />
+              {onRestreamFileIdChange && <small>Saved with this draft and also used by Restream dispatch dry-runs.</small>}
             </label>
+          )}
+          {onRestreamFileIdChange && restreamStorageFileId.trim() && restreamSource !== 'file' && (
+            <p className="provider-dry-run-warning">This draft has a saved Restream file ID, so Restream dispatch dry-runs use Pre-recorded video. Clear that ID in the Stream fields to preview a live stream in dispatch.</p>
           )}
           <p data-provider-request="true">
             {preview.request.method} {preview.request.url}. {' '}

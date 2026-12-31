@@ -119,6 +119,7 @@ const previewFields: Record<string, number> = {
   podcast_episode: 10,
   launch_links: 1000,
   stream_thumbnail_url: 500,
+  restream_file_id: 100,
   music_track: 200,
   music_platform_links: 1000,
   music_cover_url: 500,
