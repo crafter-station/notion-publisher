@@ -215,6 +215,10 @@ Checked on 2026-12-30. Secondary channels were checked against official document
 - Kit / Post: chars, media, duration. Searched: https://developers.kit.com/api-reference/broadcasts/create-a-broadcast
 - beehiiv / Post: chars, media, duration. Searched: https://developers.beehiiv.com/api-reference/posts/create
 
+## Composer text checks
+
+The composer shows **Draft limit checks** below the destination fields. It checks each selected destination and format using this matrix, including channel-specific copies, title and description fields. Warnings link to the official source. A missing official limit is shown as unknown and is not treated as a pass. The checks do not block saving or dry-run.
+
 ## Provider capabilities
 
 Provider capability data, official URLs and check dates are in publisher-web/lib/provider-capabilities.ts and in the Provider capabilities section of /formats.
