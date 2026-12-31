@@ -247,14 +247,18 @@ export function useList<T>(path: string) {
     (async () => {
       const all: T[] = [];
       let next = path;
+      if (next === 'queue' || next.startsWith('queue?')) {
+        next += (next.includes('?') ? '&' : '?') + 'limit=250';
+      }
+      const queuePath = next;
       while (next && active) {
         const response = await request<{ items: T[]; nextCursor?: string }>(
           next,
         );
         all.push(...response.items);
         next = response.nextCursor
-          ? path +
-            (path.includes('?') ? '&' : '?') +
+          ? (queuePath || path) +
+            ((queuePath || path).includes('?') ? '&' : '?') +
             'after=' +
             encodeURIComponent(response.nextCursor)
           : '';

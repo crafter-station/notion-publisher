@@ -59,6 +59,29 @@ assert.equal(
     .length,
   2,
 );
+const defaultPage = await api('queue');
+const largePage = await api('queue?limit=250');
+assert(defaultPage.items.length <= 25);
+assert(largePage.items.length <= 250);
+assert.deepEqual(
+  largePage.items.slice(0, defaultPage.items.length).map((item) => item.id),
+  defaultPage.items.map((item) => item.id),
+);
+assert(largePage.items.every((item) => item.liveAllowed === false));
+await api('queue?limit=501', 'GET', undefined, 400);
+await api('queue?limit=0', 'GET', undefined, 400);
+
+const duplicateDraft = await api('drafts', 'POST', draftInput, 201);
+const duplicatePath = 'drafts/' + duplicateDraft.id + '/orchestrate';
+const firstRun = await api(duplicatePath, 'POST', { channels: ['X'] }, 201);
+const secondRun = await api(duplicatePath, 'POST', { channels: ['X', 'LinkedIn'] }, 201);
+const duplicateQueue = await api('queue?limit=250');
+const firstEntry = duplicateQueue.items.find((item) => item.id === firstRun.run.id);
+const secondEntry = duplicateQueue.items.find((item) => item.id === secondRun.run.id);
+assert.equal(firstEntry.items[0].duplicateWarning, 'active_dispatch_exists');
+assert.equal(secondEntry.items.find((item) => item.channelId === 'X').duplicateWarning, 'active_dispatch_exists');
+assert.equal(secondEntry.items.find((item) => item.channelId === 'LinkedIn').duplicateWarning, null);
+
 console.log(
   'Queue persistence, filters, rescheduling, revision refresh and terminal cancellation passed.',
 );

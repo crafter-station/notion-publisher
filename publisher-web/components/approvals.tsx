@@ -350,6 +350,23 @@ export function Approvals() {
       .includes(needle);
   });
 
+  const reviewKey = JSON.stringify([filter, channelFilter, query]);
+  const [reviewDisplay, setReviewDisplay] = useState({
+    key: '',
+    runs: 50,
+    approvals: 50,
+  });
+  const runLimit = reviewDisplay.key === reviewKey ? reviewDisplay.runs : 50;
+  const approvalLimit =
+    reviewDisplay.key === reviewKey ? reviewDisplay.approvals : 50;
+  function showMore(kind: 'runs' | 'approvals') {
+    setReviewDisplay({
+      key: reviewKey,
+      runs: runLimit + (kind === 'runs' ? 50 : 0),
+      approvals: approvalLimit + (kind === 'approvals' ? 50 : 0),
+    });
+  }
+
   async function save(id?: string, status?: Decision, note?: string) {
     if (!id && !selected) return;
     setBusy(true);
@@ -538,7 +555,7 @@ export function Approvals() {
       {visibleRunItems.length > 0 && (
         <div className="op-pending-runs-a3" data-pending-runs-a3="true">
           <h3>Simulated runs awaiting A3</h3>
-          {visibleRunItems.map((item) => {
+          {visibleRunItems.slice(0, runLimit).map((item) => {
             const deciding =
               pendingRunDecision?.key === item.key ? pendingRunDecision : null;
             const previewOpen = Boolean(openPreviews[item.key]);
@@ -655,6 +672,18 @@ export function Approvals() {
               </div>
             );
           })}
+          {visibleRunItems.length > 50 && (
+            <div className="op-row" data-review-display="runs" style={{ marginTop: 12 }}>
+              <small>
+                {'Showing ' + Math.min(runLimit, visibleRunItems.length) + ' of ' + visibleRunItems.length + ' simulated items. Search and filters include all items.'}
+              </small>
+              {runLimit < visibleRunItems.length && (
+                <button type="button" onClick={() => showMore('runs')}>
+                  Show more simulated items
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
       {ledger.busy ? (
@@ -674,7 +703,7 @@ export function Approvals() {
       ) : !visible.length && !visibleRunItems.length ? (
         <p>No approvals match this filter.</p>
       ) : (
-        visible.map((approval) => {
+        visible.slice(0, approvalLimit).map((approval) => {
           const deciding =
             pendingAction?.id === approval.id ? pendingAction : null;
           const open = approval.status === 'pending' || approval.status === 'approved_once';
@@ -816,6 +845,18 @@ export function Approvals() {
             </div>
           );
         })
+      )}
+      {!ledger.busy && visible.length > 50 && (
+        <div className="op-row" data-review-display="approvals" style={{ marginTop: 12 }}>
+          <small>
+            {'Showing ' + Math.min(approvalLimit, visible.length) + ' of ' + visible.length + ' approvals. Search and filters include all approvals.'}
+          </small>
+          {approvalLimit < visible.length && (
+            <button type="button" onClick={() => showMore('approvals')}>
+              Show more approvals
+            </button>
+          )}
+        </div>
       )}
     </section>
   );
