@@ -39,28 +39,35 @@ export default function EventsPage() {
   const [targets, setTargets] = useState<Target[]>([]);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
+  const [generatedFrom, setGeneratedFrom] = useState('');
   const set = (k: keyof typeof initial, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
 
   const fanOut = async () => {
     setError('');
-    const res = await fetch('/api/v1/events/fanout', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        title: form.title,
-        description: form.description,
-        start: form.start,
-        end: form.end,
-        timezone: form.timezone,
-        venue: form.venue,
-        onlineUrl: form.onlineUrl,
-        coverUrl: form.coverUrl,
-        tickets: [{ name: form.ticketName, price: Number(form.ticketPrice) || 0, currency: 'USD', quantity: null }],
-      }),
-    });
-    const data = (await res.json()) as { targets?: Target[]; error?: { message: string } };
-    if (!res.ok) setError(data.error?.message ?? 'Fan-out failed');
-    else setTargets(data.targets ?? []);
+    setCopied('');
+    try {
+      const res = await fetch('/api/v1/events/fanout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          title: form.title,
+          description: form.description,
+          start: form.start,
+          end: form.end,
+          timezone: form.timezone,
+          venue: form.venue,
+          onlineUrl: form.onlineUrl,
+          coverUrl: form.coverUrl,
+          tickets: [{ name: form.ticketName, price: Number(form.ticketPrice) || 0, currency: 'USD', quantity: null }],
+        }),
+      });
+      const data = (await res.json()) as { targets?: Target[]; error?: { message: string } };
+      if (!res.ok) { setTargets([]); setError(data.error?.message ?? 'Fan-out failed'); }
+      else { setTargets(data.targets ?? []); setGeneratedFrom(JSON.stringify(form)); }
+    } catch {
+      setTargets([]);
+      setError('Could not generate the event preview. Try again.');
+    }
   };
 
   return (
@@ -88,6 +95,12 @@ export default function EventsPage() {
         <button type="submit" data-event-fanout="true">Fan out event (dry-run)</button>
       </form>
       {error && <p role="alert">{error}</p>}
+      {targets.length > 0 && generatedFrom !== JSON.stringify(form) && (
+        <output data-event-stale="true">The event changed after this preview was generated. Generate the preview again before copying its requests.</output>
+      )}
+      {targets.length > 0 && form.venue && form.onlineUrl && (
+        <p>Luma does not accept an in-person location and a meeting link together. The online link was added to the Luma description.</p>
+      )}
       <section className="events-targets" data-event-targets="true">
         {targets.map((t) => (
           <article key={t.channel} className="event-preview" data-event-target={t.channel} data-event-mode={t.mode}>
@@ -112,7 +125,9 @@ export default function EventsPage() {
             {t.handoffText && (
               <div>
                 <pre data-event-handoff="true">{t.handoffText}</pre>
-                <button type="button" onClick={() => { void navigator.clipboard?.writeText(t.handoffText ?? ''); setCopied(t.channel); }}>Copy handoff text</button>
+                <button type="button" disabled={generatedFrom !== JSON.stringify(form)} onClick={() => {
+                  void Promise.resolve().then(() => navigator.clipboard.writeText(t.handoffText ?? '')).then(() => setCopied(t.channel)).catch(() => setError('Clipboard unavailable. Select the handoff text and copy it manually.'));
+                }}>Copy handoff text</button>
                 {copied === t.channel && <small> Copied</small>}
               </div>
             )}
