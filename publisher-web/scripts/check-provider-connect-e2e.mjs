@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict';
 import { mkdir, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const base = process.env.OPEN_PUBLISHER_TEST_URL || process.env.TEST_BASE_URL || 'http://127.0.0.1:3000';
 const screenDir = process.argv[2] || join(process.env.OPEN_PUBLISHER_TEST_DIR || '/tmp', 'screens');
-const artifactDir = '/opt/cursor/artifacts';
+const artifactDir = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : screenDir;
 await mkdir(screenDir, { recursive: true });
 await mkdir(artifactDir, { recursive: true });
 
