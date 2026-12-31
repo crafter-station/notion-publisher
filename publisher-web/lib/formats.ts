@@ -1,4 +1,4 @@
-// Runs 29 to 35: per-channel format matrix. Limits come only from official sources checked on 2026-12-30.
+// Runs 29 to 36: per-channel format matrix. Limits come only from official sources; each format records its check date.
 // Unknown limits are 'no hallado'. Composer formats stay in lib/destination-formats.ts; this file documents them.
 import { formatsFor } from './destination-formats';
 
@@ -137,266 +137,266 @@ export const formatMatrix: ChannelFormats[] = [
   {
     channel: 'Substack',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
-      { id: 'note', label: 'Note', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 1000000 }, source: 'https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor', checked: '2026-12-30', limitSources: { chars: 'https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor' }, note: 'Substack says there is no word limit, but posts over 1,000,000 characters cannot be saved.', searched: { media: ['https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor'], duration: ['https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor'] } },
+      { id: 'note', label: 'Note', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://support.substack.com/hc/en-us/articles/14564821756308-Getting-started-on-Substack-Notes'], media: ['https://support.substack.com/hc/en-us/articles/14564821756308-Getting-started-on-Substack-Notes'], duration: ['https://support.substack.com/hc/en-us/articles/14564821756308-Getting-started-on-Substack-Notes'] } },
     ],
   },
   {
     channel: 'GoogleBusinessProfile',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'], media: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'], duration: ['https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts', 'https://support.google.com/business/answer/7342169?hl=en'] } },
     ],
   },
   {
     channel: 'Telegram',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 4096 }, source: 'https://core.telegram.org/bots/api#sendmessage', checked: CHECKED, note: 'Text is 1 to 4,096 characters after entity parsing.' },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 4096, media: 'Bot API multipart upload: photos up to 10 MB, other files up to 50 MB; by URL: photos up to 5 MB, other content up to 20 MB' }, source: 'https://core.telegram.org/bots/api#sendmessage', checked: '2026-12-30', limitSources: { media: 'https://core.telegram.org/bots/api' }, note: 'Text is 1 to 4,096 characters after entity parsing.', searched: { duration: ['https://core.telegram.org/bots/api'] } },
     ],
   },
   {
     channel: 'WhatsApp',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 4096 }, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages', checked: CHECKED, note: 'Text message body maximum is 4,096 characters.' },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 4096, media: 'Cloud API: JPEG, PNG or static WebP images up to 5 MB; MP4 or 3GPP video up to 16 MB; audio up to 16 MB; PDF and other documents up to 100 MB' }, source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages', checked: '2026-12-30', limitSources: { media: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media' }, note: 'Text message body maximum is 4,096 characters.', searched: { duration: ['https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media', 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages'] } },
     ],
   },
   {
     channel: 'WordPress',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { media: 'WordPress.com: reliable uploads up to 2 GB; VideoPress block up to 6 GB; self-hosted limits no hallado', chars: NO_DATA }, source: 'https://wordpress.com/support/accepted-filetypes/', checked: '2026-12-30', limitSources: { media: 'https://wordpress.com/support/accepted-filetypes/' }, searched: { chars: ['https://wordpress.com/support/accepted-filetypes/', 'https://developer.wordpress.org/rest-api/reference/posts/'], duration: ['https://wordpress.com/support/accepted-filetypes/', 'https://developer.wordpress.org/rest-api/reference/posts/'] } },
     ],
   },
   {
     channel: 'Ghost',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { media: 'Ghost(Pro) video, audio and other files, per file: free trial and Starter 5 MB; Publisher 100 MB; Business 250 MB; Custom 1 GB', chars: NO_DATA }, source: 'https://ghost.org/help/media-file-size-limits/', checked: '2026-12-30', limitSources: { media: 'https://ghost.org/help/media-file-size-limits/' }, searched: { chars: ['https://ghost.org/help/media-file-size-limits/', 'https://docs.ghost.org/admin-api/posts', 'https://docs.ghost.org/content-api/posts'], duration: ['https://ghost.org/help/media-file-size-limits/', 'https://docs.ghost.org/admin-api/posts', 'https://docs.ghost.org/content-api/posts'] } },
     ],
   },
   {
     channel: 'Hashnode',
     formats: [
-      { id: 'article', label: 'Article', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'article', label: 'Article', required: [NO_DATA], limits: { media: 'API image upload: up to 8 MB per image; SVG rejected', chars: NO_DATA }, source: 'https://github.com/Hashnode/gql-skill/blob/main/skills/gql-api/references/mutations.md', checked: '2026-12-30', limitSources: { media: 'https://github.com/Hashnode/gql-skill/blob/main/skills/gql-api/references/mutations.md' }, searched: { chars: ['https://github.com/Hashnode/gql-skill/blob/main/skills/gql-api/references/mutations.md'], duration: ['https://github.com/Hashnode/gql-skill/blob/main/skills/gql-api/references/mutations.md'] } },
     ],
   },
   {
     channel: 'Blogger',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://support.google.com/blogger/answer/41641?hl=en', 'https://developers.google.com/blogger/docs/3.0/reference/posts'], media: ['https://support.google.com/blogger/answer/41641?hl=en', 'https://developers.google.com/blogger/docs/3.0/reference/posts'], duration: ['https://support.google.com/blogger/answer/41641?hl=en', 'https://developers.google.com/blogger/docs/3.0/reference/posts'] } },
     ],
   },
   {
     channel: 'Email',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { media: 'Personal Gmail attachments up to 25 MB; other email providers no hallado', chars: NO_DATA }, source: 'https://support.google.com/mail/answer/6584?hl=en', checked: '2026-12-30', limitSources: { media: 'https://support.google.com/mail/answer/6584?hl=en' }, searched: { chars: ['https://support.google.com/mail/answer/6584?hl=en', 'https://developers.google.com/workspace/gmail/api/guides/sending'], duration: ['https://support.google.com/mail/answer/6584?hl=en', 'https://developers.google.com/workspace/gmail/api/guides/sending'] } },
     ],
   },
   {
     channel: 'Medium',
     formats: [
-      { id: 'story', label: 'Story', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'story', label: 'Story', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://github.com/Medium/medium-api-docs', 'https://help.medium.com/hc/en-us/articles/215262517-Image-requirements-alt-text-and-captions-in-posts'], media: ['https://github.com/Medium/medium-api-docs', 'https://help.medium.com/hc/en-us/articles/215262517-Image-requirements-alt-text-and-captions-in-posts'], duration: ['https://github.com/Medium/medium-api-docs', 'https://help.medium.com/hc/en-us/articles/215262517-Image-requirements-alt-text-and-captions-in-posts'] } },
     ],
   },
   {
     channel: 'Discord',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 2000 }, source: 'https://docs.discord.com/developers/resources/message', checked: CHECKED, note: 'Message content is up to 2,000 characters.' },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 2000, media: 'Files up to 20 MiB each by default (may be higher with Nitro or server boosts); up to 10 rich embeds' }, source: 'https://docs.discord.com/developers/resources/message', checked: '2026-12-30', limitSources: { media: 'https://docs.discord.com/developers/reference and https://docs.discord.com/developers/resources/message' }, note: 'Message content is up to 2,000 characters.', searched: { duration: ['https://docs.discord.com/developers/reference', 'https://docs.discord.com/developers/resources/message'] } },
     ],
   },
   {
     channel: 'Slack',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 40000 }, source: 'https://docs.slack.dev/reference/methods/chat.postMessage/', checked: CHECKED, note: 'Slack truncates messages over 40,000 characters and recommends limiting text to 4,000.' },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 40000, media: 'Files up to 1 GB each; drag and drop up to 10 files into the message field' }, source: 'https://docs.slack.dev/reference/methods/chat.postMessage/', checked: '2026-12-30', limitSources: { media: 'https://slack.com/help/articles/201330736-Add-files-to-Slack' }, note: 'Slack truncates messages over 40,000 characters and recommends limiting text to 4,000.', searched: { duration: ['https://slack.com/help/articles/201330736-Add-files-to-Slack'] } },
     ],
   },
   {
     channel: 'Twitch',
     formats: [
-      { id: 'live', label: 'Live', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'live', label: 'Live', required: [NO_DATA], limits: { chars: 'Title 140 characters' }, source: 'https://dev.twitch.tv/docs/api/reference/channels', checked: '2026-12-30', limitSources: { chars: 'https://dev.twitch.tv/docs/api/reference/channels' }, note: 'Twitch API Modify Channel Information: title up to 140 characters; up to 10 tags of up to 25 characters each.', searched: { media: ['https://dev.twitch.tv/docs/api/reference/channels', 'https://dev.twitch.tv/docs/api/reference/#modify-channel-information'], duration: ['https://dev.twitch.tv/docs/api/reference/channels', 'https://dev.twitch.tv/docs/api/reference/#modify-channel-information'] } },
     ],
   },
   {
     channel: 'LumaEventPage',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://docs.luma.com/reference/post_v1-events-create', 'https://help.luma.com/p/creating-an-event'], media: ['https://docs.luma.com/reference/post_v1-events-create', 'https://help.luma.com/p/creating-an-event'], duration: ['https://docs.luma.com/reference/post_v1-events-create', 'https://help.luma.com/p/creating-an-event'] } },
     ],
   },
   {
     channel: 'Eventbrite',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 'Summary 140 characters' }, source: 'https://www.eventbrite.com/platform/docs/create-events', checked: '2026-12-30', limitSources: { chars: 'https://www.eventbrite.com/platform/docs/create-events' }, note: 'API: event summary limited to 140 characters. Event name and description limits: no hallado.', searched: { media: ['https://www.eventbrite.com/platform/docs/create-events', 'https://www.eventbrite.com/platform/api#/reference/event/create/create-an-event'], duration: ['https://www.eventbrite.com/platform/docs/create-events', 'https://www.eventbrite.com/platform/api#/reference/event/create/create-an-event'] } },
     ],
   },
   {
     channel: 'GumroadStorefront',
     formats: [
-      { id: 'product', label: 'Product', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'product', label: 'Product', required: [NO_DATA], limits: { media: 'Free products: 250 MB total; products priced above $0.99: up to 20 GB per file', chars: NO_DATA }, source: 'https://gumroad.com/help/article/289-file-size-limits-on-gumroad', checked: '2026-12-30', limitSources: { media: 'https://gumroad.com/help/article/289-file-size-limits-on-gumroad' }, searched: { chars: ['https://gumroad.com/help/article/289-file-size-limits-on-gumroad'], duration: ['https://gumroad.com/help/article/289-file-size-limits-on-gumroad'] } },
     ],
   },
   {
     channel: 'GitHubReleases',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { media: 'Up to 1,000 release assets; each file under 2 GiB', chars: NO_DATA }, source: 'https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', checked: '2026-12-30', limitSources: { media: 'https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases' }, searched: { chars: ['https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', 'https://docs.github.com/en/rest/releases/releases#create-a-release'], duration: ['https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases', 'https://docs.github.com/en/rest/releases/releases#create-a-release'] } },
     ],
   },
   {
     channel: 'Skool',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://help.skool.com/article/67-how-to-setup-categories', 'https://myskool.xyz/'], media: ['https://help.skool.com/article/67-how-to-setup-categories', 'https://myskool.xyz/'], duration: ['https://help.skool.com/article/67-how-to-setup-categories', 'https://myskool.xyz/'] } },
     ],
   },
   {
     channel: 'Spotify',
     formats: [
-      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { media: 'Cover art: TIFF, PNG or JPG; 640 to 10,000 px wide and tall; 1:1 aspect ratio; sRGB', chars: NO_DATA }, source: 'https://support.spotify.com/us/artists/article/cover-art-requirements/', checked: '2026-12-30', limitSources: { media: 'https://support.spotify.com/us/artists/article/cover-art-requirements/' }, searched: { chars: ['https://support.spotify.com/us/artists/article/cover-art-requirements/', 'https://support.spotify.com/us/artists/article/audio-file-delivery/'], duration: ['https://support.spotify.com/us/artists/article/cover-art-requirements/', 'https://support.spotify.com/us/artists/article/audio-file-delivery/'] } },
     ],
   },
   {
     channel: 'AppleMusic',
     formats: [
-      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { media: 'Cover art: JPG, PNG or GIF; perfect square; at least 4,000 x 4,000 px', chars: NO_DATA }, source: 'https://artists.apple.com/support/1120-cover-art', checked: '2026-12-30', limitSources: { media: 'https://artists.apple.com/support/1120-cover-art' }, searched: { chars: ['https://artists.apple.com/support/1120-cover-art'], duration: ['https://artists.apple.com/support/1120-cover-art'] } },
     ],
   },
   {
     channel: 'YouTubeMusic',
     formats: [
-      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { media: 'Partner delivery: FLAC or uncompressed WAV preferred, 320 kbps MP3 accepted; square album artwork up to 4,098 x 4,098 px', chars: NO_DATA }, source: 'https://support.google.com/youtube/answer/3506725?hl=en', checked: '2026-12-30', limitSources: { media: 'https://support.google.com/youtube/answer/3506725?hl=en' }, searched: { chars: ['https://support.google.com/youtube/answer/3506725?hl=en'], duration: ['https://support.google.com/youtube/answer/3506725?hl=en'] } },
     ],
   },
   {
     channel: 'AmazonMusic',
     formats: [
-      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://artists.amazonmusic.com/faqs', 'https://artists.amazonmusic.com/brand-guidelines'], media: ['https://artists.amazonmusic.com/faqs', 'https://artists.amazonmusic.com/brand-guidelines'], duration: ['https://artists.amazonmusic.com/faqs', 'https://artists.amazonmusic.com/brand-guidelines'] } },
     ],
   },
   {
     channel: 'Tidal',
     formats: [
-      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://support.tidal.com/hc/en-us/articles/17412130162961-HiRes-FLAC-audio'], media: ['https://support.tidal.com/hc/en-us/articles/17412130162961-HiRes-FLAC-audio'], duration: ['https://support.tidal.com/hc/en-us/articles/17412130162961-HiRes-FLAC-audio'] } },
     ],
   },
   {
     channel: 'Deezer',
     formats: [
-      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { media: 'Audio: FLAC preferred, MP3 from 128 kbps; cover PNG or JPEG, 500 x 500 to 4,096 x 4,096 px, up to 32 MB', chars: NO_DATA }, source: 'https://creatorsupport.deezer.com/hc/en-us/articles/5928712530077-How-To-Add-Music-To-Deezer-Through-A-Label', checked: '2026-12-30', limitSources: { media: 'https://creatorsupport.deezer.com/hc/en-us/articles/5928712530077-How-To-Add-Music-To-Deezer-Through-A-Label' }, searched: { chars: ['https://creatorsupport.deezer.com/hc/en-us/articles/5928712530077-How-To-Add-Music-To-Deezer-Through-A-Label'], duration: ['https://creatorsupport.deezer.com/hc/en-us/articles/5928712530077-How-To-Add-Music-To-Deezer-Through-A-Label'] } },
     ],
   },
   {
     channel: 'Pandora',
     formats: [
-      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Music release', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://delivery.pandora.com/s/'], media: ['https://delivery.pandora.com/s/'], duration: ['https://delivery.pandora.com/s/'] } },
     ],
   },
   {
     channel: 'Tumblr',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: 524288, media: 'Image or GIF blocks: 30 on web, 10 in apps; 1 uploaded video plus up to 9 embedded videos; 10 audio blocks' }, source: 'https://help.tumblr.com/knowledge-base/writing-posts/', checked: '2026-12-30', limitSources: { chars: 'https://help.tumblr.com/knowledge-base/writing-posts/', media: 'https://help.tumblr.com/knowledge-base/writing-posts/' }, note: 'Whole post, including its full reblog trail: 524,288 characters. One text block: 4,096 characters.', searched: { duration: ['https://help.tumblr.com/knowledge-base/writing-posts/', 'https://www.tumblr.com/docs/en/api/v2'] } },
     ],
   },
   {
     channel: 'VK',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: ['text, photos, videos, snippet links or an article'], limits: { media: 'Up to 10 photos or videos; one file; one link', chars: NO_DATA }, source: 'https://dev.vk.com/en/method/wall.post', checked: '2026-12-30', limitSources: { media: 'https://dev.vk.com/en/method/wall.post' }, searched: { chars: ['https://dev.vk.com/en/method/wall.post', 'https://dev.vk.com/ru/method/wall.post'], duration: ['https://dev.vk.com/en/method/wall.post', 'https://dev.vk.com/ru/method/wall.post'] } },
     ],
   },
   {
     channel: 'MeWe',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://support.mewe.com/hc/en-us/articles/360053043193-What-content-can-I-post-on-MeWe'], media: ['https://support.mewe.com/hc/en-us/articles/360053043193-What-content-can-I-post-on-MeWe'], duration: ['https://support.mewe.com/hc/en-us/articles/360053043193-What-content-can-I-post-on-MeWe'] } },
     ],
   },
   {
     channel: 'Lemmy',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: ['title'], limits: { chars: 'Title 200 characters; body 50,000 UTF-16 units' }, source: 'https://github.com/LemmyNet/lemmy/blob/main/crates/utils/src/utils/validation.rs', checked: '2026-12-30', limitSources: { chars: 'https://github.com/LemmyNet/lemmy/blob/main/crates/utils/src/utils/validation.rs' }, note: 'Official Lemmy source code on main. Servers running older releases may differ.', searched: { media: ['https://github.com/LemmyNet/lemmy/blob/main/crates/utils/src/utils/validation.rs'], duration: ['https://github.com/LemmyNet/lemmy/blob/main/crates/utils/src/utils/validation.rs'] } },
     ],
   },
   {
     channel: 'Whop',
     formats: [
-      { id: 'product', label: 'Product', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'product', label: 'Product', required: ['title'], limits: { chars: 'Title 80 characters; headline 80 characters; description 1,500 characters' }, source: 'https://docs.whop.com/api-reference/products/create-product', checked: '2026-12-30', limitSources: { chars: 'https://docs.whop.com/api-reference/products/create-product' }, searched: { media: ['https://docs.whop.com/api-reference/products/create-product'], duration: ['https://docs.whop.com/api-reference/products/create-product'] } },
     ],
   },
   {
     channel: 'Farcaster',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: 'https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md', checked: CHECKED, note: 'Protocol limit is 1,024 UTF-8 bytes for cast text; no character limit is stated.' },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: '1,024 UTF-8 bytes', media: 'Up to 2 embeds per cast' }, source: 'https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md', checked: '2026-12-30', limitSources: { chars: 'https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md', media: 'https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md' }, note: 'Protocol limit is 1,024 UTF-8 bytes for cast text; no character limit is stated.', searched: { duration: ['https://github.com/farcasterxyz/protocol/blob/main/docs/SPECIFICATION.md'] } },
     ],
   },
   {
     channel: 'Nostr',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://github.com/nostr-protocol/nips/blob/master/01.md'], media: ['https://github.com/nostr-protocol/nips/blob/master/01.md'], duration: ['https://github.com/nostr-protocol/nips/blob/master/01.md'] } },
     ],
   },
   {
     channel: 'Kick',
     formats: [
-      { id: 'live', label: 'Live', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'live', label: 'Live', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://docs.kick.com/apis/channels'], media: ['https://docs.kick.com/apis/channels'], duration: ['https://docs.kick.com/apis/channels'] } },
     ],
   },
   {
     channel: 'Dribbble',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://developer.dribbble.com/v2/shots/', 'https://developer.dribbble.com/v2/attachments/'], media: ['https://developer.dribbble.com/v2/shots/', 'https://developer.dribbble.com/v2/attachments/'], duration: ['https://developer.dribbble.com/v2/shots/', 'https://developer.dribbble.com/v2/attachments/'] } },
     ],
   },
   {
     channel: 'Listmonk',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://listmonk.app/docs/apis/campaigns/'], media: ['https://listmonk.app/docs/apis/campaigns/'], duration: ['https://listmonk.app/docs/apis/campaigns/'] } },
     ],
   },
   {
     channel: 'ProductHunt',
     formats: [
-      { id: 'launch', label: 'Launch', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'launch', label: 'Launch', required: [NO_DATA], limits: { chars: 'Name 40 characters; tagline 60 characters; description 500 characters', media: 'Thumbnail: JPG, PNG or GIF up to 2 MB' }, source: 'https://www.producthunt.com/launch/preparing-for-launch', checked: '2026-12-30', limitSources: { chars: 'https://www.producthunt.com/launch/preparing-for-launch', media: 'https://www.producthunt.com/launch/preparing-for-launch' }, note: 'Launch tags are required, up to 3. Other required fields: no hallado.', searched: { duration: ['https://www.producthunt.com/launch/preparing-for-launch'] } },
     ],
   },
   {
     channel: 'Quora',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://business.quora.com/resources/writing-on-quora-as-a-business'], media: ['https://business.quora.com/resources/writing-on-quora-as-a-business'], duration: ['https://business.quora.com/resources/writing-on-quora-as-a-business'] } },
     ],
   },
   {
     channel: 'HackerNews',
     formats: [
-      { id: 'submission', label: 'Submission', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'submission', label: 'Submission', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://news.ycombinator.com/newsfaq.html', 'https://news.ycombinator.com/newsguidelines.html'], media: ['https://news.ycombinator.com/newsfaq.html', 'https://news.ycombinator.com/newsguidelines.html'], duration: ['https://news.ycombinator.com/newsfaq.html', 'https://news.ycombinator.com/newsguidelines.html'] } },
     ],
   },
   {
     channel: 'LemonSqueezy',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://docs.lemonsqueezy.com/api/files'], media: ['https://docs.lemonsqueezy.com/api/files'], duration: ['https://docs.lemonsqueezy.com/api/files'] } },
     ],
   },
   {
     channel: 'itchio',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { media: 'HTML5 game default: up to 1,000 files, 500 MB total after extraction, 200 MB per file', chars: NO_DATA }, source: 'https://itch.io/docs/creators/html5', checked: '2026-12-30', limitSources: { media: 'https://itch.io/docs/creators/html5' }, searched: { chars: ['https://itch.io/docs/creators/html5', 'https://itch.io/docs/creators/getting-started'], duration: ['https://itch.io/docs/creators/html5', 'https://itch.io/docs/creators/getting-started'] } },
     ],
   },
   {
     channel: 'Steam',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { media: 'Store page guidance: description images smaller than 5 MB; screenshots and GIFs below 15 MB in total (performance guidance)', chars: NO_DATA }, source: 'https://partner.steamgames.com/doc/store/page/description', checked: '2026-12-30', limitSources: { media: 'https://partner.steamgames.com/doc/store/page/description' }, searched: { chars: ['https://partner.steamgames.com/doc/store/page/description', 'https://partner.steamgames.com/doc/store/application/description'], duration: ['https://partner.steamgames.com/doc/store/page/description', 'https://partner.steamgames.com/doc/store/application/description'] } },
     ],
   },
   {
     channel: 'IndieHackers',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://www.indiehackers.com/about'], media: ['https://www.indiehackers.com/about'], duration: ['https://www.indiehackers.com/about'] } },
     ],
   },
   {
     channel: 'Kit',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://developers.kit.com/api-reference/broadcasts/create-a-broadcast'], media: ['https://developers.kit.com/api-reference/broadcasts/create-a-broadcast'], duration: ['https://developers.kit.com/api-reference/broadcasts/create-a-broadcast'] } },
     ],
   },
   {
     channel: 'beehiiv',
     formats: [
-      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: CHECKED },
+      { id: 'post', label: 'Post', required: [NO_DATA], limits: { chars: NO_DATA }, source: NO_DATA, checked: '2026-12-30', searched: { chars: ['https://developers.beehiiv.com/api-reference/posts/create'], media: ['https://developers.beehiiv.com/api-reference/posts/create'], duration: ['https://developers.beehiiv.com/api-reference/posts/create'] } },
     ],
   },
 ];
