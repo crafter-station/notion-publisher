@@ -67,6 +67,7 @@ const CHECKS = [
   'check-brands-two-typefully.mjs',
   'check-onboarding.mjs',
   'check-destination-route-unit.mjs',
+  'check-channel-sync-unit.mjs',
   'check-orchestration-router.mjs',
   'check-credential-vault.mjs',
   'check-provider-connect.mjs',
