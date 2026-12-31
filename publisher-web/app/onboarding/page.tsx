@@ -54,7 +54,8 @@ const PROVIDERS: ProviderRow[] = [
   { key: 'once', name: 'ONCE', logo: 'once', connectors: ['once'], note: 'Music and podcast distribution' },
   { key: 'upload_post', name: 'Upload-Post', logo: 'upload_post', connectors: [], note: 'Social route: text posts to X, LinkedIn, Facebook, Threads, Bluesky and more. Preview adapter. Env UPLOAD_POST_API_KEY' },
   { key: 'zernio', name: 'Zernio', logo: 'zernio', connectors: [], note: 'Social route (ex Late): several platforms in one request. Preview adapter. Env ZERNIO_API_KEY' },
-  { key: 'buffer', name: 'Buffer', logo: 'buffer', connectors: [], note: 'Social route: Buffer GraphQL API. Preview adapter. Env BUFFER_API_KEY' },
+  { key: 'buffer', name: 'Buffer', logo: 'buffer', connectors: ['buffer'], note: 'GraphQL API. Discovers connected profiles. Env BUFFER_API_KEY. Multi-account: BUFFER_API_KEY_2' },
+  { key: 'metricool', name: 'Metricool', logo: 'metricool', connectors: ['metricool'], note: 'REST scheduler. Advanced/Custom plan. Env METRICOOL_API_TOKEN + METRICOOL_USER_ID' },
 ];
 
 const MCP_PRESETS = [

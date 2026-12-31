@@ -143,8 +143,8 @@ export default function ProvidersPage() {
           <h1>Providers</h1>
           <p>
             Open Publisher routes each post through a provider account. Add several accounts of the same provider
-            (for example three free Zernio accounts) to unlock more channels without storing secrets — only environment
-            variable names.
+            (for example three free Zernio accounts) to unlock more channels without storing secrets. Only environment
+            variable names are stored.
           </p>
         </div>
         <Link href="/connectors" className="op-button">Advanced connectors</Link>

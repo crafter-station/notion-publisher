@@ -1,6 +1,8 @@
 import { registerBuiltInAdapters } from './builtin-adapters';
+import { registerLiveBufferAndMetricool } from '../buffer-metricool-orchestration';
 
 registerBuiltInAdapters();
+registerLiveBufferAndMetricool();
 
 export type {
   AccountQuota,

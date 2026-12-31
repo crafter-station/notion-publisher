@@ -12,6 +12,9 @@ import {
 import { validateChannelCaption } from '../caption-validator';
 import { resolveFirstComment } from '../channel-settings';
 import { compilePostizDryRunPayload } from './postiz-adapter';
+import { BUFFER_CHANNELS } from './buffer-adapter';
+import { METRICOOL_CHANNELS } from './metricool-adapter';
+import { socialAdapter } from './social-adapter-registry';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { channelCatalog } from '../channels';
@@ -79,6 +82,12 @@ const definitions = {
   ],
   restream: ['video', ['Restream'], ['RESTREAM_ACCESS_TOKEN']],
   skool: ['community', ['Skool'], ['SKOOL_API_KEY','SKOOL_GROUP_ID']],
+  buffer: ['social', [...BUFFER_CHANNELS] as string[], ['BUFFER_API_KEY']],
+  metricool: [
+    'social',
+    [...METRICOOL_CHANNELS] as string[],
+    ['METRICOOL_API_TOKEN', 'METRICOOL_USER_ID'],
+  ],
 } satisfies Record<string, [string, string[], string[]]>;
 export type Connector = keyof typeof definitions;
 export const connectorIds = Object.keys(definitions) as Connector[];
@@ -97,7 +106,7 @@ export function connectors(
       (key) => typeof bindings[key] === 'string' && bindings[key].trim(),
     );
     const capabilityMode = ['typefully','postly','postiz','composio_reddit','luma','composio_eventbrite','restream','skool',
-      'native_dailydev','native_x','native_devto','native_mastodon','native_telegram'].includes(id) ? 'publish' : 'manual';
+      'native_dailydev','native_x','native_devto','native_mastodon','native_telegram','buffer','metricool'].includes(id) ? 'publish' : 'manual';
     const gateReasons = configured ? [] : ['missing_config'];
     return {
       id,
@@ -112,7 +121,17 @@ export function connectors(
         channels.map((channel) => [channel, mediaProfile(channel, id)]),
       ),
       caveats:
-        id === 'composio_linkedin' ? ['Mentions render as plain text.'] : [],
+        id === 'composio_linkedin'
+          ? ['Mentions render as plain text.']
+          : id === 'buffer'
+            ? [
+                'Public HTTPS media URLs only (media_public_urls). No publishing webhooks; poll post(id). Free plan = 10 scheduled posts per channel.',
+              ]
+            : id === 'metricool'
+              ? [
+                  'Advanced/Custom plan required. publicationDate must be in the future. Public HTTPS media URLs only. No publishing webhooks.',
+                ]
+              : [],
       capabilityMode,
       configured,
       configKeys: keys,
@@ -531,6 +550,30 @@ function preview(
         integrationId: account?.accountId,
         media: mediaIds.map((id) => media.find((m) => m.id === id)!),
       });
+    case 'buffer':
+    case 'metricool': {
+      const adapter = socialAdapter(id);
+      need(text.trim() || mediaIds.length || s.media_public_urls, 'content_required');
+      if (['Instagram', 'TikTok', 'YouTube', 'Pinterest'].includes(channelId))
+        need(mediaIds.length || s.media_public_urls, 'media_required');
+      need(account?.accountId || adapter, 'destination_account_required');
+      payload = adapter
+        ? {
+            provider: adapter.docs.label,
+            source: adapter.docs.sourceUrl,
+            checked: adapter.docs.checked,
+            webhooks: adapter.docs.webhooks,
+            planNotes: adapter.docs.planNotes,
+            channelId,
+            accountId: account?.accountId ?? null,
+            text,
+            mediaIds,
+            mediaPublicUrls: s.media_public_urls ?? null,
+            scheduled: true,
+          }
+        : { text, mediaIds };
+      break;
+    }
     case 'gumroad': {
       const price = s.gumroad_price_cents;
       need(title.trim() && text.trim(), 'title_and_landing_copy_required');

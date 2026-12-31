@@ -21,6 +21,13 @@ const { pickRoute, remainingPosts, registerProviderAdapter, getProviderAdapter, 
   await load(new URL('../lib/orchestration/index.ts', import.meta.url))
 );
 
+assert.equal(getProviderAdapter('buffer').implementation, 'existing', 'Buffer live adapter replaces the built-in preview');
+assert.equal(getProviderAdapter('metricool').implementation, 'existing', 'Metricool live adapter replaces the built-in preview');
+assert.equal(getProviderAdapter('buffer').envBase, 'BUFFER_API_KEY');
+assert.equal(getProviderAdapter('metricool').envBase, 'METRICOOL_API_TOKEN');
+assert.ok(getProviderAdapter('metricool').supportedChannels.includes('Bluesky'));
+assert.equal(getProviderAdapter('metricool').supportedChannels.includes('Twitch'), false);
+
 const zernio = (id, label, postsUsed, position, brandId = 'brand-a') => toRouteAccount({
   id, provider: 'zernio', providerLabel: 'Zernio', label, envVarName: 'ZERNIO_API_KEY',
   channels: ['X', 'Instagram'], position, health: 'configured', brandId,

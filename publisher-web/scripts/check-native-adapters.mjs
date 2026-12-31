@@ -43,7 +43,7 @@ const channels = Object.keys(preferredConnectors);
 const catalog = await api('connectors'),
   health = await api('accounts/health');
 for (const list of [catalog, health]) {
-  assert.equal(list.items.length, 31);
+  assert.equal(list.items.length, 33);
   for (const id of [
     ...Object.values(preferredConnectors),
     ...Object.values(expandedNativeConnectors),
@@ -314,5 +314,5 @@ assert.deepEqual(select(variants, 'Substack', 'native_substack').selectedIds, [
 ]);
 
 console.log(
-  '31 connectors, 14 gated native previews, 3 Telegram methods, text limits, video rejection and atomic media group edits passed.',
+  '33 connectors, 14 gated native previews, 3 Telegram methods, text limits, video rejection and atomic media group edits passed.',
 );

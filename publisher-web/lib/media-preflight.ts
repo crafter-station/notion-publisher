@@ -44,6 +44,8 @@ const profiles: Record<string, [number, string[]]> = {
   // Videos map to Restream Video Storage; images are separate event covers.
   restream: [100, visual],
   skool: [5, images],
+  buffer: [10, visual],
+  metricool: [10, visual],
 };
 export function mediaProfile(channelId: string, connectorId: string) {
   const [mb, mimes] = Object.hasOwn(profiles, connectorId)

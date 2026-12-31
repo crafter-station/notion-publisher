@@ -1,6 +1,8 @@
 import { redditConnections } from './reddit-connections';
 import { postizConnections } from './postiz-connections';
 import { typefullyConnections } from './typefully-connections';
+import { bufferConnections } from './buffer-connections';
+import { metricoolConnections } from './metricool-connections';
 import {
   postlyConnections,
   identityConnections,
@@ -14,4 +16,6 @@ export const connectionReaders = {
       luma: () => identityConnections('luma'),
       github: () => identityConnections('github'),
       skool: () => identityConnections('skool'),
+      buffer: bufferConnections,
+      metricool: metricoolConnections,
     };

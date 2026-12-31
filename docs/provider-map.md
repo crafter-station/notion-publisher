@@ -42,7 +42,8 @@ operational; preserve existing work for subsequent migration.
 
 | Provider | Documented surface | Open Publisher state |
 |---|---|---|
-| Buffer | GraphQL, MCP, CLI; channels, posts, ideas, organizations | Mapped; no account connected or adapter implemented |
+| Buffer | GraphQL at api.buffer.com; channels, posts, organizations | Implemented in publisher-web (`buffer` connector). Multi-account via BUFFER_API_KEY[_N]. Channel discovery from GraphQL. No webhooks; poll `post(id)`. See docs/open-publisher/BUFFER-METRICOOL.md (checked 2026-12-31). |
+| Metricool | REST at app.metricool.com/api; scheduler posts, brands | Implemented in publisher-web (`metricool` connector). Multi-account via METRICOOL_API_TOKEN[_N] + USER_ID. Advanced/Custom plans only. See docs/open-publisher/BUFFER-METRICOOL.md (checked 2026-12-31). |
 | Hootsuite | REST API and publishing via Perch MCP | Mapped; no account connected or adapter implemented |
 | Other schedulers | Investigate official API/MCP, supported actions, access conditions and account discovery | Requests can be mapped without claiming support |
 

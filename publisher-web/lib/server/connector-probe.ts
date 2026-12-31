@@ -331,6 +331,22 @@ const RATE_LIMIT_GUIDANCE: Record<Connector, RateLimitGuidance> = {
     maxRetries: 0,
     backoffStrategy: 'manual-review',
   },
+  buffer: {
+    limitSummary:
+      'Buffer GraphQL API (api.buffer.com). Scheduled-post limits are per channel (Free = 10). No publishing webhooks.',
+    retryPolicy:
+      'Retry 429/5xx with exponential jitter. Do not auto-retry MutationError plan or notification failures. Poll post(id) for status.',
+    maxRetries: 3,
+    backoffStrategy: 'exponential-jitter',
+  },
+  metricool: {
+    limitSummary:
+      'Metricool REST API is Advanced/Custom only. Per-network posting limits apply; publicationDate must be in the future.',
+    retryPolicy:
+      'Retry 429/5xx with exponential jitter. Do not retry 403 FREE_PLAN. Poll GET /v2/scheduler/posts/{id} (no outbound webhooks).',
+    maxRetries: 3,
+    backoffStrategy: 'exponential-jitter',
+  },
 };
 
 function isEnvPresent(

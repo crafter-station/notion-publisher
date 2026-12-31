@@ -26,15 +26,24 @@ assert.equal((await target('Instagram')).error,'Missing key: POSTLY_WORKSPACE_ID
 delete env.OPEN_PUBLISHER_MOCK_MISSING;
 env.OPEN_PUBLISHER_MOCK_MULTIPLE='1';
 for(const name of ['X','Instagram']) assert.match((await target(name)).error,/Multiple accounts/);
+assert.match((await target('X','buffer')).error,/Multiple accounts/);
+assert.match((await target('X','metricool')).error,/Multiple accounts/);
 assert.equal((await target('X',undefined,undefined,'2:x')).accountId,'2');
 assert.equal((await target('Instagram',undefined,undefined,'test-instagram2')).accountId,'test-instagram2');
 env.OPEN_PUBLISHER_MOCK_MULTIPLE='';
-for (const [channel,provider,mediaIds=[]] of [['X',undefined,['image']],['Instagram',undefined,['image']],['YouTube',undefined,['video']],['LumaEventPage'],['Eventbrite'],['Meetup'],['LinkedIn'],['Reddit'],['dailydev'],['Restream'],['Lemmy'],['Telegram','native_telegram'],['X','native_x'],['Devto'],['Mastodon','native_mastodon'],['Skool']]) {
+for (const [channel,provider,mediaIds=[]] of [['X',undefined,['image']],['Instagram',undefined,['image']],['YouTube',undefined,['video']],['LumaEventPage'],['Eventbrite'],['Meetup'],['LinkedIn'],['Reddit'],['dailydev'],['Restream'],['Lemmy'],['Telegram','native_telegram'],['X','native_x'],['Devto'],['Mastodon','native_mastodon'],['Skool'],['X','buffer'],['X','metricool'],['LinkedIn','buffer'],['LinkedIn','metricool']]) {
  const resolved=await target(channel,provider,event);
  const outcome=await deliver('fixture',resolved,{...content,event,mediaIds});
- assert.equal(outcome.status,'sent',channel+': '+outcome.error);
+ assert.equal(outcome.status,'sent',channel+'/'+(provider??'default')+': '+outcome.error);
  assert.ok(outcome.receipt);
 }
+const publicMedia={...content,settings:{...content.settings,media_public_urls:'https://cdn.example.invalid/photo.jpg'}};
+assert.equal((await deliver('fixture',await target('Instagram','buffer'),publicMedia)).status,'sent');
+assert.equal((await deliver('fixture',await target('Instagram','metricool'),publicMedia)).status,'sent');
+assert.match((await deliver('fixture',await target('Instagram','buffer'),{...content,mediaIds:['image']})).error,/public HTTPS/);
+const future=new Date(Date.now()+3600_000).toISOString();
+assert.equal((await deliver('fixture',await target('X','buffer'),{...content,scheduledAt:future})).receipt,'test-buffer-post');
+assert.equal((await deliver('fixture',await target('X','metricool'),{...content,scheduledAt:future})).receipt,'99');
 for(const channel of ['HackerNews','Quora','Partiful','unknown']) assert.equal((await target(channel)).manual,true);
 assert.match((await deliver('fixture',await target('Reddit'),{...content,mediaIds:['image']})).error,/unsupported/);
 assert.match((await deliver('fixture',await target('Instagram'),content)).error,/requires attached/);

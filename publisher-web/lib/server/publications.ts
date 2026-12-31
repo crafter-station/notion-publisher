@@ -143,10 +143,12 @@ export async function publications(request:Request) {
       requested=matches[0].connectorId;
     }
     const target=await resolveTarget(db,workspace,draftId,channel,requested,event,selected);
+    const remoteSchedule=target.provider==='buffer'||target.provider==='metricool';
     const content:DeliveryContent=draft ? {
       title:draft.title,text:channelCopy(draft.versions,draft.body,channel,target.provider==='postiz'),
       mediaIds:draft.mediaIds,settings:draft.channelSettings,
-    } : {title:event!.title,text:event!.description,mediaIds:[],event};
+      ...(remoteSchedule && scheduledAt ? {scheduledAt} : {}),
+    } : {title:event!.title,text:event!.description,mediaIds:[],event,...(remoteSchedule && scheduledAt ? {scheduledAt} : {})};
     const snapshot=JSON.stringify({draftId,revision:input.revision??null,scheduledAt,provider:requested,selected,target,content} satisfies Snapshot);
     const id=await hashToken(JSON.stringify([workspace,transport,snapshot]));
     rows.push({id,workspace_id:workspace,snapshot,status:target.manual?'manual':target.error?'failed':'ready',error:target.error??null,receipt:null,attempt:0});
@@ -155,9 +157,14 @@ export async function publications(request:Request) {
   if(input.action==='prepare') return respond({confirmation,items:rows.map(item)});
   if(input.confirmation!==confirmation) throw new ApiError(409,'confirmation_changed','Content or targets changed. Review and confirm again.');
   const now=new Date().toISOString();
-  await db.batch(rows.map(row=>db.prepare(`INSERT OR IGNORE INTO publications
+  await db.batch(rows.map(row=>{
+    const provider=(JSON.parse(row.snapshot) as Snapshot).target.provider;
+    const remote=provider==='buffer'||provider==='metricool';
+    const queued=row.status==='ready' && scheduledAt && !remote;
+    return db.prepare(`INSERT OR IGNORE INTO publications
     (id,workspace_id,transport,draft_id,confirmed_by,snapshot,due,status,error,updated) VALUES (?,?,?,?,?,?,?,?,?,?)`)
-    .bind(row.id,workspace,transport,draftId,userId,row.snapshot,scheduledAt,row.status==='ready' && scheduledAt?'scheduled':row.status,row.error,now)));
+    .bind(row.id,workspace,transport,draftId,userId,row.snapshot,remote?null:scheduledAt,queued?'scheduled':row.status,row.error,now);
+  }));
   const items=[];
   for(const row of rows){
     const saved=await load(db,workspace,row.id);
