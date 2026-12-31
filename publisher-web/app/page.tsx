@@ -2881,12 +2881,11 @@ export default function Home() {
                 })}
               </div>
               </div>
-              <output className="draft-notice">
-                {message ||
-                  (record
-                    ? 'Team draft · Version ' + record.revision
-                    : 'Save your draft to continue on another device.')}
-              </output>
+              {message && (
+                <output className="composer-status" data-composer-status="true" aria-live="polite">
+                  {message}
+                </output>
+              )}
             </section>
             <aside className="inspector">
               <details className="inspector-tools" data-inspector-tools="true">
@@ -3058,10 +3057,6 @@ export default function Home() {
               </details>
             </aside>
           </div>
-          <footer className="desk-footer">
-            <span>Fewer tabs. More room to write.</span>
-            <span>Open Publisher / Crafter Station</span>
-          </footer>
           <div className="mobile-action-bar" data-mobile-action-bar="true" role="toolbar" aria-label="Composer actions">
             <button
               type="button"

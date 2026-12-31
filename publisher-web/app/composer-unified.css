@@ -932,3 +932,17 @@ html .publisher.compact .mobile-mode-switcher { display: none; }
 .publisher .topbar .sl-header-tabs { flex: none; }
 /* Hide inline Refine text button in post heading — sparkle in meta toolbar triggers it */
 .publisher .composer-shell:has(.uc-selector) .thread-post-title .refine-post { display: none; }
+
+/* ================================================================
+   #182 — Non-intrusive status/error line (replaces draft-notice box)
+   ================================================================ */
+.publisher .composer-status {
+  display: block;
+  max-width: 495px;
+  margin: 0 auto 16px;
+  padding: 0 24px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--op-quiet);
+  overflow-wrap: anywhere;
+}

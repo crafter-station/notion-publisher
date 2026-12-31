@@ -5825,8 +5825,7 @@ html[data-theme='light'] {
 .publisher.focus-mode .page-heading,
 .publisher.focus-mode .publication-set-picker,
 .publisher.focus-mode .op-quickstart,
-.publisher.focus-mode .op-quickstart-restore,
-.publisher.focus-mode .desk-footer {
+.publisher.focus-mode .op-quickstart-restore {
   display: none;
 }
 .publisher.focus-mode .composer-shell {
