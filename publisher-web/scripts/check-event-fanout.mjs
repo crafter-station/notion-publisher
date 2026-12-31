@@ -83,3 +83,12 @@ for (const value of ['..', '../other', 'https://www.eventbrite.com/', 'two value
   assert.ok(eventErrors(make({ eventbriteOrganizationId: value })).length, value);
 }
 console.log('Event identifier setup tests passed.');
+
+for (const event of [make(), make({ venue: '', onlineUrl: 'https://example.com/live' }), make({ meetupGroupUrlname: 'community-builders' })]) {
+  const target = fanOutEvent(event).find((item) => item.channel === 'Meetup');
+  assert.equal(target.request.method, 'POST');
+  assert.equal(target.request.url, 'https://api.meetup.com/gql-ext');
+  assert.ok(target.request.body.query.includes('createEvent(input: $input)'));
+  assert.ok(target.source.includes('https://www.meetup.com/graphql/guide/'));
+}
+console.log('Meetup endpoint tests passed.');
