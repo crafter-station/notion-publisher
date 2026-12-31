@@ -7,6 +7,10 @@ import { ApiError, context, respond } from './context';
 import { readInput } from './drafts';
 import { channelCatalog } from '../channels';
 import { defaultEnvVarName, routeText } from '../provider-instances';
+import {
+  summarizeBrandConnections,
+  type EnrichedBrandRoute,
+} from '../brand-connections';
 import { pickRoute, routeReceipt, toRouteAccount } from '../orchestration';
 import { ensureProviderInstancesTable, loadInstances } from './provider-instances';
 
@@ -16,7 +20,11 @@ export type Brand = {
   handle: string;
   logo: string;
   timezone: string;
-  routes: { channel: string; instanceId: string; provider: string; providerLabel: string; accountLabel: string; envVarName: string; note: string }[];
+  routes: EnrichedBrandRoute[];
+  connectedCount: number;
+  mappedCount: number;
+  connectedAccounts: number;
+  totalAccounts: number;
 };
 
 type BrandRow = { id: string; name: string; handle: string; logo: string; timezone: string };
@@ -130,24 +138,16 @@ async function seedBrands(db: D1Database, workspaceId: string) {
 export async function listBrands(db: D1Database, workspaceId: string): Promise<Brand[]> {
   const brands = await db.prepare('SELECT id, name, handle, logo, timezone FROM brands WHERE workspace_id=? ORDER BY name').bind(workspaceId).all<BrandRow>();
   const instances = await loadInstances(db, workspaceId);
-  const byId = new Map(instances.map((i) => [i.id, i]));
   const routes = await db.prepare('SELECT brand_id, channel_id, instance_id, note FROM brand_routes WHERE workspace_id=?').bind(workspaceId).all<{ brand_id: string; channel_id: string; instance_id: string; note: string }>();
-  return brands.results.map((b) => ({
-    ...b,
-    routes: routes.results.filter((r) => r.brand_id === b.id).map((r) => {
-      const inst = byId.get(r.instance_id);
-      return {
-        channel: r.channel_id,
-        instanceId: r.instance_id,
-        provider: inst?.provider ?? '',
-        providerLabel: inst?.providerLabel ?? '',
-        accountLabel: inst?.label ?? '',
-        envVarName: inst?.envVarName ?? '',
-        note: r.note,
-        routeText: inst ? routeText(inst.providerLabel, b.name) : '',
-      };
-    }),
-  }));
+  return brands.results.map((b) => {
+    const rawRoutes = routes.results
+      .filter((r) => r.brand_id === b.id)
+      .map((r) => ({ channel: r.channel_id, instanceId: r.instance_id, note: r.note }));
+    return {
+      ...b,
+      ...summarizeBrandConnections(b.id, b.name, rawRoutes, instances),
+    };
+  });
 }
 
 async function ready(db: D1Database, workspaceId: string) {
@@ -188,7 +188,7 @@ export async function getBrands(request: Request) {
 }
 
 function text(value: unknown, max: number, fallback = '') {
-  if (value === undefined) return fallback;
+  if (value === undefined || value === null) return fallback;
   if (typeof value !== 'string' || value.trim().length > max) throw new ApiError(400, 'invalid_brand_field', 'Brand fields must be text up to ' + max + ' characters.');
   return value.trim();
 }
@@ -197,15 +197,32 @@ export async function createBrand(request: Request) {
   const ctx = await context(request, true);
   if (ctx.role === 'approver') throw new ApiError(403, 'editor_required', 'Editing access required.');
   await ready(ctx.db, ctx.workspaceId);
-  const input = (await readInput(request)) as Record<string, unknown>;
+  await ensureCrafterStation(ctx.db, ctx.workspaceId);
+  const raw = await readInput(request);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ApiError(400, 'invalid_brand_input', 'Send a JSON object with a brand name.');
+  }
+  const input = raw as Record<string, unknown>;
   const name = text(input.name, 60);
   if (!name) throw new ApiError(400, 'invalid_brand_name', 'Brand name is required.');
+  const existing = await ctx.db
+    .prepare('SELECT id FROM brands WHERE workspace_id=? AND LOWER(name)=LOWER(?)')
+    .bind(ctx.workspaceId, name)
+    .first<{ id: string }>();
+  if (existing) throw new ApiError(409, 'brand_exists', 'A brand with this name already exists.');
   const id = crypto.randomUUID();
+  const handle = text(input.handle, 60);
+  const logo = text(input.logo, 300);
+  const timezone = text(input.timezone, 60, 'America/Lima') || 'America/Lima';
   try {
     await ctx.db.prepare('INSERT INTO brands (id, workspace_id, name, handle, logo, timezone, created_at) VALUES (?,?,?,?,?,?,?)')
-      .bind(id, ctx.workspaceId, name, text(input.handle, 60), text(input.logo, 300), text(input.timezone, 60, 'America/Lima'), new Date().toISOString()).run();
-  } catch {
-    throw new ApiError(409, 'brand_exists', 'A brand with this name already exists.');
+      .bind(id, ctx.workspaceId, name, handle, logo, timezone, new Date().toISOString()).run();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/UNIQUE constraint failed/i.test(message)) {
+      throw new ApiError(409, 'brand_exists', 'A brand with this name already exists.');
+    }
+    throw error;
   }
   return respond({ brands: await listBrands(ctx.db, ctx.workspaceId), createdId: id }, 201);
 }

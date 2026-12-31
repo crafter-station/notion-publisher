@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { abortWithReason, isAbortError } from '../lib/abort';
 import type { ConnectionInventory } from '../lib/server/connections';
 export type PublicationSetSnapshot = {
   id: string;
@@ -52,10 +53,10 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
           cursor = result.nextCursor;
         } while (cursor);
         setSets(items);
-      } catch (e) { if (!controller.signal.aborted) setError((e as Error).message); }
+      } catch (e) { if (!isAbortError(e, controller.signal)) setError((e as Error).message); }
     }
     void list();
-    return () => controller.abort();
+    return () => abortWithReason(controller, 'Cancelled');
   }, [refresh]);
   const current = sets.find(set => set.id === value?.id);
   const stale = !!value && !!current && current.revision !== value.revision;

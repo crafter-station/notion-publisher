@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Film, Image as ImageIcon, Music, Paperclip, Upload, X } from 'lucide-react';
+import { abortWithReason, isAbortError } from '../lib/abort';
 import { selectMediaVariantsForChannel } from '../lib/media-preflight';
 const comparisons = [
   ['Postly · 5 MB', 'Instagram', 'postly'],
@@ -28,6 +29,14 @@ type Media = {
   partBytes: number;
   parts: { partNumber: number; uploaded: number }[];
 };
+export type AttachedMediaPreview = {
+  id: string;
+  fileName: string;
+  bytes: number;
+  mime: string;
+  variantGroup?: string;
+  previewUrl?: string;
+};
 type Attempt = { variantGroup?: string; file: File; key: string; id?: string };
 export function MediaManager({
   draftId,
@@ -50,7 +59,7 @@ export function MediaManager({
   revision?: number;
   mediaIds: string[];
   disabled: boolean;
-  onAttach: (id: string) => void;
+  onAttach: (id: string, media?: AttachedMediaPreview) => void;
   onRemove: (id: string) => void;
   externalDragActive?: boolean;
   droppedFile?: { file: File; seq: number } | null;
@@ -64,7 +73,7 @@ export function MediaManager({
   const [message, setMessage] = useState('');
   const lastDroppedSeqRef = useRef<number | null>(null);
   const active = useRef<AbortController | null>(null);
-  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => () => abortWithReason(active.current, 'Cancelled'), []);
   useEffect(() => {
     const controller = new AbortController();
     for (const id of mediaIds) {
@@ -75,16 +84,18 @@ export function MediaManager({
           if (!response.ok)
             throw new Error('Could not load file details.');
           const data: Media = await response.json();
-          setItems((previous) => ({ ...previous, [id]: data }));
+          if (!controller.signal.aborted) {
+            setItems((previous) => ({ ...previous, [id]: data }));
+          }
         })
-        .catch(() => {
-          if (!controller.signal.aborted)
+        .catch((error) => {
+          if (!isAbortError(error, controller.signal))
             setMessage(
               'Could not load all attachments. Reopen the draft.',
             );
         });
     }
-    return () => controller.abort();
+    return () => abortWithReason(controller, 'Cancelled');
   }, [mediaIds, revision]);
   async function upload(next: Attempt, explicitDraftId?: string) {
     const targetDraftId = explicitDraftId ?? draftId;
@@ -93,6 +104,7 @@ export function MediaManager({
     setBusy(true);
     setMessage('');
     setProgress(0);
+    abortWithReason(active.current, 'Superseded');
     const controller = new AbortController();
     active.current = controller;
     async function request(path: string, method = 'GET', body?: BodyInit) {
@@ -154,14 +166,28 @@ export function MediaManager({
       if (session.state !== 'ready')
         session = await request('/api/v1/media/' + session.id, 'POST', '{}');
       setItems((previous) => ({ ...previous, [session.id]: session }));
-      onAttach(session.id);
+      const previewUrl =
+        (next.file.type.startsWith('image/') ||
+          next.file.type.startsWith('video/')) &&
+        typeof URL !== 'undefined' &&
+        typeof URL.createObjectURL === 'function'
+          ? URL.createObjectURL(next.file)
+          : undefined;
+      onAttach(session.id, {
+        id: session.id,
+        fileName: session.fileName,
+        bytes: session.size,
+        mime: session.declaredType,
+        variantGroup: session.variantGroup,
+        previewUrl,
+      });
       setAttempt(null);
       setProgress(100);
       setMessage(
         'File uploaded privately. Save the draft to keep the attachment.',
       );
     } catch (error) {
-      if (!controller.signal.aborted)
+      if (!isAbortError(error, controller.signal))
         setMessage(
           error instanceof Error
             ? error.message

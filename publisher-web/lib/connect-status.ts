@@ -19,7 +19,9 @@ function hasMissingCredential(inst: ProviderInstance): boolean {
   return (
     inst.status === 'missing_env' ||
     inst.health === 'missing_env' ||
-    (inst.credentialHints?.some((hint) => hint.source === 'missing') ?? false)
+    (inst.credentialHints?.some(
+      (hint) => hint.required !== false && hint.source === 'missing',
+    ) ?? false)
   );
 }
 
