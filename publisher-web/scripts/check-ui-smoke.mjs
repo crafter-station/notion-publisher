@@ -434,11 +434,21 @@ try {
   await page.waitForFunction(() => {
     const btn = document.querySelector('.rail-new-draft');
     if (!btn) return false;
+    // The compact sidebar action must remain readable in the light theme.
+    const luminance = (color) => {
+      const rgb = (color.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    };
     const style = getComputedStyle(btn);
-    return (
-      style.backgroundColor === 'rgb(11, 107, 203)' &&
-      style.color === 'rgb(255, 255, 255)'
-    );
+    let background = style.backgroundColor;
+    for (let el = btn.parentElement; el && (background === 'transparent' || background === 'rgba(0, 0, 0, 0)'); el = el.parentElement) {
+      background = getComputedStyle(el).backgroundColor;
+    }
+    const fg = luminance(style.color), bg = luminance(background);
+    return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) >= 4.5;
   });
   await shoot('22-editor-light-desktop');
   await setTheme('dark');
