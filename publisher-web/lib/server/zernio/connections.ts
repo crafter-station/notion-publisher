@@ -1,10 +1,14 @@
 import { env } from 'cloudflare:workers';
+import { vaultOverlay } from '../credential-overlay';
 import type { ConnectionInventory } from '../connections';
 import { setting } from '../delivery-transport';
 import { listZernioAccounts, listZernioEnvKeys } from './accounts';
 
 export async function zernioConnections(): Promise<ConnectionInventory> {
-  const bindings = env as unknown as Record<string, unknown>;
+  const bindings: Record<string, unknown> = {
+    ...(env as unknown as Record<string, unknown>),
+    ...vaultOverlay(),
+  };
   const keys = listZernioEnvKeys(bindings);
   const result: ConnectionInventory = {
     provider: 'zernio',

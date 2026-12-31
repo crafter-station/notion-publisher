@@ -1,10 +1,12 @@
 import { registerBuiltInAdapters } from './builtin-adapters';
 import { registerLiveBufferAndMetricool } from '../buffer-metricool-orchestration';
 import { registerZernioAdapter } from '../zernio-orchestration';
+import { registerComposioAdapter } from '../composio-orchestration';
 
 registerBuiltInAdapters();
 registerLiveBufferAndMetricool();
 registerZernioAdapter();
+registerComposioAdapter();
 
 export type {
   AccountQuota,
