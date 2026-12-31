@@ -164,11 +164,12 @@ assert.equal(
 
 const phRes = adaptCopyForChannel({
   title: 'Open Publisher',
-  body: longCopy,
+  body: longCopy + ' ' + longCopy,
   channelId: 'Product Hunt',
 });
 assert.equal(phRes.channelId, 'ProductHunt');
-assert(Array.from(phRes.adaptedText).length <= 260);
+assert(Array.from(phRes.adaptedText).length <= 500);
+assert(Array.from(phRes.adaptedText).length > 260);
 assert(phRes.suggestedTags && phRes.suggestedTags.length <= 3);
 assert(phRes.warnings.length >= 1);
 assert.equal(
