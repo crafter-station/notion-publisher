@@ -1,5 +1,5 @@
 'use client';
-import { useBrandLibrary, matchesBrand } from '../../lib/active-brand';
+import { UNASSIGNED_BRAND, useBrandLibrary, matchesBrand, setActiveBrand } from '../../lib/active-brand';
 import { sortChannelIdsByPopularity } from '../../lib/channel-order';
 import { Publications, PublishAction } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
@@ -143,6 +143,7 @@ function LocalCalendar() {
   const allQueue = useList<Run>('queue');
   const allDrafts = useList<Draft>('drafts');
   const brandLibrary = useBrandLibrary();
+  const activeBrand = brandLibrary.brands.find((b) => b.id === brandLibrary.active);
   const queueData = useMemo(() => allQueue.data.filter((r) => matchesBrand(brandLibrary.active, r.draftId, brandLibrary.assignments)), [allQueue.data, brandLibrary.active, brandLibrary.assignments]);
   const draftData = useMemo(() => allDrafts.data.filter((d) => matchesBrand(brandLibrary.active, d.id, brandLibrary.assignments)), [allDrafts.data, brandLibrary.active, brandLibrary.assignments]);
   const queue = useMemo(() => ({ ...allQueue, data: queueData }), [allQueue, queueData]);
@@ -193,7 +194,8 @@ function LocalCalendar() {
   }, [expandedDay]);
 
   const [windows, setWindows] = useState<SchedulingWindow[] | null>(null);
-  const [draftId, setDraftId] = useState('');
+  const [rawDraftId, setDraftId] = useState('');
+  const draftId = draftData.some((d) => d.id === rawDraftId) ? rawDraftId : '';
   const [destination, setDestination] = useState('X');
   const [time, setTime] = useState('09:00');
   const [error, setError] = useState('');
@@ -591,6 +593,18 @@ function LocalCalendar() {
         </div>
       </div>
 
+      {brandLibrary.active && (
+        <div className="op-brand-banner" data-brand-filter-banner="true" data-active-brand={activeBrand?.name ?? brandLibrary.active}>
+          <span>
+            Showing calendar for{' '}
+            <strong>{activeBrand?.name ?? (brandLibrary.active === UNASSIGNED_BRAND ? 'Unassigned drafts' : 'Selected brand')}</strong>
+            {activeBrand?.handle ? ` (${activeBrand.handle})` : ''}
+          </span>
+          <div className="op-brand-banner-actions">
+            <button type="button" onClick={() => setActiveBrand('')}>Show all brands</button>
+          </div>
+        </div>
+      )}
       <Publications scheduledOnly />
       <h2>Schedule</h2>
       <section

@@ -19,6 +19,7 @@ const spanish = {
   'Channel formats': 'Formatos de canales',
   Events: 'Eventos',
   Onboarding: 'Configuración inicial',
+  'Onboarding / Setup': 'Configuración inicial',
   'Game publishing proposals': 'Propuestas de publicación de juegos',
   Analytics: 'Analítica',
   Sources: 'Fuentes',

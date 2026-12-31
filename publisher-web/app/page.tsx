@@ -1,7 +1,7 @@
 'use client';
 import { BrandSwitcher } from '../components/brand-switcher';
 import { ActiveLibraryFilters, NewDraftChevron, StudioLibraryControls, type LibraryFilters } from '../components/studio-library-controls';
-import { UNASSIGNED_BRAND, draftLibraryView, matchesBrand, refreshBrandLibrary, setActiveBrand, useBrandLibrary, type LibraryPublication, type LibraryView } from '../lib/active-brand';
+import { ACTIVE_BRAND_CHANGED_EVENT, UNASSIGNED_BRAND, draftLibraryView, matchesBrand, refreshBrandLibrary, setActiveBrand, useBrandLibrary, type LibraryPublication, type LibraryView } from '../lib/active-brand';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Search } from 'lucide-react';
 import { useProviderInstances } from '../lib/use-provider-instances';
@@ -568,6 +568,24 @@ export default function Home() {
     setActiveBrand(id);
     setLibraryView('drafts');
   }
+  const onExternalBrandChange = useEffectEvent((nextBrand: string) => {
+    setPendingBrand(null);
+    if (record && !saving && !dirty && nextBrand) {
+      const current = library.assignments[record.id] ?? '';
+      const expected = nextBrand === UNASSIGNED_BRAND ? '' : nextBrand;
+      if (current !== expected) {
+        newDraft();
+      }
+    }
+  });
+  useEffect(() => {
+    function handleBrandChange(event: Event) {
+      const nextBrand = (event as CustomEvent<{ active?: string }>).detail?.active ?? '';
+      onExternalBrandChange(nextBrand);
+    }
+    window.addEventListener(ACTIVE_BRAND_CHANGED_EVENT, handleBrandChange);
+    return () => window.removeEventListener(ACTIVE_BRAND_CHANGED_EVENT, handleBrandChange);
+  }, []);
   const failedSave = useRef<{ id?: string; snapshot: string } | null>(null);
   async function save(): Promise<string | null> {
     failedSave.current = null;

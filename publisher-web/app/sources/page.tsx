@@ -1,5 +1,10 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
+import {
+  UNASSIGNED_BRAND,
+  setActiveBrand,
+  useBrandLibrary,
+} from '../../lib/active-brand';
 import { abortWithReason, isAbortError } from '../../lib/abort';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ProviderLogo } from '../../components/brand-logo';
@@ -75,6 +80,12 @@ async function readInventory(cursor?: string) {
 
 export default function Sources() {
   const t = useTranslations();
+  const brandLibrary = useBrandLibrary();
+  const activeBrand = brandLibrary.brands.find((b) => b.id === brandLibrary.active);
+  const activeBrandId =
+    brandLibrary.active && brandLibrary.active !== UNASSIGNED_BRAND
+      ? brandLibrary.active
+      : undefined;
   const [importing, setImporting] = useState<string | null>(null);
   const [importError, setImportError] = useState('');
   async function openNotion(pageId: string) {
@@ -85,7 +96,10 @@ export default function Sources() {
       const response = await fetch('/api/v1/notion/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pageId }),
+        body: JSON.stringify({
+          pageId,
+          ...(activeBrandId ? { brandId: activeBrandId } : {}),
+        }),
       });
       const result = (await response.json()) as {
         id: string;
@@ -125,11 +139,12 @@ export default function Sources() {
       const response = await fetch('/api/v1/notion/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          row.source === 'local_fixture'
+        body: JSON.stringify({
+          ...(row.source === 'local_fixture'
             ? { fixtureId: row.id }
-            : { pageId: row.id },
-        ),
+            : { pageId: row.id }),
+          ...(activeBrandId ? { brandId: activeBrandId } : {}),
+        }),
       });
       const result = (await response.json()) as {
         id?: string;
@@ -246,7 +261,6 @@ export default function Sources() {
     ? bridge.items.find((item) => item.id === selectedBridgeId) ??
       bridge.selected
     : null;
-
   const needsSignIn = [bridgeError, error].includes(SIGN_IN_REQUIRED);
   if (needsSignIn) {
     return (
@@ -282,7 +296,44 @@ export default function Sources() {
           {busy ? 'Loading…' : 'Refresh Notion'}
         </button>
       </header>
-
+      {brandLibrary.active && (
+        <div
+          className="op-brand-banner"
+          data-brand-filter-banner="true"
+          data-active-brand={activeBrand?.name ?? brandLibrary.active}
+        >
+          <div>
+            <span>
+              Active brand:{' '}
+              <strong>
+                {activeBrand?.name ??
+                  (brandLibrary.active === UNASSIGNED_BRAND
+                    ? 'Unassigned drafts'
+                    : 'Selected brand')}
+              </strong>
+              {activeBrand?.handle ? ` (${activeBrand.handle})` : ''}
+            </span>
+            {activeBrand && (
+              <small>
+                {' '}
+                · {activeBrand.routes.length} mapped channel
+                {activeBrand.routes.length === 1 ? '' : 's'} · Imported drafts
+                will be assigned to {activeBrand.name}
+              </small>
+            )}
+          </div>
+          <div className="op-brand-banner-actions">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveBrand('');
+              }}
+            >
+              Show all brands
+            </button>
+          </div>
+        </div>
+      )}
       <section id="feed-sources" className="feed-source-section" data-sources-feed="true">
         <h2>RSS / JSON feeds</h2>
         <FeedSourcePanel />

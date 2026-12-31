@@ -22,6 +22,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { QuickJumpPalette } from './quick-jump-palette';
+import { OnboardingGate } from './onboarding-gate';
 import { toggleAppTheme } from '../lib/theme';
 
 const primaryPages = [
@@ -88,6 +89,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
       <div className="op-app">
         <div className="op-app-body">
           <LocalSession />
+          <OnboardingGate />
           <AppNav locale={locale} onLocaleChange={changeLocale} />
           {children}
         </div>

@@ -12,6 +12,7 @@ import {
   type ChannelMapEntry,
   type ProviderInstance,
 } from '../lib/provider-instances';
+import { PROVIDER_INSTANCES_CHANGED_EVENT } from '../lib/use-onboarding';
 
 type Payload = { instances: ProviderInstance[]; channelMap: ChannelMapEntry[] };
 
@@ -64,6 +65,7 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
     setError('');
     try {
       setData(await fn());
+      window.dispatchEvent(new Event(PROVIDER_INSTANCES_CHANGED_EVENT));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed');
     } finally {

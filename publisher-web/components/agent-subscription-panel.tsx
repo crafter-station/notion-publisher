@@ -6,26 +6,36 @@ import type { AgentCliId, AgentCliStatus } from '../lib/agent-cli-catalog';
 
 const loginLabels = { 'logged-in': 'Logged in', 'logged-out': 'Not logged in', unknown: 'Login unknown' } as const;
 
-export function AgentSubscriptionPanel() {
+export function AgentSubscriptionPanel({
+  chosenAgent = null,
+  onChooseAgent,
+  onDetected,
+}: {
+  chosenAgent?: AgentCliId | null;
+  onChooseAgent?: (id: AgentCliId) => void;
+  onDetected?: (agents: AgentCliStatus[], runtime: string) => void;
+} = {}) {
   const [agents, setAgents] = useState<AgentCliStatus[] | null>(null);
   const [runtime, setRuntime] = useState('');
   const [tests, setTests] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
   async function detect() {
-    const response = await fetch('/api/v1/ai/agents');
+    const response = await fetch('/api/v1/ai/agents', { cache: 'no-store' });
     const data = (await response.json()) as { agents: AgentCliStatus[]; runtime: string };
     setAgents(data.agents);
     setRuntime(data.runtime);
+    onDetected?.(data.agents, data.runtime);
   }
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/v1/ai/agents')
+    fetch('/api/v1/ai/agents', { cache: 'no-store' })
       .then((response) => response.json() as Promise<{ agents: AgentCliStatus[]; runtime: string }>)
       .then((data) => {
         if (cancelled) return;
         setAgents(data.agents);
         setRuntime(data.runtime);
+        onDetected?.(data.agents, data.runtime);
       })
       .catch(() => {
         if (!cancelled) setAgents([]);
@@ -33,7 +43,7 @@ export function AgentSubscriptionPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [onDetected]);
 
   async function test(id: AgentCliId) {
     setBusy(id);
@@ -80,6 +90,17 @@ export function AgentSubscriptionPanel() {
             <span className={'agent-login is-' + a.login} title={a.loginCheck}>
               {a.installed ? loginLabels[a.login] : ''}
             </span>
+            {onChooseAgent && (
+              <button
+                type="button"
+                className={'onboarding-test' + (chosenAgent === a.id ? ' is-chosen' : '')}
+                data-agent-choose={a.id}
+                aria-pressed={chosenAgent === a.id}
+                onClick={() => onChooseAgent(a.id)}
+              >
+                {chosenAgent === a.id ? 'Selected' : 'Choose'}
+              </button>
+            )}
             <button type="button" data-agent-test={a.id} disabled={!a.installed || busy !== null} onClick={() => void test(a.id)}>
               {busy === a.id ? 'Testing' : 'Test'}
             </button>

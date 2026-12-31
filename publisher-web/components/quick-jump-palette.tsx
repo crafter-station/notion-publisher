@@ -280,9 +280,9 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-onboarding',
     group: 'routes',
-    label: 'Onboarding',
+    label: 'Onboarding / Setup',
     hint: '/onboarding',
-    keywords: 'onboarding setup inicio start connect sources providers',
+    keywords: 'onboarding setup inicio start connect sources providers first run wizard',
     href: '/onboarding',
     icon: Plug,
   },
