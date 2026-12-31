@@ -910,3 +910,25 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   gap: 4px;
   min-height: 28px;
 }
+
+/* ================================================================
+   #168 Pass 4 — 4 micro-polish fixes
+   ================================================================ */
+
+/* Fix 1: Hide Write mode bar above editor; topbar already shows context */
+.publisher .mobile-mode-switcher { display: none; }
+/* Override compact-mode show rule from studio-shell.css (loads after us) */
+html .publisher.compact .mobile-mode-switcher { display: none; }
+
+/* Fix 2: Hide empty media-manager card when no chips attached and not dragging */
+.publisher .composer-shell:has(.uc-selector) .media-manager:not([data-drag-active='true']):not(:has(.op-media-chip)) {
+  display: none;
+}
+/* Hide > Tools disclosure bar at bottom of canvas */
+.publisher .composer-shell:has(.uc-selector) .inspector-tools { display: none; }
+
+/* Fix 3: Keep + button immediately after channel tabs on the left */
+/* Override flex:1 from studio-shell.css (loads after us) with more-specific selector */
+.publisher .topbar .sl-header-tabs { flex: none; }
+/* Hide inline Refine text button in post heading — sparkle in meta toolbar triggers it */
+.publisher .composer-shell:has(.uc-selector) .thread-post-title .refine-post { display: none; }
