@@ -1,6 +1,6 @@
 # Per-channel format matrix
 
-Run 29, extended in runs 30, 31, 33 and 34. Data file: `publisher-web/lib/formats.ts`. Sources checked on 30 December 2026. A limit without an official source on that date is marked `no hallado`. Nothing here is invented.
+Run 29, extended in runs 30, 31, 33, 34 and 35. Data file: `publisher-web/lib/formats.ts`. Sources checked on 30 December 2026. A limit without an official source on that date is marked `no hallado`. Nothing here is invented.
 
 | Channel | Format | Required | Chars | Media | Duration | Source |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -17,9 +17,9 @@ Run 29, extended in runs 30, 31, 33 and 34. Data file: `publisher-web/lib/format
 | Instagram | Reel | video | 2,200 (caption) | Video up to 300 MB | 3 seconds to 15 minutes | [official source](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) |
 | Instagram | Story | image or video | | Image up to 8 MB; video up to 100 MB | Video 3 to 60 seconds | [official source](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media) |
 | TikTok | Video | video | 2,200 (caption, UTF-16 runes) | Video file up to 4 GB | Up to 10 minutes; all creators can post 3 minutes, some 5 or 10 | [TikTok Direct Post](https://developers.tiktok.com/doc/content-posting-api-reference-direct-post), [additional source](https://developers.tiktok.com/docs/en/content-posting-api-media-requirements) |
-| TikTok | Photo post | 1 or more images | title 90, description 4,000 (UTF-16 runes) | up to 35 image URLs | | [TikTok Photo Post](https://developers.tiktok.com/doc/content-posting-api-reference-photo-post) |
+| TikTok | Photo post | 1 or more images | title 90, description 4,000 (UTF-16 runes) | Up to 35 photos; WebP or JPEG; up to 20 MB per photo; picture size up to 1080p; transfer by PULL_FROM_URL from a verified domain or URL prefix | | [TikTok Photo Post](https://developers.tiktok.com/doc/content-posting-api-reference-photo-post), [TikTok media requirements](https://developers.tiktok.com/docs/en/content-posting-api-media-requirements) |
 | LinkedIn | Post | text or media | 3,000 | Up to 20 photos | Video 3 seconds to 30 minutes | [LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a528176), [additional source](https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en), [additional source](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api) |
-| LinkedIn | Document | document file, title | no hallado | Document file, up to 100 MB and 300 pages | | [official source](https://www.linkedin.com/help/linkedin/answer/a518909) |
+| LinkedIn | Document | document file, title | 3,000 (post text) | Document file, up to 100 MB and 300 pages | | [official source](https://www.linkedin.com/help/linkedin/answer/a518909), [LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a528176) |
 | LinkedIn | Article | title, body | 125,000 |  |  | [LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a522483) |
 | Bluesky | Post | text or embed | 300 graphemes | up to 4 images | Video up to 10 minutes | [post lexicon](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json), [images lexicon](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/images.json), [additional source](https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts) |
 | Bluesky | Thread | 2 or more posts | 300 graphemes per post | Up to 4 images per post | Video up to 10 minutes | [post lexicon](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json), [additional source](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/images.json), [additional source](https://github.com/bluesky-social/social-app/blob/main/src/lib/constants.ts) |
@@ -128,7 +128,7 @@ Checked on 2026-12-30. These values remain no hallado.
 - X / Article / chars: searched: https://help.x.com/en/using-x/articles, https://docs.x.com/x-api/articles/create-draft-article, https://docs.x.com/x-api/articles/introduction
 - X / Article / media: searched: https://docs.x.com/x-api/media/quickstart/best-practices, https://docs.x.com/x-api/articles/create-draft-article, https://docs.x.com/x-api/articles/introduction
 - X / Article / duration: searched: https://docs.x.com/x-api/media/quickstart/best-practices, https://docs.x.com/x-api/articles/create-draft-article, https://docs.x.com/x-api/articles/introduction
-- YouTube / Short / media: searched: https://support.google.com/youtube/answer/71673?hl=en, https://support.google.com/youtube/answer/7124474?hl=en, https://support.google.com/youtube/answer/2907883?hl=en, https://support.google.com/youtube/answer/10059070?hl=en
+- YouTube / Short / media: searched: https://support.google.com/youtube/answer/71673?hl=en, https://support.google.com/youtube/answer/7124474?hl=en, https://support.google.com/youtube/answer/2907883?hl=en, https://support.google.com/youtube/answer/10059070?hl=en, https://support.google.com/youtube/answer/12779649?hl=en, https://support.google.com/youtube/answer/1722171?hl=en
 - YouTube / Community post / chars: searched: https://support.google.com/youtube/answer/7124474?hl=en
 - YouTube / Community post / duration: searched: https://support.google.com/youtube/answer/71673?hl=en, https://support.google.com/youtube/answer/7124474?hl=en, https://support.google.com/youtube/answer/2907883?hl=en
 - YouTube / Live / duration: searched: https://support.google.com/youtube/answer/2907883?hl=en, https://developers.google.com/youtube/v3/live/docs/liveBroadcasts
@@ -137,12 +137,11 @@ Checked on 2026-12-30. These values remain no hallado.
 - Instagram / Carousel / duration: searched: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media, https://developers.facebook.com/docs/instagram-platform/content-publishing, https://help.instagram.com/269314186824048
 - Instagram / Story / chars: searched: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media, https://developers.facebook.com/docs/instagram-platform/content-publishing
 - TikTok / Photo post / duration: searched: https://developers.tiktok.com/docs/en/content-posting-api-media-requirements, https://developers.tiktok.com/doc/content-posting-api-reference-photo-post
-- LinkedIn / Document / chars: searched: https://www.linkedin.com/help/linkedin/answer/a518909, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/documents-api, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api
 - LinkedIn / Document / duration: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
 - LinkedIn / Article / media: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
 - LinkedIn / Article / duration: searched: https://www.linkedin.com/help/linkedin/answer/a527229/share-photos-or-videos?lang=en, https://www.linkedin.com/help/linkedin/answer/a518909, https://www.linkedin.com/help/linkedin/answer/a528176
-- Facebook / Page post / chars: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/feed/
-- Facebook / Page post / duration: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/videos/
+- Facebook / Page post / chars: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/feed/, https://www.facebook.com/business/help/942827662903020, https://www.facebook.com/help/196388487708234, https://www.facebook.com/help/175534758557103
+- Facebook / Page post / duration: searched: https://developers.facebook.com/documentation/pages-api/posts, https://www.facebook.com/business/help/1231615505304698, https://developers.facebook.com/docs/graph-api/reference/page/videos/, https://developers.facebook.com/docs/graph-api/reference/video/, https://developers.facebook.com/docs/video-api/overview/
 
 
 ## Updates from run 34
@@ -155,6 +154,14 @@ Checked on 2026-12-30.
 - Facebook / Page post / media: photo file up to 10 MB ([official source](https://developers.facebook.com/docs/graph-api/reference/page/photos/)).
 - LinkedIn / Article / chars: 125,000 ([official source](https://www.linkedin.com/help/linkedin/answer/a522483)).
 - dev.to / Article / title: 128 characters excluding whitespace ([official source](https://github.com/forem/forem/blob/main/app/models/article.rb)).
+
+## Updates from run 35
+
+Checked on 2026-12-30.
+
+- LinkedIn / Document / chars: 3,000 for the post text ([LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a528176)). A LinkedIn document is added to a post from the same share box. The document title limit remains no hallado.
+- TikTok / Photo post / media: WebP or JPEG, up to 20 MB per photo, picture size up to 1080p, up to 35 photos, transferred by PULL_FROM_URL from a verified domain or URL prefix ([TikTok media requirements](https://developers.tiktok.com/docs/en/content-posting-api-media-requirements)).
+- Postly capabilities: Instagram image carousels, TikTok photo posts, YouTube Shorts and LinkedIn articles are documented ([Postly integrations](https://postly.ai/integrations), [Postly Help](https://postly.ai/docs/help-docs/text-media-publishing-guide)).
 
 ## Provider capabilities
 

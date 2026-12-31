@@ -17,6 +17,8 @@ export type ProviderCapability = {
   unverifiedFormats?: string[];
   /** Composer formats not confirmed by the provider documentation. */
   unconfirmedFormats?: string[];
+  /** Additional official pages supporting other formats in this entry. */
+  additionalSourceUrls?: string[];
   searched?: string[];
   /** New documentation entries describe selected routes without changing default routing. */
   selectedRoutesOnly?: boolean;
@@ -371,12 +373,14 @@ export const providerCapabilities: ProviderCapability[] = [
   {
     provider: 'Postly',
     channel: 'LinkedIn',
-    formats: ['post', 'document'],
+    formats: ['post', 'document', 'article'],
     verified: true,
-    source: 'Postly Publishing API: LinkedIn content types regular and document.',
+    source: 'Postly Publishing API: LinkedIn content types regular and document. Postly integrations: publishes LinkedIn articles.',
     sourceUrl: 'https://docs.postly.ai/openapi.yaml',
+    additionalSourceUrls: ['https://postly.ai/integrations'],
     checked: '2026-12-30',
-    unconfirmedFormats: ['article', 'newsletter', 'live'],
+    unconfirmedFormats: ['newsletter', 'live'],
+    searched: ['https://docs.postly.ai/openapi.yaml', 'https://postly.ai/integrations', 'https://postly.ai/docs/help-docs/text-media-publishing-guide'],
     selectedRoutesOnly: true,
   },
   {
@@ -392,34 +396,40 @@ export const providerCapabilities: ProviderCapability[] = [
   {
     provider: 'Postly',
     channel: 'Instagram',
-    formats: ['post', 'reel', 'story'],
+    formats: ['post', 'reel', 'story', 'carousel'],
     verified: true,
-    source: 'Postly Publishing API: Instagram Feed, Reel and Story settings.',
+    source: 'Postly Publishing API: Instagram Feed, Reel and Story settings. Postly Help: Instagram feed carousels containing images; videos publish separately as Reels.',
     sourceUrl: 'https://docs.postly.ai/openapi.yaml',
+    additionalSourceUrls: ['https://postly.ai/docs/help-docs/text-media-publishing-guide'],
     checked: '2026-12-30',
-    unconfirmedFormats: ['carousel', 'live'],
+    unconfirmedFormats: ['live'],
+    searched: ['https://docs.postly.ai/openapi.yaml', 'https://postly.ai/integrations', 'https://postly.ai/docs/help-docs/text-media-publishing-guide'],
     selectedRoutesOnly: true,
   },
   {
     provider: 'Postly',
     channel: 'TikTok',
-    formats: ['video'],
+    formats: ['video', 'photo'],
     verified: true,
-    source: 'Postly Publishing API: TikTok feed video via share_to_feed.',
+    source: 'Postly Publishing API: TikTok feed video via share_to_feed. Postly integrations: publishes TikTok photo posts.',
     sourceUrl: 'https://docs.postly.ai/openapi.yaml',
+    additionalSourceUrls: ['https://postly.ai/integrations'],
     checked: '2026-12-30',
-    unconfirmedFormats: ['photo', 'live'],
+    unconfirmedFormats: ['live'],
+    searched: ['https://docs.postly.ai/openapi.yaml', 'https://postly.ai/integrations', 'https://postly.ai/docs/help-docs/text-media-publishing-guide'],
     selectedRoutesOnly: true,
   },
   {
     provider: 'Postly',
     channel: 'YouTube',
-    formats: ['video'],
+    formats: ['video', 'short'],
     verified: true,
-    source: 'Postly Publishing API: YouTube video title, description and privacy settings.',
+    source: 'Postly Publishing API: YouTube video title, description and privacy settings. Postly integrations: schedules YouTube Shorts.',
     sourceUrl: 'https://docs.postly.ai/openapi.yaml',
+    additionalSourceUrls: ['https://postly.ai/integrations'],
     checked: '2026-12-30',
-    unconfirmedFormats: ['short', 'community', 'live'],
+    unconfirmedFormats: ['community', 'live'],
+    searched: ['https://docs.postly.ai/openapi.yaml', 'https://postly.ai/integrations', 'https://postly.ai/docs/help-docs/text-media-publishing-guide'],
     selectedRoutesOnly: true,
   },
   {
@@ -431,6 +441,7 @@ export const providerCapabilities: ProviderCapability[] = [
     sourceUrl: 'https://docs.postly.ai/openapi.yaml',
     checked: '2026-12-30',
     unconfirmedFormats: ['article'],
+    searched: ['https://docs.postly.ai/openapi.yaml', 'https://postly.ai/integrations', 'https://postly.ai/docs/help-docs/text-media-publishing-guide'],
     selectedRoutesOnly: true,
   },
   {
@@ -552,7 +563,7 @@ export const providerCapabilities: ProviderCapability[] = [
     source: 'Postly Publishing API: describes WhatsApp template messages; ordinary WhatsApp posts are unverified.',
     sourceUrl: 'https://docs.postly.ai/openapi.yaml',
     checked: '2026-12-30',
-    searched: ['https://docs.postly.ai/openapi.yaml'],
+    searched: ['https://docs.postly.ai/openapi.yaml', 'https://postly.ai/integrations', 'https://postly.ai/docs/help-docs/text-media-publishing-guide'],
     selectedRoutesOnly: true,
   },
   {
@@ -564,7 +575,7 @@ export const providerCapabilities: ProviderCapability[] = [
     source: 'Postly Publishing API: does not list daily.dev; this channel remains unverified.',
     sourceUrl: 'https://docs.postly.ai/openapi.yaml',
     checked: '2026-12-30',
-    searched: ['https://docs.postly.ai/openapi.yaml'],
+    searched: ['https://docs.postly.ai/openapi.yaml', 'https://postly.ai/integrations', 'https://postly.ai/docs/help-docs/text-media-publishing-guide'],
     selectedRoutesOnly: true,
   },
   {

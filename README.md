@@ -46,7 +46,7 @@ Open Publisher is a local, agent-first publishing workspace with a web app (`pub
 
 - A provider is not a channel. MySkool is a provider that routes to the Skool channel. GitHub Releases is a channel.
 - Capability-based routing maps a channel plus a format to a provider (`publisher-web/lib/provider-capabilities.ts`). When no provider is verified for a format, the destination shows a manual handoff.
-- Multi-account per provider: the planned model lets one workspace connect several accounts of the same provider, each with its own label, environment variable name and connected channels, aggregated into one channel map. See the roadmap.
+- Multi-account per provider: one workspace can connect several accounts of the same provider, each with its own label, environment variable name and connected channels, aggregated into one channel map. Brands map networks to these accounts. See [Brands, providers and formats](#-brands-providers-and-formats) below.
 - Details: [`docs/open-publisher/LAYERS.md`](./docs/open-publisher/LAYERS.md).
 
 ### Principles
@@ -56,6 +56,63 @@ Open Publisher is a local, agent-first publishing workspace with a web app (`pub
 - **Open-core.** The core workspace, catalog, routing and dry-run engine are the open base; hosted and team features can build on top.
 
 > Note: older sections below use "Sources / Distributors" for what this model calls providers. The layer definitions above are the current ones.
+
+---
+
+## 🧭 Brands, providers and formats
+
+Updated 30 December 2026 (America/Lima). The layers are defined in [LAYERS.md](./docs/open-publisher/LAYERS.md): **sources** provide content, **providers** publish on our behalf, and **channels** are the destinations.
+
+### Brands and multiple accounts
+
+Every provider can have several accounts (instances). Each account has a label, the **name** of its environment variable and its own channels. Only variable names are stored, never secret values. Manage accounts in Connectors or Onboarding, through `/api/v1/provider-instances`, or with `publisher accounts list|add|rename|remove|map`.
+
+A brand maps each network to one provider account. A draft resolves as **draft -> brand -> network -> provider account -> provider**. A brand cannot use another brand's account, and each resolution is recorded in `publication_resolutions`. Destination chips, details and previews show the same route, for example `via Typefully · DistilledBrew`.
+
+| Network | TheVeller | DistilledBrew |
+| --- | --- | --- |
+| X, Threads, Bluesky, Mastodon | Typefully | Typefully |
+| LinkedIn, Instagram, TikTok, YouTube | Postly | Postly |
+| Facebook | Postly | Not mapped |
+| Lemmy | Not mapped | Postiz |
+| daily.dev | Not mapped | Postly, squad Crafter Station |
+
+See [BRANDS.md](./docs/open-publisher/BRANDS.md) for account details and local setup.
+
+### Providers
+
+| Category | Provider | Coverage |
+| --- | --- | --- |
+| Social | Postly, Typefully, Postiz | Base social publishing routes, with separate accounts per brand |
+| Social | Composio | Social route to Reddit |
+| Social | Upload-Post, Zernio, Buffer | Dry-run request payloads through `POST /api/v1/provider-payloads` |
+| Events | Open Publisher (native) | `/events` prepares native dry-run requests for Luma, Eventbrite and Meetup, and a copy-ready manual handoff for Partiful |
+| Games | Gameshipper (stub) | Steam, itch.io and GitHub Releases |
+| Games | GamePush (stub) | Web portals |
+| Games | Deskifier (stub) | Epic Games Store, with Steam and itch.io as backup |
+
+See [PROVIDERS-BRANDS-RUN28.md](./docs/open-publisher/PROVIDERS-BRANDS-RUN28.md) for the APIs and CLI commands.
+
+### Formats and provider capabilities
+
+Start the local web app and open `http://localhost:3000/formats`. This read-only page lists the formats of all 57 catalog channels: required fields, character limits, media and duration. Filter by channel or category, or search. Open it from the composer Destinations panel, Connectors > Channels, `/channels`, or Cmd+K (**Channel formats**).
+
+- Each documented limit links to its official source and shows the date it was checked. A value without an official source is marked `no hallado`, together with the pages searched.
+- Archived official sources are labeled **archived official**.
+- **Provider capabilities** shows which formats each provider officially documents and which remain unverified. Documentation does not confirm a live delivery.
+
+See [FORMATS.md](./docs/open-publisher/FORMATS.md).
+
+### Dry-run gate
+
+Publishing is dry-run by default, and dry-run never fabricates external publish IDs. The Content OS gate, `resolveLiveGate()` in `src/connectors/live-gate.ts`, allows live delivery only when all of these are true:
+
+1. `CONTENT_OS_PUBLISH_LIVE=true`.
+2. The account is active (`Cuenta Estado = Activa`).
+3. The publication mode is `live`.
+4. The channel connector state is `live`.
+
+Alias webhooks also require the connector's `*_PUBLISH_LIVE` flag, which is off by default. The new social provider adapters and the native events provider only prepare dry-run payloads. Run the verification suite from `publisher-web` with `npm run test:dry-run`.
 
 ---
 

@@ -22,7 +22,7 @@ const { destinationRoute } = await import(await load(new URL('destination-route.
 const { formatsFor } = await import(await load(new URL('destination-formats.ts', root)));
 
 const official = {
-  Postly: ['docs.postly.ai'],
+  Postly: ['docs.postly.ai', 'postly.ai'],
   Typefully: ['support.typefully.com', 'typefully.com'],
   Postiz: ['docs.postiz.com', 'github.com'],
   'Upload-Post': ['docs.upload-post.com'],
@@ -46,6 +46,11 @@ for (const c of providerCapabilities) {
   } else {
     assert.equal(c.status, 'unverified', name + ' explicitly unverified');
     assert.ok(c.searched?.length, name + ' records searched pages');
+  }
+  for (const extra of c.additionalSourceUrls ?? []) {
+    const u = new URL(extra);
+    assert.equal(u.protocol, 'https:', name);
+    assert.ok(official[c.provider]?.includes(u.hostname), name + ' additional official source host');
   }
   for (const f of c.unverifiedFormats ?? []) assert.ok(c.formats.includes(f), name + ' unknown unverified format ' + f);
   for (const f of c.unconfirmedFormats ?? []) assert.ok(!capabilityVerified(c, f), name + ' conflicting format ' + f);
@@ -76,4 +81,8 @@ for (const channel of ['LinkedIn', 'Instagram', 'TikTok', 'YouTube', 'Facebook',
 assert.equal(routeForFormat('LinkedIn', 'post').provider, 'Postiz', 'existing default route preserved');
 assert.equal(routeForFormat('Instagram', 'reel').provider, null, 'newly documented formats do not change default routing');
 assert.equal(routeForFormat('YouTube', 'video').provider, null, 'new provider entries do not create default routes');
+for (const [channel, format] of [['LinkedIn', 'article'], ['Instagram', 'carousel'], ['TikTok', 'photo'], ['YouTube', 'short']]) {
+  const c = providerCapabilities.find((x) => x.provider === 'Postly' && x.channel === channel);
+  assert.ok(capabilityVerified(c, format), 'Postly ' + channel + ' ' + format + ' documented');
+}
 console.log('Provider capability evidence tests passed for ' + providerCapabilities.length + ' entries.');
