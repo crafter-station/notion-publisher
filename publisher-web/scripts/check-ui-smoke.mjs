@@ -706,10 +706,11 @@ try {
   await assertResponsiveLayout('/connectors (light desktop)');
   await shoot('29-connectors-light-desktop');
   await setTheme('dark');
-  await button('Channels · 58').click();
-  assert.equal(await page.locator('.op-matrix>div').count(), 59);
+  await button('Channels · 66').click();
+  await page.locator('[data-channels-integrations="true"]').waitFor();
+  assert.equal(await page.locator('[data-channel-row]').count(), 66);
   await page.getByLabel('Search channels or connectors').fill('Bluesky');
-  assert((await page.locator('.op-matrix>div').count()) < 59);
+  assert.equal(await page.locator('[data-channel-row]').count(), 1);
   await visit('/analytics');
   assert.equal(await page.locator('.op-analytics-kpi dd').count(), 6);
   await page.locator('[data-analytics-chart="daily"] svg').first().waitFor();
@@ -1169,7 +1170,7 @@ try {
   await formatsPage.waitFor();
   const formatChannels = formatsPage.locator('[data-formats-channel]');
   const totalFormatChannels = await formatChannels.count();
-  assert.equal(totalFormatChannels, 58, 'Formats page lists every catalog channel');
+  assert.equal(totalFormatChannels, 66, 'Formats page lists every catalog channel');
   assert.equal(
     await formatsPage.locator('[data-formats-channel] input, [data-formats-channel] textarea, [data-formats-channel] select, [data-formats-channel] [contenteditable="true"]').count(),
     0,

@@ -66,6 +66,8 @@ const CHECKS = [
   'check-channel-override.mjs',
   'check-draft-limit-validation.mjs',
   'check-channel-capabilities.mjs',
+  'check-publishing-routes.mjs',
+  'check-channels-integrations-e2e.mjs',
   'check-validate-post.mjs',
   'check-draft-media-validation.mjs',
   'check-composer-validation-badges.mjs',
