@@ -1,20 +1,22 @@
 import { GAME_PROPOSALS, GAME_PROVIDER_STUBS, gameRoutesFor } from '../../lib/game-proposals';
 import Link from 'next/link';
 import { ProviderLogo } from '../../components/brand-logo';
+import { ChannelsIntegrationsStudio } from '../../components/channels-integrations';
 
-export const metadata = { title: 'Game publishing proposals | Open Publisher' };
+export const metadata = { title: 'Channels and integrations | Open Publisher' };
 
 export default function ChannelsPage() {
   return (
     <main className="op op-page game-proposals" data-game-proposals="true">
+      <ChannelsIntegrationsStudio mode="full" />
       <div className="op-heading">
         <div>
-          <span className="op-kicker">Channels</span>
-          <h1>Game publishing proposals</h1>
+          <span className="op-kicker">Game publishing</span>
+          <h2>Game publishing proposals</h2>
           <p>
             Proposed destinations for the Game content type. None of them has a route yet, so nothing is sent and they do not count toward channel coverage.
           </p>
-          <Link href="/formats" className="op-inline-link" data-formats-link="true">View channel formats and limits</Link>
+          <Link href="/formats" className="op-inline-link">View channel formats and limits</Link>
         </div>
       </div>
       <ul className="game-proposal-list">

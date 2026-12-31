@@ -1,9 +1,12 @@
 import { env } from 'cloudflare:workers';
+import { vaultOverlay } from './credential-overlay';
 
 const bindings = env as unknown as Record<string, unknown>;
 export const mockProviders = bindings.OPEN_PUBLISHER_PROVIDER_MOCK === '1';
 
 export function setting(name: string, required = true): string {
+  const fromVault = vaultOverlay()[name];
+  if (typeof fromVault === 'string' && fromVault.trim()) return fromVault.trim();
   const value = mockProviders
     ? required &&
       bindings.OPEN_PUBLISHER_MOCK_KEYS === '1' &&

@@ -4,243 +4,163 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ProviderLogo, ChannelLogo } from '../../components/brand-logo';
-import {
-  defaultEnvVarName,
-  providerDefinitions,
-  type ChannelMapEntry,
-  type ProviderInstance,
-} from '../../lib/provider-instances';
+import { CATEGORY_FILTERS, type ProviderCategory } from '../../lib/credential-fields';
+import { accountStatusLabel, accountStatusTone, isConnectedAccount, type AdapterDoc } from '../../lib/connect-status';
+import type { ProviderInstance } from '../../lib/provider-instances';
 import type { AccountQuota } from '../../lib/orchestration/types';
-
-type AdapterDoc = {
-  id: string;
-  label: string;
-  envBase: string;
-  implementation: string;
-  fallbackRank: number;
-  supportedChannels: string[];
-  quota: { channelLimit: number | null; postLimit: number | null; period: string };
-};
 
 type Payload = {
   instances: ProviderInstance[];
-  channelMap: ChannelMapEntry[];
   adapters?: AdapterDoc[];
 };
 
-type Brand = { id: string; name: string };
-
-async function call(method: string, path: string, body?: unknown): Promise<Payload> {
-  const res = await fetch('/api/v1/provider-instances' + path, {
-    method,
-    headers: { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = (await res.json()) as Payload & { error?: { message: string } };
-  if (!res.ok) throw new Error(data.error?.message ?? SIGN_IN_REQUIRED);
-  return data;
+async function loadProviders(): Promise<Payload> {
+  const res = await fetch('/api/v1/provider-instances');
+  if (!res.ok) throw new Error(SIGN_IN_REQUIRED);
+  return res.json() as Promise<Payload>;
 }
 
-function quotaLabel(quota?: AccountQuota) {
+function quotaLine(quota?: AccountQuota | AdapterDoc['quota']) {
   if (!quota) return 'No quota recorded';
-  const channels = quota.channelLimit == null ? 'unlimited channels' : quota.channelsUsed + '/' + quota.channelLimit + ' channels';
-  const posts = quota.postLimit == null ? 'unlimited posts' : quota.postsUsed + '/' + quota.postLimit + ' posts';
-  return channels + ' · ' + posts + ' / ' + quota.period;
+  const channels = quota.channelLimit == null ? 'unlimited channels' : quota.channelLimit + ' channels on the free plan';
+  const posts = 'postLimit' in quota && quota.postLimit != null ? quota.postLimit + ' posts / ' + quota.period : 'unlimited posts';
+  return channels + ' · ' + posts;
 }
 
-function statusLabel(inst: ProviderInstance) {
-  switch (inst.status) {
-    case 'connected':
-      return 'Connected';
-    case 'error':
-      return 'Error';
-    case 'missing_env':
-      return 'Missing key';
-    case 'disconnected':
-      return 'Disconnected';
-    case undefined:
-      return inst.health === 'configured' ? 'Connected' : inst.health === 'missing_env' ? 'Missing key' : 'Unchecked';
-    default: {
-      const _exhaustive: never = inst.status;
-      return _exhaustive;
-    }
-  }
-}
-
-export default function ProvidersPage() {
-  const [data, setData] = useState<Payload>({ instances: [], channelMap: [] });
-  const [brands, setBrands] = useState<Brand[]>([]);
-  const [provider, setProvider] = useState('zernio');
-  const [label, setLabel] = useState('');
-  const [brandId, setBrandId] = useState('');
-  const [busy, setBusy] = useState(false);
+export default function ConnectAppsPage() {
+  const [data, setData] = useState<Payload>({ instances: [] });
   const [error, setError] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<'all' | 'yours'>('all');
+  const [category, setCategory] = useState<'All' | ProviderCategory>('All');
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/v1/provider-instances')
-      .then((res) => (res.ok ? (res.json() as Promise<Payload>) : Promise.reject(new Error(SIGN_IN_REQUIRED))))
+    loadProviders()
       .then((next) => {
-        if (!cancelled && Array.isArray(next.instances)) setData(next);
+        if (!cancelled) setData(next);
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load providers');
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load apps');
       });
-    fetch('/api/v1/brands')
-      .then((r) => (r.ok ? (r.json() as Promise<{ brands?: Brand[] }>) : { brands: [] }))
-      .then((d) => {
-        if (!cancelled) setBrands(d.brands ?? []);
-      })
-      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const run = async (fn: () => Promise<Payload>) => {
-    setBusy(true);
-    setError('');
-    try {
-      setData(await fn());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Request failed');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const adapters = data.adapters ?? providerDefinitions.map((p) => ({
-    id: p.id,
-    label: p.label,
-    envBase: p.envBase,
-    implementation: p.status,
-    fallbackRank: 500,
-    supportedChannels: p.channels,
-    quota: { channelLimit: null, postLimit: null, period: 'plan' },
-  }));
-  const grouped = useMemo(() => adapters.map((adapter) => ({
-    adapter,
-    accounts: data.instances.filter((i) => i.provider === adapter.id),
-  })), [adapters, data.instances]);
-  const countFor = (id: string) => data.instances.filter((i) => i.provider === id).length;
-  const nextEnv = defaultEnvVarName(provider, countFor(provider) + 1);
-  const brandName = (id?: string | null) => brands.find((b) => b.id === id)?.name ?? 'Unassigned';
+  const grouped = useMemo(() => {
+    const adapters = data.adapters ?? [];
+    const q = query.trim().toLowerCase();
+    return adapters
+      .filter((adapter) => (category === 'All' ? true : adapter.category === category))
+      .filter((adapter) => {
+        if (!q) return true;
+        return (adapter.label + ' ' + (adapter.blurb ?? '') + ' ' + adapter.supportedChannels.join(' ')).toLowerCase().includes(q);
+      })
+      .map((adapter) => ({
+        adapter,
+        accounts: data.instances.filter((i) => i.provider === adapter.id),
+      }))
+      .filter(({ accounts }) => (tab === 'yours' ? accounts.some(isConnectedAccount) : true));
+  }, [data.adapters, data.instances, query, tab, category]);
 
   if (error === SIGN_IN_REQUIRED && !data.instances.length) {
     return (
-      <div className="providers-page">
+      <div className="providers-page connect-apps-page">
         <LocalSignIn />
       </div>
     );
   }
 
   return (
-    <div className="providers-page" data-providers-page="true">
+    <div className="providers-page connect-apps-page" data-providers-page="true" data-connect-apps-page="true">
       <header className="providers-hero">
         <div>
-          <p className="providers-kicker">Connections</p>
-          <h1>Providers</h1>
+          <p className="providers-kicker">Channels and integrations</p>
+          <h1>Connect apps</h1>
           <p>
-            Open Publisher routes each post through a provider account. Add several accounts of the same provider
-            (for example three free Zernio accounts) to unlock more channels without storing secrets. Only environment
-            variable names are stored.
+            Choose a provider, connect an account from this app, and unlock its channels. Keys stay on this device.
           </p>
         </div>
-        <Link href="/connectors" className="op-button">Advanced connectors</Link>
+        <div className="connect-apps-hero-actions">
+          <Link href="/channels">Channel map</Link>
+          <Link href="/connectors" className="op-button">Advanced connectors</Link>
+        </div>
       </header>
 
-      <form
-        className="providers-add"
-        data-provider-instance-add="true"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(() =>
-            call('POST', '', {
-              provider,
-              label: label.trim() || undefined,
-              brandId: brandId || undefined,
-            }),
-          ).then(() => setLabel(''));
-        }}
-      >
-        <label>
-          Provider
-          <select value={provider} onChange={(e) => setProvider(e.target.value)} data-provider-instance-provider="true">
-            {adapters.map((p) => (
-              <option key={p.id} value={p.id}>{p.label}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Account label
-          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={'Account ' + (countFor(provider) + 1)} data-provider-instance-label="true" />
-        </label>
-        <label>
-          Brand
-          <select value={brandId} onChange={(e) => setBrandId(e.target.value)} data-provider-account-brand="true">
-            <option value="">Unassigned</option>
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-        </label>
-        <small data-provider-instance-next-env="true">Env var: {nextEnv}</small>
-        <button type="submit" disabled={busy} data-provider-instance-submit="true">
-          {countFor(provider) ? 'Add another account' : 'Add account'}
-        </button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-
-      <ul className="providers-list">
-        {grouped.map(({ adapter, accounts }) => (
-          <li key={adapter.id} className="provider-card" data-provider-card={adapter.id}>
-            <button type="button" className="provider-card-head" onClick={() => setOpenId(openId === adapter.id ? null : adapter.id)} aria-expanded={openId === adapter.id}>
-              <ProviderLogo id={adapter.id} size={22} />
-              <div>
-                <strong>{adapter.label}</strong>
-                <small>
-                  {accounts.length ? accounts.length + (accounts.length === 1 ? ' account' : ' accounts') : 'No accounts yet'}
-                  {adapter.quota.channelLimit != null ? ' · free plan ' + adapter.quota.channelLimit + ' channels' : ''}
-                </small>
-              </div>
-              <span className="provider-card-meta">{adapter.implementation}</span>
-            </button>
-            {(openId === adapter.id || accounts.length > 0) && (
-              <ul className="provider-account-list">
-                {accounts.map((inst) => (
-                  <li key={inst.id} data-provider-account={inst.id} data-provider-instance={inst.id} data-provider-instance-provider-id={inst.provider}>
-                    <div className="provider-account-row">
-                      <strong data-provider-instance-name="true">{inst.label}</strong>
-                      <span className={'provider-status is-' + (inst.status ?? inst.health)} data-account-status={inst.status ?? inst.health} data-provider-instance-health={inst.health}>
-                        {statusLabel(inst)}
-                      </span>
-                      <span data-account-quota="true">{quotaLabel(inst.quota)}</span>
-                      <code data-provider-instance-env="true">{inst.envVarName}</code>
-                      <small>{brandName(inst.brandId)}</small>
-                      <button type="button" disabled={busy} data-provider-discover={inst.id} onClick={() => void run(() => call('POST', '/' + inst.id + '/discover', {}))}>
-                        Discover channels
-                      </button>
-                      <button type="button" disabled={busy} data-provider-instance-remove="true" onClick={() => void run(() => call('DELETE', '/' + inst.id))}>
-                        Remove
-                      </button>
-                    </div>
-                    <div className="provider-account-channels" data-provider-instance-channels="true">
-                      {(inst.discoveredChannels?.length ? inst.discoveredChannels.map((c) => c.id) : inst.channels).map((id) => (
-                        <span key={id} data-discovered-channel={id}>
-                          <ChannelLogo id={id} size={12} />
-                          {id}
-                        </span>
-                      ))}
-                      {!(inst.discoveredChannels?.length || inst.channels.length) && <small>No channels discovered yet.</small>}
-                    </div>
-                  </li>
-                ))}
-                {!accounts.length && <li className="providers-empty">Add the first {adapter.label} account above.</li>}
-              </ul>
-            )}
-          </li>
+      <div className="connect-apps-toolbar">
+        <div className="connect-apps-tabs" role="tablist" aria-label="App views">
+          <button type="button" role="tab" aria-selected={tab === 'all'} data-connect-tab="all" onClick={() => setTab('all')}>
+            All
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'yours'} data-connect-tab="yours" onClick={() => setTab('yours')}>
+            Your apps
+          </button>
+        </div>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search apps"
+          aria-label="Search apps"
+          data-connect-search="true"
+        />
+      </div>
+      <fieldset className="connect-apps-filters">
+        <legend className="sr-only">Categories</legend>
+        <button type="button" aria-pressed={category === 'All'} onClick={() => setCategory('All')}>All</button>
+        {CATEGORY_FILTERS.map((item) => (
+          <button key={item} type="button" aria-pressed={category === item} data-connect-category={item} onClick={() => setCategory(item)}>
+            {item}
+          </button>
         ))}
+      </fieldset>
+      {error && error !== SIGN_IN_REQUIRED && <p role="alert">{error}</p>}
+
+      <ul className="connect-apps-grid">
+        {grouped.map(({ adapter, accounts }) => {
+          return (
+            <li key={adapter.id} className="connect-app-card" data-provider-card={adapter.id}>
+              <Link href={'/providers/' + adapter.id} className="connect-app-card-link" data-provider-detail={adapter.id}>
+                <ProviderLogo id={adapter.id} size={28} />
+                <div>
+                  <strong>{adapter.label}</strong>
+                  <p>{adapter.blurb ?? adapter.label}</p>
+                </div>
+                <span className="connect-app-badge">{adapter.authBadge ?? 'API key'}</span>
+              </Link>
+              <div className="connect-app-meta">
+                <span className="connect-app-chip">{adapter.category ?? 'Other'}</span>
+                <span data-unlocks-count={adapter.supportedChannels.length}>Unlocks {adapter.supportedChannels.length} channels</span>
+              </div>
+              {accounts.length > 0 && (
+                <ul className="provider-account-list">
+                  {accounts.map((inst) => (
+                    <li key={inst.id} data-provider-account={inst.id} data-provider-instance={inst.id} data-provider-instance-provider-id={inst.provider}>
+                      <div className="provider-account-row">
+                        <strong data-provider-instance-name="true">{inst.label}</strong>
+                        <span className={'provider-status is-' + accountStatusTone(inst.status ?? inst.health)} data-account-status={inst.status ?? inst.health} data-provider-instance-health={inst.health}>
+                          {accountStatusLabel(inst)}
+                        </span>
+                        <code data-provider-instance-env="true">{inst.envVarName}</code>
+                      </div>
+                      <div className="provider-account-channels" data-provider-instance-channels="true">
+                        {(inst.discoveredChannels?.length ? inst.discoveredChannels.map((c) => c.id) : inst.channels).map((id) => (
+                          <span key={id} data-discovered-channel={id}>
+                            <ChannelLogo id={id} size={12} />
+                            {id}
+                          </span>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="connect-app-quota">{quotaLine(adapter.quota)}</p>
+            </li>
+          );
+        })}
+        {!grouped.length && <li className="providers-empty">{tab === 'yours' ? 'No connected apps yet.' : 'No apps match that search.'}</li>}
       </ul>
     </div>
   );

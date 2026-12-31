@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 // Only copy application sources. Wrangler and Vite must never load the developer's
 // credentials or share the database containing their drafts and scheduled posts.
@@ -19,6 +19,8 @@ export function testServer(root, base) {
     OPEN_PUBLISHER_PROVIDER_MOCK:'1', OPEN_PUBLISHER_AI_MOCK:'1',
     OPEN_PUBLISHER_MOCK_KEYS:process.env.OPEN_PUBLISHER_MOCK_KEYS==='0'?'0':'1',
     OPEN_PUBLISHER_SCHEDULER_TOKEN:randomUUID(),
+    OPEN_PUBLISHER_MASTER_KEY: process.env.OPEN_PUBLISHER_MASTER_KEY || randomBytes(32).toString('hex'),
+    OPEN_PUBLISHER_DATA_DIR: cwd,
     WRANGLER_SEND_METRICS:'false', WRANGLER_WRITE_LOGS:'false',
   };
   execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','d1','migrations','apply','DB','--local','--config','wrangler.local.json'],{cwd,env,stdio:['ignore','pipe','inherit']});

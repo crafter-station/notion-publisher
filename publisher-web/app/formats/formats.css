@@ -27,6 +27,9 @@
 .formats-evidence { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; color: var(--op-quiet); font-size: 12px; line-height: 1.4; }
 .formats-evidence a { text-decoration: underline; text-underline-offset: 2px; }
 .formats-unknown { border-color: color-mix(in srgb, var(--op-amber) 55%, var(--op-line)); background: var(--op-amber-soft); color: var(--op-amber); }
+.formats-kind { border-color: color-mix(in srgb, var(--op-ok, #1f7a4d) 45%, var(--op-line)); background: color-mix(in srgb, var(--op-ok, #1f7a4d) 12%, transparent); color: var(--op-ok, #1f7a4d); }
+.formats-kind-consensus { border-color: color-mix(in srgb, var(--op-ink) 35%, var(--op-line)); background: color-mix(in srgb, var(--op-ink) 8%, transparent); color: var(--op-ink); }
+.formats-conflict { color: var(--op-amber); font-size: 12px; overflow-wrap: anywhere; }
 .formats-empty { padding: 24px; color: var(--op-quiet); }
 
 @media (max-width: 800px) {

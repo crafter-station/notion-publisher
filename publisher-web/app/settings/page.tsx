@@ -132,15 +132,15 @@ export default function Settings() {
       <header className="op-heading">
         <span className="op-kicker">Workspace</span>
         <h1>{t('Settings')}</h1>
-        <p>Manage security, agent access and team permissions.</p>
+        <p>Agents and integrations: tokens for MCP and the CLI. Channel apps are connected from Connect apps, not from environment files.</p>
       </header>
       {needsSignIn && <LocalSignIn />}
       {!needsSignIn && error && <output className="settings-error">{error}</output>}
       {!needsSignIn && <SafetyAuditPanel />}
       <section className="settings-card" id="agents">
-        <h2>Agent access</h2>
+        <h2>Agents and integrations</h2>
         <p>
-          Create a terminal or MCP token with your account permissions. It expires in 90 days.
+          Create a terminal or MCP token with your account permissions. It expires in 90 days. Provider API keys live under Connect apps, not here.
         </p>
         <form
           onSubmit={(e) => {

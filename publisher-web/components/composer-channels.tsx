@@ -10,6 +10,7 @@ import { channelCatalog } from '../lib/channels';
 import { formatFor, formatsFor, type DestinationSelection } from '../lib/destination-formats';
 import { destinationRoute, unbrandedDestinationRoute } from '../lib/destination-route';
 import type { DefaultConnector } from '../lib/default-provider-route';
+import { suggestedConnect } from '../lib/provider-instances';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { findMatrixFormat, formatLimitSources, knownLimit } from '../lib/draft-limit-validation';
 
@@ -101,6 +102,10 @@ export function ComposerChannels({
     return brand ? 'Manual handoff' : '';
   };
   const matches = channelCatalog.filter((c) => (c.name + ' ' + c.id + ' ' + account(c.id)).toLowerCase().includes(query.trim().toLowerCase()));
+  const connectPrompts = value
+    .map((d) => suggestedConnect(d.channel, instances))
+    .filter((row): row is NonNullable<typeof row> => row !== null)
+    .filter((row, index, all) => all.findIndex((item) => item.providerId === row.providerId && item.channel === row.channel) === index);
   return (
     <section className="uc-selector" data-destination-picker="true" data-selected-destinations={value.map((d) => d.channel).join(',')} aria-label="Channel accounts">
       <div className="uc-selector-row">
@@ -123,6 +128,21 @@ export function ComposerChannels({
           </button>
         </fieldset>
       </div>
+      {connectPrompts.length > 0 && (
+        <div className="connect-inline-list" data-connect-inline-list="true">
+          {connectPrompts.map((row) => (
+            <Link
+              key={row.providerId + row.channel}
+              href={'/providers/' + row.providerId}
+              className="connect-inline"
+              data-connect-inline={row.providerId}
+              data-connect-channel={row.channel}
+            >
+              Connect {row.providerLabel} to post to {channelLabel(row.channel)}
+            </Link>
+          ))}
+        </div>
+      )}
       {open && (
         <div className="uc-directory" id="composer-channel-directory">
           <div className="uc-directory-head">
@@ -264,7 +284,9 @@ export function ComposerChannelSettings({
             <p data-destination-limit={id}>
               {!documented || !knownLimit(limit) || !formatLimitSources(documented, 'chars').length
                 ? 'Text limit: no hallado'
-                : (typeof limit === 'number' ? limit.toLocaleString('en-US') + ' chars' : limit) + (documented.archived?.chars ? ' (archived official)' : '')}
+                : (typeof limit === 'number' ? limit.toLocaleString('en-US') + ' chars' : limit)
+                  + (documented.limitKinds?.chars === 'consensus' ? ' (consensus)' : '')
+                  + (documented.archived?.chars ? ' (archived official)' : '')}
             </p>
             {format.note && <p>{format.note}</p>}
             <Link href="/formats" data-formats-link="true">Formats and limits</Link>

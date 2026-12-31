@@ -8,7 +8,7 @@ import {
   knownLimit,
   textRulesFor,
 } from './draft-limit-validation';
-import { matrixFor, NO_DATA, type ChannelFormat } from './formats';
+import { formatLimitKind, matrixFor, NO_DATA, type ChannelFormat, type FormatLimitField } from './formats';
 import type { PlatformTextUnit } from './platform-text';
 import { threadChannels } from './thread-content';
 
@@ -62,6 +62,29 @@ function notFound<T>(value: T, searched: string[], note?: string): Sourced<T> {
   return { value, kind: 'not_found', sources: searched, checked: CAPABILITY_CHECKED, note };
 }
 
+function independentKey(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, '');
+    if (host === 'github.com' || host === 'raw.githubusercontent.com') {
+      const owner = parsed.pathname.split('/').filter(Boolean)[0];
+      return 'github:' + (owner ?? host);
+    }
+    const parts = host.split('.');
+    return parts.slice(-2).join('.');
+  } catch {
+    return url;
+  }
+}
+
+function consensus<T>(value: T, sources: string[], note?: string): Sourced<T> {
+  const hosts = new Set(sources.map(independentKey));
+  if (hosts.size < 3) {
+    throw new Error('Consensus requires at least 3 independent sources, got ' + [...hosts].join(', '));
+  }
+  return { value, kind: 'consensus', sources, checked: CAPABILITY_CHECKED, note };
+}
+
 function opt(
   id: string,
   label: string,
@@ -88,6 +111,7 @@ const FB_FEED = 'https://developers.facebook.com/docs/graph-api/reference/page/f
 const IG_MEDIA = 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media';
 const IG_PUBLISH = 'https://developers.facebook.com/docs/instagram-platform/content-publishing';
 const LI_POST = 'https://www.linkedin.com/help/linkedin/answer/a528176';
+const LI_SCHEDULE = 'https://www.linkedin.com/help/linkedin/answer/a1347212';
 const LI_POSTS_API = 'https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api';
 const BSKY_POST = 'https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json';
 const TIKTOK_VIDEO = 'https://developers.tiktok.com/doc/content-posting-api-reference-direct-post';
@@ -95,10 +119,19 @@ const YT_VIDEOS = 'https://developers.google.com/youtube/v3/docs/videos';
 const YT_SHORTS = 'https://support.google.com/youtube/answer/15424877';
 const PIN_CREATE = 'https://developers.pinterest.com/docs/api/v5/pins-create';
 const REDDIT_SUBMIT = 'https://www.reddit.com/dev/api#POST_api_submit';
+const REDDIT_SCHEDULE = 'https://support.reddithelp.com/hc/en-us/articles/15484443169556-Scheduled-and-Recurring-Posts';
+const GBP_POSTS = 'https://support.google.com/business/answer/7342763?hl=en';
+const SUBSTACK_SCHEDULE = 'https://support.substack.com/hc/en-us/articles/360037870412-How-do-I-schedule-an-article-to-publish-for-a-future-date-on-Substack';
+const MOLTBOOK_SKILL = 'https://www.moltbook.com/skill.md';
 const SLACK_SCHEDULE = 'https://docs.slack.dev/reference/methods/chat.scheduleMessage/';
 const TG_SEND = 'https://core.telegram.org/bots/api#sendmessage';
 const WA_TEXT = 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages';
 const DISCORD_MSG = 'https://docs.discord.com/developers/resources/message';
+const BUFFER_LIMITS = 'https://support.buffer.com/articles/character-limits-for-each-social-network-mNDqsEV9Nf';
+const TYPEFULLY_API = 'https://support.typefully.com/en/articles/8718287-typefully-api';
+const POSTIZ_CREATE = 'https://docs.postiz.com/public-api/posts/create';
+const POSTIZ_PLATFORMS = 'https://docs.postiz.com/general/platforms/overview';
+const LATER_SCHEDULE = 'https://help.later.com/hc/en-us/articles/4406048030615-Schedule-and-Publish-Text-Posts-Without-Media-With-Later';
 
 const overlay: Record<string, Overlay> = {
   X: {
@@ -124,7 +157,7 @@ const overlay: Record<string, Overlay> = {
   Threads: {
     unit: 'characters',
     threads: official(true, [THREADS_POSTS, THREADS_PUBLISH], 'Replies via reply_to_id; composer treats four-newline posts as a thread.'),
-    scheduling: notFound(null, [THREADS_PUBLISH, THREADS_POSTS], 'Publishing reference has no scheduled_publish_time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, TYPEFULLY_API, POSTIZ_CREATE], 'Providers that can schedule Threads: Buffer, Typefully, Postiz. Native Threads publishing API has no scheduled_publish_time.'),
     options: [
       opt('threads_reply_control', 'Reply control', THREADS_PUBLISH, { values: ['everyone', 'accounts_you_follow', 'mentioned_only'] }),
       opt('quote_post_id', 'Quote post', THREADS_PUBLISH, { kind: 'id' }),
@@ -140,7 +173,7 @@ const overlay: Record<string, Overlay> = {
   Bluesky: {
     unit: 'graphemes',
     threads: official(true, [BSKY_POST], 'Reply chain via reply.root / reply.parent. Composer uses four-newline posts.'),
-    scheduling: notFound(null, [BSKY_POST], 'app.bsky.feed.post createRecord has no scheduled time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, TYPEFULLY_API, POSTIZ_CREATE], 'Providers that can schedule Bluesky: Buffer, Typefully, Postiz. Native app.bsky.feed.post createRecord has no scheduled time field.'),
     options: [
       opt('langs', 'Languages', BSKY_POST),
       opt('labels', 'Content labels', BSKY_POST),
@@ -165,7 +198,7 @@ const overlay: Record<string, Overlay> = {
   LinkedIn: {
     unit: 'characters',
     threads: notFound(null, [LI_POST, LI_POSTS_API], 'No official thread/carousel-of-posts API documented on the checked pages.'),
-    scheduling: notFound(null, [LI_POSTS_API, LI_POST], 'Community Management Posts API was searched; a native scheduledAt field was not confirmed here.'),
+    scheduling: official(true, [LI_SCHEDULE], 'LinkedIn Help: schedule a post 10 minutes to 3 months ahead. Providers Buffer, Typefully and Postiz also schedule LinkedIn. Community Management Posts API scheduledAt was not confirmed here.'),
     options: [
       opt('first_comment', 'First comment', LI_POST, { note: 'Composer auto-plug after the post is created.' }),
       opt('linkedin_visibility', 'Visibility', LI_POSTS_API, { values: ['PUBLIC', 'CONNECTIONS'] }),
@@ -175,7 +208,7 @@ const overlay: Record<string, Overlay> = {
   Instagram: {
     unit: 'characters',
     threads: notFound(null, [IG_MEDIA, IG_PUBLISH], 'Feed, carousel, reel and story are formats, not text threads.'),
-    scheduling: notFound(null, [IG_MEDIA, IG_PUBLISH], 'Instagram Graph publishing reference has no scheduled_publish_time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, LATER_SCHEDULE, POSTIZ_PLATFORMS], 'Providers that can schedule Instagram: Buffer, Later, Postiz. Native Instagram Graph publishing has no scheduled_publish_time. Later cannot schedule Instagram text-only posts.'),
     options: [
       opt('collaborators', 'Collaborators', IG_MEDIA),
       opt('location_id', 'Location', IG_MEDIA, { kind: 'id' }),
@@ -198,7 +231,7 @@ const overlay: Record<string, Overlay> = {
   TikTok: {
     unit: 'UTF-16 units',
     threads: notFound(null, [TIKTOK_VIDEO], 'Direct Post publishes one video or photo post, not a text thread.'),
-    scheduling: notFound(null, [TIKTOK_VIDEO], 'Direct Post reference has no scheduled publish time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, LATER_SCHEDULE, POSTIZ_PLATFORMS], 'Providers that can schedule TikTok: Buffer, Later, Postiz. Native Direct Post has no scheduled publish time. Later cannot schedule TikTok text-only posts.'),
     options: [
       opt('tiktok_privacy', 'Privacy level', TIKTOK_VIDEO, {
         values: ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
@@ -226,7 +259,7 @@ const overlay: Record<string, Overlay> = {
   Pinterest: {
     unit: 'characters',
     threads: notFound(null, [PIN_CREATE], 'Pins are single pins, not threads.'),
-    scheduling: notFound(null, [PIN_CREATE], 'pins-create has no scheduled publish time field.'),
+    scheduling: consensus(true, [BUFFER_LIMITS, LATER_SCHEDULE, POSTIZ_PLATFORMS], 'Providers that can schedule Pinterest: Buffer, Later, Postiz. Native pins-create has no scheduled publish time. Later cannot schedule Pinterest text-only posts.'),
     options: [
       opt('pinterest_board', 'Board', PIN_CREATE, { kind: 'id', note: 'board_id is required to create a pin.' }),
       opt('link', 'Destination link', PIN_CREATE),
@@ -236,7 +269,7 @@ const overlay: Record<string, Overlay> = {
   Reddit: {
     unit: 'characters',
     threads: notFound(null, [REDDIT_SUBMIT], 'api/submit creates one link or self post, not a thread.'),
-    scheduling: notFound(null, [REDDIT_SUBMIT], 'api/submit has no scheduled time field.'),
+    scheduling: official(true, [REDDIT_SCHEDULE], 'Reddit Help (updated 6 Oct 2026): moderators with Manage Posts & Comments can schedule and recur posts. api/submit has no scheduled time field. Providers Sprout Social and Postiz also schedule Reddit.'),
     options: [
       opt('reddit_flair', 'Flair', REDDIT_SUBMIT, { kind: 'id', note: 'flair_id / flair_text.' }),
       opt('over_18', 'NSFW', REDDIT_SUBMIT, { kind: 'boolean' }),
@@ -328,7 +361,7 @@ const overlay: Record<string, Overlay> = {
   },
   Substack: {
     threads: notFound(null, ['https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor']),
-    scheduling: notFound(null, ['https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor']),
+    scheduling: official(true, [SUBSTACK_SCHEDULE], 'Substack Help, updated 13 May 2026: schedule articles, podcasts and video on web up to 3 months. Buffer and Typefully schedule Notes only.'),
     options: [
       opt('substack_subtitle', 'Subtitle', 'https://support.substack.com/hc/en-us/articles/360038866571-Why-does-it-say-Post-too-long-in-the-post-editor'),
     ],
@@ -381,6 +414,18 @@ const overlay: Record<string, Overlay> = {
       opt('publish_date', 'Publish date', 'https://dev.vk.com/en/method/wall.post'),
     ],
   },
+  GoogleBusinessProfile: {
+    scheduling: official(
+      true,
+      [GBP_POSTS],
+      'Google Business Profile Help: Schedule this post. Providers Buffer, Metricool and Postiz also schedule GBP. localPosts REST scheduled time field was not confirmed here.',
+    ),
+  },
+  Moltbook: {
+    unit: 'characters',
+    threads: notFound(null, [MOLTBOOK_SKILL], 'Posts API creates one post, not a thread.'),
+    scheduling: notFound(null, [MOLTBOOK_SKILL, POSTIZ_PLATFORMS], 'Posts API has no scheduled time field. Postiz lists Moltbook as one source only.'),
+  },
 };
 
 function searchedFrom(format: ChannelFormat | undefined): string[] {
@@ -399,16 +444,30 @@ function searchedFrom(format: ChannelFormat | undefined): string[] {
 
 function sourcedMatrixField(
   format: ChannelFormat | undefined,
-  kind: 'chars' | 'media' | 'duration',
+  field: FormatLimitField,
 ): Sourced<number | string | null> {
   if (!format) return notFound(null, []);
-  const raw = format.limits[kind];
-  const sources = formatLimitSources(format, kind);
+  const raw = format.limits[field];
+  const sources = formatLimitSources(format, field);
   if (!knownLimit(raw)) {
-    return notFound(null, format.searched?.[kind] ?? searchedFrom(format));
+    return notFound(null, format.searched?.[field] ?? searchedFrom(format));
   }
-  const archived = format.archived?.[kind];
-  return official(raw as number | string, sources.length ? sources : searchedFrom(format), archived);
+  const archived = format.archived?.[field];
+  const evidence = formatLimitKind(format, field);
+  const note = format.conflict?.[field] ?? archived;
+  const urls = sources.length ? sources : searchedFrom(format);
+  switch (evidence) {
+    case 'consensus':
+      return consensus(raw as number | string, urls, note);
+    case 'official':
+      return official(raw as number | string, urls, note);
+    case 'unknown':
+      return notFound(null, format.searched?.[field] ?? searchedFrom(format));
+    default: {
+      const exhaustive: never = evidence;
+      throw new Error('Unhandled format limit kind: ' + String(exhaustive));
+    }
+  }
 }
 
 function requiredSourced(format: ChannelFormat | undefined): Sourced<string[]> {
@@ -462,11 +521,11 @@ export function capabilityFor(channel: string, format?: string): ChannelCapabili
     : charsField.sources;
   const textKind: SourceKind = numeric === null
     ? 'not_found'
-    : charsField.kind === 'not_found' && !rule?.max
-      ? 'not_found'
-      : charsField.kind === 'official' || Boolean(rule?.max)
-        ? 'official'
-        : charsField.kind;
+    : charsField.kind === 'consensus'
+      ? 'consensus'
+      : charsField.kind === 'not_found' && !rule?.max
+        ? 'not_found'
+        : 'official';
   const unit = defaultUnit(channel, formatId);
   switch (textKind) {
     case 'official':

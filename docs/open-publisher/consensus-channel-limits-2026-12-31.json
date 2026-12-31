@@ -1,0 +1,137 @@
+{
+  "checked": "2026-12-31",
+  "rule": "Official first. Consensus = at least 3 independent 2025-2026 sources that agree. Provider help centers count. Keep not_found if fewer than 3 agreeing sources. Retain conflicts.",
+  "filled": [
+    {
+      "channel": "Facebook",
+      "format": "post",
+      "field": "chars",
+      "value": 63206,
+      "kind": "consensus",
+      "sources": [
+        "https://help.hootsuite.com/articles/en_US/Knowledge/create-fb",
+        "https://help.later.com/en/articles/14682817",
+        "https://support.sproutsocial.com/hc/en-us/articles/38041398251021-Troubleshooting-Guide-for-Sprout-Social-Publishing-Workflows"
+      ],
+      "conflict": "Buffer 5000; Metricool 16192; Publer 10000. Native-platform providers Hootsuite, Later, Sprout and Postiz agree on 63206."
+    },
+    {
+      "channel": "GoogleBusinessProfile",
+      "format": "post",
+      "field": "chars",
+      "value": 1500,
+      "kind": "consensus",
+      "sources": [
+        "https://developers.buffer.com/guides/character-limits.md",
+        "https://help.metricool.com/character-limit-for-each-social-network-6e93w",
+        "https://postboost.co/learn/google-business-profile-post-character-limit.md"
+      ]
+    },
+    {
+      "channel": "GitHubReleases",
+      "format": "post",
+      "field": "chars",
+      "value": 125000,
+      "kind": "consensus",
+      "sources": [
+        "https://github.com/ncipollo/release-action/issues/493",
+        "https://github.com/skypilot-org/skypilot/pull/7079",
+        "https://raw.githubusercontent.com/akira-toriyama/glyph/v8.0.1/internal/cli/bodylimit.go"
+      ]
+    },
+    {
+      "channel": "YouTube",
+      "format": "short",
+      "field": "chars",
+      "value": 5000,
+      "kind": "official",
+      "sources": ["https://developers.google.com/youtube/v3/docs/videos"],
+      "note": "Description field is the same 5,000 as other YouTube videos. Title remains 100 official."
+    },
+    {
+      "channel": "Moltbook",
+      "format": "post",
+      "field": "chars",
+      "value": 40000,
+      "kind": "official",
+      "sources": ["https://www.moltbook.com/skill.md"],
+      "note": "Official Posts API: title max 300 (required); content max 40,000. Fetched 2026-12-31."
+    }
+  ],
+  "schedulingOfficial": [
+    {
+      "channel": "LinkedIn",
+      "source": "https://www.linkedin.com/help/linkedin/answer/a1347212",
+      "providers": ["Buffer", "Typefully", "Postiz"]
+    },
+    {
+      "channel": "GoogleBusinessProfile",
+      "source": "https://support.google.com/business/answer/7342763?hl=en",
+      "providers": ["Buffer", "Metricool", "Postiz"]
+    },
+    {
+      "channel": "Reddit",
+      "source": "https://support.reddithelp.com/hc/en-us/articles/15484443169556-Scheduled-and-Recurring-Posts",
+      "providers": ["Sprout Social", "Postiz"],
+      "note": "Native scheduler is moderator scheduled/recurring posts. api/submit has no schedule field."
+    },
+    {
+      "channel": "Substack",
+      "source": "https://support.substack.com/hc/en-us/articles/360037870412-How-do-I-schedule-an-article-to-publish-for-a-future-date-on-Substack",
+      "providers": ["Buffer", "Typefully"],
+      "note": "Native web schedules articles/podcasts/video up to 3 months. Buffer and Typefully schedule Notes only."
+    }
+  ],
+  "schedulingConsensus": [
+    { "channel": "Threads", "providers": ["Buffer", "Typefully", "Postiz"] },
+    { "channel": "Bluesky", "providers": ["Buffer", "Typefully", "Postiz"] },
+    { "channel": "Instagram", "providers": ["Buffer", "Later", "Postiz"] },
+    { "channel": "TikTok", "providers": ["Buffer", "Later", "Postiz"] },
+    { "channel": "Pinterest", "providers": ["Buffer", "Later", "Postiz"] }
+  ],
+  "schedulingNotFound": [
+    {
+      "channel": "Telegram",
+      "providers": ["Publer", "Postiz"],
+      "note": "Fewer than 3 listed-provider 2025-2026 sources. Official telegram.org schedule post is 2019."
+    }
+  ],
+  "bodyStillNotFound": [
+    "Instagram/story",
+    "X/article",
+    "YouTube/community",
+    "Substack/note",
+    "WordPress/post",
+    "Ghost/post",
+    "Hashnode/article",
+    "Blogger/post",
+    "Email/post",
+    "Medium/story",
+    "Twitch/live body",
+    "LumaEventPage/post",
+    "Eventbrite/post body",
+    "GumroadStorefront/product",
+    "Skool/post",
+    "Spotify/post",
+    "AppleMusic/post",
+    "YouTubeMusic/post",
+    "AmazonMusic/post",
+    "Tidal/post",
+    "Deezer/post",
+    "Pandora/post",
+    "VK/post",
+    "MeWe/post",
+    "Nostr/post",
+    "Kick/live",
+    "Dribbble/post",
+    "Listmonk/post",
+    "Quora/post",
+    "HackerNews/submission",
+    "LemonSqueezy/post",
+    "itchio/post",
+    "Steam/post",
+    "IndieHackers/post",
+    "Kit/post",
+    "beehiiv/post"
+  ]
+}
