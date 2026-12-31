@@ -14,6 +14,7 @@ export type BrandRouteResolution = {
 };
 
 export type BrandRouteContext = {
+  brandId?: string;
   draftId?: string | null;
   brand: string;
   handle?: string;

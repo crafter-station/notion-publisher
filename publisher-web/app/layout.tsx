@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import './dispatch.css';
+import './composer-unified.css';
 import { StudioShell } from '../components/app-nav';
 
 const geistSans = Geist({

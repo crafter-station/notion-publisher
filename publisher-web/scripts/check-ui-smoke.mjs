@@ -1,3 +1,4 @@
+import { installLoadedNavigation, openComposerPresets } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -20,6 +21,7 @@ try {
     timezoneId: 'America/Lima',
   });
   page.setDefaultTimeout(12000);
+  installLoadedNavigation(page);
   page.setDefaultNavigationTimeout(45000);
   const errors = [];
   page.on('console', (m) => {
@@ -268,6 +270,8 @@ try {
   await button('Insert into copy').click();
   await page.getByLabel('UTM campaign').fill('fotografia urbana');
   await button('Apply UTM to active channels').click();
+  await page.locator('[data-destination-chip="X"]').click();
+  await page.getByRole('tab', { name: /X \/ Twitter/ }).click();
   const taggedPost = await page.locator('#post-0').inputValue();
   assert(
     taggedPost.includes(
@@ -281,7 +285,7 @@ try {
   await button('Save draft').click();
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll('.op-panel button')).some(
-      (b) => b.textContent.includes('Preview payload') && !b.disabled,
+      (b) => /Preview (payload|batch)/.test(b.textContent) && !b.disabled,
     ),
   );
   const cover = Buffer.from(
@@ -309,11 +313,10 @@ try {
   // Check authentic native multi-channel preview cards in Composer "Preview" mode (Dark & Light)
   await button('Preview').click();
   await page.locator('[data-preview-channel="X"]').waitFor();
-  assert.equal(
-    await page.locator('.quick-channels').isVisible(),
-    false,
-    'Composer Preview mode must hide duplicate editor .quick-channels pill bar',
-  );
+  assert.equal(await page.locator('[data-destination-picker]').count(), 1, 'Composer must render one channel selector');
+  assert.equal(await page.locator('.quick-channels, .op-pv-tabs').count(), 0);
+  if ((await page.locator('[data-destination-chip="X"]').getAttribute('aria-pressed')) !== 'true')
+    await page.locator('[data-destination-chip="X"]').click();
   await page.locator('[data-preview-channel="X"] .op-pv-verified').waitFor();
   await page.locator('[data-preview-channel="X"] .op-pv-x-actions').waitFor();
   await page
@@ -326,16 +329,16 @@ try {
     ['Dev.to', 'Devto', '.op-pv-editorial-footer'],
     ['Reddit', 'Reddit', '.op-pv-reddit-pills'],
   ]) {
-    await page
-      .locator('.op-pv-tabs')
-      .getByRole('button', { name: tabLabel, exact: true })
-      .click();
+    await page.locator('[data-channel-add]').click();
+    await page.locator('[data-directory-channel="' + channelAttr + '"]').click();
+    await page.locator('[data-channel-add]').click();
+    await page.getByRole('tab', { name: tabLabel, exact: true }).click();
     await page.locator(`[data-preview-channel="${channelAttr}"]`).waitFor();
     await page
       .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
       .waitFor();
   }
-  await page.locator('.op-pv-tabs').getByRole('button', { name: 'X / Twitter', exact: true }).click();
+  await page.locator('[data-composer-tab="X"]').click();
   await page.locator('[data-preview-channel="X"]').waitFor();
   await page.locator('.preview-area').scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -356,7 +359,7 @@ try {
       await tools.locator(':scope > summary').click();
     }
   }
-  await button('Multi-channel batch').click();
+  await openComposerPresets(page);
   // Verify Slice 9 campaign presets selector and local copy adapter preview
   const presetSelect = page.getByLabel('Campaign presets');
   await presetSelect.waitFor();
@@ -364,11 +367,25 @@ try {
   await page.getByRole('button', { name: 'Adapt copy by channel' }).click();
   await page.locator('[data-copy-adapter-preview="true"]').waitFor();
   await button('Close').click();
-  await button('Channels with custom copy').click();
-  await page
-    .locator('.op-choices')
-    .getByText('Threads', { exact: true })
-    .click();
+  // The unified selector controls which channels receive the adapted copy.
+  const presetChannels = await page.locator('[data-destination-chip][aria-pressed="true"]').evaluateAll(
+    (els) => els.map((el) => el.getAttribute('data-destination-chip')),
+  );
+  for (const channel of presetChannels) {
+    if (channel !== 'X' && channel !== 'Threads') {
+      await page.locator('[data-destination-chip="' + channel + '"]').click();
+    }
+  }
+  for (const channel of ['X', 'Threads']) {
+    const chip = page.locator('[data-destination-chip="' + channel + '"]');
+    if (!(await chip.count())) {
+      await page.locator('[data-channel-add]').click();
+      await page.locator('[data-directory-channel="' + channel + '"]').click();
+      await page.locator('[data-channel-add]').click();
+    } else if ((await chip.getAttribute('aria-pressed')) !== 'true') {
+      await chip.click();
+    }
+  }
   await page.locator('.op-check select').nth(1).selectOption('postiz');
   // Verify Slice 14 one-click America/Lima best-time suggestion in Composer
   await button('Suggest best time (Lima)').click();
@@ -936,10 +953,10 @@ try {
     if (path === '/') {
       const pillMetrics = await page.evaluate(() => {
         const pills = Array.from(
-          document.querySelectorAll('.quick-channels button'),
+          document.querySelectorAll('.uc-accounts .uc-account'),
         );
         const xPill = document.querySelector(
-          '.quick-channels button[data-quick-channel="X"]',
+          '.uc-accounts button[data-destination-chip="X"]',
         );
         const rect = xPill ? xPill.getBoundingClientRect() : null;
         return {
@@ -956,12 +973,8 @@ try {
       });
       assert(pillMetrics.x, 'Mobile Composer must render the X channel pill');
       assert(
-        pillMetrics.x.width > pillMetrics.x.height,
-        `Mobile 390px X channel pill must be wider than tall (got ${pillMetrics.x.width.toFixed(1)}x${pillMetrics.x.height.toFixed(1)})`,
-      );
-      assert(
-        pillMetrics.x.height <= 40 && pillMetrics.allSingleLine,
-        `Mobile channel pills must remain single-line <= 40px tall (got X=${pillMetrics.x.height.toFixed(1)}px, max=${pillMetrics.maxHeight.toFixed(1)}px)`,
+        pillMetrics.x.width >= 44 && pillMetrics.x.height >= 44,
+        'Mobile 390px X account must provide a 44px touch target',
       );
       assert.equal(
         pillMetrics.overflow,

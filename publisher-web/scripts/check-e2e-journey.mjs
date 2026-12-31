@@ -1,3 +1,4 @@
+import { installLoadedNavigation, chooseComposerChannels, openComposerPresets } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -48,6 +49,7 @@ try {
     timezoneId: 'UTC',
   });
   const page = await context.newPage();
+  installLoadedNavigation(page);
   page.setDefaultTimeout(15000);
   page.setDefaultNavigationTimeout(45000);
 
@@ -233,17 +235,12 @@ try {
       await tools.locator(':scope > summary').click();
     }
   }
-  await button('Multi-channel batch').click();
-  const batchChoices = page.locator('.op-panel .op-choices').first();
-  const xCheckbox = batchChoices.getByLabel('X / Twitter', { exact: true });
-  const liCheckbox = batchChoices.getByLabel('LinkedIn', { exact: true });
-  if (!(await xCheckbox.isChecked())) await xCheckbox.check();
-  if (!(await liCheckbox.isChecked())) await liCheckbox.check();
-  assert.equal(await xCheckbox.isChecked(), true, 'X / Twitter must be selected');
-  assert.equal(await liCheckbox.isChecked(), true, 'LinkedIn must be selected');
+  await chooseComposerChannels(page, ['X', 'LinkedIn']);
+  assert.equal(await page.locator('[data-destination-chip="X"]').getAttribute('aria-pressed'), 'true', 'X / Twitter must be selected');
+  assert.equal(await page.locator('[data-destination-chip="LinkedIn"]').getAttribute('aria-pressed'), 'true', 'LinkedIn must be selected');
 
   await button('Split preview').click();
-  assert.equal(await preflight.innerText(), '3 posts · All within limit');
+  assert.equal(await preflight.textContent(), '3 posts · All within limit');
   const xPreview = page.locator('[data-preview-channel="X"]');
   await xPreview.waitFor();
   await xPreview.locator('.op-pv-media-strip').waitFor();
@@ -259,10 +256,7 @@ try {
   // Capture Screenshot 1: Composer with 3-post thread, attached media, and split preview.
   await shoot('e2e-01-composer-thread-media-preview.png');
 
-  await page
-    .locator('.op-pv-tabs')
-    .getByRole('button', { name: 'LinkedIn', exact: true })
-    .click();
+  await page.getByRole('tab', { name: 'LinkedIn', exact: true }).click();
   const liPreview = page.locator('[data-preview-channel="LinkedIn"]');
   await liPreview.waitFor();
   const liPreviewText = (await liPreview.textContent()) || '';
@@ -271,10 +265,7 @@ try {
     'LinkedIn preview must update and render the thread copy',
   );
   // Return preview tab to X so the 3-post thread editor is active.
-  await page
-    .locator('.op-pv-tabs')
-    .getByRole('button', { name: 'X / Twitter', exact: true })
-    .click();
+  await page.getByRole('tab', { name: 'X / Twitter', exact: true }).click();
   await xPreview.waitFor();
   await button('Write').click();
 
@@ -325,12 +316,7 @@ try {
       await tools.locator(':scope > summary').click();
     }
   }
-  await button('Multi-channel batch').click();
-  const reloadBatchChoices = page.locator('.op-panel .op-choices').first();
-  const reloadX = reloadBatchChoices.getByLabel('X / Twitter', { exact: true });
-  const reloadLi = reloadBatchChoices.getByLabel('LinkedIn', { exact: true });
-  if (!(await reloadX.isChecked())) await reloadX.check();
-  if (!(await reloadLi.isChecked())) await reloadLi.check();
+  await chooseComposerChannels(page, ['X', 'LinkedIn']);
 
   // Verify Slice N2-14 1-click "Next free slot" America/Lima scheduler
   const nextFreeBtn = page.locator('[data-next-free-slot="true"]');
@@ -570,6 +556,7 @@ try {
 
   await page.goto(base + '/analytics', { waitUntil: 'networkidle' });
   await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.op-analytics-kpi dd').first().waitFor();
   assert.equal(
     await page.locator('.op-analytics-kpi dd').count(),
     6,
@@ -684,6 +671,7 @@ try {
     fixtureTitle,
     'Imported fixture title must populate in Composer',
   );
+  await page.locator('[data-composer-tab="X"]').click();
   assert.equal(
     await page.locator('#post-0').inputValue(),
     fixtureXPost,
@@ -702,6 +690,7 @@ try {
     fixtureTitle,
     'Imported fixture title must persist across reload',
   );
+  await page.locator('[data-composer-tab="X"]').click();
   assert.equal(
     await page.locator('#post-0').inputValue(),
     fixtureXPost,
@@ -764,13 +753,9 @@ try {
       await tools.locator(':scope > summary').click();
     }
   }
-  await button('Multi-channel batch').click();
-  const secondaryBatchChoices = page.locator('.op-panel .op-choices').first();
-  const secX = secondaryBatchChoices.getByLabel('X / Twitter', { exact: true });
-  const secLi = secondaryBatchChoices.getByLabel('LinkedIn', { exact: true });
-  if (!(await secX.isChecked())) await secX.check();
-  if (!(await secLi.isChecked())) await secLi.check();
+  await chooseComposerChannels(page, ['X', 'LinkedIn']);
 
+  await openComposerPresets(page);
   const customPresetName = `E2E Preset ${stamp}`;
   await button('Save current preset').click();
   await page.getByLabel('Preset name').fill(customPresetName);
@@ -785,6 +770,10 @@ try {
   assert.equal(createdPreset.name, customPresetName);
   assert.equal(createdPreset.liveAllowed, undefined);
 
+  // Persist the selected channels before reloading to verify the saved preset.
+  const presetDraftSave = page.locator('button.save-button').first();
+  if (await presetDraftSave.isEnabled()) await presetDraftSave.click();
+  await waitForSaved();
   await page.reload({ waitUntil: 'networkidle' });
   {
     const tools = page.locator('[data-inspector-tools="true"]');
@@ -792,7 +781,7 @@ try {
       await tools.locator(':scope > summary').click();
     }
   }
-  await button('Multi-channel batch').click();
+  await openComposerPresets(page);
   const presetSelect = page.getByLabel('Campaign presets');
   await presetSelect.waitFor();
   await presetSelect.selectOption(createdPreset.id);
@@ -803,13 +792,13 @@ try {
     'Applying persisted campaign preset must confirm selection',
   );
   assert.equal(
-    await page.locator('.op-panel .op-choices').first().getByLabel('X / Twitter', { exact: true }).isChecked(),
-    true,
+    await page.locator('[data-destination-chip="X"]').getAttribute('aria-pressed'),
+    'true',
     'Applied preset must select X / Twitter',
   );
   assert.equal(
-    await page.locator('.op-panel .op-choices').first().getByLabel('LinkedIn', { exact: true }).isChecked(),
-    true,
+    await page.locator('[data-destination-chip="LinkedIn"]').getAttribute('aria-pressed'),
+    'true',
     'Applied preset must select LinkedIn',
   );
 
@@ -1226,7 +1215,7 @@ try {
   assert(Array.from(longXPost).length > 280, 'Test input must exceed 280 characters for X');
   await page.locator('#post-0').fill(longXPost);
 
-  assert.equal(await preflight.innerText(), '1 post · 1 over limit');
+  assert.equal(await preflight.textContent(), '1 post · 1 over limit');
   const splitBtn = page.locator('[data-split-long-post="0"]');
   await splitBtn.waitFor();
   assert.equal(
@@ -1258,7 +1247,7 @@ try {
     'No post should remain over limit after splitting into thread',
   );
 
-  assert.equal(await preflight.innerText(), splitCount + ' posts · All within limit');
+  assert.equal(await preflight.textContent(), splitCount + ' posts · All within limit');
   const threadStats = page.locator('[data-thread-stats="true"]');
   await threadStats.waitFor();
   const threadStatsText = (await threadStats.textContent())?.trim() || '';

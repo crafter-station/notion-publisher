@@ -21,6 +21,7 @@ function publishBrandEvent(detail: BrandEventDetail) {
     for (const r of detail.resolutions) resolutions[r.channel] = r;
     latestBrandContext = {
       draftId: detail.draftId,
+      brandId: detail.brandId,
       brand: detail.brand || detail.resolutions.find((r) => r.brand)?.brand || 'this brand',
       handle: detail.handle,
       complete: detail.complete,
@@ -161,6 +162,7 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
       </label>
       {draftId && !brandId && <small className="draft-brand-required" data-draft-brand-required="true">Brand required before publishing.</small>}
       {brand && (
+        <details className="uc-brand-routes"><summary>Brand routes</summary>
         <ul className="draft-brand-routes" data-draft-brand-routes="true">
           {resolutions.map((r) => (
             <li key={r.channel} data-draft-brand-route={r.channel} data-resolved={r.resolved ? 'true' : 'false'}>
@@ -168,6 +170,7 @@ export function DraftBrandBar({ draftId, channels }: { draftId: string | null; c
             </li>
           ))}
         </ul>
+        </details>
       )}
       {message && <small role="alert">{message}</small>}
     </div>

@@ -27,19 +27,20 @@ for (const [name, expected] of [['TheVeller', 'via Typefully · TheVeller'], ['D
   await page.waitForSelector('[data-draft-brand-select]');
   await page.waitForTimeout(2000);
   assert.equal(await page.locator('[data-draft-brand-select]').inputValue(), brand.id, name + ' draft shows its brand');
-  const rows = await page.locator('[data-destination-row]').count();
-  if (!rows) {
-    for (const label of [/^X \/ Twitter$/, /^LinkedIn$/]) {
-      const btn = page.locator('[data-destination-picker] button').filter({ hasText: label }).first();
-      if (await btn.count()) { await btn.click(); await page.waitForTimeout(1500); }
-    }
+  for (const channel of ['X', 'LinkedIn']) {
+    const btn = page.locator('[data-destination-chip="' + channel + '"]');
+    if ((await btn.getAttribute('aria-pressed')) !== 'true') await btn.click();
   }
+  await page.locator('[data-composer-tab="LinkedIn"]').click();
+  await page.locator('[data-destination-row="LinkedIn"] .uc-route-details').evaluate((el) => { el.open = true; });
+  const linkedInRoute = (await page.locator('[data-destination-instance-route="LinkedIn"]').innerText()).trim();
+  await page.locator('[data-composer-tab="X"]').click();
+  await page.locator('[data-destination-row="X"] .uc-route-details').evaluate((el) => { el.open = true; });
   await page.waitForSelector('[data-destination-instance-route="X"]', { timeout: 15000 });
   await page.waitForTimeout(1500);
   const chip = (await page.locator('[data-destination-instance-route="X"]').first().innerText()).trim();
   assert.equal(chip, expected, name + ' X chip');
-  const li = page.locator('[data-destination-instance-route="LinkedIn"]');
-  const liChip = (await li.count()) ? (await li.first().innerText()).trim() : '';
+  const liChip = linkedInRoute;
   if (liChip) assert.equal(liChip, 'via Postly · ' + name);
   results[name] = { draftId, chip, liChip };
   if (shots) {

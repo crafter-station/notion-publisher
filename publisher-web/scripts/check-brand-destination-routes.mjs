@@ -39,6 +39,8 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
       await page.waitForTimeout(1500);
 
       const check = async (expectedBrand, channel) => {
+        await page.locator('[data-composer-tab="' + channel + '"]').click();
+        await page.locator('[data-destination-row="' + channel + '"] .uc-route-details').evaluate((el) => { el.open = true; });
         const mapped = expectedBrand.routes.find((r) => r.channel === channel);
         const detail = page.locator('[data-destination-route="' + channel + '"]');
         const chip = page.locator('[data-destination-instance-route="' + channel + '"]');
@@ -50,14 +52,15 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
             { channel, expectedChip },
           );
           const text = await detail.innerText();
-          assert(text.startsWith('Route: ' + mapped.providerLabel + ' · '), channel + ': ' + text);
+          assert(text === expectedChip, channel + ': ' + text);
+          const routeDetails = await page.locator('[data-destination-row="' + channel + '"] .uc-route-details > div').innerText();
           assert.equal((await chip.innerText()).trim(), expectedChip);
           assert.equal(await detail.getAttribute('data-route-provider'), mapped.providerLabel);
           if (channel === 'LinkedIn' && mapped.providerLabel === 'Postly') {
-            assert(text.includes('Postly supports LinkedIn post'), channel + ': ' + text);
+            assert(routeDetails.includes('Postly supports LinkedIn post'), channel + ': ' + routeDetails);
           }
           if (channel === 'dailydev' && mapped.providerLabel === 'Postly') {
-            assert(text.includes('Unverified'), channel + ': ' + text);
+            assert(routeDetails.includes('Unverified'), channel + ': ' + routeDetails);
           }
           if (mapped.providerLabel !== 'Postiz') assert(!text.includes('Postiz'), channel + ': ' + text);
           return { detail: text, chip: await chip.innerText() };
@@ -71,20 +74,19 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
       };
 
       const channels = [...new Set(['LinkedIn', 'X', ...brand.routes.map((r) => r.channel), 'HackerNews'])];
+      await page.locator('[data-channel-add]').click();
       for (const channel of channels) {
-        const quick = page.locator('[data-destination-chip="' + channel + '"]');
-        if (await quick.count()) {
-          if ((await quick.getAttribute('aria-pressed')) !== 'true') await quick.click();
-        } else if (!(await page.locator('[data-destination-row="' + channel + '"]').count())) {
-          await page.locator('[data-destination-more]').selectOption(channel);
-        }
-        await page.locator('[data-destination-row="' + channel + '"]').waitFor();
+        const option = page.locator('[data-directory-channel="' + channel + '"]');
+        if ((await option.getAttribute('aria-pressed')) !== 'true') await option.click();
+        await page.locator('[data-composer-tab="' + channel + '"]').waitFor();
       }
+      await page.locator('[data-channel-add]').click();
+
       results[name] = {};
       for (const channel of channels) {
         results[name][channel] = await check(brand, channel);
         const fits = await page.locator('[data-destination-row="' + channel + '"]').evaluate((row) => {
-          const picker = row.closest('[data-destination-picker]').getBoundingClientRect();
+          const picker = row.closest('.writing-area').getBoundingClientRect();
           return [...row.querySelectorAll('[data-destination-route], [data-destination-instance-route]')].every((item) => {
             const box = item.getBoundingClientRect();
             return box.left >= picker.left - 1 && box.right <= picker.right + 1;
@@ -98,25 +100,15 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
         const wasOpen = await tools.evaluate((el) => el.open);
         if (!wasOpen) await tools.locator(':scope > summary').click();
         const panel = page.locator('[data-publication-panel="true"]');
-        await panel.getByRole('button', { name: 'Multi-channel batch', exact: true }).click();
-        const choices = panel.locator('.op-choices').first();
+        const targets = await panel.locator('[data-publish-targets]').innerText();
+        const published = targets.replace(/^Publishing to\s*/, '').split(', ').map((label) => label.trim());
         for (const [channel, label] of [['X', 'X / Twitter'], ['LinkedIn', 'LinkedIn'], ['Facebook', 'Facebook']]) {
-          const checkbox = choices.getByLabel(label, { exact: true });
-          await checkbox.waitFor();
-          const mapped = Boolean(brand.routes.find((route) => route.channel === channel));
-          assert.equal(await checkbox.isChecked(), mapped, name + ': batch selection for ' + channel);
+          assert.equal(published.includes(label), channels.includes(channel), name + ': publishing target ' + label + ' matches the selected channels: ' + targets);
         }
-        await panel.getByRole('button', { name: 'Active channel', exact: true }).click();
         if (!wasOpen) await tools.locator(':scope > summary').click();
       }
 
       if (shots) {
-        // Keep the two reported destinations in view for readable evidence.
-        for (const channel of channels) {
-          if (channel !== 'LinkedIn' && channel !== 'X') {
-            await page.locator('[data-destination-row="' + channel + '"]').evaluate((el) => { el.style.display = 'none'; });
-          }
-        }
         const picker = page.locator('[data-destination-picker]');
         await picker.scrollIntoViewIfNeeded();
         await picker.screenshot({ path: shots + '/brand-routes-' + name.toLowerCase() + baseUrlSuffix + '.png' });
