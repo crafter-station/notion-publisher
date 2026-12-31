@@ -1,4 +1,4 @@
-import { openComposerPresets } from './composer-test-helpers.mjs';
+import { useLoadedNavigation, openComposerPresets } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -21,6 +21,7 @@ try {
     timezoneId: 'America/Lima',
   });
   page.setDefaultTimeout(12000);
+  useLoadedNavigation(page);
   page.setDefaultNavigationTimeout(45000);
   const errors = [];
   page.on('console', (m) => {

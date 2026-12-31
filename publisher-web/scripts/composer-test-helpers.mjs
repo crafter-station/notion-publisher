@@ -21,3 +21,24 @@ export async function openComposerPresets(page) {
     }
   });
 }
+
+// Development servers can keep connections open after the document has loaded.
+// Subsequent test steps still wait for the elements and data they verify.
+export function useLoadedNavigation(page) {
+  for (const method of ['goto', 'reload']) {
+    const original = page[method].bind(page);
+    page[method] = async (...args) => {
+      const index = method === 'goto' ? 1 : 0;
+      const options = args[index];
+      if (options?.waitUntil !== 'networkidle') return original(...args);
+      args[index] = { ...options, waitUntil: 'load' };
+      const response = await original(...args);
+      try {
+        await page.waitForLoadState('networkidle', { timeout: 5000 });
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+      }
+      return response;
+    };
+  }
+}
