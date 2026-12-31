@@ -1,7 +1,7 @@
 // Derived publishing routes. Catalog, capabilities and provider lists stay the SSOT.
 // This module only joins them for the Channels and Integrations surfaces.
 
-import { channelCatalog } from './channels';
+import { channelCatalog, sortChannelsByPopularity } from './channels';
 import {
   CHANNEL_FAMILIES,
   familyForChannel,
@@ -182,28 +182,32 @@ export function preferredRoute(channelId: string) {
 }
 
 export function channelRouteRows(connected: readonly ConnectedAccount[] = []): ChannelRouteRow[] {
-  return channelCatalog.map((channel) => {
-    const providers = documentedProvidersFor(channel.id);
-    const coverage = channelCoverageState(channel);
-    const native = (channel.routes as readonly string[]).includes('Native');
-    const connectedAccounts = connected.filter((account) =>
-      accountMatchesChannel(account, channel),
-    );
-    const { status, label } = routeStatus(coverage, native, providers, connectedAccounts);
-    return {
-      id: channel.id,
-      name: channel.name,
-      family: familyForChannel(channel.id),
-      category: channel.category,
-      coverage,
-      status,
-      statusLabel: label,
-      preferred: preferredRoute(channel.id),
-      providers,
-      catalogRoutes: channel.routes,
-      connectedAccounts,
-    };
-  });
+  return sortChannelsByPopularity(
+    channelCatalog.map((channel) => {
+      const providers = documentedProvidersFor(channel.id);
+      const coverage = channelCoverageState(channel);
+      const native = (channel.routes as readonly string[]).includes('Native');
+      const connectedAccounts = connected.filter((account) =>
+        accountMatchesChannel(account, channel),
+      );
+      const { status, label } = routeStatus(coverage, native, providers, connectedAccounts);
+      return {
+        id: channel.id,
+        name: channel.name,
+        family: familyForChannel(channel.id),
+        category: channel.category,
+        coverage,
+        status,
+        statusLabel: label,
+        preferred: preferredRoute(channel.id),
+        providers,
+        catalogRoutes: channel.routes,
+        connectedAccounts,
+      };
+    }),
+    (row) => row.id,
+    (row) => row.name,
+  );
 }
 
 export function providerRouteRows(): ProviderRouteRow[] {

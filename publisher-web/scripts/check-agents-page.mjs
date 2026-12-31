@@ -75,10 +75,7 @@ try {
     await page.locator('[data-agent-feature="refine"][data-agent-feature-status="ready"]').waitFor();
     await page.locator('[data-agent-feature="cascade"][data-agent-feature-status="planned"]').waitFor();
     await page.locator('[data-agent-feature="chat"][data-agent-feature-status="planned"]').waitFor();
-    await page.locator('[data-agent-access="mcp"][data-agent-access-status="ready"]').waitFor();
-    await page.locator('[data-agent-access="mac"][data-agent-access-status="planned"]').waitFor();
-    await page.locator('[data-agent-mcp="cursor"]').click();
-    await page.locator('[data-agent-snippet="mcp"][data-agent-mcp-client="cursor"]').waitFor();
+    assert.equal(await page.locator('[data-agent-access]').count(), 0, 'Agents page must stay focused on AI CLIs and subscriptions');
     await shoot('agents-' + scenario + '-desktop');
     await page.setViewportSize(mobile);
     await page.locator('[data-agents-page="true"]').waitFor();

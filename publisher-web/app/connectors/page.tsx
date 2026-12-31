@@ -3,7 +3,6 @@ import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { ProviderLogo } from '../../components/brand-logo';
 import { ProviderInstancesPanel } from '../../components/provider-instances-panel';
-import { BrandsPanel } from '../../components/brands-panel';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
@@ -19,11 +18,10 @@ import {
   Check,
   Compass,
 } from 'lucide-react';
-import { channelCatalog } from '../../lib/channels';
+import { channelCatalog, sortChannelIdsByPopularity } from '../../lib/channels';
 import { ChannelsIntegrationsStudio } from '../../components/channels-integrations';
 import { ConnectAppsCatalog } from '../../components/connect-apps-catalog';
-import { CoverageMeter } from '../../components/coverage-meter';
-import type { DryRunReadiness, NotionReadiness } from '../../lib/connector-readiness';
+import type { DryRunReadiness } from '../../lib/connector-readiness';
 import {
   request,
   Badge,
@@ -225,7 +223,6 @@ type ProbeReport = {
     'missing-config': number;
     'not-applicable': number;
   };
-  notion?: NotionReadiness;
   items: ProbeItem[];
 };
 
@@ -334,9 +331,7 @@ export default function Connectors() {
   });
 
   const configurableChannels = routing
-    ? Object.keys(routing.defaults).sort((a, b) =>
-        channel(a).localeCompare(channel(b), 'en'),
-      )
+    ? sortChannelIdsByPopularity(Object.keys(routing.defaults), channel)
     : [];
   const savedRule = routing?.items.find((r) => r.channelId === routingChannel);
   const defaultOrder = routing?.defaults[routingChannel] ?? [];
@@ -442,9 +437,12 @@ export default function Connectors() {
     wizardGroupConnectors.find((entry) => entry.id === selectedAdapter) ?? wizardGroupConnectors[0];
   const activeWizardConnectorId = activeWizardConnector?.id ?? wizardMeta.defaultConnectorId;
   const activeWizardProbe = probeMap[activeWizardConnectorId];
-  const wizardSupportedChannels = wizardGroupConnectors.length
-    ? [...new Set(wizardGroupConnectors.flatMap((c) => c.channels))]
-    : [...wizardMeta.fallbackChannels];
+  const wizardSupportedChannels = sortChannelIdsByPopularity(
+    wizardGroupConnectors.length
+      ? [...new Set(wizardGroupConnectors.flatMap((c) => c.channels))]
+      : [...wizardMeta.fallbackChannels],
+    channel,
+  );
   const wizardRequiredEnvVars =
     activeWizardProbe?.requiredEnvVars ??
     activeWizardConnector?.configKeys ??
@@ -643,39 +641,41 @@ export default function Connectors() {
 
   const needsSignIn = [catalog.error, probeError, routingError].includes(SIGN_IN_REQUIRED);
   return (
-    <div className="op op-page">
+    <div className="op op-page op-studio op-ia-page" data-connectors-page="true">
       {needsSignIn && <LocalSignIn />}
-      <div className="coverage-meter-row">
-        <CoverageMeter />
-        <Link href="/onboarding" className="coverage-setup-link">Set up sources and providers</Link>
-      </div>
-      <div className="op-heading op-between">
+      <header className="op-heading op-ia-header">
         <div>
-          <span className="op-kicker">Distribution</span>
+          <span className="op-kicker">Publish destinations</span>
           <h1>{t('Channels & integrations')}</h1>
           <p>
-            Connect an app to paste keys or finish OAuth. Wizard, probes and routing stay on Connectors.
+            Connect publish providers with keys or OAuth, manage accounts and routing, and inspect supported channels.
           </p>
         </div>
-        <div className="op-row">
-          {(['Apps', 'Brands', 'Connectors', 'Channels'] as const).map((v) => (
-            <button
-              type="button"
-              key={v}
-              aria-pressed={view === v}
-              data-connectors-view={v}
-              onClick={() => setView(v)}
-            >
-              {v === 'Apps' || v === 'Brands'
-                ? v
-                : v + ' · ' + (v === 'Channels' ? channelCatalog.length : catalog.data.length)}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          className="op-primary"
+          data-run-probe="true"
+          disabled={probeBusy}
+          onClick={() => void runDryRunProbe()}
+        >
+          <RefreshCw size={14} className={probeBusy ? 'op-spin' : ''} />
+          {probeBusy ? 'Checking…' : t('Check connections')}
+        </button>
+      </header>
+      <div className="op-ia-tabs" role="tablist" aria-label="Connector views">
+        {(['Apps', 'Connectors', 'Channels'] as const).map((v) => (
+          <button
+            type="button"
+            key={v}
+            aria-pressed={view === v}
+            onClick={() => setView(v)}
+          >
+            {v === 'Apps' ? v : v + ' · ' + (v === 'Channels' ? channelCatalog.length : catalog.data.length)}
+          </button>
+        ))}
       </div>
 
       {view === 'Apps' && <ConnectAppsCatalog embedded />}
-      {view === 'Brands' && <BrandsPanel />}
 
       {view === 'Connectors' && (
       <>
@@ -1034,16 +1034,6 @@ export default function Connectors() {
             <ShieldCheck size={18} />
             <strong>Accounts and credentials</strong>
           </div>
-          <button
-            type="button"
-            className="op-primary"
-            data-run-probe="true"
-            disabled={probeBusy}
-            onClick={() => void runDryRunProbe()}
-          >
-            <RefreshCw size={14} className={probeBusy ? 'op-spin' : ''} />
-            {probeBusy ? 'Checking…' : t('Check connections')}
-          </button>
         </div>
 
         <div className="op-row op-readiness-pills">
@@ -1151,44 +1141,6 @@ export default function Connectors() {
                 </div>
               );
             })}
-          </div>
-        )}
-
-        {probeReport?.notion && (
-          <div
-            className="op-notion-readiness-strip"
-            data-connectors-notion-readiness={probeReport.notion.dryRunReadiness}
-          >
-            <div className="op-row">
-              <strong>Notion Publisher DB</strong>
-              <span
-                className={
-                  'op-probe-pill ' +
-                  (probeReport.notion.dryRunReadiness === 'ready'
-                    ? 'ready-dry-run'
-                    : 'env-missing')
-                }
-                data-dry-run-readiness={probeReport.notion.dryRunReadiness}
-              >
-                {probeReport.notion.dryRunReadiness === 'ready'
-                  ? 'Configured'
-                  : `Missing ${probeReport.notion.missingEnvVars.length} vars`}
-              </span>
-            </div>
-            <div className="op-row op-env-pill-row">
-              {probeReport.notion.missingEnvVars.length > 0 ? (
-                probeReport.notion.missingEnvVars.map((envName) => (
-                  <code key={envName} className="op-env-pill missing">
-                    Missing key: {envName}
-                  </code>
-                ))
-              ) : (
-                <span className="op-env-pill ok">All variables set</span>
-              )}
-              <Link href="/sources#notion-bridge" className="op-inline-link">
-                Open Sources bridge
-              </Link>
-            </div>
           </div>
         )}
 
@@ -1387,16 +1339,11 @@ export default function Connectors() {
               </div>
             </section>
           )}
+          <ProviderInstancesPanel />
         </>
       )}
       {view === 'Channels' && (
         <ChannelsIntegrationsStudio mode="full" connectors={catalog.data} />
-      )}
-      {view === 'Connectors' && (
-        <>
-          <ProviderInstancesPanel />
-          <BrandsPanel />
-        </>
       )}
     </div>
   );

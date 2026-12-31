@@ -55,6 +55,7 @@ import {
   limaLocalInputToUtcIso,
   type StaggerMode,
 } from '../lib/schedule-stagger';
+import { sortChannelIdsByPopularity } from '../lib/channel-order';
 import {
   channel as displayName,
   Badge,
@@ -245,9 +246,10 @@ export function OrchestrationPanel({
               a.accountId.split(':')[1] === id.toLowerCase()),
         ),
     );
-  const destinations = [...new Set(catalog.data.flatMap((c) => c.channels))]
-    .filter((id) => eligible(id).length)
-    .sort((a, b) => displayName(a).localeCompare(displayName(b), 'en'));
+  const destinations = sortChannelIdsByPopularity(
+    [...new Set(catalog.data.flatMap((c) => c.channels))].filter((id) => eligible(id).length),
+    displayName,
+  );
   const custom = destinations.filter(
     (id) => versions[id]?.trim() || versions['postiz_' + id]?.trim(),
   );

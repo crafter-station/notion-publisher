@@ -33,8 +33,8 @@ const primaryPages = [
 
 const secondaryPages = [
   ['/media', 'Media', Images],
-  ['/connectors', 'Channels & integrations', Share2],
-  ['/agents', 'Agents & Integrations', Sparkles],
+  ['/connectors', 'Connectors', Share2],
+  ['/agents', 'Agents', Sparkles],
   ['/sources', 'Sources', Database],
   ['/reviews', 'Reviews', ClipboardCheck],
   ['/settings', 'Settings', Settings],
@@ -205,16 +205,18 @@ function AppNav({
           <span>Open Publisher</span>
         </Link>
         <nav aria-label={t('Sections')}>
-          {primaryPages.map(([href, label, Icon]) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={path === href ? 'page' : undefined}
-            >
-              <Icon size={15} aria-hidden="true" />
-              {t(label)}
-            </Link>
-          ))}
+          <div className="op-nav-links">
+            {primaryPages.map(([href, label, Icon]) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={path === href ? 'page' : undefined}
+              >
+                <Icon size={15} aria-hidden="true" />
+                {t(label)}
+              </Link>
+            ))}
+          </div>
           <div className="op-nav-more" ref={moreRef} data-nav-more="true">
             <button
               ref={moreBtnRef}
