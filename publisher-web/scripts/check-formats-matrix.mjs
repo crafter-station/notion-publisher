@@ -7,11 +7,39 @@ for (const ch of ['X', 'YouTube', 'Instagram', 'TikTok', 'LinkedIn', 'Bluesky', 
 assert(src.includes("'no hallado'"), 'unknown limits marked no hallado');
 const urls = [...src.matchAll(/'(https:\/\/[^']+)'/g)].map((m) => m[1]);
 assert(urls.length >= 6, 'official source urls present');
-const officialPrefixes = ["https://docs.x.com/", "https://support.google.com/", "https://developers.facebook.com/", "https://docs.joinmastodon.org/", "https://developers.forem.com/", "https://developers.pinterest.com/", "https://developers.google.com/", "https://developers.tiktok.com/", "https://www.linkedin.com/", "https://github.com/bluesky-social/", "https://web.archive.org/web/2026/https://help.x.com/", "https://core.telegram.org/", "https://docs.discord.com/", "https://github.com/farcasterxyz/"];
+const officialPrefixes = ["https://docs.x.com/", "https://support.google.com/", "https://developers.facebook.com/", "https://docs.joinmastodon.org/", "https://developers.forem.com/", "https://developers.pinterest.com/", "https://developers.google.com/", "https://developers.tiktok.com/", "https://www.linkedin.com/", "https://github.com/bluesky-social/", "https://web.archive.org/web/2026/https://help.x.com/", "https://core.telegram.org/", "https://docs.discord.com/", "https://github.com/farcasterxyz/", "https://docs.slack.dev/"];
 assert(urls.every((u) => officialPrefixes.some((prefix) => u.startsWith(prefix))), 'sources are official');
 
 assert(src.includes('chars: 25000'), 'X long post limit');
 assert(src.includes('Broadcast title max 100 characters; description max 5,000 characters.'), 'YouTube live limits');
+const catalogSource = readFileSync(new URL('../lib/channels.ts', import.meta.url), 'utf8');
+const catalogNames = [...catalogSource.matchAll(/^\s+name: '([^']+)',\n\s+category:/gm)].map((m) => m[1]);
+const catalogIds = catalogNames.map((name) => name === 'X / Twitter' ? 'X' : name.replace(/[^a-zA-Z0-9_-]/g, ''));
+const matrixIds = [...src.matchAll(/channel: '([^']+)'/g)].map((m) => m[1]);
+assert.ok(catalogIds.length > 0, 'channel catalog is readable');
+assert.equal(new Set(matrixIds).size, matrixIds.length, 'matrix channels are unique');
+assert.deepEqual([...matrixIds].sort(), [...catalogIds].sort(), 'matrix covers every catalog channel');
+const docs = readFileSync(new URL('../../docs/open-publisher/FORMATS.md', import.meta.url), 'utf8');
+const docLines = docs.split('\n');
+for (const [ch, chars, source] of [
+  ['Telegram', 4096, 'https://core.telegram.org/bots/api#sendmessage'],
+  ['Discord', 2000, 'https://docs.discord.com/developers/resources/message'],
+  ['WhatsApp', 4096, 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages'],
+  ['Slack', 40000, 'https://docs.slack.dev/reference/methods/chat.postMessage/'],
+]) {
+  const block = src.split("channel: '" + ch + "'")[1].split('\n  },')[0];
+  assert.ok(block.includes('chars: ' + chars) && block.includes(source) && block.includes('checked: CHECKED'), ch + ' official limit');
+  assert.ok(docLines.some((line) => line.startsWith('| ' + ch + ' |') && line.includes(source)), ch + ' documented');
+}
+for (const name of catalogNames) {
+  const display = name === 'X / Twitter' ? 'X' : name === 'Dev.to' ? 'dev.to' : name;
+  assert.ok(docLines.some((line) => line.startsWith('| ' + display + ' |')), display + ' in FORMATS.md');
+}
+for (const ch of ['Reddit', 'Devto']) {
+  const block = src.split("channel: '" + ch + "'")[1].split('\n  },')[0];
+  assert.ok(block.includes('chars: NO_DATA'), ch + ' chars stay no hallado');
+}
+
 const base = process.env.TEST_BASE_URL || process.env.OPEN_PUBLISHER_TEST_URL || 'http://127.0.0.1:3000';
 const login = await fetch(base + '/signin-with-chatgpt?return_to=/', { redirect: 'manual' });
 const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin: base, 'content-type': 'application/json' };
