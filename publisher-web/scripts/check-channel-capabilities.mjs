@@ -28,8 +28,8 @@ const { capabilityFor, catalogCapabilities, CAPABILITY_CHECKED } = await import(
 assert.equal(channelCatalog.length, 58, 'catalog has 58 channels');
 assert.equal(formatMatrix.length, 58, 'matrix covers 58 channels');
 assert.deepEqual(
-  [...formatMatrix.map((row) => row.channel)].sort(),
-  [...channelCatalog.map((row) => row.id)].sort(),
+  formatMatrix.map((row) => row.channel).sort((a, b) => a.localeCompare(b)),
+  channelCatalog.map((row) => row.id).sort((a, b) => a.localeCompare(b)),
   'capability matrix covers every catalog channel',
 );
 
