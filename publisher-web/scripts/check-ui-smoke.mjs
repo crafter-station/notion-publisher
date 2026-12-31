@@ -322,7 +322,7 @@ try {
   await page
     .locator('[data-preview-channel="X"] [data-first-comment-preview="true"]')
     .waitFor();
-  for (const [tabLabel, channelAttr, requiredSelector] of [
+  for (const [, channelAttr, requiredSelector] of [
     ['LinkedIn', 'LinkedIn', '.op-pv-li-actions'],
     ['Threads', 'Threads', '.op-pv-threads-actions'],
     ['Bluesky', 'Bluesky', '.op-pv-bsky-actions'],
@@ -332,7 +332,7 @@ try {
     await page.locator('[data-channel-add]').click();
     await page.locator('[data-directory-channel="' + channelAttr + '"]').click();
     await page.locator('[data-channel-add]').click();
-    await page.getByRole('tab', { name: tabLabel, exact: true }).click();
+    await page.locator('[data-composer-tab="' + channelAttr + '"]').click();
     await page.locator(`[data-preview-channel="${channelAttr}"]`).waitFor();
     await page
       .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
