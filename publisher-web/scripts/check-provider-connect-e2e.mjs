@@ -20,7 +20,7 @@ const call = async (method, path, body) => {
 const tag = Date.now().toString(36);
 const listed = await call('GET', 'provider-instances');
 for (const inst of listed.data.instances ?? []) {
-  await call('DELETE', 'provider-instances/' + inst.id);
+  if (inst.provider === 'zernio') await call('DELETE', 'provider-instances/' + inst.id);
 }
 const brand = await call('POST', 'brands', { name: 'ConnectE2E ' + tag, handle: '@connect-' + tag });
 assert.equal(brand.status, 201, JSON.stringify(brand.data?.error));
@@ -93,7 +93,10 @@ try {
   await connectAccount('Zernio B', 'zernio-e2e-key-BBB2');
   assert((await page.locator('[data-provider-instance-provider-id="zernio"]').count()) >= 2);
   assert((await page.locator('[data-discovered-channel]').count()) >= 1);
-  await page.waitForSelector('[data-connect-apps-count="2"]');
+  await page.waitForFunction(() => {
+    const n = Number(document.querySelector('[data-connect-apps-count]')?.getAttribute('data-connect-apps-count') || '0');
+    return n >= 2;
+  });
   await shot(page, 'connect-zernio-detail-two-accounts');
 
   const leak = await call('GET', 'provider-instances');
