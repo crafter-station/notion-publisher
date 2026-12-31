@@ -76,3 +76,21 @@ assert.equal(after.find((b) => b.name === 'TheVeller').routes.find((r) => r.chan
 assert.equal(after.find((b) => b.name === 'DistilledBrew').routes.find((r) => r.channel === 'X').instanceId, tfDistilled.id);
 
 console.log('Two Typefully accounts passed: TheVeller -> default (TYPEFULLY_API_KEY), DistilledBrew -> distilledbrew (TYPEFULLY_API_KEY_DISTILLEDBREW), mismatched routes rejected with 409, resolutions recorded per brand. Dry-run only.');
+
+// New drafts can store their brand at creation.
+const crafter = after.find((b) => b.name === 'Crafter Station');
+assert(crafter, 'Crafter Station brand exists');
+assert.equal(crafter.routes.length, 0, 'Crafter Station does not inherit another brand account');
+const direct = await call('POST', 'drafts', { title: 'Direct brand ' + tag, body: 'Branded before saving.', versions: {}, brandId: veller.id });
+assert.equal(direct.status, 201);
+assert.equal((await call('GET', 'drafts/' + direct.data.id + '/brand')).data.brandId, veller.id);
+const invalidTitle = 'Invalid brand ' + tag;
+const invalid = await call('POST', 'drafts', { title: invalidTitle, body: 'Must not be stored.', versions: {}, brandId: 'missing-brand' });
+assert.equal(invalid.status, 400);
+assert(!(await call('GET', 'drafts')).data.items.some((d) => d.title === invalidTitle));
+const library = await call('GET', 'brands/library');
+assert.equal(library.status, 200);
+assert.equal(library.data.assignments[direct.data.id], veller.id);
+assert.equal(library.data.assignments[distilledDraft], distilled.id);
+assert(Array.isArray(library.data.publications));
+console.log('Brand selection at draft creation and library assignments passed.');
