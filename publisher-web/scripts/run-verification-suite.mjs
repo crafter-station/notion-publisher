@@ -57,6 +57,7 @@ const CHECKS = [
   'check-channel-override.mjs',
   'check-draft-limit-validation.mjs',
   'check-draft-media-validation.mjs',
+  'check-format-display.mjs',
 ];
 
 function sleep(ms) {
