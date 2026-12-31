@@ -71,13 +71,13 @@ type Notice = { text: string; failed?: boolean };
 
 /**
  * Connectors configured on this Mac. "import" manages accounts on /connectors;
- * "channels" is the read-only view on /sources.
+ * "sources" is the read-only view on /sources, limited to content inputs such as Notion.
  */
 export function DetectedConnectors({
   variant = 'import',
   onAccountsChanged,
 }: {
-  variant?: 'import' | 'channels';
+  variant?: 'import' | 'sources';
   onAccountsChanged?: () => void;
 }) {
   const t = useTranslations();
@@ -155,15 +155,14 @@ export function DetectedConnectors({
   // The page already shows a sign-in prompt.
   if (failure === 'sign-in') return null;
 
-  const items = data?.items ?? [];
-  const readable = items.filter((item) => item.channelLookup);
-  // Sources stays about content inputs: say nothing when there is nothing to read.
-  if (variant === 'channels' && !readable.length) return null;
+  const items = (data?.items ?? []).filter((item) => variant === 'import' || isContentSource(item.providerId));
+  // The rest of /sources works without detection, so say nothing when no source was found.
+  if (variant === 'sources' && !items.length) return null;
   const main =
-    variant === 'channels'
-      ? readable
+    variant === 'sources'
+      ? items
       : items.filter((item) => item.importState === 'available' || item.importState === 'imported');
-  const rest = variant === 'channels' ? [] : items.filter((item) => !main.includes(item));
+  const rest = items.filter((item) => !main.includes(item));
 
   function renderChannels(item: LocalDetection) {
     const lookup = lookups[item.detectionId];
@@ -191,7 +190,7 @@ export function DetectedConnectors({
         ) : (
           verified && <small>{t('This account has no connected channels.')}</small>
         )}
-        {variant === 'import' && item.supportedChannels.length > 0 && (
+        {item.supportedChannels.length > 0 && (
           <details className="op-detected-supported" data-supported-channels={item.supportedChannels.length}>
             <summary>
               {t('Supported by the provider')} · {item.supportedChannels.length}
@@ -208,7 +207,7 @@ export function DetectedConnectors({
     const reason: Label | null =
       item.importState === 'no_credential'
         ? 'Configured without a readable key, for example through browser sign-in.'
-        : item.importState === 'not_supported'
+        : item.importState === 'not_supported' && variant === 'import'
           ? 'Open Publisher has no account type for this provider yet.'
           : null;
     const reasonId = 'detected-reason-' + item.detectionId.replace('::', '-');
@@ -288,12 +287,12 @@ export function DetectedConnectors({
     >
       <header>
         <h2 id="detected-connectors-title">
-          {t(variant === 'channels' ? 'Channels on detected accounts' : 'Detected on this machine')}
+          {t(variant === 'sources' ? 'Content sources on this machine' : 'Detected on this machine')}
         </h2>
         <p>
-          {variant === 'channels' ? (
+          {variant === 'sources' ? (
             <>
-              {t('Read-only.')} <Link href="/connectors">{t('Import accounts in Connectors')}</Link>
+              {t('Read-only.')} <Link href="/connectors">{t('See all detected connectors')}</Link>
             </>
           ) : (
             t('Keys stay where they are until you click Import, which saves an encrypted copy here.')

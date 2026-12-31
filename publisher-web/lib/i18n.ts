@@ -90,9 +90,9 @@ const spanish = {
   'Detected on this machine': 'Detectado en este equipo',
   'Keys stay where they are until you click Import, which saves an encrypted copy here.':
     'Las claves se quedan donde están hasta que haces clic en Importar, que guarda aquí una copia cifrada.',
-  'Channels on detected accounts': 'Canales de las cuentas detectadas',
+  'Content sources on this machine': 'Fuentes de contenido en este equipo',
   'Read-only.': 'Solo lectura.',
-  'Import accounts in Connectors': 'Importar cuentas en Conectores',
+  'See all detected connectors': 'Ver todos los conectores detectados',
   'Checking this machine…': 'Revisando este equipo…',
   'Could not check this machine. Reload the page.': 'No se pudo revisar este equipo. Recarga la página.',
   'No connectors found on this machine.': 'No se encontraron conectores en este equipo.',

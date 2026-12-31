@@ -638,7 +638,7 @@ export default function Sources() {
         )}
       </section>
 
-      <DetectedConnectors variant="channels" />
+      <DetectedConnectors variant="sources" />
 
       <section id="cms" className="settings-card">
         <div className="source-heading">
