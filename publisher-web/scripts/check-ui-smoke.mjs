@@ -1058,6 +1058,68 @@ try {
   );
   await visit('/?draft=' + run.draftId);
   assert.equal(await group.inputValue(), 'updated');
+  // Run 32: read-only channel formats and limits.
+  await page.setViewportSize(desktop);
+  await visit('/connectors');
+  await page.getByRole('button', { name: /^Channels ·/ }).click();
+  await page.locator('[data-formats-link="true"]').click();
+  await page.waitForURL(/\/formats$/);
+  const formatsPage = page.locator('[data-formats-page="true"]');
+  await formatsPage.waitFor();
+  const formatChannels = formatsPage.locator('[data-formats-channel]');
+  const totalFormatChannels = await formatChannels.count();
+  assert.equal(totalFormatChannels, 57, 'Formats page lists every catalog channel');
+  assert.equal(
+    await formatsPage.locator('[data-formats-channel] input, [data-formats-channel] textarea, [data-formats-channel] select, [data-formats-channel] [contenteditable="true"]').count(),
+    0,
+    'Format data is read-only',
+  );
+  const xStandard = formatsPage.locator('[data-formats-channel="X"] [data-format="standard"] [data-format-limit="chars"]');
+  assert((await xStandard.innerText()).includes('280'));
+  assert.equal(await xStandard.locator('a').getAttribute('href'), 'https://docs.x.com/fundamentals/counting-characters');
+  assert.equal(await xStandard.locator('time').getAttribute('datetime'), '2026-12-30');
+  const evidenceCheck = await formatsPage.evaluate(() => {
+    const values = [...document.querySelectorAll('[data-formats-page] [data-format-limit]')];
+    return {
+      count: values.length,
+      missingDate: values.filter((v) => !v.querySelector('time[datetime]')).length,
+      missingEvidence: values.filter((v) => {
+        const unknown = v.querySelector('.formats-value-main [data-format-unknown]');
+        return unknown ? unknown.textContent !== 'no hallado' : !v.querySelector('a[href^="https://"]');
+      }).length,
+    };
+  });
+  assert(evidenceCheck.count > 0);
+  assert.equal(evidenceCheck.missingDate, 0, 'Every format limit shows its check date');
+  assert.equal(evidenceCheck.missingEvidence, 0, 'Every format limit has a source or an unknown badge');
+
+  const formatsSearch = formatsPage.locator('[data-formats-search="true"]');
+  await formatsSearch.fill('Facebook');
+  await page.waitForFunction(() => document.querySelectorAll('[data-formats-channel]').length === 1);
+  assert.equal(await formatChannels.getAttribute('data-formats-channel'), 'Facebook');
+  assert.equal(await formatChannels.locator('[data-format-limit="chars"] [data-format-unknown]').first().innerText(), 'no hallado');
+  await formatsSearch.fill('no-such-channel-zzzz');
+  await formatsPage.locator('[data-formats-empty="true"]').waitFor();
+  await formatsPage.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await formatsPage.locator('[data-formats-channel-filter="true"]').selectOption('Bluesky');
+  await page.waitForFunction(() => document.querySelector('[data-formats-count]')?.getAttribute('data-formats-count') === '1');
+  assert.equal(await formatChannels.getAttribute('data-formats-channel'), 'Bluesky');
+  assert.equal(await formatChannels.locator('[data-format="post"] [data-format-limit="media"] a').getAttribute('href'), 'https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/embed/images.json');
+  await formatsPage.getByRole('button', { name: 'Clear filters', exact: true }).click();
+
+  await page.keyboard.press('Control+k');
+  const formatsPalette = page.locator('[data-quick-jump-dialog="true"]');
+  await formatsPalette.waitFor();
+  await formatsPalette.locator('[data-quick-jump-route="/formats"]').waitFor();
+  await page.keyboard.press('Escape');
+  await formatsPalette.waitFor({ state: 'detached' });
+
+  await assertResponsiveLayout('/formats (desktop)');
+  await page.setViewportSize(mobile);
+  await visit('/formats');
+  await formatsPage.locator('[data-formats-channel="X"]').waitFor();
+  await page.setViewportSize(desktop);
+
   assert.deepEqual(errors, []);
   console.log('9 routes, 2 viewports, 30 screenshots (dark + light), 0 errors.', folder);
 } finally {
