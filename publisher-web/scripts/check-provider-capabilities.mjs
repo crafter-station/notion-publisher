@@ -29,13 +29,27 @@ const official = {
   Zernio: ['docs.zernio.com'],
   Buffer: ['developers.buffer.com'],
   MySkool: ['api.myskool.xyz'],
+  "Restream": ["support.restream.io"],
+  "Livepush": ["livepush.io"],
+  "ONCE": ["docs.once.app"],
+  "Gameshipper": ["gameshipper.com"],
+  "GamePush": ["docs.gamepush.com"],
+  "Deskifier": ["www.deskifier.com"],
+  "Transistor": ["transistor.fm"],
+  "Buzzsprout": ["www.buzzsprout.com"],
+  "Luma": ["docs.luma.com"],
+  "Open Publisher Events": ["docs.luma.com", "www.eventbrite.com", "www.meetup.com"],
+  "Gumroad": ["gumroad.com"],
+  "GitHub": ["docs.github.com"],
+  "Bring your own MCP": ["www.producthunt.com"],
+  "Manual handoff": ["news.ycombinator.com"],
 };
 const seen = new Set();
 for (const c of providerCapabilities) {
   const name = c.provider + ' / ' + c.channel;
   assert.ok(!seen.has(name), 'duplicate capability ' + name);
   seen.add(name);
-  assert.equal(c.checked, '2026-12-30', name + ' check date');
+  assert.ok(['2026-12-30', '2026-12-31'].includes(c.checked), name + ' check date');
   assert.equal(new Set(c.formats).size, c.formats.length, name + ' unique formats');
   if (c.verified) {
     assert.ok(c.sourceUrl, name + ' verified claim needs a source');
@@ -85,4 +99,13 @@ for (const [channel, format] of [['LinkedIn', 'article'], ['Instagram', 'carouse
   const c = providerCapabilities.find((x) => x.provider === 'Postly' && x.channel === channel);
   assert.ok(capabilityVerified(c, format), 'Postly ' + channel + ' ' + format + ' documented');
 }
+for (const provider of ['Restream', 'Livepush', 'ONCE', 'Gameshipper', 'GamePush', 'Deskifier', 'Transistor', 'Buzzsprout', 'Open Publisher Events', 'Gumroad', 'GitHub']) {
+  assert.ok(providerCapabilities.some((c) => c.provider === provider), provider + ' recorded');
+}
+for (const channel of ['Spotify', 'Steam', 'LumaEventPage', 'GitHubReleases']) {
+  assert.equal(routeForFormat(channel, 'post').provider, null, channel + ' default routing unchanged');
+}
+assert.equal(capabilityVerified(providerCapabilities.find((c) => c.provider === 'Transistor' && c.channel === 'Spotify'), 'post'), false);
+assert.equal(capabilityVerified(providerCapabilities.find((c) => c.provider === 'Restream' && c.channel === 'YouTube'), 'live'), true);
+assert.equal(providerCapabilities.find((c) => c.provider === 'ONCE' && c.channel === 'Deezer').status, 'unverified');
 console.log('Provider capability evidence tests passed for ' + providerCapabilities.length + ' entries.');
