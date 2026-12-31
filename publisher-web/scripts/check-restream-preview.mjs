@@ -88,4 +88,15 @@ const boundary = buildProviderDryRun(d, 'Restream', draft(), [{ ...cover, bytes:
 assert.deepEqual(boundary.missing, []);
 const near = buildProviderDryRun(d, 'Restream', draft(), [{ ...cover, bytes: 20 * 1000 * 1000 + 1 }], 'studio');
 assert.equal(near.status, 'needs review');
+const { parseChannelSettings } = await import(await load(new URL('channel-settings.ts', root)));
+const { contentTypeById } = await import(await load(new URL('content-types.ts', root)));
+const savedVideo = parseChannelSettings({ content_type: 'stream', restream_file_id: storageId });
+assert.equal(savedVideo.restream_file_id, storageId);
+assert.deepEqual(parseChannelSettings({ restream_file_id: '' }), {});
+assert.throws(() => parseChannelSettings({ restream_file_id: 123 }));
+assert.throws(() => parseChannelSettings({ restream_file_id: 'x'.repeat(101) }));
+assert.ok(contentTypeById('stream').fields.some((field) => field.key === 'restream_file_id'));
+const savedPreview = buildProviderDryRun(d, 'Restream', draft(savedVideo), [video], 'file', savedVideo.restream_file_id);
+assert.equal(savedPreview.request.body.fileId, storageId);
+assert.equal(savedPreview.liveAllowed, false);
 console.log('Restream dry-run request tests passed.');
