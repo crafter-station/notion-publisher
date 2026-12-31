@@ -70,11 +70,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-<<<<<<< HEAD
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PenLine, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
-=======
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Play, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
->>>>>>> origin/main
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
