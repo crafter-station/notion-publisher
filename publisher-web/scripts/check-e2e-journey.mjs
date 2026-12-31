@@ -1,4 +1,4 @@
-import { useLoadedNavigation, chooseComposerChannels, openComposerPresets } from './composer-test-helpers.mjs';
+import { installLoadedNavigation, chooseComposerChannels, openComposerPresets } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -49,7 +49,7 @@ try {
     timezoneId: 'UTC',
   });
   const page = await context.newPage();
-  useLoadedNavigation(page);
+  installLoadedNavigation(page);
   page.setDefaultTimeout(15000);
   page.setDefaultNavigationTimeout(45000);
 

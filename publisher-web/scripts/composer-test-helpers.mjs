@@ -24,7 +24,7 @@ export async function openComposerPresets(page) {
 
 // Development servers can keep connections open after the document has loaded.
 // Subsequent test steps still wait for the elements and data they verify.
-export function useLoadedNavigation(page) {
+export function installLoadedNavigation(page) {
   for (const method of ['goto', 'reload']) {
     const original = page[method].bind(page);
     page[method] = async (...args) => {
