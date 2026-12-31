@@ -14,7 +14,7 @@ export default function ChannelsPage() {
           <span className="op-kicker">Game publishing</span>
           <h2>Game publishing proposals</h2>
           <p>
-            Proposed destinations for the Game content type. None of them has a route yet, so nothing is sent and they do not count toward channel coverage.
+            Proposed destinations for the Game content type. No provider route is available yet, so they do not count toward channel coverage.
           </p>
           <Link href="/formats" className="op-inline-link">View channel formats and limits</Link>
         </div>
@@ -30,8 +30,8 @@ export default function ChannelsPage() {
         ))}
       </ul>
       <section data-game-providers="true" className="game-providers">
-        <h2>Games provider stubs</h2>
-        <p>Provider routes for games. Stubs only: no delivery available.</p>
+        <h2>Planned game providers</h2>
+        <p>Planned provider routes for games.</p>
         <ul className="game-proposal-list">
           {GAME_PROVIDER_STUBS.map((p) => (
             <li key={p.id} data-game-provider={p.id}>
@@ -39,7 +39,7 @@ export default function ChannelsPage() {
               <span className="game-proposal-name">{p.name}</span>
               <small className="game-proposal-note">{p.role} Env {p.envVarName}</small>
               <small data-game-provider-channels={p.id}>{p.channels.map((c) => c.label + (gameRoutesFor(c.id).length > 1 ? ' [' + gameRoutesFor(c.id).join(' / ') + ']' : '')).join(', ')}</small>
-              <span className="onboarding-status is-gap">Stub</span>
+              <span className="onboarding-status is-gap">Planned</span>
             </li>
           ))}
         </ul>

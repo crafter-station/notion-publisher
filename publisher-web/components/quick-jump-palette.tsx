@@ -1,4 +1,5 @@
 'use client';
+import { abortWithReason } from '../lib/abort';
 import { useTranslations, type Label } from '../lib/i18n';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,6 +19,7 @@ import {
   Layers3,
   Maximize2,
   Moon,
+  PanelLeft,
   PenLine,
   Plug,
   Search,
@@ -31,6 +33,7 @@ import {
 } from 'lucide-react';
 import { getAppTheme, toggleAppTheme, type AppTheme } from '../lib/theme';
 import { triggerDemoClear, triggerDemoSeed } from './empty-state-card';
+import { OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT } from '../lib/sidebar-state';
 
 export const OPEN_PUBLISHER_SELECT_DRAFT_EVENT = 'open-publisher:select-draft';
 export const OPEN_PUBLISHER_TOGGLE_FOCUS_EVENT = 'open-publisher:toggle-focus';
@@ -48,6 +51,7 @@ type DraftSearchEntry = {
 
 type ActionId =
   | 'new-draft'
+  | 'toggle-sidebar'
   | 'toggle-focus'
   | 'toggle-theme'
   | 'load-demo'
@@ -62,7 +66,8 @@ type ActionId =
   | 'ai-iterate'
   | 'ai-expand'
   | 'ai-suggest-channels'
-  | 'ai-adapt-cascade';
+  | 'ai-adapt-cascade'
+  | 'ai-chat';
 
 const COMPOSER_COMMANDS: readonly ActionId[] = [
   'add-destination',
@@ -75,6 +80,7 @@ const COMPOSER_COMMANDS: readonly ActionId[] = [
   'ai-expand',
   'ai-suggest-channels',
   'ai-adapt-cascade',
+  'ai-chat',
 ];
 
 type PaletteItem = {
@@ -124,6 +130,12 @@ const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
     id: 'shortcut-sheet',
     keys: ['?'],
     description: 'Open keyboard shortcuts sheet',
+    scope: 'Global',
+  },
+  {
+    id: 'shortcut-toggle-sidebar',
+    keys: ['⌘B', 'Ctrl+B'],
+    description: 'Toggle sidebar',
     scope: 'Global',
   },
   {
@@ -329,6 +341,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     icon: FilePlus2,
   },
   {
+    id: 'action-toggle-sidebar',
+    group: 'actions',
+    label: 'Toggle sidebar',
+    hint: '⌘B',
+    keywords: 'sidebar rail collapse expand hide show toggle barra lateral',
+    actionId: 'toggle-sidebar',
+    icon: PanelLeft,
+  },
+  {
     id: 'action-toggle-focus',
     group: 'actions',
     label: 'Toggle Focus mode',
@@ -428,6 +449,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     icon: Layers3,
   },
   {
+    id: 'action-ai-chat',
+    group: 'actions',
+    label: 'Open draft chat',
+    hint: '',
+    keywords: 'ai chat assistant draft',
+    actionId: 'ai-chat',
+    icon: Sparkles,
+  },
+  {
     id: 'action-toggle-theme',
     group: 'actions',
     label: 'Toggle Light / Dark theme',
@@ -440,7 +470,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     id: 'action-load-demo',
     group: 'actions',
     label: 'Load demo campaign',
-    hint: 'Local D1 · no external requests',
+    hint: 'Local workspace database',
     keywords: 'demo seed sample campaign quickstart onboarding',
     actionId: 'load-demo',
     icon: Sparkles,
@@ -579,7 +609,7 @@ function QuickJumpModal({
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, []);
 
@@ -718,6 +748,16 @@ function QuickJumpModal({
       const next = toggleAppTheme();
       setTheme(next);
       onClose();
+      return;
+    }
+
+    if (item.actionId === 'toggle-sidebar') {
+      onClose();
+      if (pathname === '/') {
+        window.dispatchEvent(new CustomEvent(OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT));
+        return;
+      }
+      router.push('/');
       return;
     }
 

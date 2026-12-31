@@ -1,4 +1,5 @@
 'use client';
+import { abortWithReason, isAbortError } from '../../lib/abort';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useState } from 'react';
@@ -139,7 +140,7 @@ export default function AnalyticsPage() {
         }
       })
       .catch((err: unknown) => {
-        if (active && !controller.signal.aborted) {
+        if (active && !isAbortError(err, controller.signal)) {
           setState((prev) => ({
             key: requestKey,
             report: prev.report,
@@ -152,7 +153,7 @@ export default function AnalyticsPage() {
       });
     return () => {
       active = false;
-      controller.abort();
+      abortWithReason(controller, 'Cancelled');
     };
   }, [range, requestKey]);
 
@@ -327,7 +328,7 @@ export default function AnalyticsPage() {
             <div className="op-card">
               <dt>
                 <Layers3 size={14} />
-                Previews
+                Runs
               </dt>
               <dd>{report.summary.totalRuns}</dd>
               <small>
@@ -411,7 +412,7 @@ export default function AnalyticsPage() {
                   <div>
                     <h2>Daily volume</h2>
                     <p>
-                      Previews and items per day in{' '}
+                      Runs and items per day in{' '}
                       {report.timezone} (UTC-5) · {RANGE_LABELS[report.range]}.
                     </p>
                   </div>
@@ -448,7 +449,7 @@ export default function AnalyticsPage() {
                       <Area
                         type="monotone"
                         dataKey="runs"
-                        name="Previews"
+                        name="Runs"
                         stroke="var(--op-blue)"
                         fill="var(--op-blue)"
                         fillOpacity={0.22}
@@ -579,7 +580,7 @@ export default function AnalyticsPage() {
                     <div>
                       <h2>Connector and fallback usage</h2>
                       <p>
-                        How often previews use each connector and its fallback routes.
+                        How often runs use each connector and its fallback routes.
                       </p>
                     </div>
                     <span className="op-tag">

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Layers, Sparkles, X } from 'lucide-react';
+import { abortWithReason, isAbortError } from '../lib/abort';
 import { refineActions, type ComposerAiSource } from '../lib/composer-ai';
 import { channelCatalog } from '../lib/channels';
 
@@ -39,6 +40,7 @@ export function CascadeAiToolbar(props: {
   const [selected, setSelected] = useState<string[]>([]);
   const dialog = useRef<HTMLDialogElement>(null);
   const controller = useRef<AbortController | null>(null);
+  const agentsController = useRef<AbortController | null>(null);
   const snapshot = JSON.stringify({ original, channels });
   const latest = useRef(snapshot);
   const started = useRef('');
@@ -51,9 +53,13 @@ export function CascadeAiToolbar(props: {
   });
 
   function close() {
-    controller.current?.abort();
+    const active = controller.current;
     controller.current = null;
-    dialog.current?.close();
+    abortWithReason(active, 'Cancelled');
+    const activeAgents = agentsController.current;
+    agentsController.current = null;
+    abortWithReason(activeAgents, 'Cancelled');
+    if (dialog.current?.open) dialog.current.close();
     setMode(null);
     setBusy(false);
     setResult(null);
@@ -65,9 +71,10 @@ export function CascadeAiToolbar(props: {
   }
 
   async function request(action: Record<string, unknown>, selectedAgent = agent) {
-    controller.current?.abort();
+    const previous = controller.current;
     const abort = new AbortController();
     controller.current = abort;
+    abortWithReason(previous, 'Superseded');
     started.current = latest.current;
     setBusy(true);
     setError('');
@@ -87,8 +94,11 @@ export function CascadeAiToolbar(props: {
         .map((v) => v.channelId)
         .filter((id) => action.kind !== 'suggest_channels' || !channels.some((c) => c.id === id)));
     } catch (e) {
-      if (!abort.signal.aborted) setError(e instanceof Error ? e.message : 'The AI action failed.');
+      if (!isAbortError(e, abort.signal)) {
+        setError(e instanceof Error ? e.message : 'The AI action failed.');
+      }
     } finally {
+      if (controller.current === abort) controller.current = null;
       if (!abort.signal.aborted) setBusy(false);
     }
   }
@@ -101,13 +111,19 @@ export function CascadeAiToolbar(props: {
     setError('');
     setInstruction('');
     setFromCurrent(false);
-    fetch('/api/v1/ai/actions')
+    abortWithReason(agentsController.current, 'Superseded');
+    const agentsAbort = new AbortController();
+    agentsController.current = agentsAbort;
+    void fetch('/api/v1/ai/actions', { signal: agentsAbort.signal })
       .then((r) => r.ok ? r.json() as Promise<{ agents: Agent[] }> : null)
       .then((d) => {
+        if (agentsAbort.signal.aborted) return;
         const available = d?.agents.filter((a) => a.installed && a.login !== 'logged-out') ?? [];
         setAgents(available);
       })
-      .catch(() => setAgents([]));
+      .catch((e) => {
+        if (!isAbortError(e, agentsAbort.signal)) setAgents([]);
+      });
     if (next === 'suggest') {
       if (original.trim()) void suggest();
       else setError('Write the original post before asking for channel suggestions.');
@@ -127,7 +143,12 @@ export function CascadeAiToolbar(props: {
   useEffect(() => {
     if (mode && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [mode]);
-  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => () => {
+    abortWithReason(controller.current, 'Unmounted');
+    controller.current = null;
+    abortWithReason(agentsController.current, 'Unmounted');
+    agentsController.current = null;
+  }, []);
 
   function adapt(text = instruction) {
     if (!channels.length) return;

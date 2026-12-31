@@ -13,7 +13,6 @@ import {
   unlocksLine,
   type AdapterDoc,
 } from '../lib/connect-status';
-import { channel } from '../lib/channel-labels';
 import { envVarHumanLabel } from '../lib/env-labels';
 import type { ProviderInstance } from '../lib/provider-instances';
 

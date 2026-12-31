@@ -13,8 +13,6 @@ import {
   FileJson,
   CalendarClock,
   PenLine,
-  Copy,
-  Check,
 } from 'lucide-react';
 import { useTranslations } from '../lib/i18n';
 import { channel, provider } from '../lib/channel-labels';
@@ -117,21 +115,21 @@ export function routes(catalog: Connector[], id: string) {
     );
 }
 export const states: Record<string, string> = {
-  queued: 'Planned preview',
+  queued: 'Scheduled',
   paused: 'Paused',
   blocked_by_gate: 'Blocked',
   partial_stub: 'Limited routes',
-  dry_run_verified: 'Preview verified',
+  dry_run_verified: 'Verified',
   canceled: 'Canceled',
   missing_config: 'Setup required',
-  dry_run_ready: 'Preview ready',
+  dry_run_ready: 'Ready',
   stub_only: 'Manual handoff',
-  dry_run_only: 'Preview',
+  dry_run_only: 'Ready',
   discover_only: 'Read-only',
-  dry_run: 'Preview',
+  dry_run: 'Draft',
   manual: 'Manual handoff',
   publish: 'Publish',
-  live_gated: 'Preview history',
+  live_gated: 'History',
   pending: 'Pending',
   approved_once: 'Approved once',
   consumed: 'Used',
@@ -210,7 +208,7 @@ export async function request<T>(
     throw new Error(
       (
         {
-          media_in_use: 'A draft or preview uses this file. Refresh the list.',
+          media_in_use: 'A draft or queued post uses this file. Refresh the list.',
           invalid_schedule: 'Choose a future date.',
           invalid_target:
             'This channel is unavailable for the selected route or set.',
@@ -218,7 +216,7 @@ export async function request<T>(
             'A request is open or the draft changed. Refresh the list.',
           invalid_approval:
             'Check the campaign, channel, and expiration date.',
-          run_changed: 'The preview changed. Refresh the queue.',
+          run_changed: 'This queue item changed. Refresh the queue.',
           invalid_routing_rule:
             'Check the channel and connector order.',
           incompatible_connector:
@@ -381,13 +379,13 @@ export function ItemRow({
               Duplicate blocked.{' '}
               {d.existingRunId && (
                 <Link href={'/queue#run-' + d.existingRunId}>
-                  View previous preview
+                  View previous post
                   {d.existingConnectorId && ` with ${provider(d.existingConnectorId)}`}
                 </Link>
               )}
             </span>
           ) : (
-            'Possible duplicate. A preview is already active for this account and channel.'
+            'Possible duplicate. A post is already queued for this account and channel.'
           )}
         </div>
       )}
@@ -409,7 +407,7 @@ export function ItemRow({
           <span
             className="op-tag dry_run_ready"
             data-item-status="missing_config"
-            data-dry-run-keys-missing="true"
+            data-keys-missing="true"
           >
             Missing keys
           </span>
@@ -487,8 +485,6 @@ export function Preview({
     [error, fail] = useState(false);
   const value = detail ?? data;
   const [bridge, update] = useState<Bridge | null>(null);
-  const [payloadChannel, setPayloadChannel] = useState<string>('all');
-  const [payloadCopied, setPayloadCopied] = useState(false);
   const runId = id ?? (detail as PayloadPreview | undefined)?.run?.id;
   const effectiveTitle =
     draftTitle ?? (detail as PayloadPreview | undefined)?.run?.draftTitle ?? '';
@@ -514,7 +510,7 @@ export function Preview({
     >
       <summary>
         <FileJson size={15} />
-        Preview, payload, and Notion plan
+        Post details and Notion fields
         <ChevronDown size={14} />
       </summary>
       {value ? (
@@ -531,120 +527,6 @@ export function Preview({
             })}
           </div>
           <div className="op-diff">
-            <div
-              className="op-payload-inspector"
-              data-dry-run-payload-inspector="true"
-            >
-              {(() => {
-                const mcpCalls = value.items
-                  .map((item) => ({
-                    channelId: item.channelId,
-                    call: (
-                      item.payloadPreview as
-                        | {
-                            byoMcp?: {
-                              server?: { name?: string };
-                              request?: { params?: { name?: string } };
-                            };
-                          }
-                        | undefined
-                    )?.byoMcp,
-                  }))
-                  .filter((entry) => entry.call);
-                const payloadItems = value.items.map(
-                  ({
-                    channelId,
-                    connectorId,
-                    accountLabel,
-                    payloadPreview,
-                  }) => ({
-                    channelId,
-                    connectorId,
-                    accountLabel,
-                    payloadPreview,
-                  }),
-                );
-                const filteredPayload =
-                  payloadChannel === 'all'
-                    ? payloadItems
-                    : payloadItems.filter((p) => p.channelId === payloadChannel);
-                const payloadJson = JSON.stringify(
-                  filteredPayload.length ? filteredPayload : payloadItems,
-                  null,
-                  2,
-                );
-                return (
-                  <>
-                    <div className="op-between op-payload-head">
-                      <div className="op-row">
-                        <b>Payload preview</b>
-                        <span className="op-tag approved_once">
-                          No request sent
-                        </span>
-                      </div>
-                      {mcpCalls.length > 0 && (
-                        <ul className="op-mcp-would-call" data-mcp-would-call="true">
-                          {mcpCalls.map((entry) => (
-                            <li key={entry.channelId}>
-                              <span className="op-tag pending">would call</span>{' '}
-                              {channel(entry.channelId)} · Bring your own MCP{' '}
-                              {entry.call?.server?.name ?? ''} · tools/call{' '}
-                              <code>{entry.call?.request?.params?.name ?? ''}</code> · not sent
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <button
-                        type="button"
-                        className="op-payload-copy-btn"
-                        data-copy-dry-run-payload="true"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(payloadJson);
-                            setPayloadCopied(true);
-                            setTimeout(() => setPayloadCopied(false), 1600);
-                          } catch {
-                            // Headless clipboard fallback.
-                          }
-                        }}
-                      >
-                        {payloadCopied ? <Check size={12} /> : <Copy size={12} />}
-                        {payloadCopied ? 'Copied JSON' : 'Copy JSON'}
-                      </button>
-                    </div>
-                    {payloadItems.length > 1 && (
-                      <fieldset
-                        className="op-payload-tabs"
-                        aria-label="Filter payload by channel"
-                      >
-                        <button
-                          type="button"
-                          aria-pressed={payloadChannel === 'all'}
-                          data-payload-channel="all"
-                          onClick={() => setPayloadChannel('all')}
-                        >
-                          All ({payloadItems.length})
-                        </button>
-                        {payloadItems.map((p, idx) => (
-                          <button
-                            key={p.channelId + '-' + idx}
-                            type="button"
-                            aria-pressed={payloadChannel === p.channelId}
-                            data-payload-channel={p.channelId}
-                            onClick={() => setPayloadChannel(p.channelId)}
-                          >
-                            {channel(p.channelId)}
-                          </button>
-                        ))}
-                      </fieldset>
-                    )}
-                    <pre className="op-payload-pre" data-dry-run-payload-json="true">
-                      {payloadJson}
-                    </pre>
-                  </>
-                );
-              })()}
-            </div>
             <div>
               <b>
                 Notion ·{' '}
@@ -652,7 +534,6 @@ export function Preview({
                   ? 'Linked'
                   : 'Unlinked'}
               </b>
-              <p>This preview leaves Notion unchanged.</p>
               {bridge ? (
                 <>
                   {bridge.source === 'unavailable' && (
@@ -710,7 +591,7 @@ export function Preview({
           </div>
         </div>
       ) : error ? (
-        'Could not load the preview.'
+        'Could not load post details.'
       ) : (
         'Loading…'
       )}
@@ -766,7 +647,7 @@ export function RunCard({
       <header className="op-between">
         <div className="op-run-title-wrap">
           {onToggleSelect && (
-            <label className="op-run-select" title="Select preview for bulk action">
+            <label className="op-run-select" title="Select item for bulk action">
               <input
                 type="checkbox"
                 checked={Boolean(selected)}
@@ -806,7 +687,7 @@ export function RunCard({
           {!isPaused && isKeysMissingDryRun(run) ? (
             <span
               className="op-tag dry_run_ready"
-              data-run-display-status="simulated_keys_missing"
+              data-run-display-status="keys_missing"
               title="Configure the missing keys before publishing."
             >
               Missing keys
@@ -861,7 +742,7 @@ export function RunCard({
             data-queue-cancel={run.id}
             disabled={busy}
             onClick={() => {
-              if (confirm('Cancel this preview?'))
+              if (confirm('Cancel this queued item?'))
                 void change({ status: 'canceled' });
             }}
           >

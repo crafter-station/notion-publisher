@@ -1,15 +1,15 @@
 import { installLoadedNavigation, chooseComposerChannels } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { verifyIsolation } from './test-server.mjs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 
 await verifyIsolation(base, process.env);
-const SCREEN_DIR = join(process.env.OPEN_PUBLISHER_TEST_DIR, 'screens');
+const SCREEN_DIR = join(process.env.OPEN_PUBLISHER_TEST_DIR || tmpdir(), 'screens');
 await mkdir(SCREEN_DIR, { recursive: true });
-await mkdir('/opt/cursor/artifacts', { recursive: true });
 
 const SAMPLE_PNG_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
@@ -94,7 +94,6 @@ try {
   const shot = join(SCREEN_DIR, 'zernio-snapchat-composer-publish.png');
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({ path: shot, animations: 'disabled', fullPage: true });
-  await copyFile(shot, '/opt/cursor/artifacts/zernio-snapchat-composer-publish.png');
 
   const webhook = await page.request.post(base + '/api/v1/webhooks/zernio', {
     data: {
@@ -110,7 +109,7 @@ try {
   await page.locator('[data-publication-status="sent"]').waitFor();
 
   console.log(
-    'PASS Zernio e2e: Snapchat channel selected, mocked publish sent, webhook applied. Screenshot: /opt/cursor/artifacts/zernio-snapchat-composer-publish.png',
+    'PASS Zernio e2e: Snapchat channel selected, mocked publish sent, webhook applied. Screenshot: ' + shot,
   );
 } finally {
   await browser.close();

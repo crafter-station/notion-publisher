@@ -133,15 +133,32 @@ type VaultView = { names: Set<string>; hints: Record<string, string> };
 function hintsFor(row: ProviderInstanceRow, vault: VaultView): CredentialHint[] {
   const adapter = getProviderAdapter(row.provider);
   const envBase = adapter?.envBase ?? row.env_var_name;
-  const names = instanceFieldNames(row.provider, row.env_var_name, envBase);
-  return names.map((envVarName) => {
+  const suffix = envSuffix(row.env_var_name, envBase);
+  const fields = providerAuth(row.provider, envBase).fields;
+  return fields.map((field) => {
+    const envVarName = fieldEnvName(field.envBase, suffix);
     if (vault.names.has(envVarName)) {
-      return { envVarName, hint: vault.hints[envVarName] || '', source: 'vault' as const };
+      return {
+        envVarName,
+        hint: vault.hints[envVarName] || '',
+        source: 'vault' as const,
+        required: field.required,
+      };
     }
     if (envConfigured(envVarName)) {
-      return { envVarName, hint: 'env', source: 'env' as const };
+      return {
+        envVarName,
+        hint: 'env',
+        source: 'env' as const,
+        required: field.required,
+      };
     }
-    return { envVarName, hint: '', source: 'missing' as const };
+    return {
+      envVarName,
+      hint: '',
+      source: 'missing' as const,
+      required: field.required,
+    };
   });
 }
 
@@ -157,7 +174,12 @@ export function serializeInstance(row: ProviderInstanceRow, vault: VaultView = {
         mockedChannels: storedDiscovered,
       })
     : [];
-  const configured = vault.names.has(row.env_var_name) || envConfigured(row.env_var_name);
+  const hints = hintsFor(row, vault);
+  const requiredHints = hints.filter((hint) => hint.required !== false);
+  const configured =
+    requiredHints.length > 0
+      ? requiredHints.every((hint) => hint.source !== 'missing')
+      : vault.names.has(row.env_var_name) || envConfigured(row.env_var_name);
   const status = parseStatus(row.status, configured);
   const quota = parseQuota(row.provider, row.quota_json, discovered.length || listed.length);
   return {
@@ -177,7 +199,7 @@ export function serializeInstance(row: ProviderInstanceRow, vault: VaultView = {
     quota,
     discoveredChannels: discovered,
     lastTestedAt: row.last_tested_at ?? null,
-    credentialHints: hintsFor(row, vault),
+    credentialHints: hints,
   };
 }
 

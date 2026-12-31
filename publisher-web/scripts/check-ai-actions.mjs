@@ -61,3 +61,52 @@ for (const action of [
   { kind: 'cascade', primaryChannelId: 'X', body: 'Text', targets: ['Unknown'] },
 ]) assert.equal((await refineCall({ agent: 'auto', action })).status, 400);
 console.log('Cascade check passed: mocked channel suggestions, channel versions, validation.');
+
+// Draft-scoped chat: generate a reply, persist it, isolate drafts, and clear it.
+const chatResponse = await refineCall({ agent: 'auto', action: {
+  kind: 'chat', messages: [{ role: 'user', content: 'Shorten this' }], applyTo: 'original',
+  title: 'Chat test', original: 'one two three four five six', current: '', channelId: '', channels: ['X', 'Bluesky'],
+} });
+assert.equal(chatResponse.status, 200);
+const chatData = await chatResponse.json();
+assert.equal(chatData.mock, true);
+assert.equal(chatData.text, 'one two three');
+const invalidChat = await refineCall({ agent: 'auto', action: { kind: 'chat', messages: [], applyTo: 'original' } });
+assert.equal(invalidChat.status, 400);
+
+const authHeaders = { 'content-type': 'application/json', cookie, origin: new URL(base).origin };
+const createDraft = async (title) => {
+  const res = await fetch(base + '/api/v1/drafts', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ title, body: 'one two three four five six', versions: {} }),
+  });
+  assert.equal(res.status, 201);
+  return (await res.json()).id;
+};
+const draftA = await createDraft('Chat isolation A');
+const draftB = await createDraft('Chat isolation B');
+const savedMessages = [
+  { role: 'user', content: 'Shorten this', createdAt: new Date().toISOString() },
+  { role: 'assistant', content: chatData.text, source: 'Mock', createdAt: new Date().toISOString() },
+];
+const saveChat = await fetch(base + '/api/v1/ai/chats', {
+  method: 'PUT',
+  headers: authHeaders,
+  body: JSON.stringify({ draftId: draftA, messages: savedMessages }),
+});
+assert.equal(saveChat.status, 200);
+const loadedA = await (await fetch(base + '/api/v1/ai/chats?draftId=' + encodeURIComponent(draftA), { headers: { cookie } })).json();
+assert.equal(loadedA.messages.length, 2);
+assert.equal(loadedA.messages[1].content, 'one two three');
+const loadedB = await (await fetch(base + '/api/v1/ai/chats?draftId=' + encodeURIComponent(draftB), { headers: { cookie } })).json();
+assert.deepEqual(loadedB.messages, []);
+const clearChat = await fetch(base + '/api/v1/ai/chats', {
+  method: 'PUT',
+  headers: authHeaders,
+  body: JSON.stringify({ draftId: draftA, messages: [] }),
+});
+assert.equal(clearChat.status, 200);
+const clearedA = await (await fetch(base + '/api/v1/ai/chats?draftId=' + encodeURIComponent(draftA), { headers: { cookie } })).json();
+assert.deepEqual(clearedA.messages, []);
+console.log('Chat check passed: mocked reply, persistence, draft isolation, clear.');
