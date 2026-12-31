@@ -1,7 +1,7 @@
 'use client';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
@@ -124,6 +124,18 @@ type PublicationSetSummary = {
   revision: number;
 };
 
+const QUEUE_DISPLAY_SIZE = 50;
+function subscribeHash(listener: () => void) {
+  window.addEventListener('hashchange', listener);
+  window.addEventListener('popstate', listener);
+  return () => {
+    window.removeEventListener('hashchange', listener);
+    window.removeEventListener('popstate', listener);
+  };
+}
+const getHash = () => window.location.hash;
+const getServerHash = () => '';
+
 export default function Queue() {
   const t = useTranslations();
   const [view, setView] = useState<'runs' | 'campaigns'>('runs');
@@ -201,6 +213,16 @@ export default function Queue() {
   );
   const allCampaigns = groupCampaigns(runs, connector);
   const campaigns = view === 'campaigns' ? allCampaigns : [];
+  const displayKey = JSON.stringify([status, connector, channelFilter, publicationSetId, search, duplicates, pending]);
+  const [display, setDisplay] = useState({ key: '', count: QUEUE_DISPLAY_SIZE });
+  const displayCount = display.key === displayKey ? display.count : QUEUE_DISPLAY_SIZE;
+  const hash = useSyncExternalStore(subscribeHash, getHash, getServerHash);
+  const linkedRun = hash.startsWith('#run-') ? runs.find((run) => '#run-' + run.id === hash) : undefined;
+  const firstRuns = runs.slice(0, displayCount);
+  const displayedRuns =
+    linkedRun && !firstRuns.some((run) => run.id === linkedRun.id)
+      ? [linkedRun, ...runs.filter((run) => run.id !== linkedRun.id).slice(0, Math.max(0, displayCount - 1))]
+      : firstRuns;
   const duplicateRunCount = active.filter((r) =>
     r.items.some(
       (i) => (!connector || i.connectorId === connector) && i.duplicateWarning,
@@ -691,14 +713,14 @@ export default function Queue() {
               type="checkbox"
               data-queue-select-all="true"
               checked={
-                runs.length > 0 &&
-                runs.every((r) => selectedRunIds.includes(r.id))
+                displayedRuns.length > 0 &&
+                displayedRuns.every((r) => selectedRunIds.includes(r.id))
               }
               onChange={(event) => {
                 setBulkError('');
                 setBulkNotice('');
                 if (event.target.checked) {
-                  setSelectedRunIds(runs.map((r) => r.id));
+                  setSelectedRunIds(displayedRuns.map((r) => r.id));
                 } else {
                   setSelectedRunIds([]);
                 }
@@ -707,7 +729,7 @@ export default function Queue() {
             <span>
               {selectedRunIds.length > 0
                 ? `${selectedRunIds.length} selected (dry-run)`
-                : `Select all visible (${runs.length})`}
+                : `Select all visible (${displayedRuns.length})`}
             </span>
           </label>
           {selectedRunIds.length > 0 && (
@@ -952,7 +974,7 @@ export default function Queue() {
           </article>
         ))
       ) : (
-        runs.map((run) => (
+        displayedRuns.map((run) => (
           <RunCard
             key={run.id + run.revision}
             run={run}
@@ -975,6 +997,22 @@ export default function Queue() {
             }
           />
         ))
+      )}
+      {!queue.busy && view === 'runs' && runs.length > QUEUE_DISPLAY_SIZE && (
+        <div className="op-row" data-queue-display="true" style={{ marginTop: 16 }}>
+          <small>
+            {'Showing ' + displayedRuns.length + ' of ' + runs.length + ' simulations. Search and filters include all simulations.'}
+          </small>
+          {displayedRuns.length < runs.length && (
+            <button
+              type="button"
+              className="op-button"
+              onClick={() => setDisplay({ key: displayKey, count: displayCount + QUEUE_DISPLAY_SIZE })}
+            >
+              Show more simulations
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
