@@ -1,4 +1,5 @@
 import { parseDestinations } from '../destination-formats';
+import { defaultFormat, documentedDefault } from '../default-provider-route';
 import { restreamPreview, RESTREAM_EVENT_SOURCE } from '../restream-preview';
 import { mapRestreamMedia } from '../restream-media';
 import { nativeRoutes, nativePreview } from './native-previews';
@@ -115,6 +116,11 @@ export function connectors(
       gateReasons.push(...new Set(['stub_only', capabilityMode]));
     return {
       id,
+      customPrimaryChannels: channels.filter(
+        (channel) =>
+          Boolean(customRules?.get(channel)?.includes(id)) &&
+          candidatesFor(channel, customRules)[0] === id,
+      ),
       layer,
       channels,
       mediaLimits: Object.fromEntries(
@@ -285,7 +291,10 @@ export function routeTargets(
   } else {
     for (const channelId of selected ?? [...new Set(variants)]) {
       const candidates = candidatesFor(channelId, customRules);
-      const connectorId = preferred.get(channelId) ?? candidates[0];
+      const custom = Boolean(customRules?.get(channelId)?.some((id) => candidates.includes(id)));
+      const connectorId =
+        preferred.get(channelId) ??
+        documentedDefault(channelId, defaultFormat(channelId, draft.channelSettings?.destinations), candidates, custom);
       if (!connectorId || !candidates.includes(connectorId))
         invalid('Unsupported channel or connector preference.');
       targets.push({

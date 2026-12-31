@@ -34,6 +34,7 @@ export type Connector = {
   id: string;
   channels: string[];
   primaryChannels: string[];
+  customPrimaryChannels?: string[];
   layer: string;
   capabilityMode: string;
   configured: boolean;
