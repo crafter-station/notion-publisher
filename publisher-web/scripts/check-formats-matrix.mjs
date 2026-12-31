@@ -7,7 +7,7 @@ for (const ch of ['X', 'YouTube', 'Instagram', 'TikTok', 'LinkedIn', 'Bluesky', 
 assert(src.includes("'no hallado'"), 'unknown limits marked no hallado');
 const urls = [...src.matchAll(/'(https:\/\/[^']+)'/g)].map((m) => m[1]);
 assert(urls.length >= 6, 'official source urls present');
-const officialPrefixes = ["https://docs.x.com/", "https://support.google.com/", "https://developers.facebook.com/", "https://docs.joinmastodon.org/", "https://developers.forem.com/", "https://developers.pinterest.com/", "https://developers.google.com/", "https://developers.tiktok.com/", "https://www.linkedin.com/", "https://github.com/bluesky-social/", "https://web.archive.org/web/2026/https://help.x.com/", "https://core.telegram.org/", "https://docs.discord.com/", "https://github.com/farcasterxyz/", "https://docs.slack.dev/", "https://developers.facebook.com/documentation/", "https://learn.microsoft.com/", "https://support.reddithelp.com/", "https://github.com/reddit-archive/reddit/", "https://github.com/forem/forem/", "https://help.x.com/", "https://www.facebook.com/business/help/", "https://docs.daily.dev/public-api/", "https://api.daily.dev/public/v1/", "https://docs.daily.dev/growing-your-squad/", "https://www.reddit.com/dev/api", "https://help.instagram.com/"];
+const officialPrefixes = ["https://docs.x.com/", "https://support.google.com/", "https://developers.facebook.com/", "https://docs.joinmastodon.org/", "https://developers.forem.com/", "https://developers.pinterest.com/", "https://developers.google.com/", "https://developers.tiktok.com/", "https://www.linkedin.com/", "https://github.com/bluesky-social/", "https://web.archive.org/web/2026/https://help.x.com/", "https://core.telegram.org/", "https://docs.discord.com/", "https://github.com/farcasterxyz/", "https://docs.slack.dev/", "https://developers.facebook.com/documentation/", "https://learn.microsoft.com/", "https://support.reddithelp.com/", "https://github.com/reddit-archive/reddit/", "https://github.com/forem/forem/", "https://help.x.com/", "https://www.facebook.com/business/help/", "https://docs.daily.dev/public-api/", "https://api.daily.dev/public/v1/", "https://docs.daily.dev/growing-your-squad/", "https://www.reddit.com/dev/api", "https://help.instagram.com/", "https://www.facebook.com/help/"];
 assert(urls.every((u) => officialPrefixes.some((prefix) => u.startsWith(prefix))), 'sources are official');
 
 assert(src.includes('chars: 25000'), 'X long post limit');
@@ -60,6 +60,12 @@ for (const [ch, expected] of [
   assert.ok(block.includes(expected), ch + ' run 34 limit');
 }
 
+const linkedinDocument = src.split("channel: 'LinkedIn'")[1].split(String.fromCharCode(10)).find((line) => line.includes("id: 'document'"));
+assert.ok(linkedinDocument && linkedinDocument.includes('chars: 3000') && linkedinDocument.includes('chars: LINKEDIN_POST'), 'LinkedIn document post text');
+assert.ok(docs.includes('3,000 (post text)'), 'LinkedIn document post text documented');
+const tiktokPhoto = src.split("channel: 'TikTok'")[1].split(String.fromCharCode(10)).find((line) => line.includes("id: 'photo'"));
+assert.ok(tiktokPhoto && tiktokPhoto.includes('up to 20 MB per photo') && tiktokPhoto.includes('https://developers.tiktok.com/docs/en/content-posting-api-media-requirements'), 'TikTok photo requirements');
+assert.ok(docs.includes('up to 20 MB per photo'), 'TikTok photo requirements documented');
 const base = process.env.TEST_BASE_URL || process.env.OPEN_PUBLISHER_TEST_URL || 'http://127.0.0.1:3000';
 const login = await fetch(base + '/signin-with-chatgpt?return_to=/', { redirect: 'manual' });
 const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin: base, 'content-type': 'application/json' };
