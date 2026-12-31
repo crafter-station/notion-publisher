@@ -8,3 +8,8 @@ export const env: Record<string, unknown> = {
     return runtime.process?.env?.OPEN_PUBLISHER_PROVIDER_MOCK ?? '';
   },
 };
+
+const initialNodeFetch = globalThis.fetch;
+export function isReplacedTestFetch() {
+  return globalThis.fetch !== initialNodeFetch;
+}
