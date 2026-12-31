@@ -322,7 +322,7 @@ try {
   await page
     .locator('[data-preview-channel="X"] [data-first-comment-preview="true"]')
     .waitFor();
-  for (const [tabLabel, channelAttr, requiredSelector] of [
+  for (const [, channelAttr, requiredSelector] of [
     ['LinkedIn', 'LinkedIn', '.op-pv-li-actions'],
     ['Threads', 'Threads', '.op-pv-threads-actions'],
     ['Bluesky', 'Bluesky', '.op-pv-bsky-actions'],
@@ -332,7 +332,7 @@ try {
     await page.locator('[data-channel-add]').click();
     await page.locator('[data-directory-channel="' + channelAttr + '"]').click();
     await page.locator('[data-channel-add]').click();
-    await page.getByRole('tab', { name: new RegExp('^' + tabLabel.replace('.', '\\.')) }).click();
+    await page.locator('[data-composer-tab="' + channelAttr + '"]').click();
     await page.locator(`[data-preview-channel="${channelAttr}"]`).waitFor();
     await page
       .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
@@ -1202,7 +1202,7 @@ try {
   await formatsPage.locator('[data-formats-details="true"]').uncheck();
   const dataFilter = formatsPage.locator('[data-formats-data-filter="true"]');
   await dataFilter.selectOption('chars');
-  await formatsPage.locator('[data-formats-channel="Facebook"]').waitFor();
+  await formatsPage.locator('[data-formats-channel="Medium"]').waitFor();
   assert.equal(await formatsPage.locator('[data-formats-channel="X"] [data-format="standard"]').count(), 0);
   assert.equal(await formatsPage.locator('[data-format-limit="chars"]').count(), await formatsPage.locator('[data-format-limit="chars"][data-format-state="unknown"]').count());
   await dataFilter.selectOption('duration');

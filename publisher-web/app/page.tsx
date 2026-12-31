@@ -13,6 +13,7 @@ import { LocalSignIn } from '../components/local-sign-in';
 import { ChannelLogo } from '../components/brand-logo';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
+import { CascadeAiToolbar, CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
 import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
@@ -676,6 +677,10 @@ export default function Home() {
     } else if (command === 'thread-add') {
       const button = document.querySelector<HTMLButtonElement>('button.add-thread-post');
       if (button && !button.disabled) button.click();
+    } else if (command === 'ai-suggest-channels' || command === 'ai-adapt-cascade') {
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent(CASCADE_AI_EVENT, { detail: command === 'ai-suggest-channels' ? 'suggest' : 'cascade' }));
+      }, 120);
     } else if (command.startsWith('ai-')) {
       const trigger = document.querySelector<HTMLElement>('[data-ai-draft-trigger="0"]');
       const root = trigger?.closest('[data-ai-draft]');
@@ -2973,6 +2978,31 @@ export default function Home() {
             </div>
           </section>
         )}
+      {mode === 'write' && signedIn && (
+        <CascadeAiToolbar
+          key={draftSessionKey + ':' + (record?.id ?? 'new')}
+          original={base}
+          channels={selectedDestinations
+            .filter((d, i, all) => all.findIndex((other) => other.channel === d.channel) === i)
+            .map((d) => ({ id: d.channel, format: d.format, current: channelCopy(versions, base, d.channel, postizCopy && Object.hasOwn(postizFields, d.channel)) }))}
+          family={contentType}
+          brand={library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name}
+          disabled={loading || role === 'approver'}
+          onAddChannels={(ids) => {
+            const added = ids
+              .filter((id) => channelCatalog.some((c) => c.id === id) && !selectedDestinations.some((d) => d.channel === id))
+              .map((id) => ({ channel: id, format: formatsFor(id)[0].id }));
+            if (added.length) changeDestinations([...selectedDestinations, ...added]);
+          }}
+          onApply={(next) => {
+            const mapped = Object.fromEntries(Object.entries(next).map(([id, text]) => [
+              postizCopy && Object.hasOwn(postizFields, id) ? postizVersionKey(id) : id,
+              text,
+            ]));
+            setVersions((prev) => ({ ...prev, ...mapped }));
+          }}
+        />
+      )}
       </section>
     </div>
   );
