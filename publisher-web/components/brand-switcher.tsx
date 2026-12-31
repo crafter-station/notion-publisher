@@ -9,7 +9,7 @@ import {
   type LibraryBrand,
 } from '../lib/active-brand';
 
-function Avatar({ brand }: { brand?: LibraryBrand }) {
+function Avatar({ brand }: { brand?: Pick<LibraryBrand, 'id' | 'name' | 'handle' | 'logo'> }) {
   if (!brand) return <span className="bs-avatar" aria-hidden="true"><Layers3 size={14} /></span>;
   const logo = brand.logo && (brand.logo.startsWith('https://') || (brand.logo.startsWith('/') && !brand.logo.startsWith('//'))) ? brand.logo : '';
   const text = brand.name === 'TheVeller' ? 'TV' : brand.name === 'DistilledBrew' ? 'DB'
@@ -28,7 +28,7 @@ export function BrandSwitcher({
   compact?: boolean;
   shortcut?: boolean;
 }) {
-  const { active, brands, error } = useBrandLibrary();
+  const { active, cachedBrand, brands, loaded, error } = useBrandLibrary();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
@@ -38,7 +38,17 @@ export function BrandSwitcher({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const brand = brands.find((b) => b.id === active);
+  const brand =
+    brands.find((b) => b.id === active) ??
+    (cachedBrand && cachedBrand.id === active ? cachedBrand : undefined);
+  const pendingSelectedBrand = Boolean(active && active !== UNASSIGNED_BRAND && !brand && !loaded);
+  const label =
+    brand?.name ??
+    (active === UNASSIGNED_BRAND
+      ? 'Unassigned drafts'
+      : pendingSelectedBrand
+        ? 'Loading brand…'
+        : 'All brands');
 
   async function handleQuickAdd() {
     const trimmed = newName.trim();
@@ -136,7 +146,7 @@ export function BrandSwitcher({
         onClick={() => setOpen((v) => !v)}>
         <Avatar brand={brand} />
         <span className="bs-label">
-          <strong>{brand?.name ?? (active === UNASSIGNED_BRAND ? 'Unassigned drafts' : 'All brands')}</strong>
+          <strong>{label}</strong>
           {brand?.handle && <small>{brand.handle}</small>}
         </span>
         <ChevronsUpDown size={14} aria-hidden="true" />
