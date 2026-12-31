@@ -175,7 +175,7 @@ html[data-theme='dark'] .publisher {
 .sl-list-heading a:hover { color: var(--op-ink); text-decoration: underline; }
 .publisher .sl-empty { padding: 12px 8px; font-size: 12px; }
 
-.publisher .topbar { height: 40px; min-height: 40px; padding: 0 12px; background: var(--op-canvas); border-bottom-color: var(--op-line); gap: 8px; }
+.publisher .topbar { height: 44px; min-height: 44px; padding: 0 12px; background: var(--op-canvas); border-bottom-color: var(--op-line); gap: 8px; }
 .publisher .topbar > div:first-child { flex: 1; min-width: 0; gap: 4px; }
 .publisher .topbar .icon-button { display: inline-flex; padding: 4px; }
 .publisher .sl-header-tabs { flex: 1; min-width: 0; overflow: hidden; }
@@ -249,18 +249,6 @@ html[data-theme='dark'] .publisher {
   .publisher .topbar > div:first-child > .icon-button { display: none; }
 }
 
-@media (min-width: 721px) {
-  .publisher .composer-shell:has(.uc-selector)[data-view='write'] .composer-panes {
-    grid-template-columns: minmax(0, 533px) minmax(0, 533px);
-    justify-content: center;
-  }
-}
-@media (min-width: 721px) and (max-width: 1099px) {
-  .publisher .composer-shell:has(.uc-selector)[data-view='write'] .composer-panes {
-    grid-template-columns: minmax(0, 533px);
-  }
-}
-
 .mode-shortcut { margin-left: auto; padding-left: 12px; color: var(--op-quiet, #8a94a8); font-size: 11px; }
 
 .bs-logo { display: block; width: 100%; height: 100%; background-size: cover; background-position: center; }
@@ -275,3 +263,74 @@ html[data-theme='dark'] .publisher {
   width: 14px; height: 14px; min-width: 14px; margin: 0; padding: 0;
 }
 .publisher fieldset.uc-accounts { flex: 1 1 360px; }
+
+/* #168 — Muted action buttons in topbar */
+.publisher .topbar .topbar-schedule-btn,
+.publisher .topbar .topbar-schedule-btn span {
+  color: var(--op-amber);
+}
+.publisher .topbar .topbar-schedule-btn {
+  background: var(--op-amber-soft);
+  border: 1px solid color-mix(in srgb, var(--op-amber) 22%, transparent);
+  font-weight: 500;
+}
+.publisher .topbar .topbar-schedule-btn:hover:not(:disabled),
+.publisher .topbar .topbar-schedule-btn:hover:not(:disabled) span {
+  color: var(--op-amber);
+}
+.publisher .topbar .topbar-schedule-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--op-amber) 20%, var(--op-surface));
+}
+html[data-theme='light'] .publisher .topbar .topbar-schedule-btn,
+html[data-theme='light'] .publisher .topbar .topbar-schedule-btn span {
+  color: var(--op-amber);
+}
+html[data-theme='light'] .publisher .topbar .topbar-schedule-btn {
+  background: var(--op-amber-soft);
+  border: 1px solid color-mix(in srgb, var(--op-amber) 22%, transparent);
+}
+
+.publisher .topbar .topbar-publish-btn:not(:disabled),
+.publisher .topbar .topbar-publish-btn:not(:disabled) span {
+  color: var(--op-blue);
+}
+.publisher .topbar .topbar-publish-btn:not(:disabled) {
+  background: var(--op-blue-soft);
+  border: 1px solid color-mix(in srgb, var(--op-blue) 22%, transparent);
+  font-weight: 500;
+}
+.publisher .topbar .topbar-publish-btn:not(:disabled):hover,
+.publisher .topbar .topbar-publish-btn:not(:disabled):hover span {
+  color: var(--op-blue);
+}
+.publisher .topbar .topbar-publish-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--op-blue) 20%, var(--op-surface));
+}
+html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled),
+html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) span {
+  color: var(--op-blue);
+}
+html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) {
+  background: var(--op-blue-soft);
+  border: 1px solid color-mix(in srgb, var(--op-blue) 22%, transparent);
+}
+
+/* #168 — Save button icon-only style (smaller, quieter) */
+.publisher .topbar .topbar-actions > .save-button {
+  background: transparent;
+  border: 1px solid var(--op-strong);
+  color: var(--op-quiet);
+}
+.publisher .topbar .topbar-actions > .save-button:hover:not(:disabled) {
+  background: var(--op-hover);
+  color: var(--op-ink);
+  border-color: var(--op-line);
+}
+.publisher .topbar .topbar-actions > .save-button:disabled {
+  opacity: 0.4;
+}
+
+/* Mobile: adjust topbar height for auto */
+@media (max-width: 768px) {
+  .publisher .topbar { height: auto; min-height: 44px; }
+}
