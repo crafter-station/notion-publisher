@@ -18,7 +18,7 @@ async function load(url) {
 }
 const root = new URL('../lib/', import.meta.url);
 const { providerCapabilities, capabilityVerified, routeForFormat } = await import(await load(new URL('provider-capabilities.ts', root)));
-const { destinationRoute, brandPreviewRouteLabel } = await import(await load(new URL('destination-route.ts', root)));
+const { destinationRoute, brandPreviewRouteLabel, brandConnector } = await import(await load(new URL('destination-route.ts', root)));
 const { formatsFor } = await import(await load(new URL('destination-formats.ts', root)));
 
 const official = {
@@ -121,4 +121,28 @@ assert.equal(brandPreviewRouteLabel('Facebook', previewBrand).text, 'Manual hand
 assert.match(brandPreviewRouteLabel('Facebook', previewBrand).title, /no account mapped/);
 assert.equal(brandPreviewRouteLabel('LinkedIn', previewBrand).text, 'Blocked');
 assert.equal(brandPreviewRouteLabel('Threads', previewBrand).text, 'Resolving route');
+const { selectMediaVariantsForChannel: selectBrandMedia } = await import(await load(new URL('media-preflight.ts', root)));
+const mediaRoute = (channel, provider, label) => ({ channel, resolved: true, provider, providerLabel: label, routeText: 'via ' + label + ' · Brand' });
+const mediaBrand = {
+  brand: 'TheVeller',
+  resolutions: {
+    X: mediaRoute('X', 'typefully', 'Typefully'),
+    LinkedIn: mediaRoute('LinkedIn', 'postly', 'Postly'),
+    Reddit: mediaRoute('Reddit', 'composio', 'Composio'),
+    Skool: mediaRoute('Skool', 'myskool', 'MySkool'),
+    Facebook: { channel: 'Facebook', resolved: false },
+    Threads: { ...mediaRoute('Threads', 'typefully', 'Typefully'), blocked: true },
+  },
+};
+assert.equal(brandConnector('X', mediaBrand), 'typefully');
+assert.equal(brandConnector('LinkedIn', mediaBrand), 'postly');
+assert.equal(brandConnector('Reddit', mediaBrand), 'composio_reddit');
+assert.equal(brandConnector('Skool', mediaBrand), 'skool');
+assert.equal(brandConnector('Facebook', mediaBrand), null);
+assert.equal(brandConnector('Threads', mediaBrand), null);
+assert.equal(brandConnector('X', null), null);
+const largeImage = [{ id: 'large', mime: 'image/png', bytes: 8 * 1048576 }];
+assert.equal(selectBrandMedia(largeImage, 'X', brandConnector('X', mediaBrand)).status, 'ok');
+assert.equal(selectBrandMedia(largeImage, 'LinkedIn', brandConnector('LinkedIn', mediaBrand)).status, 'blocked');
+assert.deepEqual(selectBrandMedia([{ id: 'video', mime: 'video/mp4', bytes: 1000 }], 'X', brandConnector('X', mediaBrand)).warnings, ['requires_pro']);
 console.log('Provider capability evidence tests passed for ' + providerCapabilities.length + ' entries.');
