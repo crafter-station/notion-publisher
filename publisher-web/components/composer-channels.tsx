@@ -15,7 +15,9 @@ import { suggestedConnect } from '../lib/provider-instances';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { findMatrixFormat, formatLimitSources, knownLimit } from '../lib/draft-limit-validation';
 
-const defaults = sortChannelIdsByPopularity(['Facebook', 'Instagram', 'YouTube', 'TikTok', 'LinkedIn', 'X', 'Threads']);
+// Always-visible row in the composer top bar; anything else (YouTube, brand-specific
+// channels, ...) stays reachable through + Channels and remains visible once selected.
+const defaults = sortChannelIdsByPopularity(['Bluesky', 'Facebook', 'Instagram', 'LinkedIn', 'Mastodon', 'Threads', 'TikTok', 'X']);
 type Brand = { id: string; name: string; handle: string; logo?: string; routes: { channel: string; accountLabel: string; providerLabel: string }[] };
 export const channelLabel = (id: string) => channelCatalog.find((c) => c.id === id)?.name ?? id;
 
@@ -92,16 +94,8 @@ export function ComposerChannels({
       (row) => channelLabel(row.id),
     ),
   }));
-  const mapped = brand?.routes.map((r) => r.channel).filter((id) => channelCatalog.some((c) => c.id === id)) ?? [];
-  const autoChannels = discoveredByBrand.find((g) => g.id === brand?.id)?.channels.map((c) => c.id) ?? [];
-  const primary = sortChannelIdsByPopularity(
-    (mapped.length || autoChannels.length
-      ? [...mapped, ...autoChannels, ...defaults].filter((id, i, all) => all.indexOf(id) === i)
-      : defaults).slice(0, Math.max(6, Math.min(8, mapped.length || autoChannels.length))),
-    channelLabel,
-  );
   const visible = sortChannelIdsByPopularity(
-    [...primary, ...value.map((d) => d.channel).filter((id) => !primary.includes(id))],
+    [...defaults, ...value.map((d) => d.channel).filter((id) => !defaults.includes(id))],
     channelLabel,
   );
   const toggle = (id: string) => {
