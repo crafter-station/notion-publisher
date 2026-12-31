@@ -178,11 +178,8 @@ html[data-theme='dark'] .publisher {
 .publisher .topbar { height: 44px; min-height: 44px; padding: 0 12px; background: var(--op-canvas); border-bottom-color: var(--op-line); gap: 8px; }
 .publisher .topbar > div:first-child { flex: 1; min-width: 0; gap: 4px; }
 .publisher .topbar .icon-button { display: inline-flex; padding: 4px; }
-.publisher .sl-header-tabs { flex: 1; min-width: 0; overflow: hidden; }
-.publisher .sl-header-tabs[hidden] { display: none; }
-.publisher .sl-header-tabs .uc-tabs { padding: 0; border: 0; gap: 2px; overflow-x: auto; }
-.publisher .sl-header-tabs .uc-tabs button { height: 28px; padding: 0 8px; border: 0; border-radius: 6px; font-size: 12px; }
-.publisher .sl-header-tabs .uc-tabs button[aria-selected='true'] { background: var(--op-hover); color: var(--op-ink); }
+.publisher .sl-header-channels { flex: 0 1 auto; min-width: 0; }
+.publisher .sl-header-channels[hidden] { display: none; }
 .publisher .topbar-actions { flex: none; gap: 6px; }
 .publisher .topbar .topbar-actions > button { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
 .publisher .desk { min-width: 0; background: var(--op-canvas); }
@@ -333,4 +330,105 @@ html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) {
 /* Mobile: adjust topbar height for auto */
 @media (max-width: 768px) {
   .publisher .topbar { height: auto; min-height: 44px; }
+}
+
+/* ================================================================
+   #182 — Channel selector restored in the composer topbar.
+   ComposerChannels is portaled into .sl-header-channels; keep it a
+   single compact row that fits the 44px bar and scrolls horizontally
+   when space runs out. The directory opens as a popover under the bar.
+   ================================================================ */
+.publisher .topbar { position: relative; }
+.publisher .topbar .sl-header-channels .uc-selector {
+  position: static;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.publisher .topbar .sl-header-channels .uc-selector-row {
+  flex-wrap: nowrap;
+  gap: 0;
+  min-width: 0;
+}
+.publisher .topbar .sl-header-channels fieldset.uc-accounts {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.publisher .topbar .sl-header-channels fieldset.uc-accounts::-webkit-scrollbar { display: none; }
+.publisher .topbar .sl-header-channels .uc-account {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid var(--op-line);
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+}
+.publisher .topbar .sl-header-channels .uc-avatar {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+}
+/* Unselected: muted, grayscale. Selected: full brand color, ring, check. */
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='false'] .uc-avatar {
+  filter: grayscale(1);
+  opacity: 0.45;
+  transition: filter 150ms, opacity 150ms;
+}
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='false']:hover:not(:disabled) .uc-avatar {
+  filter: none;
+  opacity: 0.85;
+}
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='true'] {
+  border-color: var(--op-blue);
+  box-shadow: 0 0 0 1px var(--op-blue);
+  background: var(--op-surface);
+}
+.publisher .topbar .sl-header-channels .uc-check {
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 1.5px var(--op-canvas);
+}
+.publisher .topbar .sl-header-channels .uc-check svg { width: 8px; height: 8px; }
+.publisher .topbar .sl-header-channels .uc-add {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  margin-left: 4px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.publisher .topbar .sl-header-channels .uc-add:hover { background: var(--op-hover); }
+/* Connect prompts are available from the directory and channel pages; keep the bar single-row. */
+.publisher .topbar .sl-header-channels .connect-inline-list { display: none; }
+.publisher .topbar .sl-header-channels .uc-directory {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 12px;
+  z-index: 60;
+  width: min(640px, calc(100% - 24px));
+  margin: 0;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+}
+@media (max-width: 768px) {
+  .publisher .topbar .sl-header-channels { flex: 1 1 auto; }
+  .publisher .topbar .sl-header-channels .uc-account { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+  .publisher .topbar .sl-header-channels .uc-avatar { width: 30px; height: 30px; }
+  .publisher .topbar .sl-header-channels .uc-add { height: 36px; min-height: 36px; }
+  .publisher .topbar .sl-header-channels .uc-directory { left: 8px; width: calc(100% - 16px); }
 }

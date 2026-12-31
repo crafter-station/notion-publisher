@@ -1,13 +1,12 @@
 
 /* Unified composer: one account selector, one tab per selected channel. */
-.publisher .composer-shell.uc-shell,
-.publisher .composer-shell:has(.uc-selector) {
+.publisher .composer-shell.uc-shell {
   grid-template-columns: minmax(0, 1fr);
   width: calc(100% - 48px);
   max-width: 1600px;
   margin-inline: auto;
 }
-.publisher .composer-shell:has(.uc-selector) .composer {
+.publisher .composer-shell.uc-shell .composer {
   min-width: 0;
   overflow: visible;
 }
@@ -267,20 +266,20 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   border: 1px solid var(--op-strong);
   cursor: default;
 }
-.publisher .composer-shell:has(.uc-selector) .composer-panes {
+.publisher .composer-shell.uc-shell .composer-panes {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
 }
-.publisher .composer-shell:has(.uc-selector)[data-view='preview'] .composer-panes {
+.publisher .composer-shell.uc-shell[data-view='preview'] .composer-panes {
   grid-template-columns: minmax(0, 1fr);
 }
-.publisher .composer-shell:has(.uc-selector) .writing-area {
+.publisher .composer-shell.uc-shell .writing-area {
   width: 100%;
   min-width: 0;
   padding: 24px;
 }
-.publisher .composer-shell:has(.uc-selector) .preview-area.uc-preview {
+.publisher .composer-shell.uc-shell .preview-area.uc-preview {
   position: sticky;
   top: 16px;
   min-width: 0;
@@ -364,7 +363,7 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   margin-bottom: 12px;
   overflow-wrap: anywhere;
 }
-.publisher .composer-shell:has(.uc-selector) .inspector {
+.publisher .composer-shell.uc-shell .inspector {
   width: 100%;
   min-width: 0;
 }
@@ -372,10 +371,10 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 .publisher .writing-area .editor-footer { color: var(--op-quiet); }
 
 @media (max-width: 1099px) {
-  .publisher .composer-shell:has(.uc-selector) .composer-panes {
+  .publisher .composer-shell.uc-shell .composer-panes {
     grid-template-columns: minmax(0, 1fr);
   }
-  .publisher .composer-shell:has(.uc-selector) .preview-area.uc-preview {
+  .publisher .composer-shell.uc-shell .preview-area.uc-preview {
     position: static;
     max-height: none;
     overflow: visible;
@@ -385,10 +384,10 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   .publisher .uc-mobile-view { display: flex; }
 }
 @media (min-width: 1100px) {
-  .publisher .composer-shell:has(.uc-selector) .writing-area[hidden] { display: none !important; }
+  .publisher .composer-shell.uc-shell .writing-area[hidden] { display: none !important; }
 }
 @media (max-width: 768px) {
-  .publisher .composer-shell:has(.uc-selector) {
+  .publisher .composer-shell.uc-shell {
     width: calc(100% - 16px);
     margin-inline: 8px;
   }
@@ -404,8 +403,8 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   .publisher .uc-accounts { width: 100%; gap: 6px; }
   .publisher .uc-directory { padding: 8px; }
   .publisher .uc-tabs { padding: 0 4px; }
-  .publisher .composer-shell:has(.uc-selector) .writing-area,
-  .publisher .composer-shell:has(.uc-selector) .preview-area.uc-preview { padding: 16px 12px; }
+  .publisher .composer-shell.uc-shell .writing-area,
+  .publisher .composer-shell.uc-shell .preview-area.uc-preview { padding: 16px 12px; }
   .publisher .mobile-action-bar {
     left: 0;
     right: 0;
@@ -471,24 +470,21 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
    #168 — Typefully-clean layout
    ================================================================ */
 
-/* Hide body channel-selector bar; ComposerTabs tabs remain in topbar via portal */
-.publisher .uc-selector { display: none; }
-
 /* Single-column layout — remove right preview panel */
-.publisher .composer-shell:has(.uc-selector) .composer-panes {
+.publisher .composer-shell.uc-shell .composer-panes {
   grid-template-columns: minmax(0, 1fr);
 }
-.publisher .composer-shell:has(.uc-selector) .preview-area.uc-preview {
+.publisher .composer-shell.uc-shell .preview-area.uc-preview {
   display: none;
 }
 
 /* Hide the Draft secondary toolbar bar above writing area */
-.publisher .composer-shell:has(.uc-selector) .composer-toolbar {
+.publisher .composer-shell.uc-shell .composer-toolbar {
   display: none;
 }
 
 /* Narrow, centered writing column */
-.publisher .composer-shell:has(.uc-selector) .writing-area {
+.publisher .composer-shell.uc-shell .writing-area {
   max-width: 495px;
   margin-inline: auto;
   padding-bottom: 120px;
@@ -498,68 +494,68 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 .publisher .uc-tabs { border-bottom: none; }
 
 /* Borderless thread posts */
-.publisher .composer-shell:has(.uc-selector) .thread-post {
+.publisher .composer-shell.uc-shell .thread-post {
   border: none;
   border-radius: 0;
   padding: 16px 0;
 }
-.publisher .composer-shell:has(.uc-selector) .thread-post + .thread-post {
+.publisher .composer-shell.uc-shell .thread-post + .thread-post {
   border-top: 1px solid var(--op-line);
 }
 
 /* Keep inspector full-width */
-.publisher .composer-shell:has(.uc-selector) .inspector {
+.publisher .composer-shell.uc-shell .inspector {
   width: 100%;
   min-width: 0;
 }
 
 /* Responsive overrides for new single-column layout */
 @media (max-width: 1099px) {
-  .publisher .composer-shell:has(.uc-selector) .composer-panes {
+  .publisher .composer-shell.uc-shell .composer-panes {
     grid-template-columns: minmax(0, 1fr);
   }
-  .publisher .composer-shell:has(.uc-selector) .preview-area.uc-preview {
+  .publisher .composer-shell.uc-shell .preview-area.uc-preview {
     display: none;
   }
   .publisher .uc-mobile-view { display: none; }
 }
 @media (min-width: 1100px) {
-  .publisher .composer-shell:has(.uc-selector) .writing-area[hidden] { display: none !important; }
+  .publisher .composer-shell.uc-shell .writing-area[hidden] { display: none !important; }
 }
 
 /* #168: Thread editor — zero gap, posts separated by faint border */
-.publisher .composer-shell:has(.uc-selector) .thread-editor { gap: 0; }
+.publisher .composer-shell.uc-shell .thread-editor { gap: 0; }
 
 /* #168: Smaller textarea min-height */
-.publisher .composer-shell:has(.uc-selector) .thread-post textarea { min-height: 80px; }
+.publisher .composer-shell.uc-shell .thread-post textarea { min-height: 80px; }
 
 /* #168: Tabular-nums on char counters */
 .publisher .thread-post-meta { font-variant-numeric: tabular-nums; }
 
 /* #168: Subtle media dropzone (not permanent dashed card) */
-.publisher .composer-shell:has(.uc-selector) .op-media-dropzone-bar {
+.publisher .composer-shell.uc-shell .op-media-dropzone-bar {
   padding: 6px 10px;
   border-color: transparent;
   background: transparent;
 }
-.publisher .composer-shell:has(.uc-selector) .op-media-dropzone-bar[data-drag-active='true'] {
+.publisher .composer-shell.uc-shell .op-media-dropzone-bar[data-drag-active='true'] {
   border-color: var(--op-strong);
   background: var(--op-chrome);
 }
 
 /* #168: 14px border-radius on media attachment chips */
-.publisher .composer-shell:has(.uc-selector) .media-manager li.op-media-chip {
+.publisher .composer-shell.uc-shell .media-manager li.op-media-chip {
   border-radius: 14px;
 }
 
 /* #168: Faint "add post" button */
-.publisher .composer-shell:has(.uc-selector) .add-thread-post {
+.publisher .composer-shell.uc-shell .add-thread-post {
   background: transparent;
   border-color: transparent;
   color: var(--op-quiet);
   min-height: 36px;
 }
-.publisher .composer-shell:has(.uc-selector) .add-thread-post:hover:not(:disabled) {
+.publisher .composer-shell.uc-shell .add-thread-post:hover:not(:disabled) {
   background: var(--op-hover);
   color: var(--op-ink);
   border-color: var(--op-line);
@@ -570,7 +566,7 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
    ================================================================ */
 
 /* When data-view='preview' show the preview area as a fixed fullscreen overlay */
-.publisher .composer-shell:has(.uc-selector)[data-view='preview'] .preview-area.uc-preview {
+.publisher .composer-shell.uc-shell[data-view='preview'] .preview-area.uc-preview {
   display: grid;
   position: fixed;
   inset: 44px 0 0 0;
@@ -611,54 +607,6 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   align-items: center;
 }
 .publisher .uc-preview-head button:hover { background: var(--op-hover); color: var(--op-ink); }
-
-/* ================================================================
-   #168 — Channel tabs icon-only in topbar (sl-header-tabs)
-   ================================================================ */
-
-/* Make channel tabs compact 32x32 icon-only buttons in the topbar */
-.publisher .sl-header-tabs .uc-tabs button {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 8px;
-  gap: 0;
-  justify-content: center;
-}
-.publisher .sl-header-tabs .uc-tabs button[aria-selected='true'] {
-  background: #262833;
-}
-/* Hide text spans in topbar channel tabs */
-.publisher .sl-header-tabs .uc-tabs .uc-tab-label { display: none; }
-/* Warning dot badge on channel tabs */
-.publisher .sl-header-tabs .uc-tabs .uc-channel-error {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 8px;
-  height: 8px;
-  padding: 0;
-  font-size: 0;
-}
-.publisher .sl-header-tabs .uc-tabs button { position: relative; }
-
-/* Manage-channels button — immediately after channel tabs on the left */
-.publisher .topbar-manage-channels-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px dashed var(--op-strong);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--op-quiet);
-  font-size: 18px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.publisher .topbar-manage-channels-btn:hover { background: var(--op-hover); color: var(--op-ink); border-color: var(--op-line); }
 
 /* ================================================================
    #168 — Thread post brand header (replaces "Post N")
@@ -706,14 +654,14 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
    #168 — Per-post faint icon toolbar (thread-post-meta)
    ================================================================ */
 
-.publisher .composer-shell:has(.uc-selector) .thread-post-meta {
+.publisher .composer-shell.uc-shell .thread-post-meta {
   display: flex;
   align-items: center;
   gap: 4px;
   padding-top: 6px;
   color: var(--op-quiet);
 }
-.publisher .composer-shell:has(.uc-selector) .post-inline-btn {
+.publisher .composer-shell.uc-shell .post-inline-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -726,11 +674,11 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   color: var(--op-quiet);
   cursor: pointer;
 }
-.publisher .composer-shell:has(.uc-selector) .post-inline-btn:hover:not(:disabled) {
+.publisher .composer-shell.uc-shell .post-inline-btn:hover:not(:disabled) {
   background: var(--op-hover);
   color: var(--op-ink);
 }
-.publisher .composer-shell:has(.uc-selector) .post-inline-btn:disabled { opacity: 0.4; cursor: default; }
+.publisher .composer-shell.uc-shell .post-inline-btn:disabled { opacity: 0.4; cursor: default; }
 
 /* ================================================================
    #168 — Topbar icon-only action buttons
@@ -759,7 +707,7 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
    ================================================================ */
 
 /* Hide draft-title input from above the writing area */
-.publisher .composer-shell:has(.uc-selector) .draft-title { display: none; }
+.publisher .composer-shell.uc-shell .draft-title { display: none; }
 
 /* Hide publication-set-picker and quickstart above editor */
 .publisher [data-publication-set-picker='true'] { display: none; }
@@ -767,18 +715,18 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 .publisher .op-quickstart-restore { display: none; }
 
 /* Reduce top padding so textarea starts near topbar */
-.publisher .composer-shell:has(.uc-selector) .writing-area {
+.publisher .composer-shell.uc-shell .writing-area {
   padding-top: 12px;
 }
 
 /* Hide editor-footer word/post count bar */
-.publisher .composer-shell:has(.uc-selector) .editor-footer { display: none; }
+.publisher .composer-shell.uc-shell .editor-footer { display: none; }
 
 /* ================================================================
    #168 Pass 3 — Fix 2: 2-column thread-post layout (avatar + content)
    ================================================================ */
 
-.publisher .composer-shell:has(.uc-selector) .thread-post {
+.publisher .composer-shell.uc-shell .thread-post {
   display: grid;
   grid-template-columns: 40px 1fr;
   column-gap: 10px;
@@ -787,7 +735,7 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 }
 
 /* Circular brand avatar in left column, spans all rows */
-.publisher .composer-shell:has(.uc-selector) .thread-post > .thread-node {
+.publisher .composer-shell.uc-shell .thread-post > .thread-node {
   grid-column: 1;
   grid-row: 1 / 4;
   align-self: start;
@@ -807,14 +755,14 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 }
 
 /* Thread-post-heading in right column, row 1 */
-.publisher .composer-shell:has(.uc-selector) .thread-post > .thread-post-heading {
+.publisher .composer-shell.uc-shell .thread-post > .thread-post-heading {
   grid-column: 2;
   grid-row: 1;
   min-width: 0;
 }
 
 /* Textarea in right column, row 2 — borderless, auto-growing */
-.publisher .composer-shell:has(.uc-selector) .thread-post > textarea {
+.publisher .composer-shell.uc-shell .thread-post > textarea {
   grid-column: 2;
   grid-row: 2;
   margin: 4px 0 0;
@@ -826,25 +774,25 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 }
 
 /* Meta toolbar in right column, row 3 */
-.publisher .composer-shell:has(.uc-selector) .thread-post > .thread-post-meta {
+.publisher .composer-shell.uc-shell .thread-post > .thread-post-meta {
   grid-column: 2;
   grid-row: 3;
 }
 
 /* Hide thread-actions (up/down/delete) in heading — delete is in meta toolbar now */
-.publisher .composer-shell:has(.uc-selector) .thread-actions { display: none; }
+.publisher .composer-shell.uc-shell .thread-actions { display: none; }
 
 /* ================================================================
    #168 Pass 3 — Fix 3: Per-post icon toolbar; hide bottom clutter
    ================================================================ */
 
 /* Hide standalone add-thread-post, thread-stats-footer, suggest-channels, checks section */
-.publisher .composer-shell:has(.uc-selector) .add-thread-post { display: none; }
-.publisher .composer-shell:has(.uc-selector) .thread-stats-footer { display: none; }
-.publisher .composer-shell:has(.uc-selector) .fan-out { display: none; }
-.publisher .composer-shell:has(.uc-selector) .uc-secondary { display: none; }
+.publisher .composer-shell.uc-shell .add-thread-post { display: none; }
+.publisher .composer-shell.uc-shell .thread-stats-footer { display: none; }
+.publisher .composer-shell.uc-shell .fan-out { display: none; }
+.publisher .composer-shell.uc-shell .uc-secondary { display: none; }
 /* Also hide DerivedFields (channel-specific extra fields) for cleaner view */
-.publisher .composer-shell:has(.uc-selector) .uc-channel-settings { display: none; }
+.publisher .composer-shell.uc-shell .uc-channel-settings { display: none; }
 
 /* ================================================================
    #168 Pass 3 — Fix 4: Topbar — save dot, hide save-status text
@@ -903,7 +851,7 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 }
 
 /* thread-post-meta row: flex so toolbar stays on the right */
-.publisher .composer-shell:has(.uc-selector) .thread-post > .thread-post-meta {
+.publisher .composer-shell.uc-shell .thread-post > .thread-post-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -921,17 +869,14 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
 html .publisher.compact .mobile-mode-switcher { display: none; }
 
 /* Fix 2: Hide empty media-manager card when no chips attached and not dragging */
-.publisher .composer-shell:has(.uc-selector) .media-manager:not([data-drag-active='true']):not(:has(.op-media-chip)) {
+.publisher .composer-shell.uc-shell .media-manager:not([data-drag-active='true']):not(:has(.op-media-chip)) {
   display: none;
 }
 /* Hide > Tools disclosure bar at bottom of canvas */
-.publisher .composer-shell:has(.uc-selector) .inspector-tools { display: none; }
+.publisher .composer-shell.uc-shell .inspector-tools { display: none; }
 
-/* Fix 3: Keep + button immediately after channel tabs on the left */
-/* Override flex:1 from studio-shell.css (loads after us) with more-specific selector */
-.publisher .topbar .sl-header-tabs { flex: none; }
 /* Hide inline Refine text button in post heading — sparkle in meta toolbar triggers it */
-.publisher .composer-shell:has(.uc-selector) .thread-post-title .refine-post { display: none; }
+.publisher .composer-shell.uc-shell .thread-post-title .refine-post { display: none; }
 
 /* ================================================================
    #182 — Non-intrusive status/error line (replaces draft-notice box)
@@ -945,4 +890,36 @@ html .publisher.compact .mobile-mode-switcher { display: none; }
   line-height: 18px;
   color: var(--op-quiet);
   overflow-wrap: anywhere;
+}
+
+/* ================================================================
+   #182 — Per-channel copy tabs: compact text row in the writing column.
+   Channel selection lives in the topbar; these only switch which copy
+   (original or per-channel) is being edited.
+   ================================================================ */
+.publisher .composer-shell.uc-shell .uc-edit-tabs { margin: 0 0 4px; }
+.publisher .composer-shell.uc-shell .uc-edit-tabs .uc-tabs {
+  gap: 2px;
+  padding: 0;
+  border: 0;
+}
+.publisher .composer-shell.uc-shell .uc-edit-tabs .uc-tabs button {
+  position: relative;
+  height: 28px;
+  padding: 0 10px;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.publisher .composer-shell.uc-shell .uc-edit-tabs .uc-tabs button[aria-selected='true'] {
+  background: var(--op-hover);
+  color: var(--op-ink);
+}
+.publisher .composer-shell.uc-shell .uc-edit-tabs .op-brand-logo { display: none; }
+.publisher .composer-shell.uc-shell .uc-edit-tabs .uc-channel-error {
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  font-size: 10px;
 }

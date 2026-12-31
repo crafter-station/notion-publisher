@@ -172,7 +172,7 @@ export default function Home() {
   const [pendingBrand, setPendingBrand] = useState<string | null>(null);
   const [libraryView, setLibraryView] = useState<LibraryView>('drafts');
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>({ sort: 'updated-desc', platform: '', tag: '' });
-  const [headerTabs, setHeaderTabs] = useState<HTMLDivElement | null>(null);
+  const [headerChannels, setHeaderChannels] = useState<HTMLDivElement | null>(null);
   const activeForNew = library.active && library.active !== UNASSIGNED_BRAND ? library.active : '';
   const newDraftBrand = pendingBrand ?? activeForNew;
   const providerInstances = useProviderInstances();
@@ -1562,22 +1562,7 @@ export default function Home() {
             <span className="op-connect-apps-topbar">
               <ConnectAppsLink compact />
             </span>
-            <div className="sl-header-tabs" ref={setHeaderTabs} hidden={mode !== 'write'} />
-            {mode === 'write' && (
-              <button
-                type="button"
-                className="topbar-manage-channels-btn"
-                title="Manage channels"
-                aria-label="Manage channels"
-                onClick={() => {
-                  const btn = document.querySelector<HTMLButtonElement>('[data-uc-add-channel]') ??
-                    document.querySelector<HTMLButtonElement>('[data-channel-add]');
-                  btn?.click();
-                }}
-              >
-                <Plus size={14} aria-hidden="true" />
-              </button>
-            )}
+            <div className="sl-header-channels" ref={setHeaderChannels} hidden={mode !== 'write'} />
             {mode !== 'write' && (
               <strong>{mode === 'plan' ? t('Plan') : t('Analyze')}</strong>
             )}
@@ -1953,7 +1938,7 @@ export default function Home() {
             />
           )}
           {signedIn && <PublicationSetPicker value={publicationSet} onChange={setPublicationSet} onBusyChange={busy => {setSaving(busy); setSetOperation(busy);}} disabled={saving} canEdit={role === 'administrator' || role === 'editor'} />}
-          <div className="composer-shell" data-view={view}>
+          <div className="composer-shell uc-shell" data-view={view}>
             <section className="composer">
               {focusMode && (
                 <div className="focus-mode-bar" data-focus-mode-bar="true">
@@ -2183,18 +2168,18 @@ export default function Home() {
                   )}
                 </div>
               )}
-              <ComposerChannels
-                draftId={record?.id || null}
-                value={selectedDestinations}
-                disabled={loading || saving || role === 'approver'}
-                onChange={changeDestinations}
-              >
-                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
-              </ComposerChannels>
-              {headerTabs ? createPortal(
-                <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} iconOnly />,
-                headerTabs,
+              {headerChannels ? createPortal(
+                <ComposerChannels
+                  draftId={record?.id || null}
+                  value={selectedDestinations}
+                  disabled={loading || saving || role === 'approver'}
+                  onChange={changeDestinations}
+                />,
+                headerChannels,
               ) : null}
+              <div className="uc-brand-slot" hidden>
+                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
+              </div>
               <div className="composer-panes" id="composer-copy-panel" role="tabpanel" aria-labelledby={'composer-tab-' + (editingOriginal ? 'original' : channel)}>
                 <div
                   hidden={view === 'preview'}
@@ -2233,6 +2218,11 @@ export default function Home() {
                     </output>
                   )}
 
+                  {tabChannels.length > 0 && (
+                    <div className="uc-edit-tabs" data-composer-edit-tabs="true">
+                      <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} />
+                    </div>
+                  )}
                   <input
                     className="draft-title"
                     aria-label="Internal title"
