@@ -1,4 +1,3 @@
-import { LiveGateInput, resolveConnectorLiveGate } from '../connectors/live-gate';
 import { providerId, providerRequest } from './provider-http';
 
 export type TypefullyPost = { text: string; media_ids?: string[]; [setting: string]: unknown };
@@ -12,12 +11,9 @@ export type TypefullyDraftInput = {
 
 /** API v2 keys required. No env import: usable from CLI, tests and hosted workers. */
 export class TypefullyClient {
-  constructor(private apiKey: string, private gate: LiveGateInput = {}) {}
+  constructor(private apiKey: string) {}
   private request<T>(path: string, method = 'GET', body?: unknown) {
     if (!this.apiKey.trim()) throw new Error('TYPEFULLY_API_KEY is missing');
-    if (method !== 'GET' && resolveConnectorLiveGate(process.env.TYPEFULLY_PUBLISH_LIVE, this.gate).dryRun) {
-      throw new Error('Typefully write gate closed');
-    }
     return providerRequest<T>('https://api.typefully.com/v2', path, `Bearer ${this.apiKey}`, method, body);
   }
   getMe() { return this.request<Record<string, unknown>>('/me'); }

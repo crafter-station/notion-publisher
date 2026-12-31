@@ -29,7 +29,7 @@ export default function ChannelsPage() {
       </ul>
       <section data-game-providers="true" className="game-providers">
         <h2>Games provider stubs</h2>
-        <p>Provider routes for games. Stubs only: dry-run, no external calls, env var names only.</p>
+        <p>Provider routes for games. Stubs only: no delivery available.</p>
         <ul className="game-proposal-list">
           {GAME_PROVIDER_STUBS.map((p) => (
             <li key={p.id} data-game-provider={p.id}>

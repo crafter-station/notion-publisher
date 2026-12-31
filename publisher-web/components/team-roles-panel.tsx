@@ -186,7 +186,7 @@ export function TeamRolesPanel() {
         </h2>
         {role ? <RoleBadge role={role} session /> : null}
       </div>
-      <p>No role enables live publishing.</p>
+      <p>Publishing requires explicit confirmation.</p>
       <div className="op-role-matrix" data-role-matrix="true">
         {CAPABILITIES.map((item) => (
           <article

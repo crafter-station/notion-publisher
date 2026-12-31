@@ -198,7 +198,7 @@ assert.equal(hnClean.warnings.length, 0);
 
 // 2. API CRUD for /api/v1/presets
 const listed = await api('presets');
-assert.equal(listed.liveAllowed, false);
+assert.equal(listed.liveAllowed, undefined);
 assert(Array.isArray(listed.items));
 const builtIns = listed.items.filter((p) => p.builtIn);
 assert.equal(builtIns.length, 3, 'Expected 3 built-in starter presets');
@@ -260,7 +260,7 @@ const created = await api(
   },
   201,
 );
-assert.equal(created.liveAllowed, false);
+assert.equal(created.liveAllowed, undefined);
 assert.equal(created.builtIn, false);
 assert.equal(created.name, presetName);
 assert.deepEqual(created.channels, ['X', 'Devto', 'LinkedIn']);
@@ -314,7 +314,7 @@ try {
   });
   assert(!mcpRes.isError, 'MCP list_campaign_presets must succeed');
   const payload = mcpRes.structuredContent;
-  assert.equal(payload.liveAllowed, false);
+  assert.equal(payload.liveAllowed, undefined);
   assert(Array.isArray(payload.items));
   assert(payload.items.filter((p) => p.builtIn).length === 3);
   assert(payload.items.some((p) => p.id === created.id));
@@ -334,7 +334,7 @@ const deleted = await api(
 );
 assert.equal(deleted.deleted, true);
 assert.equal(deleted.id, created.id);
-assert.equal(deleted.liveAllowed, false);
+assert.equal(deleted.liveAllowed, undefined);
 
 const afterDelete = await api('presets');
 assert.equal(

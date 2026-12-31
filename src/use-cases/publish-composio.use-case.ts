@@ -9,6 +9,7 @@ import {
 import {
   extractComposioEventbriteContent,
   extractComposioRedditContent,
+  checkLegacyTarget,
   getNotionPage,
   updateComposioRedditMetadata,
 } from '../services/notion.service';
@@ -43,6 +44,7 @@ export async function executePublishComposioUseCase(
 
   try {
     const page = await getNotionPage(notion_page_id);
+    checkLegacyTarget(page?.properties || {});
     const props = page?.properties || {};
     const reddit = extractComposioRedditContent(props, { kind: options.kind });
     const eventbrite = extractComposioEventbriteContent(props);
@@ -137,7 +139,6 @@ export async function executePublishComposioUseCase(
       const connectedAccountId =
         eventbrite.composio_connected_account_id ||
         env.COMPOSIO_EVENTBRITE_CONNECTED_ACCOUNT_ID ||
-        env.COMPOSIO_CONNECTED_ACCOUNT_ID ||
         undefined;
 
       const result = await composio.createEventbriteEvent(
@@ -175,7 +176,7 @@ export async function executePublishComposioUseCase(
       }
     }
 
-    if (isDryRun(options) || env.COMPOSIO_PUBLISH_LIVE !== 'true') {
+    if (isDryRun(options)) {
       return;
     }
 

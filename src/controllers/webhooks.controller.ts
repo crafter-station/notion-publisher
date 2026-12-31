@@ -3,7 +3,7 @@ import { executePublishProductUseCase } from '../use-cases/publish-product.use-c
 import { executeUnpublishProductUseCase } from '../use-cases/unpublish-product.use-case';
 import { executePublishExistingProductUseCase } from '../use-cases/publish-existing.use-case';
 import { buildPostlyPublishPayload, executePublishPostlyUseCase } from '../use-cases/publish-postly.use-case';
-import { extractPostlyContent, getNotionPage, updatePostlyMetadata } from '../services/notion.service';
+import { checkLegacyTarget, extractPostlyContent, getNotionPage, updatePostlyMetadata } from '../services/notion.service';
 import { executePublishLumaUseCase } from '../use-cases/publish-luma.use-case';
 import { executePublishGithubUseCase } from '../use-cases/publish-github.use-case';
 import { executePublishComposioUseCase } from '../use-cases/publish-composio.use-case';
@@ -27,33 +27,27 @@ import {
   isGithubConfigured,
 } from '../services/github.service';
 import { env } from '../config/env';
-import { resolveConnectorLiveGate } from '../connectors/live-gate';
+import { publishRequested } from '../connectors/live-gate';
 import { createHttpNotionTransport } from '../readers/notion-transport';
 import { executePublishContentOsUseCase } from '../use-cases/publish-content-os.use-case';
-
-function getHeaderValue(req: IncomingMessage, name: string) {
-  const value = req.headers[name.toLowerCase()];
-  return Array.isArray(value) ? value[0] : value;
-}
 
 function json(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(body));
 }
 
-function connectorDryRun(
+function acknowledgePreview(
   res: ServerResponse,
   connector: string,
   notion_page_id: string,
-  reason: string,
   extra: Record<string, unknown> = {}
 ) {
   json(res, 202, {
-    message: `Accepted ${connector} dry-run (live gate closed, provider not called)`,
+    message: `${connector} preview. Confirm with ?live=true to send.`,
     notion_page_id,
     dry_run: true,
     called_publish: false,
-    reason,
+    reason: 'confirmation_required',
     ...extra,
   });
 }
@@ -61,7 +55,7 @@ function connectorDryRun(
 export const webhooksController = {
   /**
    * Content OS: Pieza in → ready Publicaciones out.
-   * Dry-run default. Writes Publicado el only on a real publish.
+   * Writes Publicado el only on a real publish.
    */
   async handlePublish(req: IncomingMessage, res: ServerResponse) {
     let body = '';
@@ -75,9 +69,10 @@ export const webhooksController = {
           return res.end(JSON.stringify({ error: 'Missing data.id (Pieza page id)' }));
         }
 
+        if (!publishRequested(req.url)) return acknowledgePreview(res, 'Content OS', piezaId);
         const transport = createHttpNotionTransport(env.NOTION_TOKEN);
         console.log(`[INFO] Starting Content OS publish (pieza=${piezaId})`);
-        executePublishContentOsUseCase(piezaId, { transport }).catch(err => {
+        executePublishContentOsUseCase(piezaId, { transport, confirmed: true }).catch(err => {
           console.error('[ERROR] Content OS publish failed', err);
         });
 
@@ -86,7 +81,7 @@ export const webhooksController = {
           JSON.stringify({
             message: 'Accepted Content OS publish',
             pieza_id: piezaId,
-            dry_run_default: true,
+            confirmed: true,
           })
         );
       } catch (err: any) {
@@ -212,8 +207,8 @@ export const webhooksController = {
       return json(res, 200, {
         status: 'stub',
         distributor: 'composio',
-        message: 'Set COMPOSIO_API_KEY to enable Reddit / Eventbrite dry-run + account discover.',
-        eventbrite: 'dry_run_ready',
+        message: 'Set COMPOSIO_API_KEY to enable Reddit / Eventbrite publishing and account discovery.',
+        eventbrite: 'missing_connection',
       });
     }
 
@@ -238,9 +233,9 @@ export const webhooksController = {
         eventbrite: {
           connected: eventbriteAccounts.length > 0,
           accounts: eventbriteAccounts,
-          status: eventbriteAccounts.length ? 'live' : 'dry_run_ready',
+          status: eventbriteAccounts.length ? 'live' : 'missing_connection',
           note:
-            'EVENTBRITE_CREATE_EVENT wired. Dry-run default. Live needs COMPOSIO_PUBLISH_LIVE=true and a connected Eventbrite account.',
+            'EVENTBRITE_CREATE_EVENT wired. Requires a connected Eventbrite account and ?live=true.',
         },
         webhook: 'POST /webhooks/publish-composio',
       });
@@ -257,13 +252,12 @@ export const webhooksController = {
     json(res, 200, {
       status: 'live',
       distributor: 'restream',
-      dry_run_only: true,
       configured: isRestreamConfigured(),
       stream_types: RESTREAM_STREAM_TYPES,
       webhook: 'POST /webhooks/publish-restream',
       create_path: 'POST https://api.restream.io/v2/user/events/new',
       note:
-        'Create or schedule only. Always dry-run — never calls Restream, never go-live. StreamYard excluded.',
+        'Confirm creation or scheduling with ?live=true. This does not start a stream.',
     });
   },
 
@@ -271,13 +265,11 @@ export const webhooksController = {
     json(res, 200, {
       status: isTypefullyConfigured() ? 'live' : 'stub',
       distributor: 'typefully',
-      dry_run_default: true,
-      publish_live: env.TYPEFULLY_PUBLISH_LIVE === 'true',
       social_set_id: env.TYPEFULLY_SOCIAL_SET_ID || null,
       platforms: TYPEFULLY_PLATFORMS,
       webhook: 'POST /webhooks/publish-typefully',
       note:
-        'Dry-run builds POST /v2/social-sets/{id}/drafts without calling it. Never sends publish_at. Live requires TYPEFULLY_PUBLISH_LIVE=true and ?live=true.',
+        'Confirm publication with ?live=true.',
     });
   },
 
@@ -286,14 +278,12 @@ export const webhooksController = {
     json(res, 200, {
       status: isPostizConfigured() ? 'live' : 'stub',
       distributor: 'postiz',
-      dry_run_default: true,
-      publish_live: env.POSTIZ_PUBLISH_LIVE === 'true',
       api_base: env.POSTIZ_API_BASE || 'https://api.postiz.com/public/v1',
       integrations_env: env.POSTIZ_INTEGRATIONS || null,
       channels: listWiredPostizChannels(),
       webhook: 'POST /webhooks/publish-postiz',
       note:
-        'Dry-run builds POST /public/v1/posts without calling it. Live requires POSTIZ_PUBLISH_LIVE=true and ?live=true. Prefer self-hosted. MySkool write is out of scope.',
+        'Confirm publication with ?live=true.',
     });
   },
 
@@ -352,24 +342,20 @@ export const webhooksController = {
           return res.end(JSON.stringify({ error: 'Missing data.id in Notion webhook payload' }));
         }
 
-        const gate = resolveConnectorLiveGate(env.POSTLY_PUBLISH_LIVE);
-        if (gate.dryRun) {
+        if (!publishRequested(req.url)) {
           const props = payload.data?.properties || {};
           const content = extractPostlyContent(props);
           const payloadPreview = buildPostlyPublishPayload(content, resolveDefaultPostlyTargetPlatforms());
-          console.log(`[INFO] Postly dry-run (notionPageId: ${notion_page_id}, reason=${gate.reason})`);
-          return connectorDryRun(res, 'Postly', notion_page_id, gate.reason, {
+          return acknowledgePreview(res, 'Postly', notion_page_id, {
             carousel: payloadPreview.plan,
             media: payloadPreview.media,
             platform_posts: payloadPreview.platform_posts.map(p => p.identifier),
           });
         }
 
-        const pageData = await getNotionPage(notion_page_id).catch((err: any) => {
-          console.warn(`[WARN] Could not fetch full Notion page for ${notion_page_id}; using webhook payload properties.`, err);
-          return payload.data;
-        });
-        const props = pageData?.properties || payload.data?.properties || {};
+        const pageData = await getNotionPage(notion_page_id);
+        const props = pageData?.properties || {};
+        checkLegacyTarget(props, true);
         const content = extractPostlyContent(props);
 
         if (!content.is_complete) {
@@ -385,7 +371,7 @@ export const webhooksController = {
           return res.end(JSON.stringify({ error: 'Incomplete Notion content', missing: content.missing }));
         }
 
-        const workspace_id = getHeaderValue(req, 'workspace_id') || env.POSTLY_WORKSPACE_ID;
+        const workspace_id = env.POSTLY_WORKSPACE_ID;
         const allPlatforms = resolveDefaultPostlyTargetPlatforms();
         let target_platforms = allPlatforms;
 
@@ -393,12 +379,20 @@ export const webhooksController = {
         const reqUrl = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
         const targetQuery = reqUrl.searchParams.get('target');
         if (targetQuery) {
-          const indices = targetQuery.split(',').map(i => parseInt(i.trim(), 10)).filter(i => !isNaN(i));
-          target_platforms = indices.map(i => allPlatforms[i]).filter(Boolean);
-          if (target_platforms.length === 0) {
+          const indices = targetQuery.split(',');
+          if (indices.some(i => !/^\d+$/.test(i) || !allPlatforms[Number(i)])) {
             res.writeHead(400);
             return res.end(JSON.stringify({ error: 'Invalid target indices provided in URL' }));
           }
+          target_platforms = indices.map(i => allPlatforms[Number(i)]);
+        }
+        if (new Set(target_platforms.map(p => p.identifier)).size !== target_platforms.length) {
+          return json(res, 400, { error: 'Select a single account per channel with ?target=' });
+        }
+        const planned = buildPostlyPublishPayload(content, target_platforms);
+        const blocked = target_platforms.filter(p => planned.plan.networks[p.identifier]?.status !== 'accepted');
+        if (blocked.length || planned.plan.unknown.length) {
+          return json(res, 400, { error: 'Unsupported media', channels: blocked.map(p => p.identifier) });
         }
 
         console.log(`[INFO] Starting Postly background job (notionPageId: ${notion_page_id}, brand: ${content.brand || 'n/a'}, targetSource: POSTLY_TARGET_PLATFORMS, platforms: ${target_platforms.length})`);
@@ -450,10 +444,8 @@ export const webhooksController = {
           return res.end(JSON.stringify({ error: 'Missing data.id in Notion webhook payload' }));
         }
 
-        const gate = resolveConnectorLiveGate(env.GUMROAD_PUBLISH_LIVE);
-        if (gate.dryRun) {
-          console.log(`[INFO] Gumroad dry-run (notionPageId: ${notionPageId}, reason=${gate.reason})`);
-          return connectorDryRun(res, 'Gumroad', notionPageId, gate.reason);
+        if (!publishRequested(req.url)) {
+          return acknowledgePreview(res, 'Gumroad', notionPageId);
         }
 
         console.log(`[INFO] Starting background job for executePublishProductUseCase (notionPageId: ${notionPageId})`);
@@ -484,6 +476,7 @@ export const webhooksController = {
           return res.end(JSON.stringify({ error: 'Missing data.id in Notion webhook payload' }));
         }
 
+        if (!publishRequested(req.url)) return acknowledgePreview(res, 'Gumroad', notionPageId);
         console.log(`[INFO] Starting background job for executePublishExistingProductUseCase (notionPageId: ${notionPageId})`);
         executePublishExistingProductUseCase(notionPageId, payload.data).catch(err => {
           console.error('[ERROR] Background job failed', err);
@@ -510,10 +503,8 @@ export const webhooksController = {
           return res.end(JSON.stringify({ error: 'Missing data.id in Notion webhook payload' }));
         }
 
-        const gate = resolveConnectorLiveGate(env.LUMA_PUBLISH_LIVE);
-        if (gate.dryRun) {
-          console.log(`[INFO] Luma dry-run (notionPageId: ${notion_page_id}, reason=${gate.reason})`);
-          return connectorDryRun(res, 'Luma', notion_page_id, gate.reason);
+        if (!publishRequested(req.url)) {
+          return acknowledgePreview(res, 'Luma', notion_page_id);
         }
 
         if (!isLumaConfigured()) {
@@ -591,10 +582,8 @@ export const webhooksController = {
           return res.end(JSON.stringify({ error: 'Missing data.id in Notion webhook payload' }));
         }
 
-        const gate = resolveConnectorLiveGate(env.GITHUB_PUBLISH_LIVE);
-        if (gate.dryRun) {
-          console.log(`[INFO] GitHub dry-run (notionPageId: ${notion_page_id}, reason=${gate.reason})`);
-          return connectorDryRun(res, 'GitHub', notion_page_id, gate.reason);
+        if (!publishRequested(req.url)) {
+          return acknowledgePreview(res, 'GitHub', notion_page_id);
         }
 
         if (!isGithubConfigured()) {
@@ -689,6 +678,7 @@ export const webhooksController = {
           );
         }
 
+        if (!publishRequested(req.url)) return acknowledgePreview(res, 'Composio', notion_page_id);
         const {
           extractComposioRedditContent,
           getNotionPage,
@@ -748,25 +738,19 @@ export const webhooksController = {
           );
         }
 
-        const wantsLive = reqUrl.searchParams.get('live') === 'true';
-        const gate = resolveConnectorLiveGate(env.COMPOSIO_PUBLISH_LIVE);
-        const dryRun = !wantsLive || gate.dryRun;
-
         console.log(
-          `[INFO] Starting Composio job (notionPageId: ${notion_page_id}, reddit=${wantReddit}, eventbrite=${wantEventbrite}, dryRun=${dryRun})`
+          `[INFO] Starting Composio job (notionPageId: ${notion_page_id}, reddit=${wantReddit}, eventbrite=${wantEventbrite})`
         );
-        executePublishComposioUseCase(notion_page_id, { kind, dryRun }).catch(err => {
+        executePublishComposioUseCase(notion_page_id, { kind, dryRun: false }).catch(err => {
           console.error('[ERROR] Composio background job failed', err);
         });
 
         res.writeHead(202, { 'Content-Type': 'application/json' });
         res.end(
           JSON.stringify({
-            message: dryRun
-              ? 'Accepted Composio dry-run (tool payload validated, execute not called)'
-              : 'Accepted Composio publish task',
+            message: 'Accepted Composio publish task',
             notion_page_id,
-            dry_run: dryRun,
+            dry_run: false,
             reddit: wantReddit
               ? { kind: content.kind, subreddit: content.subreddit, title: content.title }
               : null,
@@ -797,17 +781,12 @@ export const webhooksController = {
           );
         }
 
-        const reqUrl = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
-        const wantsLive = reqUrl.searchParams.get('live') === 'true';
-        const dryRun = !wantsLive || env.POSTIZ_PUBLISH_LIVE !== 'true';
-
-        const result = await executePublishPostizUseCase(notion_page_id, { dryRun });
+        if (!publishRequested(req.url)) return acknowledgePreview(res, 'Postiz', notion_page_id);
+        const result = await executePublishPostizUseCase(notion_page_id, { dryRun: false });
         res.writeHead(202, { 'Content-Type': 'application/json' });
         res.end(
           JSON.stringify({
-            message: result.dry_run
-              ? 'Accepted Postiz dry-run (payload validated, POST /posts not called)'
-              : 'Accepted Postiz create',
+            message: 'Accepted Postiz publication',
             notion_page_id,
             dry_run: result.dry_run,
             called_publish: result.called_publish,
@@ -836,14 +815,15 @@ export const webhooksController = {
           );
         }
 
-        const result = await executePublishRestreamUseCase(notion_page_id, { dryRun: true });
+        if (!publishRequested(req.url)) return acknowledgePreview(res, 'Restream', notion_page_id);
+        const result = await executePublishRestreamUseCase(notion_page_id, { dryRun: false });
         res.writeHead(202, { 'Content-Type': 'application/json' });
         res.end(
           JSON.stringify({
-            message: 'Accepted Restream dry-run (create/schedule payload validated, API not called)',
+            message: 'Accepted Restream event',
             notion_page_id,
-            dry_run: true,
-            called_publish: false,
+            dry_run: result.dry_run,
+            called_publish: result.called_publish,
             payload: result.payload,
           })
         );
@@ -869,17 +849,12 @@ export const webhooksController = {
           );
         }
 
-        const reqUrl = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
-        const wantsLive = reqUrl.searchParams.get('live') === 'true';
-        const dryRun = !wantsLive || env.TYPEFULLY_PUBLISH_LIVE !== 'true';
-
-        const result = await executePublishTypefullyUseCase(notion_page_id, { dryRun });
+        if (!publishRequested(req.url)) return acknowledgePreview(res, 'Typefully', notion_page_id);
+        const result = await executePublishTypefullyUseCase(notion_page_id, { dryRun: false });
         res.writeHead(202, { 'Content-Type': 'application/json' });
         res.end(
           JSON.stringify({
-            message: result.dry_run
-              ? 'Accepted Typefully dry-run (draft payload validated, API not called)'
-              : 'Accepted Typefully draft create',
+            message: 'Accepted Typefully publication',
             notion_page_id,
             dry_run: result.dry_run,
             called_publish: result.called_publish,
@@ -908,10 +883,8 @@ export const webhooksController = {
           return res.end(JSON.stringify({ error: 'Missing data.id in Notion webhook payload' }));
         }
 
-        const gate = resolveConnectorLiveGate(env.GUMROAD_PUBLISH_LIVE);
-        if (gate.dryRun) {
-          console.log(`[INFO] Gumroad unpublish dry-run (notionPageId: ${notionPageId}, reason=${gate.reason})`);
-          return connectorDryRun(res, 'Gumroad', notionPageId, gate.reason);
+        if (!publishRequested(req.url)) {
+          return acknowledgePreview(res, 'Gumroad', notionPageId);
         }
 
         console.log(`[INFO] Starting background job for executeUnpublishProductUseCase (notionPageId: ${notionPageId})`);

@@ -1,4 +1,3 @@
-import { env } from '../config/env';
 import {
   buildEventbriteExecuteBody,
   buildRedditExecuteBody,
@@ -46,10 +45,8 @@ export class ComposioRedditConnector implements Connector<ComposioRedditInput> {
     return {
       id: 'composio-reddit',
       distributor: 'composio',
-      dryRunDefault: true,
-      liveAllowed: env.COMPOSIO_PUBLISH_LIVE === 'true',
       webhook: 'POST /webhooks/publish-composio',
-      notes: 'Reddit via REDDIT_CREATE_REDDIT_POST. Dry-run default.',
+      notes: 'Reddit via REDDIT_CREATE_REDDIT_POST. Requires confirmation.',
     };
   }
 }
@@ -82,10 +79,8 @@ export class ComposioEventbriteConnector implements Connector<ComposioEventbrite
     return {
       id: 'composio-eventbrite',
       distributor: 'composio',
-      dryRunDefault: true,
-      liveAllowed: env.COMPOSIO_PUBLISH_LIVE === 'true',
       webhook: 'POST /webhooks/publish-composio',
-      notes: 'Eventbrite via EVENTBRITE_CREATE_EVENT. Dry-run default.',
+      notes: 'Eventbrite via EVENTBRITE_CREATE_EVENT. Requires confirmation.',
     };
   }
 }

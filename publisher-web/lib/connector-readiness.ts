@@ -1,12 +1,4 @@
-/**
- * Dry-run readiness for connector probes.
- *
- * The global live gate is always off in this build. A connector whose required
- * env var NAMES are all present can run every dry-run step (preview, simulate,
- * queue, payload inspection), so it is "ready" for dry-run even though live
- * publishing stays blocked. Only env var names are inspected, never values.
- */
-
+/** Readiness checks inspect environment variable names only. */
 export type DryRunReadiness = 'ready' | 'missing-config' | 'not-applicable';
 
 export type DryRunReadinessInput = {
@@ -18,8 +10,8 @@ export function resolveDryRunReadiness({
   capabilityMode,
   missingEnvVars,
 }: DryRunReadinessInput): DryRunReadiness {
-  if (capabilityMode === 'stub_only') return 'not-applicable';
-  if (capabilityMode === 'dry_run_only' || capabilityMode === 'discover_only') {
+  if (capabilityMode === 'stub_only' || capabilityMode === 'manual') return 'not-applicable';
+  if (capabilityMode === 'discover_only') {
     return 'ready';
   }
   return missingEnvVars.length === 0 ? 'ready' : 'missing-config';

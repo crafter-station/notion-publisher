@@ -1,6 +1,7 @@
 import { isDryRun, PublishModeOptions } from '../connectors/dry-run';
 import {
   extractRestreamContent,
+  checkLegacyTarget,
   getNotionPage,
   updateRestreamMetadata,
 } from '../services/notion.service';
@@ -8,7 +9,6 @@ import { RestreamService } from '../services/restream.service';
 
 /**
  * Build a Restream create/schedule event payload from Notion.
- * Always dry-run — never POST /user/events/new. No go-live. No StreamYard.
  */
 export async function executePublishRestreamUseCase(
   notion_page_id: string,
@@ -18,6 +18,7 @@ export async function executePublishRestreamUseCase(
   console.log(`[INFO] Restream publish start (notionPageId: ${notion_page_id}, dryRun=${dryRun})`);
 
   const page = await getNotionPage(notion_page_id);
+  checkLegacyTarget(page?.properties || {});
   const content = extractRestreamContent(page?.properties || {});
 
   if (!content.is_complete) {
@@ -37,11 +38,14 @@ export async function executePublishRestreamUseCase(
       streamType: content.stream_type,
       fileId: content.file_id || undefined,
     },
-    { dryRun: true }
+    options
   );
 
+  if (result.called_publish) {
+    await updateRestreamMetadata(notion_page_id, { restream_status: 'Published', final_status: 'Published' });
+  }
   console.log(
-    `[INFO] Restream dry-run ok (${notion_page_id}) streamType=${result.payload.streamType} title=${result.payload.title}`
+    `[INFO] Restream request complete (${notion_page_id}) streamType=${result.payload.streamType} title=${result.payload.title}`
   );
   return result;
 }

@@ -139,10 +139,10 @@ const orchestrated = await api(
   201,
 );
 assert.equal(orchestrated.run.mode, 'dry_run');
-assert.equal(orchestrated.run.liveAllowed, false);
+assert.equal(orchestrated.run.liveAllowed, undefined);
 assert.equal(orchestrated.run.status, 'queued');
 assert.equal(orchestrated.items.length, 3);
-assert(orchestrated.items.every((item) => item.liveAllowed === false));
+assert(orchestrated.items.every((item) => item.liveAllowed === undefined));
 
 // Verify GET /api/v1/queue returns 3 distinct scheduledAt timestamps 15 minutes apart
 const queueRes = await api('queue?status=queued');
@@ -171,7 +171,7 @@ const patched = await api('queue/' + storedRun.id, 'PATCH', {
   scheduledAt: movedIso,
 });
 assert.equal(patched.run.status, 'queued');
-assert.equal(patched.run.liveAllowed, false);
+assert.equal(patched.run.liveAllowed, undefined);
 const patchedTarget = patched.items.find((i) => i.id === targetItem.id);
 assert.equal(patchedTarget.scheduledAt, movedIso);
 

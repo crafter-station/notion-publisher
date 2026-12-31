@@ -33,7 +33,7 @@ assert.equal(renamedRow.label, 'Cuenta 2 ' + tag);
 assert.deepEqual(renamedRow.channels, ['X', 'LinkedIn']);
 const xMap = renamed.data.channelMap.find((e) => e.channel === 'X');
 assert(xMap.routes.some((r) => r.instanceId === idB), 'aggregated channel map includes the instance');
-assert(renamed.data.liveAllowed === false);
+assert(renamed.data.liveAllowed === undefined);
 
 // Brands seeded.
 const brands = await call('GET', 'brands');

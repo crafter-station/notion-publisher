@@ -148,7 +148,7 @@ test('payload validation rejects incomplete required settings', () => {
   assert.ok(missing.some(m => /Skool settings.title/.test(m)));
 });
 
-test('type=now is rewritten to draft so dry-run never publishes immediately', () => {
+test('explicit type=now is preserved', () => {
   const { payload, missing } = buildPostizCreatePayload({
     type: 'now',
     channels: [
@@ -160,10 +160,10 @@ test('type=now is rewritten to draft so dry-run never publishes immediately', ()
     ],
   });
   assert.equal(missing.length, 0);
-  assert.equal(payload.type, 'draft');
+  assert.equal(payload.type, 'now');
 });
 
-test('live create is still blocked without POSTIZ_PUBLISH_LIVE (mocked HTTP unused)', async () => {
+test('explicit postiz action calls the provider once', async () => {
   let fetchCalls = 0;
   globalThis.fetch = (async () => {
     fetchCalls += 1;
@@ -173,6 +173,7 @@ test('live create is still blocked without POSTIZ_PUBLISH_LIVE (mocked HTTP unus
   const service = new PostizService('test-key');
   const result = await service.createPost(
     {
+      type: 'now',
       channels: [
         {
           identifier: 'nostr',
@@ -184,9 +185,9 @@ test('live create is still blocked without POSTIZ_PUBLISH_LIVE (mocked HTTP unus
     { dryRun: false }
   );
 
-  assert.equal(result.dry_run, true);
-  assert.equal(result.called_publish, false);
-  assert.equal(fetchCalls, 0);
+  assert.equal(result.dry_run, false);
+  assert.equal(result.called_publish, true);
+  assert.equal(fetchCalls, 1);
 });
 
 test('extractPostizContent maps caption, targets, and channel settings', () => {

@@ -21,7 +21,6 @@ export type PostizDryRunInspectorInput = {
 
 export type PostizDryRunInspectorResult = {
   dryRun: true;
-  liveAllowed: false;
   httpPostSent: false;
   agplCleanRoom: true;
   endpoint: '/api/public/v1/posts';
@@ -176,7 +175,7 @@ export function inspectPostizDryRun(
     return {
       ok: false,
       code: 'channel_or_variant_required',
-      message: 'Provide channelId or variantId to compile a Postiz dry-run draft.',
+      message: 'Provide channelId or variantId to compile a Postiz local draft.',
     };
   }
   if (variant && input.channelId && variant.channelId !== channelId) {
@@ -259,7 +258,6 @@ export function inspectPostizDryRun(
     ok: true,
     data: {
       dryRun: true,
-      liveAllowed: false,
       httpPostSent: false,
       agplCleanRoom: true,
       endpoint: '/api/public/v1/posts',

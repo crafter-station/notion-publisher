@@ -158,7 +158,7 @@ export function MediaManager({
       setAttempt(null);
       setProgress(100);
       setMessage(
-        'File uploaded privately in dry-run mode. Save the draft to keep the attachment.',
+        'File uploaded privately. Save the draft to keep the attachment.',
       );
     } catch (error) {
       if (!controller.signal.aborted)
@@ -197,7 +197,7 @@ export function MediaManager({
       targetDraftId = await onEnsureDraft();
     }
     if (!targetDraftId) {
-      setMessage('Save the draft first to attach files in dry-run.');
+      setMessage('Save the draft first to attach files.');
       return;
     }
     await upload(
@@ -238,7 +238,7 @@ export function MediaManager({
     >
       <div className="media-heading op-media-tray-head">
         <h3>Media</h3>
-        <span>Dry-run storage</span>
+        <span>Private storage</span>
       </div>
       <div
         className="op-media-dropzone-bar"
@@ -249,8 +249,8 @@ export function MediaManager({
           <Upload size={15} aria-hidden="true" />
           <span>
             {externalDragActive || draftId || onEnsureDraft
-              ? 'Drop images or video to attach in dry-run'
-              : 'Save the draft to attach files in dry-run.'}
+              ? 'Drop images or video to attach'
+              : 'Save the draft to attach files.'}
           </span>
         </div>
         {(draftId || onEnsureDraft) && (
@@ -321,7 +321,7 @@ export function MediaManager({
                 <small className="op-media-chip-meta">
                   {items[id]
                     ? `${items[id].declaredType} · ${formatFileSize(items[id].size)}`
-                    : 'Private dry-run attachment'}
+                    : 'Private attachment'}
                 </small>
                 {items[id] && (
                   <label className="media-group op-media-chip-group">

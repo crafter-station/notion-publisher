@@ -49,21 +49,21 @@ try {
     const keys = nativeRoutes[id][2];
     assert.equal(
       resolveDryRunReadiness({
-        capabilityMode: 'live_gated',
+        capabilityMode: 'publish',
         missingEnvVars: missing(keys, {}),
       }),
       'missing-config',
     );
     assert.equal(
       resolveDryRunReadiness({
-        capabilityMode: 'live_gated',
+        capabilityMode: 'publish',
         missingEnvVars: missing(keys, { [keys[0]]: PLACEHOLDER }),
       }),
       'missing-config',
     );
     assert.equal(
       resolveDryRunReadiness({
-        capabilityMode: 'live_gated',
+        capabilityMode: 'publish',
         missingEnvVars: missing(
           keys,
           Object.fromEntries(keys.map((k) => [k, PLACEHOLDER])),
@@ -403,8 +403,8 @@ if (
     ['native_threads', ['THREADS_ACCESS_TOKEN', 'THREADS_USER_ID']],
   ]) {
     const probe = await api('connectors/probe', 'POST', { connectorId: id });
-    assert.equal(probe.liveGate, 'dry-run');
-    assert.equal(probe.liveAllowed, false);
+    assert.equal(probe.liveGate, undefined);
+    assert.equal(probe.liveAllowed, undefined);
     assert.equal(probe.externalMutationsPerformed, false);
     assert.equal(probe.items.length, 1);
     assert.deepEqual(probe.items[0].requiredEnvVars, expectedEnv);
@@ -444,12 +444,12 @@ if (
   assert.equal(orchestrated.items.length, 2);
   const [liItem, thItem] = orchestrated.items;
   assert.equal(liItem.connectorId, 'native_linkedin');
-  assert.equal(liItem.liveAllowed, false);
+  assert.equal(liItem.liveAllowed, undefined);
   assert.equal(liItem.externalRef, null);
   assert.equal(liItem.payloadPreview.endpoint, '/rest/posts');
   assert.equal(liItem.payloadPreview.author, 'urn:li:organization:555');
   assert.equal(thItem.connectorId, 'native_threads');
-  assert.equal(thItem.liveAllowed, false);
+  assert.equal(thItem.liveAllowed, undefined);
   assert.equal(thItem.externalRef, null);
   assert.equal(
     thItem.payloadPreview.endpoint,

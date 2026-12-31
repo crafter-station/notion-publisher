@@ -37,8 +37,6 @@ export async function GET(request: Request, { params }: Params) {
     const channels = requestedChannels(request.url);
     return respond({
       id: row.id,
-      dryRunOnly: true,
-      liveAllowed: false,
       serverTranscode: false,
       channels: buildMediaVariantPlan(row, channels),
     });

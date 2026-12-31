@@ -1,3 +1,4 @@
+import { mockProviders } from './delivery-transport';
 // Subscription-first AI: detect local agent CLIs and run generation through them.
 // Login state is inferred only from each CLI's own status command output.
 // Credential files and tokens are never read, copied or returned.
@@ -37,7 +38,7 @@ async function fromBridge(body: { agent: AgentCliId; prompt: string } | null): P
 
 function mockMode(): boolean {
   const v = typeof process !== 'undefined' ? process.env?.OPEN_PUBLISHER_AGENT_CLI_MOCK : undefined;
-  return v === '1';
+  return mockProviders || v === '1';
 }
 
 type Runner = (bin: string, args: string[], timeoutMs: number) => Promise<{ code: number; out: string } | null>;

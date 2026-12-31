@@ -86,7 +86,7 @@ try {
   const sched = await cliRun(['schedule', '--draft', draftId, '--channels', 'X,LinkedIn', '--at', '2027-01-10T15:00:00-05:00']);
   assert.equal(sched.code, 0);
   assert.equal(sched.out.run.mode, 'dry_run');
-  assert.equal(sched.out.liveAllowed, false);
+  assert.equal(sched.out.liveAllowed, undefined);
   // Run 23: a channel mapped to an MCP tool carries the tools/call request it would send.
   const sim = await cliRun(['simulate', '--draft', draftId, '--channels', 'ProductHunt,X']);
   assert.equal(sim.code, 0);

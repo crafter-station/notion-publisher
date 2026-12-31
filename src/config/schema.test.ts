@@ -3,13 +3,12 @@ import { test } from 'node:test';
 import {
   CONTENT_OS_BASE_IDS,
   CONTENT_OS_PARENT_PAGE_ID_DEFAULT,
-  CONTENT_OS_PUBLISH_LIVE_ENV,
   CONTENT_OS_FORMATOS_VIDEO_DATA_SOURCE_ID,
   CONTENT_OS_WORKSPACES_DATA_SOURCE_ID,
   listDeclaredPropertyNames,
   SCHEMA_BASES,
 } from './schema';
-import { contentOsDatabaseId, contentOsPublishLiveEnabled, propertyName } from './content-os';
+import { contentOsDatabaseId, propertyName } from './content-os';
 
 test('Content OS bases have a state field and a date field', () => {
   for (const id of CONTENT_OS_BASE_IDS) {
@@ -57,16 +56,6 @@ test('property names resolve from dump defaults and env overrides', () => {
     if (prev === undefined) delete process.env.NOTION_PROP_PIEZAS_NOMBRE;
     else process.env.NOTION_PROP_PIEZAS_NOMBRE = prev;
   }
-});
-
-test('CONTENT_OS_PUBLISH_LIVE stays off unless explicitly true', () => {
-  const prev = process.env[CONTENT_OS_PUBLISH_LIVE_ENV];
-  delete process.env[CONTENT_OS_PUBLISH_LIVE_ENV];
-  assert.equal(contentOsPublishLiveEnabled(), false);
-  process.env[CONTENT_OS_PUBLISH_LIVE_ENV] = 'true';
-  assert.equal(contentOsPublishLiveEnabled(), true);
-  if (prev === undefined) delete process.env[CONTENT_OS_PUBLISH_LIVE_ENV];
-  else process.env[CONTENT_OS_PUBLISH_LIVE_ENV] = prev;
 });
 
 test('database ids default to the live Content OS pages', () => {

@@ -22,7 +22,12 @@ const WEBHOOKS = [
   '/webhooks/publish-restream',
 ] as const;
 
-const GATED_DRY_RUN = [
+const CONFIRMATION_REQUIRED = [
+  '/webhooks/publish',
+  '/webhooks/publish-composio',
+  '/webhooks/publish-postiz',
+  '/webhooks/publish-typefully',
+  '/webhooks/publish-restream',
   '/webhooks/publish-postly',
   '/webhooks/publish-luma',
   '/webhooks/publish-github',
@@ -98,8 +103,8 @@ for (const path of WEBHOOKS) {
   });
 }
 
-for (const path of GATED_DRY_RUN) {
-  test(`${path} dry-runs by default and does not call a provider`, async () => {
+for (const path of CONFIRMATION_REQUIRED) {
+  test(`${path} requires confirmation and does not call a provider`, async () => {
     const beforeCalls = fetchCalls;
     const res = await post(path, { token: TOKEN, body: PAGE });
     assert.equal(res.status, 202);
@@ -124,11 +129,47 @@ test('GET /capabilities does not require WEBHOOK_TOKEN', async () => {
   assert.equal(res.status, 200);
 });
 
-test('the shared Typefully draft webhook makes no writes with the live gate closed', async () => {
+test('the shared Typefully draft webhook makes no writes for an unrelated action', async () => {
   const beforeCalls = fetchCalls;
   const res = await post('/webhooks/draft-typefully?live=true', { token: TOKEN });
   assert.equal(res.status, 200);
   assert.equal(res.json.dry_run, true);
   assert.equal(res.json.called_publish, false);
   assert.equal(fetchCalls, beforeCalls);
+});
+
+test('a confirmed Typefully webhook sends only selected channels and fails closed for unmapped brands', async () => {
+  const previous = globalThis.fetch;
+  let sent = 0;
+  let branded = false;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://api.notion.com/v1/pages/')) {
+      if (options?.method === 'PATCH') return Response.json({});
+      return Response.json({ properties: {
+        Brand: branded ? { select: { name: 'Some brand' } } : {},
+        Channels: { multi_select: [{ name: 'Threads' }] },
+        Caption: { rich_text: [{ plain_text: 'Selected text' }] },
+        'Typefully Account': { rich_text: [{ plain_text: '321' }] },
+      } });
+    }
+    sent++;
+    assert.equal(url, 'https://api.typefully.com/v2/social-sets/321/drafts');
+    const body = JSON.parse(String(options?.body));
+    assert.deepEqual(Object.keys(body.platforms), ['threads']);
+    assert.equal(body.publish_at, 'now');
+    return Response.json({ id: 11 });
+  };
+  try {
+    const path = '/webhooks/publish-typefully?live=true';
+    const result = await post(path, { token: TOKEN });
+    assert.equal(result.status, 202);
+    assert.equal(result.json.called_publish, true);
+    branded = true;
+    const blocked = await post(path, { token: TOKEN });
+    assert.equal(blocked.status, 400);
+    assert.match(String(blocked.json.error), /mapped account/);
+    assert.equal(sent, 1);
+  } finally {
+    globalThis.fetch = previous;
+  }
 });

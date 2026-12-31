@@ -8,7 +8,7 @@ export const GET = (request: Request) =>
   handle(async () => {
     await context(request);
     setMockRequested(request);
-    return respond({ ...aiProviderStatus(), dryRunOnly: true });
+    return respond({ ...aiProviderStatus() });
   });
 
 // Health test. Calls the active provider once when a key is configured.
@@ -16,5 +16,5 @@ export const POST = (request: Request) =>
   handle(async () => {
     await context(request);
     setMockRequested(request);
-    return respond({ ...(await testAiProvider()), dryRunOnly: true });
+    return respond({ ...(await testAiProvider()) });
   });

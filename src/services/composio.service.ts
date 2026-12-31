@@ -1,7 +1,6 @@
 import {
   ConnectorResult,
   isDryRun,
-  livePublishAllowed,
   PublishModeOptions,
 } from '../connectors/dry-run';
 
@@ -240,7 +239,7 @@ export class ComposioService {
     const { body, missing } = buildRedditExecuteBody(args, auth);
     if (missing.length) throw new Error(`Incomplete Composio Reddit payload: ${missing.join('; ')}`);
 
-    if (isDryRun(options) || !livePublishAllowed(process.env.COMPOSIO_PUBLISH_LIVE)) {
+    if (isDryRun(options)) {
       return { dry_run: true, called_publish: false, payload: body };
     }
 
@@ -263,7 +262,7 @@ export class ComposioService {
       throw new Error(`Incomplete Composio Eventbrite payload: ${missing.join('; ')}`);
     }
 
-    if (isDryRun(options) || !livePublishAllowed(process.env.COMPOSIO_PUBLISH_LIVE)) {
+    if (isDryRun(options)) {
       return { dry_run: true, called_publish: false, payload: body };
     }
 

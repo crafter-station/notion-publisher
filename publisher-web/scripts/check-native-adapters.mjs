@@ -50,9 +50,9 @@ for (const list of [catalog, health]) {
   ]) {
     const c = list.items.find((c) => c.id === id);
     assert(c, `Missing native connector ${id}`);
-    assert.equal(c.capabilityMode, 'live_gated');
-    assert.equal(c.liveAllowed, false);
-    assert.notEqual(c.status, 'stub_only');
+    assert.equal(c.capabilityMode, ['native_x','native_telegram','native_mastodon','native_devto'].includes(id) ? 'publish' : 'manual');
+    assert.equal(c.liveAllowed, undefined);
+    if (c.capabilityMode === 'publish') assert.notEqual(c.status, 'stub_only');
   }
 }
 const input = {
@@ -78,7 +78,7 @@ assert.equal(items.length, 6);
 for (const item of items) {
   assert.equal(item.connectorId, preferredConnectors[item.channelId]);
   assert(
-    !item.liveAllowed && item.gateReasons.includes('global_live_gate_off'),
+    !('liveAllowed' in item) && !item.gateReasons.includes('global_live_gate_off'),
   );
   assert(!item.gateReasons.includes('stub_only'));
   assert.equal(item.externalRef, null);
@@ -170,7 +170,7 @@ await api(path, 'PATCH', {
 assert.equal((await api('media/' + photo)).variantGroup, undefined);
 assert.equal((await inspect())[1].payloadPreview.endpoint, 'sendPhoto');
 
-// Verify the 6 new Slice 11 native dry-run connectors
+// Verify the 6 new Slice 11 native preview connectors
 const expandedDraft = await api(
   'drafts',
   'POST',
@@ -216,8 +216,8 @@ assert.equal(expandedRun.run.mode, 'dry_run');
 assert.equal(expandedRun.items.length, 6);
 for (const item of expandedRun.items) {
   assert.equal(item.connectorId, expandedNativeConnectors[item.channelId]);
-  assert.equal(item.liveAllowed, false);
-  assert(item.gateReasons.includes('global_live_gate_off'));
+  assert.equal(item.liveAllowed, undefined);
+  assert(!item.gateReasons.includes('global_live_gate_off'));
   assert(!item.gateReasons.includes('stub_only'));
   assert.equal(item.externalRef, null);
   assert.equal(item.captionValidation.valid, true);
@@ -247,7 +247,7 @@ assert.equal(
 assert.equal(hackernews.endpoint, '/submit');
 assert.equal(hackernews.submission_type, 'url');
 assert.equal(hackernews.is_show_hn, true);
-assert.equal(hackernews.dry_run_only, true);
+assert.equal(hackernews.manual, true);
 await api('queue/' + expandedRun.run.id, 'PATCH', { status: 'canceled' });
 
 // Verify validation gates on the 6 new native adapters

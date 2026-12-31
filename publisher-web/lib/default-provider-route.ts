@@ -1,4 +1,4 @@
-// Shared default routing for previews and dry-run dispatch when no brand route applies.
+// Shared default routing for previews and preview dispatch when no brand route applies.
 import { capabilityVerified, providerCapabilities } from './provider-capabilities';
 import { formatFor, parseDestinations } from './destination-formats';
 import { provider as connectorName } from './channel-labels';

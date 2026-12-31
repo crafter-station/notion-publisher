@@ -123,6 +123,10 @@ const source = (
     "const env={NOTION_DATABASE_ID:'db',NOTION_TOKEN:'fixture'};",
   )
   .replace(
+    "import { providerFetch } from './provider-fetch';",
+    'const providerFetch=(input,init)=>globalThis.fetch(input,init);',
+  )
+  .replace(
     "import { ApiError } from './context';",
     'class ApiError extends Error {}',
   );
@@ -190,15 +194,15 @@ assert(health.items.every((c) => !c.liveAllowed));
   const skoolHealth = health.items.find((c) => c.id === 'skool');
   assert.equal(
     skoolHealth.status,
-    skoolHealth.configured ? 'dry_run' : 'missing_config',
-    'MySkool health must report dry_run when configured',
+    skoolHealth.configured ? 'read_only' : 'missing_config',
+    'MySkool health must report read_only when configured',
   );
 }
-assert.equal(health.summary.stub_only, 4); // once stub plus daily.dev and Quora dry-run only
+assert.equal(health.summary.stub_only, health.items.filter(c => c.capabilityMode === 'manual').length);
 for (const [id, pattern] of [
   ['postly', /5 MB/],
   ['typefully', /10 MB/],
-  ['composio_linkedin', /texto plano/],
+  ['composio_linkedin', /plain text/],
 ])
   assert.match(
     health.items.find((c) => c.id === id).caveats.join(' '),

@@ -3,7 +3,7 @@ import migrationJournal from '../../drizzle/meta/_journal.json';
 import { publisherCollection } from '../notion-write-plan';
 import { connectors, type Connector } from './orchestrator';
 
-export const WEBHOOK_DRY_RUN_ROUTES = [
+export const WEBHOOK_ROUTES = [
   '/webhooks/publish',
   '/webhooks/publish-gumroad',
   '/webhooks/unpublish-gumroad',
@@ -36,10 +36,6 @@ export type ConnectorSafetyItem = {
 export type SafetyAuditReport = {
   checkedAt: string;
   workspaceId: string;
-  dryRunEnforced: true;
-  globalLiveGate: 'off';
-  livePublishAllowed: false;
-  liveAllowed: false;
   connectors: {
     total: number;
     configured: number;
@@ -60,7 +56,7 @@ export type SafetyAuditReport = {
     xAndTwitterSeparate: true;
     untouchedFields: ['X Post', 'Twitter Post', 'Postly Plan'];
   };
-  webhookDryRunGuarantee: string[];
+  webhookRoutes: string[];
   mcp: {
     endpoint: '/api/v1/mcp';
     toolCount: number;
@@ -77,7 +73,7 @@ function isEnvKeyPresent(
 }
 
 /**
- * Build a read-only local Safety & Live-Gate audit report.
+ * Build a read-only local configuration audit report.
  * Strictly returns boolean env presence and env variable NAMES only;
  * secret values are never read into or returned from this payload.
  */
@@ -131,10 +127,6 @@ export async function getSafetyAudit(
   return {
     checkedAt: new Date().toISOString(),
     workspaceId: ctx.workspaceId,
-    dryRunEnforced: true,
-    globalLiveGate: 'off',
-    livePublishAllowed: false,
-    liveAllowed: false,
     connectors: {
       total: connectorItems.length,
       configured: configuredCount,
@@ -155,7 +147,7 @@ export async function getSafetyAudit(
       xAndTwitterSeparate: true,
       untouchedFields: ['X Post', 'Twitter Post', 'Postly Plan'],
     },
-    webhookDryRunGuarantee: [...WEBHOOK_DRY_RUN_ROUTES],
+    webhookRoutes: [...WEBHOOK_ROUTES],
     mcp: {
       endpoint: '/api/v1/mcp',
       toolCount: MCP_TOOL_COUNT,

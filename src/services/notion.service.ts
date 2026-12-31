@@ -28,6 +28,17 @@ export async function getNotionPage(pageId: string) {
   return response.json();
 }
 
+// The legacy page webhook has no access to the web workspace's brand mapping.
+export function checkLegacyTarget(props: Record<string, any>, supportsMedia = false) {
+  const reader = createPropertyReader(props);
+  if (reader.select(PN.brand) || reader.select('Marca')) {
+    throw new Error('Use a mapped account in Open Publisher for branded content');
+  }
+  if (!supportsMedia && [PN.image, PN.gif, PN.video, PN.screenshot, PN.file].some(key => props[key]?.files?.length)) {
+    throw new Error('This webhook cannot deliver attached media. Use Open Publisher.');
+  }
+}
+
 export function parseNotionPage(pageData: any) {
   const props = pageData.properties || {};
   let is_incomplete = false;
@@ -1570,7 +1581,6 @@ export function extractTypefullyContent(props: any): TypefullyNotionContent {
   const plan_at = r.dateStart(PN.typefullySchedule) || r.dateStart(PN.schedule);
 
   if (!Object.keys(platforms).length) missing.push('Caption (or a Typefully / X / LinkedIn override)');
-  if (!social_set_id) missing.push('Typefully Account (or TYPEFULLY_SOCIAL_SET_ID)');
 
   return {
     draft_title,

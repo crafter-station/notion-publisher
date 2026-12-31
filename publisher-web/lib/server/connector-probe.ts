@@ -64,8 +64,6 @@ export type ConnectorProbeItem = {
   configured: boolean;
   requiredEnvVars: string[];
   missingEnvVars: string[];
-  liveGate: 'dry-run';
-  liveAllowed: false;
   fallbackRoute: FallbackRouteInfo;
   rateLimitGuidance: RateLimitGuidance;
   postizDiscovery?: PostizDiscoveryResult;
@@ -75,9 +73,6 @@ export type ConnectorProbeReport = {
   probedAt: string;
   workspaceId: string;
   scope: 'all' | Connector;
-  liveGate: 'dry-run';
-  liveAllowed: false;
-  dryRunEnforced: true;
   externalMutationsPerformed: false;
   summary: {
     total: number;
@@ -269,7 +264,7 @@ const RATE_LIMIT_GUIDANCE: Record<Connector, RateLimitGuidance> = {
   },
   native_dailydev: {
     limitSummary:
-      'daily.dev Public API: 10 posts a day on free accounts across profile and squads; dry-run builds the payload only.',
+      'daily.dev Public API: 10 posts a day on free accounts across profile and squads; check the payload before publishing.',
     retryPolicy: 'Honor 429 rate limits; never retry a publish automatically.',
     maxRetries: 0,
     backoffStrategy: 'manual-review',
@@ -282,7 +277,7 @@ const RATE_LIMIT_GUIDANCE: Record<Connector, RateLimitGuidance> = {
   },
   resend_email: {
     limitSummary:
-      'Resend API default 2 req/s (plan-dependent); dry-run simulates without loading recipients.',
+      'Resend API default 2 req/s (plan-dependent); preview does not load recipients.',
     retryPolicy:
       'Retry 429/5xx with exponential jitter and Idempotency-Key per broadcast.',
     maxRetries: 3,
@@ -314,15 +309,15 @@ const RATE_LIMIT_GUIDANCE: Record<Connector, RateLimitGuidance> = {
   },
   restream: {
     limitSummary:
-      'Restream connector is locked to dry-run simulation; live streams are never started.',
+      'Creates a Restream event without starting a broadcast.',
     retryPolicy:
-      'Dry-run only — no outbound write retries required.',
+      'Check the provider before retrying.',
     maxRetries: 0,
     backoffStrategy: 'manual-review',
   },
   skool: {
     limitSummary:
-      'MySkool creates Skool posts with POST /v1/groups/:gid/posts (posts:write). Dry-run only here; live posting stays behind the global gate.',
+      'MySkool creates Skool posts with POST /v1/groups/:gid/posts (posts:write). Manual handoff.',
     retryPolicy:
       'Retry read-only discovery requests with exponential jitter on 429/5xx.',
     maxRetries: 2,
@@ -371,7 +366,7 @@ function buildFallbackRoute(
 
   const note = primaryAlternative
     ? `Fallback via ${alternatives.slice(0, 3).join(', ')} across shared channels.`
-    : 'No automated fallback connector; stays in manual dry-run.';
+    : 'No automated fallback connector; manual handoff required.';
 
   return {
     primaryAlternative,
@@ -385,7 +380,7 @@ function resolveProbeStatus(
   capabilityMode: string,
   missingEnvVars: string[],
 ): ConnectorProbeStatus {
-  if (capabilityMode === 'dry_run_only' || capabilityMode === 'stub_only') {
+  if (capabilityMode === 'manual') {
     return 'ready-dry-run';
   }
   if (missingEnvVars.length > 0) {
@@ -501,8 +496,6 @@ export async function probeConnectors({
         configured,
         requiredEnvVars,
         missingEnvVars,
-        liveGate: 'dry-run' as const,
-        liveAllowed: false as const,
         fallbackRoute,
         rateLimitGuidance,
         ...(postizDiscovery ? { postizDiscovery } : {}),
@@ -532,9 +525,6 @@ export async function probeConnectors({
     probedAt: new Date().toISOString(),
     workspaceId,
     scope: connectorId ?? 'all',
-    liveGate: 'dry-run',
-    liveAllowed: false,
-    dryRunEnforced: true,
     externalMutationsPerformed: false,
     summary,
     dryRunSummary,

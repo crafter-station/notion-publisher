@@ -1,3 +1,5 @@
+import { typefullyConnections } from '../../../../../lib/server/typefully-connections';
+import { providerFetch } from '../../../../../lib/server/provider-fetch';
 import { env } from 'cloudflare:workers';
 import { context, handle, respond } from '../../../../../lib/server/context';
 import { connectors } from '../../../../../lib/server/orchestrator';
@@ -9,24 +11,25 @@ import { postizConnections } from '../../../../../lib/server/postiz-connections'
 
 export const dynamic = 'force-dynamic';
 const caveats: Record<string, string[]> = {
-  postly: ['5 MB por archivo. Dev.to no admite vídeo.'],
+  postly: ['5 MB per file. Dev.to does not accept video.'],
   typefully: [
-    'Sin Pro, 10 MB en Bluesky y Mastodon. El vídeo en X requiere Pro.',
+    'Without Pro, Bluesky and Mastodon support 10 MB. X video needs Pro.',
   ],
-  composio_linkedin: ['Las menciones se muestran como texto plano.'],
+  composio_linkedin: ['Mentions render as plain text.'],
 };
 const warnings = [
   'Facebook returned an OAuth 401 error through Composio. Check authorization before using it.',
   'Assign profiles without a linked ID manually.',
 ];
 async function connected(id: string) {
-  if (id === 'typefully' || id.startsWith('composio_')) {
+  if (id === 'typefully') return (await typefullyConnections()).state === 'read_verified';
+  if (id.startsWith('composio_')) {
     // Check account identity only. Tool execution would require a POST.
     const config = env as unknown as Record<string, string>;
     const toolkit = id.replace(/^composio_/, '');
     const account =
       config['COMPOSIO_' + toolkit.toUpperCase() + '_CONNECTED_ACCOUNT_ID'];
-    const response = await fetch(
+    const response = await providerFetch(
       'https://backend.composio.dev/api/v3.1/connected_accounts/' +
         encodeURIComponent(account),
       {
@@ -75,11 +78,11 @@ export const GET = (request: Request) =>
         const status =
           c.id === 'skool'
             ? c.configured
-              ? 'dry_run'
+              ? 'read_only'
               : 'missing_config'
             : c.capabilityMode === 'discover_only'
               ? 'read_only'
-              : c.capabilityMode !== 'live_gated'
+              : c.capabilityMode !== 'publish'
               ? 'stub_only'
               : !c.configured
                 ? 'missing_config'
@@ -93,12 +96,11 @@ export const GET = (request: Request) =>
           status,
           configured: c.configured,
           capabilityMode: c.capabilityMode,
-          liveAllowed: false,
           caveats:
             caveats[c.id] ??
             (c.id.startsWith('native_') || c.id === 'resend_email'
               ? [
-                  'Solo se verifica la configuración local. La cuenta no se ha autenticado.',
+                  'Only local configuration has been checked.',
                 ]
               : []),
         };
@@ -109,9 +111,9 @@ export const GET = (request: Request) =>
       disconnected: 0,
       missing_config: 0,
       read_only: 0,
-      dry_run: 0,
+
       stub_only: 0,
     };
     for (const item of items) summary[item.status as keyof typeof summary]++;
-    return respond({ items, summary, warnings, liveAllowed: false });
+    return respond({ items, summary, warnings });
   });

@@ -4,7 +4,7 @@ const destinations = [
     name: 'Substack',
     category: 'Social',
     logo: '',
-    routes: ['Typefully via Composio', 'Native'],
+    routes: ['Typefully', 'Native'],
   },
   {
     name: 'Instagram',
@@ -22,19 +22,19 @@ const destinations = [
     name: 'LinkedIn',
     category: 'Social',
     logo: 'linkedin.png',
-    routes: ['Postly', 'Typefully via Composio', 'Postiz', 'Native'],
+    routes: ['Postly', 'Typefully', 'Postiz', 'Native'],
   },
   {
     name: 'X / Twitter',
     category: 'Social',
     logo: 'x.png',
-    routes: ['Postly', 'Typefully via Composio', 'Postiz'],
+    routes: ['Postly', 'Typefully', 'Postiz'],
   },
   {
     name: 'Threads',
     category: 'Social',
     logo: 'threads.png',
-    routes: ['Typefully via Composio', 'Postly', 'Postiz', 'Native'],
+    routes: ['Typefully', 'Postly', 'Postiz', 'Native'],
   },
   {
     name: 'TikTok',
@@ -58,7 +58,7 @@ const destinations = [
     name: 'Bluesky',
     category: 'Social',
     logo: 'bluesky.png',
-    routes: ['Postly', 'Typefully via Composio', 'Postiz'],
+    routes: ['Postly', 'Typefully', 'Postiz'],
   },
   {
     name: 'Google Business Profile',
@@ -124,7 +124,7 @@ const destinations = [
     name: 'Mastodon',
     category: 'Social',
     logo: 'mastodon.png',
-    routes: ['Typefully via Composio', 'Postiz'],
+    routes: ['Typefully', 'Postiz'],
   },
   {
     name: 'Medium',

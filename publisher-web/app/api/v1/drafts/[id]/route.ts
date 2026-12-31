@@ -269,8 +269,6 @@ export async function DELETE(request: Request, { params }: Params) {
     return respond({
       deleted: true,
       id,
-      dryRunOnly: true,
-      liveAllowed: false,
       externalCallsMade: 0,
     });
   });

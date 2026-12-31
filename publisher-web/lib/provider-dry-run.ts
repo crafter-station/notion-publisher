@@ -84,8 +84,6 @@ export function buildProviderDryRun(d: DestinationSelection, provider: string | 
   const totals = checkTotals([{ channel: d.channel, format: d.format, formatLabel: format?.label ?? d.format, checks }]);
   return {
     kind: 'open-publisher-provider-preview',
-    dryRunOnly: true as const,
-    liveAllowed: false as const,
     sent: false as const,
     provider,
     channel: d.channel,

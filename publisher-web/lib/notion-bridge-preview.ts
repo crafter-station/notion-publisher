@@ -55,7 +55,6 @@ export type NotionBridgePreviewResponse = {
   previewOnly: true;
   notionWritten: false;
   requiresConfirmation: true;
-  liveAllowed: false;
   schemaMutationsAllowed: false;
   protectedInvariants: NotionBridgeProtectedInvariants;
   untouched: string[];
@@ -168,7 +167,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Connect Notion Publisher DB in read-only mode, simulate delivery, and require human approval.',
+              'Connect Notion Publisher DB in read-only mode, preview delivery, and require human approval.',
           },
         ],
       },
@@ -259,7 +258,7 @@ export const NOTION_BRIDGE_FIXTURE_ROWS: NotionBridgeRawRow[] = [
         rich_text: [
           {
             plain_text:
-              'Open Publisher works with your existing Notion schema in read-only and Dry-Run modes.',
+              'Open Publisher works with your existing Notion schema in read-only mode.',
           },
         ],
       },
@@ -379,7 +378,6 @@ export function buildNotionBridgePreview(options?: {
     previewOnly: true,
     notionWritten: false,
     requiresConfirmation: true,
-    liveAllowed: false,
     schemaMutationsAllowed: false,
     protectedInvariants: {
       xPostSeparateFromTwitterPost: true,

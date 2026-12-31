@@ -1781,7 +1781,7 @@ export function ChannelPreviewCard({
             </h3>
             <small>
               {domain ? `(${domain}) · ` : 'text post · '}by{' '}
-              {accountLabel || '{{HN_USERNAME}}'} · dry run
+              {accountLabel || '{{HN_USERNAME}}'}
             </small>
           </div>
         </div>
@@ -1863,7 +1863,7 @@ export function ChannelPreviewCard({
           </div>
           <div>
             <dt>Sender</dt>
-            <dd>{'{{RESEND_FROM_EMAIL}}'} · Dry-Run without expanding the list</dd>
+            <dd>{'{{RESEND_FROM_EMAIL}}'} without expanding the list</dd>
           </div>
         </dl>
         <div className="op-pv-email-body">

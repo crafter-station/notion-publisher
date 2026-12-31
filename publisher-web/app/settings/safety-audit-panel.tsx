@@ -106,18 +106,7 @@ export function SafetyAuditPanel() {
           <ShieldCheck size={17} aria-hidden="true" />
           Safety audit
         </h2>
-        <div className="op-safety-pills">
-          <span
-            className="op-safety-pill locked"
-            data-live-gate-pill={audit?.globalLiveGate ?? 'off'}
-          >
-            <Lock size={13} aria-hidden="true" />
-            Live publishing is off
-          </span>
-          <span className="op-safety-pill info">
-            Local dry-run
-          </span>
-        </div>
+        <span className="op-safety-pill info">Confirmation required</span>
       </div>
 
       {loading && (
@@ -164,8 +153,8 @@ export function SafetyAuditPanel() {
               <dt>
                 <Webhook size={13} aria-hidden="true" /> Webhooks
               </dt>
-              <dd>{audit.webhookDryRunGuarantee.length}</dd>
-              <small>Dry-run routes</small>
+              <dd>{audit.webhookRoutes.length}</dd>
+              <small>Preview routes</small>
             </div>
           </dl>
 
@@ -246,7 +235,7 @@ export function SafetyAuditPanel() {
                               : 'op-safety-env present'
                           }
                         >
-                          {envKey}
+                          {missing ? 'Missing key: ' : ''}{envKey}
                         </code>
                       );
                     })}
@@ -258,13 +247,13 @@ export function SafetyAuditPanel() {
 
           <details className="op-safety-details" data-safety-webhooks="true">
             <summary>
-              Webhooks · {audit.webhookDryRunGuarantee.length} protected routes
+              Webhooks · {audit.webhookRoutes.length} routes
             </summary>
             <ul className="op-safety-webhook-list">
-              {audit.webhookDryRunGuarantee.map((route) => (
+              {audit.webhookRoutes.map((route) => (
                 <li key={route}>
                   <code>POST {route}</code>
-                  <span className="op-safety-state ok">Dry-run by default</span>
+
                 </li>
               ))}
             </ul>

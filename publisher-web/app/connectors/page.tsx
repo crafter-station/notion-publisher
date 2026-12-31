@@ -47,11 +47,10 @@ import {
 } from '../../components/dispatch-ui';
 
 const reasons: Record<string, string> = {
-  global_live_gate_off: 'Live publishing is off',
   missing_config: 'Missing variables',
   stub_only: 'Publishing unavailable',
   discover_only: 'Discovery only',
-  dry_run_only: 'Dry-Run only',
+  dry_run_only: 'Preview',
 };
 const layers = [
   ['Social', 'social', 'video', 'community'],
@@ -59,7 +58,7 @@ const layers = [
   ['Events', 'events'],
   ['Music & podcasts', 'music_podcast'],
 ];
-// Slice N2-25: representative dry-run request shapes for the native LinkedIn
+// Slice N2-25: representative preview shapes for the native LinkedIn
 // and Threads adapters, mirroring lib/server/native-previews.ts. Placeholders
 // only; no credentials are included.
 const NATIVE_PAYLOAD_SAMPLES: Record<string, object> = {
@@ -110,10 +109,10 @@ const notes: Record<string, string> = {
     'Posts API (/rest/posts) up to 3,000 characters with member or organization URN.',
   native_threads:
     'Threads Graph API two-step container and publish up to 500 characters per post with thread replies.',
-  native_telegram: 'One video up to 50 MB or one photo up to 10 MB.',
+  native_telegram: 'Publish text to the configured Telegram chat.',
   native_bluesky: 'Up to 300 characters per post.',
   native_mastodon: 'Up to 500 characters. Private by default.',
-  native_devto: 'Markdown and 1 to 4 tags. Images only.',
+  native_devto: 'Publish a Markdown article without attachments.',
   native_hashnode:
     'GraphQL publishPost draft with a title, Markdown and up to 5 tags.',
   native_medium:
@@ -127,15 +126,15 @@ const notes: Record<string, string> = {
   native_hackernews:
     'Local Show HN and submission checks. Titles up to 80 characters. No clickbait or files.',
   resend_email:
-    'Simulate one Crafter newsletter per subscriber without loading recipients.',
+    'Preview one Crafter newsletter per subscriber without loading recipients.',
   postly: '5 MB per file. Dev.to accepts images only.',
   postiz:
-    'GET /integrations and local draft compilation only.',
+    'Post to a connected Postiz integration.',
   typefully:
     '10 MB without Pro on Bluesky and Mastodon. X video requires Pro.',
   composio_linkedin: 'Mentions appear as plain text.',
-  skool: 'MySkool post route, dry-run only.',
-  restream: 'Simulate without starting a stream.',
+  skool: 'Publish to a configured Skool group.',
+  restream: 'Preview stream settings before publishing.',
   once: 'Audio distribution is not available yet.',
 };
 const healthLabels: Record<string, string> = {
@@ -167,13 +166,9 @@ const wizardProviderMeta: Record<
   typefully: {
     name: 'Typefully',
     defaultConnectorId: 'typefully',
-    summary: 'Threads, social sets, and draft queues via Composio dry-run.',
+    summary: 'Posts and threads through the Typefully API.',
     fallbackChannels: ['X', 'Threads', 'LinkedIn', 'Bluesky', 'Mastodon'],
-    fallbackEnvVars: [
-      'COMPOSIO_API_KEY',
-      'COMPOSIO_USER_ID',
-      'COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID',
-    ],
+    fallbackEnvVars: ['TYPEFULLY_API_KEY'],
   },
   postly: {
     name: 'Postly',
@@ -241,12 +236,12 @@ type RoutingResponse = {
 };
 type ProbeStatus = 'ready-dry-run' | 'env-missing' | 'configured-gated';
 const probeLabels: Record<ProbeStatus, string> = {
-  'ready-dry-run': 'Ready for dry-run',
+  'ready-dry-run': 'Configured',
   'env-missing': 'Missing variables',
-  'configured-gated': 'Ready for dry-run',
+  'configured-gated': 'Configured',
 };
 const dryRunReadinessLabels: Record<DryRunReadiness, string> = {
-  ready: 'Ready for dry-run',
+  ready: 'Configured',
   'missing-config': 'Missing variables',
   'not-applicable': 'Unavailable',
 };
@@ -261,8 +256,6 @@ type ProbeItem = {
   configured: boolean;
   requiredEnvVars: string[];
   missingEnvVars: string[];
-  liveGate: 'dry-run';
-  liveAllowed: false;
   fallbackRoute: {
     primaryAlternative: string | null;
     alternatives: string[];
@@ -295,9 +288,6 @@ type ProbeReport = {
   probedAt: string;
   workspaceId: string;
   scope: string;
-  liveGate: 'dry-run';
-  liveAllowed: false;
-  dryRunEnforced: true;
   externalMutationsPerformed: false;
   summary: {
     total: number;
@@ -365,7 +355,7 @@ export default function Connectors() {
         }
         setProbeMap(mapped);
         setProbeNotice(
-          `Checked ${report.summary.total} connectors in dry-run mode.`,
+          `Checked ${report.summary.total} connectors.`,
         );
       }
     } catch (e) {
@@ -415,10 +405,10 @@ export default function Connectors() {
   const [query, search] = useState('');
   const [view, setView] = useState('Connectors');
 
-  // Interactive Clean-Room Postiz Dry-Run Payload Inspector state
+  // Interactive Clean-Room Postiz Preview Payload Inspector state
   const [postizVariantId, setPostizVariantId] = useState<string>('x');
   const [postizAccountId, setPostizAccountId] = useState(
-    'dry-run-local-account',
+    'preview-local-account',
   );
   const [postizTitle, setPostizTitle] = useState(
     'Local launch · Open Publisher',
@@ -683,7 +673,7 @@ export default function Connectors() {
           ].join('\n')
         : [
             `# Open Publisher (${wizardMeta.name}: ${activeWizardConnectorId})`,
-            '# Dry-run only: variable name placeholders only, zero secret values.',
+            '# Environment variable names only.',
             ...wizardRequiredEnvVars.map((envKey) => `${envKey}=<${envKey}>`),
           ].join('\n');
 
@@ -764,9 +754,6 @@ export default function Connectors() {
               {probeLabels[probe.status]}
             </span>
           )}
-          <span className="op-probe-gate" data-live-gate="dry-run">
-            Dry-Run only
-          </span>
           <Badge value={c.capabilityMode} />
           <small>
             {c.channels.length}{' '}
@@ -777,7 +764,7 @@ export default function Connectors() {
           {notes[c.id] ??
             'Up to ' +
               Object.values(c.mediaLimits)[0].maxBytes / 1048576 +
-              ' MB per file in dry-run mode.'}
+              ' MB per file.'}
         </p>
 
         {probe && (
@@ -786,7 +773,7 @@ export default function Connectors() {
               {probe.missingEnvVars.length > 0 ? (
                 probe.missingEnvVars.map((envKey) => (
                   <code key={envKey} className="op-env-pill missing">
-                    {envKey}
+                    Missing key: {envKey}
                   </code>
                 ))
               ) : (
@@ -800,7 +787,7 @@ export default function Connectors() {
                     .slice(0, 3)
                     .map((alt) => provider(alt))
                     .join(' · ')
-                : 'Manual dry-run only'}
+                : 'Manual handoff'}
             </small>
             {probe.postizDiscovery && (
               <small className="op-postiz-probe-note">
@@ -833,11 +820,7 @@ export default function Connectors() {
                 {probe.rateLimitGuidance.limitSummary}
               </small>
               <small>
-                <strong>
-                  Retries ({probe.rateLimitGuidance.backoffStrategy}, maximum{' '}
-                  {probe.rateLimitGuidance.maxRetries}):
-                </strong>{' '}
-                {probe.rateLimitGuidance.retryPolicy}
+                Retry failed channels from the queue. If delivery is uncertain, check the provider first.
               </small>
             </div>
           )}
@@ -878,19 +861,16 @@ export default function Connectors() {
       <section
         className="op-card op-wizard"
         data-setup-wizard="true"
-        aria-label="Guided Dry-Run Setup Wizard"
+        aria-label="Guided Connector Setup Wizard"
       >
         <div className="op-between op-wizard-head">
           <div className="op-row">
             <Compass size={17} aria-hidden="true" />
             <div>
-              <h2>Guided Dry-Run Setup Wizard</h2>
+              <h2>Guided Connector Setup Wizard</h2>
               <p>Prepare a primary provider locally in 3 steps without entering secrets or sending live posts.</p>
             </div>
           </div>
-          <span className="op-probe-gate" data-live-gate="dry-run">
-            Dry-Run only
-          </span>
         </div>
 
         <ol className="op-wizard-steps" aria-label="Setup steps">
@@ -931,7 +911,7 @@ export default function Connectors() {
                       : 'configured-gated';
                 const pillText =
                   groupStatus.readiness === 'ready'
-                    ? 'Ready for dry-run'
+                    ? 'Configured'
                     : groupStatus.missingCount > 0
                       ? `${groupStatus.missingCount} missing var${groupStatus.missingCount === 1 ? '' : 's'}`
                       : dryRunReadinessLabels[groupStatus.readiness];
@@ -959,9 +939,6 @@ export default function Connectors() {
                     >
                       <span className={'op-probe-pill ' + pillTone}>
                         {pillText}
-                      </span>
-                      <span className="op-probe-gate" data-live-gate="dry-run">
-                        Live gate off
                       </span>
                     </span>
                   </button>
@@ -1016,9 +993,9 @@ export default function Connectors() {
                 >
                   <div className="op-between op-payload-head">
                     <div className="op-row">
-                      <b>Dry-run payload shape</b>
+                      <b>Payload preview</b>
                       <span className="op-tag approved_once">
-                        Dry-Run only · no live request
+                        No request sent
                       </span>
                     </div>
                     <small>
@@ -1061,7 +1038,7 @@ export default function Connectors() {
                 <small>
                   {wizardMissingEnvVars.length === 0
                     ? `All ${wizardRequiredEnvVars.length} variables detected in local runtime.`
-                    : `${wizardRequiredEnvVars.length - wizardMissingEnvVars.length} of ${wizardRequiredEnvVars.length} set · dry-run only`}
+                    : `${wizardRequiredEnvVars.length - wizardMissingEnvVars.length} of ${wizardRequiredEnvVars.length} set`}
                 </small>
               </div>
               <div className="op-row op-wizard-snippet-actions">
@@ -1077,11 +1054,8 @@ export default function Connectors() {
                   data-wizard-env-readiness={activeWizardReadiness}
                 >
                   {activeWizardReadiness === 'ready'
-                    ? 'Ready for dry-run'
+                    ? 'Configured'
                     : `${wizardMissingEnvVars.length} missing var${wizardMissingEnvVars.length === 1 ? '' : 's'}`}
-                </span>
-                <span className="op-probe-gate" data-live-gate="dry-run">
-                  Live gate off
                 </span>
                 <span className="op-tag approved_once" data-wizard-no-secrets="true">
                   No secret values
@@ -1157,7 +1131,7 @@ export default function Connectors() {
             </pre>
 
             <p className="op-wizard-note">
-              Secrets are never entered or stored in the browser UI. Add placeholders to your local <code>.env.local</code> file; all live publish gates remain off.
+              Secrets are never entered or stored in the browser UI. Configure the required variables on the server.
             </p>
 
             <div className="op-wizard-footer">
@@ -1169,7 +1143,7 @@ export default function Connectors() {
                 className="op-primary"
                 onClick={() => setWizardStep(3)}
               >
-                Continue to dry-run probe
+                Continue to connection check
                 <ArrowRight size={14} aria-hidden="true" />
               </button>
             </div>
@@ -1180,7 +1154,7 @@ export default function Connectors() {
           <div className="op-wizard-pane" data-wizard-pane="3">
             <div className="op-between op-wizard-probe-bar">
               <div>
-                <strong>Dry-run probe for {provider(activeWizardConnectorId)}</strong>
+                <strong>Connection check for {provider(activeWizardConnectorId)}</strong>
                 <small>Runs POST /api/v1/connectors/probe locally with zero external mutations.</small>
               </div>
               <button
@@ -1194,13 +1168,13 @@ export default function Connectors() {
                   size={14}
                   className={probingId === activeWizardConnectorId ? 'op-spin' : ''}
                 />
-                {probingId === activeWizardConnectorId ? 'Probing…' : 'Run dry-run probe'}
+                {probingId === activeWizardConnectorId ? 'Probing…' : 'Run connection check'}
               </button>
             </div>
 
             <div className="op-wizard-summary" data-wizard-probe-summary="true">
               <div>
-                <small>Dry-run readiness</small>
+                <small>Configuration</small>
                 {activeWizardProbe ? (
                   <span
                     className={
@@ -1220,10 +1194,6 @@ export default function Connectors() {
                 )}
               </div>
               <div>
-                <small>Live publishing gate</small>
-                <strong data-live-gate="dry-run">Live gate off (dry-run only)</strong>
-              </div>
-              <div>
                 <small>Missing variables</small>
                 <strong data-wizard-missing-vars={wizardMissingEnvVars.length}>
                   {wizardMissingEnvVars.length === 0
@@ -1236,7 +1206,7 @@ export default function Connectors() {
                 <strong>
                   {activeWizardProbe?.fallbackRoute.primaryAlternative
                     ? provider(activeWizardProbe.fallbackRoute.primaryAlternative)
-                    : 'Manual dry-run'}
+                    : 'Manual handoff'}
                 </strong>
               </div>
             </div>
@@ -1273,9 +1243,6 @@ export default function Connectors() {
           <div className="op-row">
             <ShieldCheck size={18} />
             <strong>Accounts and credentials</strong>
-            <span className="op-probe-gate" data-live-gate="dry-run">
-              Dry-Run only
-            </span>
           </div>
           <button
             type="button"
@@ -1296,13 +1263,13 @@ export default function Connectors() {
                 className="op-probe-pill ready-dry-run"
                 data-probe-summary="ready-dry-run"
               >
-                {probeReport.summary['ready-dry-run']} · ready for dry-run
+                {probeReport.summary['ready-dry-run']} · configured
               </span>
               <span
                 className="op-probe-pill configured-gated"
                 data-probe-summary="configured-gated"
               >
-                {probeReport.summary['configured-gated']} · ready for dry-run, live gate off
+                {probeReport.summary['configured-gated']} · configured
               </span>
               <span
                 className="op-probe-pill env-missing"
@@ -1371,21 +1338,18 @@ export default function Connectors() {
                     </select>
                   )}
                   <div className="op-row op-readiness-meta">
-                    <span className="op-probe-gate" data-live-gate={item.liveGate}>
-                      Live gate off
-                    </span>
                     <small data-fallback-route="true">
                       Fallback:{' '}
                       {item.fallbackRoute.primaryAlternative
                         ? provider(item.fallbackRoute.primaryAlternative)
-                        : 'Manual dry-run'}
+                        : 'Manual handoff'}
                     </small>
                   </div>
                   <div className="op-env-pill-row" data-missing-env="true">
                     {item.missingEnvVars.length > 0 ? (
                       item.missingEnvVars.map((envName) => (
                         <code key={envName} className="op-env-pill missing">
-                          {envName}
+                          Missing key: {envName}
                         </code>
                       ))
                     ) : (
@@ -1417,18 +1381,15 @@ export default function Connectors() {
                 data-dry-run-readiness={probeReport.notion.dryRunReadiness}
               >
                 {probeReport.notion.dryRunReadiness === 'ready'
-                  ? 'Ready for dry-run'
+                  ? 'Configured'
                   : `Missing ${probeReport.notion.missingEnvVars.length} vars`}
-              </span>
-              <span className="op-probe-gate" data-live-gate="dry-run">
-                Writeback blocked
               </span>
             </div>
             <div className="op-row op-env-pill-row">
               {probeReport.notion.missingEnvVars.length > 0 ? (
                 probeReport.notion.missingEnvVars.map((envName) => (
                   <code key={envName} className="op-env-pill missing">
-                    {envName}
+                    Missing key: {envName}
                   </code>
                 ))
               ) : (
@@ -1731,7 +1692,7 @@ export default function Connectors() {
               <div className="op-row op-between">
                 <strong>
                   Request ready{' '}
-                  {postizServerResult ? '(API /api/v1/postiz/dry-run)' : '(local)'}
+                  {postizServerResult ? '(server)' : '(local)'}
                 </strong>
                 <div className="op-row">
                   <span className="op-tag route">

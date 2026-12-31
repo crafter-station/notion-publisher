@@ -161,7 +161,6 @@ function summary(row: Row) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     revision: row.revision,
-    liveAllowed: false,
   };
 }
 export async function loadRun(ctx: Ctx, id: string) {
@@ -259,7 +258,7 @@ export async function executeDryRun(
     throw new ApiError(
       409,
       'set_mismatch',
-      'The draft has a different pinned set. Create a new dry run.',
+      'The draft has a different pinned set. Create a new preview.',
     );
   const customRules = await loadWorkspaceRoutingRules(ctx.db, ctx.workspaceId);
   const set = previous
@@ -376,7 +375,6 @@ export async function executeDryRun(
         ...plan,
         draftId,
         draftRevision: draft.revision,
-        liveAllowed: false,
         persisted: false,
       },
     };
@@ -498,7 +496,7 @@ export async function createDispatch(
     throw new ApiError(
       400,
       'invalid_dispatch',
-      'Only dry-run destination and schedule options are accepted.',
+      'Only preview destination and schedule options are accepted.',
     );
   return verify(ctx, id, input.data, undefined, readOnly);
 }

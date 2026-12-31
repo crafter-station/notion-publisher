@@ -176,7 +176,6 @@ export async function listCampaignPresets(request: Request) {
   const custom = rows.results.map(mapRow);
   return respond({
     items: [...BUILT_IN_CAMPAIGN_PRESETS, ...custom],
-    liveAllowed: false,
   });
 }
 
@@ -280,7 +279,7 @@ export async function createCampaignPreset(request: Request) {
     updatedAt: now,
   };
 
-  return respond({ ...preset, liveAllowed: false }, 201);
+  return respond({ ...preset }, 201);
 }
 
 export async function deleteCampaignPreset(request: Request, id: string) {
@@ -314,5 +313,5 @@ export async function deleteCampaignPreset(request: Request, id: string) {
       'Campaign preset not found.',
     );
   }
-  return respond({ deleted: true, id: trimmedId, liveAllowed: false });
+  return respond({ deleted: true, id: trimmedId });
 }

@@ -69,9 +69,11 @@ test('dry-run validates payload and does not call fetch', async () => {
   assert.ok(!('publish_at' in result.payload));
 });
 
-test('live create stays dry-run without TYPEFULLY_PUBLISH_LIVE', async () => {
+test('explicit typefully action calls the provider once', async () => {
   let fetchCalls = 0;
-  globalThis.fetch = (async () => {
+  globalThis.fetch = (async (url, init) => {
+    assert.equal(url, 'https://api.typefully.com/v2/social-sets/2/drafts');
+    assert.equal(JSON.parse(String(init?.body)).publish_at, 'now');
     fetchCalls += 1;
     return new Response('{}', { status: 201 });
   }) as typeof fetch;
@@ -81,8 +83,8 @@ test('live create stays dry-run without TYPEFULLY_PUBLISH_LIVE', async () => {
     { social_set_id: 2, platforms: { x: 'hi' } },
     { dryRun: false }
   );
-  assert.equal(result.dry_run, true);
-  assert.equal(fetchCalls, 0);
+  assert.equal(result.dry_run, false);
+  assert.equal(fetchCalls, 1);
 });
 
 test('extractTypefullyContent uses Caption fallback and Typefully Account', () => {
@@ -100,4 +102,38 @@ test('extractTypefullyContent uses Caption fallback and Typefully Account', () =
   assert.ok(content.platforms.x?.includes('part two'));
   assert.ok(content.platforms.linkedin?.startsWith('LI only'));
   assert.ok(content.platforms.mastodon?.startsWith('Masto'));
+});
+
+test('Typefully discovers exactly one social set and never guesses across pages', async () => {
+  const service = new TypefullyService('test-key');
+  const input = { platforms: { x: 'Selected post' } };
+  let posts = 0;
+  let sets: { results: { id: number }[]; next?: string } = { results: [{ id: 123 }] };
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === 'GET') {
+      assert.equal(url, 'https://api.typefully.com/v2/social-sets');
+      return Response.json(sets);
+    }
+    posts++;
+    assert.equal(url, 'https://api.typefully.com/v2/social-sets/123/drafts');
+    return Response.json({ id: 'receipt' });
+  };
+  await service.createDraft(input, { dryRun: false });
+  for (sets of [{ results: [] }, { results: [{ id: 123 }, { id: 456 }] }, { results: [{ id: 123 }], next: 'next' }]) {
+    await assert.rejects(service.createDraft(input, { dryRun: false }), /exact TYPEFULLY_SOCIAL_SET_ID/);
+  }
+  assert.equal(posts, 1);
+});
+
+test('Typefully missing key and ambiguous write errors do not trigger another attempt', async () => {
+  const input = { social_set_id: 1, platforms: { x: 'Selected post' } };
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests++;
+    throw new Error('connection reset');
+  };
+  await assert.rejects(new TypefullyService('').createDraft(input, { dryRun: false }), /Missing key: TYPEFULLY_API_KEY/);
+  assert.equal(requests, 0);
+  await assert.rejects(new TypefullyService('test-key').createDraft(input, { dryRun: false }), /connection reset/);
+  assert.equal(requests, 1);
 });

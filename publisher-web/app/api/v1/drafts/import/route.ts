@@ -242,7 +242,7 @@ export async function POST(request: Request) {
         throw new ApiError(
           400,
           'invalid_import',
-          'Formato de lote inválido. Solo se aceptan borradores y opciones Dry-Run.',
+          'Invalid batch. Only drafts and preview options are accepted.',
         );
       }
       defaultOrchestrate = parsedJson.data.orchestrateDryRun ?? false;
@@ -346,7 +346,6 @@ export async function POST(request: Request) {
         format,
         importedCount: results.length,
         orchestratedCount: results.filter((r) => r.orchestrated).length,
-        liveAllowed: false,
         items: results,
       },
       201,

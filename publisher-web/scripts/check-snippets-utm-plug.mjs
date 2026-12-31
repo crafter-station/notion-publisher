@@ -166,7 +166,7 @@ assert.equal(
 // 3. Content Snippets D1 CRUD API checks
 assert.equal((await fetch(base + '/api/v1/snippets')).status, 401);
 const initialList = await api('snippets');
-assert.equal(initialList.liveAllowed, false);
+assert.equal(initialList.liveAllowed, undefined);
 assert(Array.isArray(initialList.items) && initialList.items.length >= 3);
 for (const expectedId of [
   'builtin-cta-newsletter',
@@ -194,7 +194,7 @@ const createdSnippet = await api(
 );
 assert.equal(createdSnippet.builtIn, false);
 assert.equal(createdSnippet.channelScope, 'X');
-assert.equal(createdSnippet.liveAllowed, false);
+assert.equal(createdSnippet.liveAllowed, undefined);
 
 const afterCreate = await api('snippets?channel=X');
 assert(afterCreate.items.some((item) => item.id === createdSnippet.id));
@@ -329,7 +329,7 @@ try {
     arguments: { category: 'first_comment' },
   });
   assert(!res.isError);
-  assert.equal(res.structuredContent.liveAllowed, false);
+  assert.equal(res.structuredContent.liveAllowed, undefined);
   assert(
     res.structuredContent.items.some(
       (i) => i.id === 'builtin-first-comment-link',

@@ -34,5 +34,5 @@ export const POST = (request: Request) =>
     if (mode === 'iterate' && !current.trim())
       throw new ApiError(400, 'missing_post', 'Write or generate a post before iterating.');
     const result = await writeDraft({ mode, inputs, current, instruction, channel });
-    return respond({ ...result, mode, dryRunOnly: true, liveAllowed: false });
+    return respond({ ...result, mode });
   });

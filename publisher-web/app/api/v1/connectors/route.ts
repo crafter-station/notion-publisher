@@ -9,5 +9,5 @@ export const GET = (request: Request) =>
       ctx.db,
       ctx.workspaceId,
     );
-    return respond({ items: connectors(customRules), liveAllowed: false });
+    return respond({ items: connectors(customRules) });
   });

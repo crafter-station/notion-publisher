@@ -11,5 +11,5 @@ export const POST = (request: Request) => handle(async () => {
   const event = normalizeEvent(input as Record<string, unknown>);
   const errors = eventErrors(event);
   if (errors.length) throw new ApiError(400, 'invalid_event', errors.join(' '));
-  return respond({ event, provider: 'Open Publisher Events', targets: fanOutEvent(event), dryRunOnly: true, liveAllowed: false });
+  return respond({ event, provider: 'Open Publisher Events', targets: fanOutEvent(event) });
 });

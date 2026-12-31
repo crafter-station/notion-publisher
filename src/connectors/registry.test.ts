@@ -8,7 +8,7 @@ test('every registered connector implements validate/publish/capabilities', () =
     assert.equal(typeof c.publish, 'function');
     const cap = c.capabilities();
     assert.equal(cap.id, c.id);
-    assert.equal(cap.dryRunDefault, true);
+    assert.ok(!("liveAllowed" in cap));
     assert.ok(cap.webhook.startsWith('POST /webhooks/'));
   }
 });
@@ -25,7 +25,7 @@ test('resolveConnectorId maps Canales Conector + Familia', () => {
   assert.equal(resolveConnectorId({ canalNombre: 'Reddit r/test', canalConector: 'Composio' }), 'composio-reddit');
 });
 
-test('getConnector returns the restream dry-run-only adapter', () => {
+test('getConnector returns the Restream event adapter', () => {
   const cap = getConnector('restream').capabilities();
-  assert.equal(cap.liveAllowed, false);
+  assert.equal(cap.webhook, 'POST /webhooks/publish-restream');
 });

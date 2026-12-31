@@ -1,3 +1,4 @@
+import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
 import type { ConnectionInventory } from './connections';
 
@@ -18,7 +19,7 @@ export async function redditConnections(): Promise<ConnectionInventory> {
   if (!config.COMPOSIO_API_KEY || !config.COMPOSIO_USER_ID) return result;
   const signal = AbortSignal.timeout(20000);
   async function request(path: string, body?: object) {
-    const response = await fetch(
+    const response = await providerFetch(
       'https://backend.composio.dev/api/v3.1' + path,
       {
         method: body ? 'POST' : 'GET',

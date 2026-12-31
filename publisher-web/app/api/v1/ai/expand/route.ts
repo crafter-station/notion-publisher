@@ -19,5 +19,5 @@ export const POST = (request: Request) =>
     if (!body.trim() && !title.trim())
       throw new ApiError(400, 'missing_content', 'Write or generate a post before expanding.');
     const result = await expandDraft({ title, body, contentType });
-    return respond({ ...result, dryRunOnly: true, liveAllowed: false });
+    return respond({ ...result });
   });

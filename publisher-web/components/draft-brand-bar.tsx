@@ -1,7 +1,7 @@
 'use client';
 
 // Brand selector for a draft plus the resolved route per destination.
-// Resolution: draft -> brand -> network -> provider instance -> provider. Dry-run only.
+// Resolution: draft -> brand -> network -> provider instance -> provider.
 import { useEffect, useState } from 'react';
 import type { BrandRouteContext, BrandRouteResolution } from '../lib/destination-route';
 

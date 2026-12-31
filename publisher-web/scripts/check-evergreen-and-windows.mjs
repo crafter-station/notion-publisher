@@ -44,8 +44,8 @@ function assertWindowShape(window, expected) {
 }
 
 function assertFlags(value) {
-  assert.equal(value.dryRunOnly, true);
-  assert.equal(value.liveAllowed, false);
+  assert.equal(value.dryRunOnly, undefined);
+  assert.equal(value.liveAllowed, undefined);
   assert.equal(value.externalCallsMade, 0);
 }
 
@@ -82,8 +82,8 @@ function assertSeparated(simulation, ruleId, xIso, threadsIso, xShifted) {
   const keys = new Set(simulation.slots.map((item) => item.dedupKey));
   assert.equal(keys.size, simulation.slots.length);
   for (const slot of simulation.slots) {
-    assert.equal(slot.dryRunOnly, true);
-    assert.equal(slot.liveAllowed, false);
+    assert.equal(slot.dryRunOnly, undefined);
+    assert.equal(slot.liveAllowed, undefined);
     assert.equal(slot.requiresA3Approval, true);
     assert.equal(slot.channel === 'X' || slot.channel === 'Threads', true);
     assert.equal(slot.channel.includes('/'), false);
@@ -91,7 +91,7 @@ function assertSeparated(simulation, ruleId, xIso, threadsIso, xShifted) {
 }
 
 function flags(extra = {}) {
-  return { dryRunOnly: true, liveAllowed: false, ...extra };
+  return { ...extra };
 }
 
 async function putWindow(fields) {
@@ -325,7 +325,7 @@ try {
     201,
   );
   ruleId = created.rule.id;
-  assert.equal(created.rule.dryRunOnly, true);
+  assert.equal(created.rule.dryRunOnly, undefined);
   assert.equal(created.rule.active, true);
   assert.deepEqual(created.rule.channels, ['X', 'Threads']);
   assertFlags(created);
@@ -336,7 +336,7 @@ try {
 
   const paused = await api('evergreen/' + encodeURIComponent(ruleId), 'PATCH', flags({ active: false }));
   assert.equal(paused.rule.active, false);
-  assert.equal(paused.rule.dryRunOnly, true);
+  assert.equal(paused.rule.dryRunOnly, undefined);
 
   const pausedPreview = await api(
     'evergreen/preview',

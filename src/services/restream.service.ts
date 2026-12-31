@@ -1,5 +1,6 @@
 import { env } from '../config/env';
-import { ConnectorDryRunResult, isDryRun, PublishModeOptions } from '../connectors/dry-run';
+import { providerRequest } from './provider-http';
+import { ConnectorResult, isDryRun, PublishModeOptions } from '../connectors/dry-run';
 
 export const RESTREAM_API_BASE = 'https://api.restream.io/v2';
 
@@ -76,42 +77,18 @@ export function buildRestreamCreatePayload(input: RestreamCreateInput): {
 }
 
 export class RestreamService {
-  private headers: Record<string, string>;
-  private base: string;
+  constructor(private token = env.RESTREAM_ACCESS_TOKEN, private base = RESTREAM_API_BASE) {}
 
-  constructor(token: string = env.RESTREAM_ACCESS_TOKEN, base: string = RESTREAM_API_BASE) {
-    this.headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    };
-    this.base = base.replace(/\/$/, '');
-  }
-
-  /**
-   * Create or schedule a Restream event (not go-live).
-   * Always dry-run: builds and validates POST /v2/user/events/new, never calls it.
-   * StreamYard is out of scope.
-   */
   async createEvent(
     input: RestreamCreateInput,
     options: PublishModeOptions = {}
-  ): Promise<ConnectorDryRunResult<RestreamCreateEventPayload & { path: string }>> {
-    if (!isDryRun(options)) {
-      throw new Error(
-        'Restream live create is disabled. Connector is create/schedule dry-run only (no go-live, no StreamYard).'
-      );
-    }
-
+  ): Promise<ConnectorResult<RestreamCreateEventPayload & { path: string }>> {
     const built = buildRestreamCreatePayload(input);
-    if (built.missing.length) {
-      throw new Error(`Incomplete Restream payload: ${built.missing.join('; ')}`);
-    }
-
-    return {
-      dry_run: true,
-      called_publish: false,
-      payload: { ...built.payload, path: built.path },
-    };
+    if (built.missing.length) throw new Error(`Incomplete Restream payload: ${built.missing.join('; ')}`);
+    const payload = { ...built.payload, path: built.path };
+    if (isDryRun(options)) return { dry_run: true, called_publish: false, payload };
+    if (!this.token.trim()) throw new Error('Missing key: RESTREAM_ACCESS_TOKEN');
+    const response = await providerRequest(this.base, built.path, `Bearer ${this.token}`, 'POST', built.payload);
+    return { dry_run: false, called_publish: true, payload, response };
   }
 }

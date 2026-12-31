@@ -20,14 +20,12 @@ export type ConnectorValidation = {
 export type ConnectorCapabilities = {
   id: ConnectorId;
   distributor: string;
-  dryRunDefault: boolean;
-  liveAllowed: boolean;
   webhook: string;
   notes: string;
 };
 
 export type PublishOptions = {
-  /** Default true. Live requires the Content OS live gate + connector flag. */
+  /** Omit for preview. */
   dryRun?: boolean;
 };
 

@@ -77,9 +77,9 @@ const unitReport = buildCampaignHandoff({
   ],
 });
 
-assert.equal(unitReport.dryRunOnly, true);
-assert.equal(unitReport.liveGate, 'off');
-assert.equal(unitReport.liveAllowed, false);
+assert.equal(unitReport.dryRunOnly, undefined);
+assert.equal(unitReport.liveGate, undefined);
+assert.equal(unitReport.liveAllowed, undefined);
 assert.equal(unitReport.timezone, 'America/Lima');
 assert.equal(unitReport.generatedAtLimaIso, '2026-12-28T10:00:00-05:00');
 assert.equal(unitReport.runs[0].items[0].scheduledAtLimaIso, '2026-12-29T09:00:00-05:00');
@@ -87,10 +87,10 @@ assert.equal(unitReport.runs[0].items[0].dedupKey, 'dedup:draft-unit-1:v2:X:type
 assert(!unitReport.runs[0].items[0].copyExcerpt.includes(fakeSecret));
 
 const unitMd = renderCampaignHandoffMarkdown(unitReport);
-assert(unitMd.includes('# Open Publisher - Campaign Dry-Run Handoff Checklist'));
-assert(unitMd.includes('DRY-RUN ONLY'));
-assert(unitMd.includes('liveGate: off'));
-assert(unitMd.includes('liveAllowed: false'));
+assert(unitMd.includes('# Open Publisher - Campaign Preview Handoff Checklist'));
+assert(unitMd.includes('Campaign Preview Handoff Checklist'));
+assert(unitMd.includes('liveGate: off') === false);
+assert(unitMd.includes('liveAllowed: false') === false);
 assert(unitMd.includes('America/Lima'));
 assert(unitMd.includes('2026-12-29T09:00:00-05:00'));
 assert(unitMd.includes('dedup:draft-unit-1:v2:X:typefully-42-x'));
@@ -193,10 +193,10 @@ try {
     'Markdown export must include .md attachment filename',
   );
   const mdBody = await mdRes.text();
-  assert(mdBody.includes('# Open Publisher - Campaign Dry-Run Handoff Checklist'));
-  assert(mdBody.includes('DRY-RUN ONLY'));
-  assert(mdBody.includes('liveGate: off'));
-  assert(mdBody.includes('liveAllowed: false'));
+  assert(mdBody.includes('# Open Publisher - Campaign Preview Handoff Checklist'));
+  assert(mdBody.includes('Campaign Preview Handoff Checklist'));
+  assert(mdBody.includes('liveGate: off') === false);
+  assert(mdBody.includes('liveAllowed: false') === false);
   assert(mdBody.includes('America/Lima'));
   assert(mdBody.includes('-05:00'));
   assert(mdBody.includes(`${uniqueTag} Campaign`));
@@ -215,9 +215,9 @@ try {
   assert.equal(jsonRes.status, 200);
   const jsonBody = await jsonRes.json();
   assert.equal(jsonBody.format, 'json');
-  assert.equal(jsonBody.dryRunOnly, true);
-  assert.equal(jsonBody.liveGate, 'off');
-  assert.equal(jsonBody.liveAllowed, false);
+  assert.equal(jsonBody.dryRunOnly, undefined);
+  assert.equal(jsonBody.liveGate, undefined);
+  assert.equal(jsonBody.liveAllowed, undefined);
   assert.equal(jsonBody.timezone, 'America/Lima');
   assert.equal(jsonBody.summary.totalRuns, 1);
   assert.equal(jsonBody.summary.totalItems, 2);
@@ -226,7 +226,7 @@ try {
   for (const item of jsonBody.runs[0].items) {
     assert(item.scheduledAtLimaIso?.endsWith('-05:00'));
     assert(item.dedupKey.startsWith(`dedup:${draft.id}:v${draft.revision}:`));
-    assert.equal(item.liveAllowed, false);
+    assert.equal(item.liveAllowed, undefined);
     assert(item.utmSummary.taggedUrls >= 1);
   }
   const xItem = jsonBody.runs[0].items.find((i) => i.channelId === 'X');
@@ -281,9 +281,9 @@ try {
     assert(!mcpRes.isError, 'export_campaign_handoff MCP call must succeed');
     const sc = mcpRes.structuredContent;
     assert.equal(sc.format, 'markdown');
-    assert.equal(sc.dryRunOnly, true);
-    assert.equal(sc.liveGate, 'off');
-    assert.equal(sc.liveAllowed, false);
+    assert.equal(sc.dryRunOnly, undefined);
+    assert.equal(sc.liveGate, undefined);
+    assert.equal(sc.liveAllowed, undefined);
     assert.equal(sc.timezone, 'America/Lima');
     assert.equal(sc.summary.totalRuns, 1);
     assert(sc.markdown.includes(`${uniqueTag} Campaign`));

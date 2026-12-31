@@ -89,7 +89,6 @@ export async function listRoutingRules(request: Request) {
   return respond({
     items,
     defaults: defaultRoutingMap(),
-    liveAllowed: false,
   });
 }
 
@@ -132,7 +131,6 @@ export async function saveRoutingRule(request: Request) {
       channelId,
       connectorOrder: supported,
       effectiveOrder: supported,
-      liveAllowed: false,
     });
   }
 
@@ -192,6 +190,5 @@ export async function saveRoutingRule(request: Request) {
     effectiveOrder,
     updatedBy: saved?.updated_by ?? ctx.userId,
     updatedAt: saved?.updated_at ?? now,
-    liveAllowed: false,
   });
 }

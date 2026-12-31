@@ -554,7 +554,7 @@ export function Approvals() {
       )}
       {visibleRunItems.length > 0 && (
         <div className="op-pending-runs-a3" data-pending-runs-a3="true">
-          <h3>Simulated runs awaiting A3</h3>
+          <h3>Previews awaiting A3</h3>
           {visibleRunItems.slice(0, runLimit).map((item) => {
             const deciding =
               pendingRunDecision?.key === item.key ? pendingRunDecision : null;
@@ -675,11 +675,11 @@ export function Approvals() {
           {visibleRunItems.length > 50 && (
             <div className="op-row" data-review-display="runs" style={{ marginTop: 12 }}>
               <small>
-                {'Showing ' + Math.min(runLimit, visibleRunItems.length) + ' of ' + visibleRunItems.length + ' simulated items. Search and filters include all items.'}
+                {'Showing ' + Math.min(runLimit, visibleRunItems.length) + ' of ' + visibleRunItems.length + ' preview items. Search and filters include all items.'}
               </small>
               {runLimit < visibleRunItems.length && (
                 <button type="button" onClick={() => showMore('runs')}>
-                  Show more simulated items
+                  Show more preview items
                 </button>
               )}
             </div>

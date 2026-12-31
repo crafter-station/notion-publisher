@@ -1,5 +1,5 @@
 // Multi-instance provider accounts. Stores labels, env var NAMES and channel ids only.
-// Never stores or returns secret values. Dry-run only.
+// Never stores or returns secret values.
 import { env } from 'cloudflare:workers';
 import { ApiError, context, respond } from './context';
 import { readInput } from './drafts';
@@ -109,8 +109,6 @@ function payload(instances: ProviderInstance[]) {
     instances,
     channelMap: aggregateChannelMap(instances),
     providers: providerDefinitions,
-    dryRunOnly: true,
-    liveAllowed: false,
   };
 }
 

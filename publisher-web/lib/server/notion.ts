@@ -1,3 +1,4 @@
+import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
 import { ApiError } from './context';
 
@@ -122,7 +123,7 @@ function notionReader(token: string, version = '2022-06-28') {
   async function read(path: string, query?: object) {
     let response: Response;
     try {
-      response = await fetch('https://api.notion.com/v1/' + path, {
+      response = await providerFetch('https://api.notion.com/v1/' + path, {
         method: query ? 'POST' : 'GET',
         headers,
         ...(query ? { body: JSON.stringify(query) } : {}),

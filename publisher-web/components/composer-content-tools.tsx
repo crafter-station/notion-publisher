@@ -85,7 +85,7 @@ export function FanOutPanel({
         <div className="fan-out-panel" data-fan-out-panel="true">
           <div className="fan-out-head">
             <strong>Suggested channels</strong>
-            <small>{provider.label} · dry-run · accept writes the variant as custom copy</small>
+            <small>{provider.label} · accept writes the variant as custom copy</small>
           </div>
           <ul>
             {proposals.map((p) => {

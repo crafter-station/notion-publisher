@@ -2,7 +2,7 @@ import { channelCatalog } from './channels';
 
 // Channel coverage for the onboarding meter.
 // "Covered" means the channel has a route through an existing provider
-// (Typefully via Composio, Postly, Composio, MySkool, Luma, Gumroad, GitHub,
+// (Typefully, Postly, Composio, MySkool, Luma, Gumroad, GitHub,
 // Restream, ONCE) or an existing native route. Postiz is compatibility only,
 // so Postiz-only channels are "Route ready, credentials pending".
 

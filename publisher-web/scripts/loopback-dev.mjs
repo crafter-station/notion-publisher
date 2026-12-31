@@ -2,6 +2,7 @@
 // Starts the vinext dev server on an internal loopback port and exposes it on
 // localhost:3000 through two loopback-only listeners (127.0.0.1 and ::1).
 // Nothing listens on LAN or other interfaces.
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
@@ -10,10 +11,11 @@ const PUBLIC_PORT = Number(process.env.LOOPBACK_PORT || 3000);
 const INTERNAL_PORT = Number(process.env.LOOPBACK_INTERNAL_PORT || 3100);
 const INTERNAL_HOST = '127.0.0.1';
 
+const token = randomUUID();
 const child = spawn(
   process.execPath,
   ['node_modules/vinext/dist/cli.js', 'dev', '--port', String(INTERNAL_PORT), '--hostname', INTERNAL_HOST],
-  { stdio: 'inherit', env: process.env },
+  { stdio: 'inherit', env: { ...process.env, OPEN_PUBLISHER_SCHEDULER_TOKEN: token } },
 );
 
 function proxyRequest(req, res) {
@@ -66,3 +68,21 @@ child.on('exit', (code) => {
   for (const s of servers) s.close();
   process.exit(code ?? 0);
 });
+
+let ticking = false;
+setInterval(async () => {
+  if (ticking) return;
+  ticking = true;
+  try {
+    const response = await fetch('http://' + INTERNAL_HOST + ':' + INTERNAL_PORT + '/api/v1/publications/tick', {
+      method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + token },
+      signal: AbortSignal.timeout(120000),
+    });
+    if (!response.ok) console.warn('[scheduler] HTTP', response.status);
+    await response.body?.cancel();
+  } catch {
+    console.warn('[scheduler] Local server unavailable');
+  } finally {
+    ticking = false;
+  }
+}, 15000).unref();

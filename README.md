@@ -2,7 +2,7 @@
 
 # Open Publisher
 
-**Open Publisher: the umbrella that publishes to the most channels through providers.** Write once from **Notion** or **RSS/JSON feeds**, route through **providers**, and reach **channels** across **events**, **products**, **social**, **games**, and **music/podcast**. Local, agent-first app and CLI. Dry-run by default.
+**Open Publisher: the umbrella that publishes to the most channels through providers.** Write once from **Notion** or **RSS/JSON feeds**, route through **providers**, and reach **channels** across **events**, **products**, **social**, **games**, and **music/podcast**. Local, agent-first app and CLI. Publishing requires confirmation.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178C6?logo=typescript&logoColor=white)](./package.json)
 [![Node](https://img.shields.io/badge/Node-%3E%3D18-339933?logo=nodedotjs&logoColor=white)](./package.json)
@@ -52,8 +52,8 @@ Open Publisher is a local, agent-first publishing workspace with a web app (`pub
 ### Principles
 
 - **Local agent-first.** The app detects local agent CLIs (Claude Code, Codex CLI, Gemini CLI) and uses the subscription you already pay for. Login state is read from each CLI status command; credentials are never read. Bring your own API key stays under Advanced.
-- **Dry-run gate.** Publishing stays dry-run unless the live gate and tokens are enabled on the host. Dry-run never fabricates external publish IDs.
-- **Open-core.** The core workspace, catalog, routing and dry-run engine are the open base; hosted and team features can build on top.
+- **Confirmation.** Review the resolved account for every channel before publishing.
+- **Open-core.** The core workspace, catalog, routing and publishing engine are the open base; hosted and team features can build on top.
 
 > Note: older sections below use "Sources / Distributors" for what this model calls providers. The layer definitions above are the current ones.
 
@@ -85,9 +85,9 @@ See [BRANDS.md](./docs/open-publisher/BRANDS.md) for account details and local s
 | --- | --- | --- |
 | Social | Postly, Typefully, Postiz | Base social publishing routes, with separate accounts per brand |
 | Social | Composio | Social route to Reddit |
-| Social | Upload-Post, Zernio, Buffer | Dry-run request payloads through `POST /api/v1/provider-payloads` |
-| Events | Open Publisher (native) | `/events` prepares native dry-run requests for Luma, Eventbrite and Meetup, and a copy-ready manual handoff for Partiful |
-| Live streaming | Restream | Documented live destinations; dry-run create-event requests only |
+| Social | Upload-Post, Zernio, Buffer | Preview request payloads through `POST /api/v1/provider-payloads` |
+| Events | Open Publisher (native) | `/events` supports confirmed creation for Luma, Eventbrite and Meetup, and a copy-ready manual handoff for Partiful |
+| Live streaming | Restream | Documented live destinations; confirmed event creation |
 | Live streaming | Livepush | Documented live destinations; no delivery adapter |
 | Podcasts | Transistor, Buzzsprout | Documented podcast episode capabilities; no delivery adapter |
 | Games | Gameshipper (stub) | Steam, itch.io and GitHub Releases |
@@ -111,21 +111,18 @@ See [FORMATS.md](./docs/open-publisher/FORMATS.md).
 
 1. Select destinations and formats in the composer. **Draft limit checks** compares the draft's text, titles, descriptions and attached media with documented limits. Warnings link to official sources; unknown limits are labeled unknown.
 2. For X, Bluesky, Threads and Mastodon, the editor counter and channel previews use the same counting rules as the draft checks. Use **Split into thread** when a post is too long; splitting preserves emoji sequences and detected links. For standard X posts, links with or without http:// or https:// count as 23 weighted characters.
-3. Open **Provider dry-run previews**, which starts with the selected brand's routes, to choose a provider for a destination, then copy or download the local preview. No credentials are required, saved routes do not change, and nothing is sent. Restream previews include the documented create-event request and separate steps for attached videos and cover images.
+3. Open **Provider previews**, which starts with the selected brand's routes, to choose a provider for a destination, then copy or download the local preview. No credentials are required, saved routes do not change, and nothing is sent. Restream previews include the documented create-event request and separate steps for attached videos and cover images.
 4. For events, open `http://localhost:3000/events`. Times are interpreted in the event's timezone. Invalid or reversed times are rejected, and changing the form marks the generated preview as outdated. Eventbrite and Meetup previews list missing identifiers with setup hints. Use **Eventbrite and Meetup identifiers** to fill them in. Select **Save identifiers** to remember only these IDs in this browser, or **Clear saved identifiers** to remove them. Meetup requests use [the current GraphQL endpoint](https://www.meetup.com/graphql/guide/), `https://api.meetup.com/gql-ext` (checked 2026-12-31).
 
 These checks do not prevent saving a draft.
 
-### Dry-run gate
+### Confirm a publication
 
-Publishing is dry-run by default, and dry-run never fabricates external publish IDs. The Content OS gate, `resolveLiveGate()` in `src/connectors/live-gate.ts`, allows live delivery only when all of these are true:
+Save a draft and choose its channels. **Preview** shows the channel layout or request payload without delivering it. **Publish** opens a review of the channel, provider, account and brand. Confirm only when you intend to send. For a future time, keep the local scheduler running and cancel in Queue before delivery begins.
 
-1. `CONTENT_OS_PUBLISH_LIVE=true`.
-2. The account is active (`Cuenta Estado = Activa`).
-3. The publication mode is `live`.
-4. The channel connector state is `live`.
+[Web setup and provider limits](publisher-web/README.md) · [Runbook and isolated tests](docs/open-publisher/HOW-TO-RUN.md)
 
-Alias webhooks also require the connector's `*_PUBLISH_LIVE` flag, which is off by default. The new social provider adapters and the native events provider only prepare dry-run payloads. Run the verification suite from `publisher-web` with `npm run test:dry-run`.
+The web scheduler reads only confirmed snapshots in `publications`. Previous queue entries and CLI orchestration requests are preview history. There is no automatic retry of uncertain writes. Check each receipt before deciding whether a new post is appropriate.
 
 ---
 
@@ -137,9 +134,9 @@ Source: [`docs/assets/publisher-capability-flow.excalidraw`](./docs/assets/publi
 
 ```text
 Notion CMS  →  Open Publisher backend
-                    ├─ Events         → Luma (live · dry-run gate) · Eventbrite via Composio (live · dry-run) · Restream (live · dry-run only)
-                    ├─ Products       → Gumroad (live · dry-run gate) · GitHub (live · dry-run gate · TheVeller) · Skool/MySkool (discover)
-                    ├─ Social         → Postly (live · dry-run gate) · Composio Reddit (live · dry-run gate) · Typefully (live · dry-run · keys pending) · Postiz (live · dry-run · keys pending)
+                    ├─ Events         → Luma (confirmed) · Eventbrite via Composio (confirmed) · Restream (event creation)
+                    ├─ Products       → Gumroad (confirmed) · GitHub (confirmed · TheVeller) · Skool/MySkool (discover)
+                    ├─ Social         → Postly (confirmed) · Composio Reddit (confirmed) · Typefully (confirmed · keys pending) · Postiz (confirmed · keys pending)
                     └─ Music/Podcast  → ONCE.app (stub)
 ```
 
@@ -155,13 +152,13 @@ Same **product** can ship to **Gumroad + GitHub + Skool** (Skool also adds commu
 
 **Content OS (new):** five Notion databases (📡 Canales, 🪪 Cuentas, 🧩 Piezas, 🚀 Publicaciones, 🥇 My Templates).  
 They sit under the Content OS page (`404da2435b4681eebbe6c73f68060bdd`). That page lives in the Workspaces data source `e28e7216-8dc3-4a77-a7ef-e81606bf39c8` (ancestor collection, not a database id). Schema snapshot: [`schema/notion-snapshot.json`](./schema/notion-snapshot.json) (v2).  
-`POST /webhooks/publish` takes a Pieza and routes each ready Publicacion by Cuenta Connector. **Dry-run default.** Live needs `CONTENT_OS_PUBLISH_LIVE=true` + Cuenta Estado=`Activa` + Publicacion Modo=`live` (empty Modo = dry-run) + Canal Estado del conector=`live`. `Publicado el` is written only on a real publish (feeds the Piezas `Publicaciones (publicadas)` rollup). Optional Piezas design fields (`Módulo`, `Formato`, `Ratio`, `Tamaño px`, `Slides`, `Código de plantilla`, `Template origen Futuraria`, `Status de diseño`) pass through on to-cms / migrate when present. Publicaciones `Image (versión)` overrides the Pieza `Image` when set.
+The Content OS webhook requires an authenticated `POST /webhooks/publish?live=true`, an active account (`Activa`), publication mode `live` and connector state `live`.
 
-**Sources with a publish client today (all dry-run until the gate + token are on):** Gumroad + Postly + Luma + GitHub (TheVeller) + Composio Reddit / Eventbrite + Typefully + Postiz + Restream (Restream **never** go-live).  
+**Sources with a publish client today (require credentials and confirmation):** Gumroad + Postly + Luma + GitHub (TheVeller) + Composio Reddit / Eventbrite + Typefully + Postiz + Restream (Restream **never** go-live).  
 **Discover (code):** Skool via MySkool read API (needs valid `sk_live_…`; write = [#4](https://github.com/crafter-station/openpublisher/issues/4) blocked).  
 **Discover (Content OS catalog only):** [📡 Canales](#content-os--canales-en-discover) — ~40 destinos with an API, **no** webhook in this repo.  
 **Mapped (stub):** ONCE.  
-Typefully never sends `publish_at`. Typefully / Postiz: **code on main**; host still needs keys + `*_PUBLISH_LIVE`.
+
 Favicons: [`docs/assets/logos/`](./docs/assets/logos/).
 
 **The product value is the destination layer:** one workspace orchestrates multiple
@@ -175,37 +172,27 @@ Notion connection/record diagnostics view. The same catalog is exposed through
 
 **Discovery update (2026-09-11):** Typefully social-set details, read through Composio, returned connected accounts for X, LinkedIn, Threads, Bluesky, Mastodon and Substack. Substack is now included in the web catalog and text editor. This proves account discovery, not publishing support for every format.
 
-**Current verification:** hosted Notion reads work; hosted provider identity/account
-reads work for Postly, Gumroad, Luma, GitHub and MySkool. Private Typefully draft
-creation via Composio has been verified in the local backend. The hosted editor
-still stores drafts separately; bidirectional Notion sync, full per-channel editors
-and publishing from the web are not complete. Historical Postly failures require
-reconciliation; they do not indicate that Notion authentication is failing.
-
-
-Every `POST /webhooks/*` requires `Authorization: Bearer $WEBHOOK_TOKEN` (`WEBHOOK_TOKEN` ≥ 32; server will not boot without it). After [#21](https://github.com/crafter-station/openpublisher/pull/21) Luma / Gumroad / GitHub / Postly / Composio also go through `resolveLiveGate` → **dry-run** until Ignacio turns the gate + token on the host. Typefully / Postiz stay on their own `*_PUBLISH_LIVE` flags (keys still pending). Restream is dry-run only (never go-live).
-
-**`*_PUBLISH_LIVE` does not activate live on its own.** Alias webhooks call `resolveConnectorLiveGate` without `cuentaEstado`, `publicacionModo`, or `canalEstadoDelConector`, so [`src/connectors/live-gate.ts`](./src/connectors/live-gate.ts) (the checks around lines 68–76) always returns dry-run. That is intentionally safe. Passing those Content OS values from Notion is future work — not implemented.
+Root provider webhooks require a bearer `WEBHOOK_TOKEN` of at least 32 characters and an explicit `?live=true` to publish. Use `/webhooks/draft-typefully?action=draft` only for private draft creation. Keep the web workflow for mapped brands and attached Typefully files.
 
 ---
 
 ## Status matrix
 
-Sources / Distributors (`Source Tags`). After [#21](https://github.com/crafter-station/openpublisher/pull/21) every `/webhooks/*` needs `WEBHOOK_TOKEN` (≥32). Gated sources (Luma, Gumroad, GitHub, Postly, Composio) also pass `resolveLiveGate` → **dry-run** until Ignacio turns the gate + token on the host. Typefully / Postiz: code on main, own `*_PUBLISH_LIVE`, keys pending. Restream: dry-run only. **Do not** read a Content OS 📡 Canales `discover` row as a live connector.
+This catalog includes discovery and preview routes. A listing alone does not establish publishing permissions.
 
 | | Name | Site | Layer | Status |
 |---|---|---|---|---|
 | <img src="docs/assets/logos/notion.png" width="20" alt=""> | **Notion** | [notion.so](https://www.notion.so/) | CMS | **live** (SSOT) |
-| <img src="docs/assets/logos/luma.png" width="20" alt=""> | **Luma** | [luma.com](https://luma.com/) | Events | **live · dry-run** (gate) |
-| <img src="docs/assets/logos/eventbrite.png" width="20" alt=""> | **Eventbrite** via Composio | [eventbrite.com](https://eventbrite.com/) | Events | **live · dry-run** |
-| | **Restream** | [restream.io](https://restream.io/) | Events | **live · dry-run only** (never go-live) |
-| <img src="docs/assets/logos/gumroad.png" width="20" alt=""> | **Gumroad** | [gumroad.com](https://gumroad.com/) | Products | **live · dry-run** (gate) |
-| <img src="docs/assets/logos/github.png" width="20" alt=""> | **GitHub** | [github.com](https://github.com/) | Products | **live · dry-run** (gate); Releases draft by default |
+| <img src="docs/assets/logos/luma.png" width="20" alt=""> | **Luma** | [luma.com](https://luma.com/) | Events | **confirmed** |
+| <img src="docs/assets/logos/eventbrite.png" width="20" alt=""> | **Eventbrite** via Composio | [eventbrite.com](https://eventbrite.com/) | Events | **confirmed** |
+| | **Restream** | [restream.io](https://restream.io/) | Events | **event creation** (never go-live) |
+| <img src="docs/assets/logos/gumroad.png" width="20" alt=""> | **Gumroad** | [gumroad.com](https://gumroad.com/) | Products | **confirmed** |
+| <img src="docs/assets/logos/github.png" width="20" alt=""> | **GitHub** | [github.com](https://github.com/) | Products | **confirmed**; Releases draft by default |
 | <img src="docs/assets/logos/skool.png" width="20" alt=""> <img src="docs/assets/logos/myskool.png" width="20" alt=""> | **Skool (MySkool)** | [skool.com](https://www.skool.com/) · [myskool.xyz](https://myskool.xyz/) | Products + community | **discover** (write [#4](https://github.com/crafter-station/openpublisher/issues/4) blocked) |
-| <img src="docs/assets/logos/postly.png" width="20" alt=""> | **Postly** | [postly.ai](https://postly.ai/) | Social | **live · dry-run** (gate) |
-| <img src="docs/assets/logos/composio.png" width="20" alt=""> | **Composio Reddit** | [composio.dev](https://composio.dev/) | Social | **live · dry-run** (gate) |
-| <img src="docs/assets/logos/typefully.png" width="20" alt=""> | **Typefully** | [typefully.com](https://typefully.com/) | Social | **live · dry-run** (code on main; keys pending) |
-| <img src="docs/assets/logos/postiz.png" width="20" alt=""> | **Postiz** | [postiz.com](https://postiz.com/) | Social | **live · dry-run** (code on main; keys pending) |
+| <img src="docs/assets/logos/postly.png" width="20" alt=""> | **Postly** | [postly.ai](https://postly.ai/) | Social | **confirmed** |
+| <img src="docs/assets/logos/composio.png" width="20" alt=""> | **Composio Reddit** | [composio.dev](https://composio.dev/) | Social | **confirmed** |
+| <img src="docs/assets/logos/typefully.png" width="20" alt=""> | **Typefully** | [typefully.com](https://typefully.com/) | Social | **confirmed** (code on main; keys pending) |
+| <img src="docs/assets/logos/postiz.png" width="20" alt=""> | **Postiz** | [postiz.com](https://postiz.com/) | Social | **confirmed** (code on main; keys pending) |
 | <img src="docs/assets/logos/once.png" width="20" alt=""> | **ONCE.app** | [beta.once.app](https://beta.once.app/) | Music / Podcast | stub |
 | | **TikHub** | — | — | read-only / scraper; **do not publish** |
 
@@ -217,46 +204,46 @@ One SSOT map of wired Notion `Channels` (+ distributor storefronts). **Delivery*
 
 | | Channel | Site | Layer | Delivery | Status |
 |---|---|---|---|---|---|
-| <img src="docs/assets/logos/instagram.png" width="18" alt=""> | Instagram | [instagram.com](https://instagram.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/facebook.png" width="18" alt=""> | Facebook | [facebook.com](https://facebook.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/linkedin.png" width="18" alt=""> | LinkedIn | [linkedin.com](https://linkedin.com/) | Social | Postly / Typefully | live · dry-run / live · dry-run |
-| <img src="docs/assets/logos/x.png" width="18" alt=""> | X / Twitter | [x.com](https://x.com/) | Social | Postly / Typefully | live · dry-run / live · dry-run |
-| <img src="docs/assets/logos/threads.png" width="18" alt=""> | Threads | [threads.net](https://threads.net/) | Social | Postly / Typefully | live · dry-run / live · dry-run |
-| <img src="docs/assets/logos/tiktok.png" width="18" alt=""> | TikTok | [tiktok.com](https://tiktok.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/youtube.png" width="18" alt=""> | YouTube | [youtube.com](https://youtube.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/pinterest.png" width="18" alt=""> | Pinterest | [pinterest.com](https://pinterest.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/bluesky.png" width="18" alt=""> | Bluesky | [bsky.app](https://bsky.app/) | Social | Postly / Typefully | live · dry-run / live · dry-run |
-| <img src="docs/assets/logos/google-business.png" width="18" alt=""> | Google Business Profile | [business.google.com](https://business.google.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/telegram.png" width="18" alt=""> | Telegram | [telegram.org](https://telegram.org/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/whatsapp.png" width="18" alt=""> | WhatsApp | [whatsapp.com](https://whatsapp.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/wordpress.png" width="18" alt=""> | WordPress | [wordpress.com](https://wordpress.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/ghost.png" width="18" alt=""> | Ghost | [ghost.org](https://ghost.org/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/hashnode.png" width="18" alt=""> | Hashnode | [hashnode.com](https://hashnode.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/devto.png" width="18" alt=""> | Dev.to | [dev.to](https://dev.to/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/blogger.png" width="18" alt=""> | Blogger | [blogger.com](https://blogger.com/) | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/email.png" width="18" alt=""> | Email | — | Social | Postly | live · dry-run |
-| <img src="docs/assets/logos/reddit.png" width="18" alt=""> | Reddit | [reddit.com](https://reddit.com/) | Social | **Composio** | live · dry-run |
-| <img src="docs/assets/logos/mastodon.png" width="18" alt=""> | Mastodon | [mastodon.social](https://mastodon.social/) | Social | Typefully / Postiz | live · dry-run / live · dry-run |
+| <img src="docs/assets/logos/instagram.png" width="18" alt=""> | Instagram | [instagram.com](https://instagram.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/facebook.png" width="18" alt=""> | Facebook | [facebook.com](https://facebook.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/linkedin.png" width="18" alt=""> | LinkedIn | [linkedin.com](https://linkedin.com/) | Social | Postly / Typefully | confirmed / confirmed |
+| <img src="docs/assets/logos/x.png" width="18" alt=""> | X / Twitter | [x.com](https://x.com/) | Social | Postly / Typefully | confirmed / confirmed |
+| <img src="docs/assets/logos/threads.png" width="18" alt=""> | Threads | [threads.net](https://threads.net/) | Social | Postly / Typefully | confirmed / confirmed |
+| <img src="docs/assets/logos/tiktok.png" width="18" alt=""> | TikTok | [tiktok.com](https://tiktok.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/youtube.png" width="18" alt=""> | YouTube | [youtube.com](https://youtube.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/pinterest.png" width="18" alt=""> | Pinterest | [pinterest.com](https://pinterest.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/bluesky.png" width="18" alt=""> | Bluesky | [bsky.app](https://bsky.app/) | Social | Postly / Typefully | confirmed / confirmed |
+| <img src="docs/assets/logos/google-business.png" width="18" alt=""> | Google Business Profile | [business.google.com](https://business.google.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/telegram.png" width="18" alt=""> | Telegram | [telegram.org](https://telegram.org/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/whatsapp.png" width="18" alt=""> | WhatsApp | [whatsapp.com](https://whatsapp.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/wordpress.png" width="18" alt=""> | WordPress | [wordpress.com](https://wordpress.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/ghost.png" width="18" alt=""> | Ghost | [ghost.org](https://ghost.org/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/hashnode.png" width="18" alt=""> | Hashnode | [hashnode.com](https://hashnode.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/devto.png" width="18" alt=""> | Dev.to | [dev.to](https://dev.to/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/blogger.png" width="18" alt=""> | Blogger | [blogger.com](https://blogger.com/) | Social | Postly | confirmed |
+| <img src="docs/assets/logos/email.png" width="18" alt=""> | Email | — | Social | Postly | confirmed |
+| <img src="docs/assets/logos/reddit.png" width="18" alt=""> | Reddit | [reddit.com](https://reddit.com/) | Social | **Composio** | confirmed |
+| <img src="docs/assets/logos/mastodon.png" width="18" alt=""> | Mastodon | [mastodon.social](https://mastodon.social/) | Social | Typefully / Postiz | confirmed / confirmed |
 | <img src="docs/assets/logos/medium.png" width="18" alt=""> | Medium | [medium.com](https://medium.com/) | Social | Postiz | mapped (not in v1 write set) |
-| <img src="docs/assets/logos/discord.png" width="18" alt=""> | Discord | [discord.com](https://discord.com/) | Social | Postiz | live · dry-run |
-| <img src="docs/assets/logos/slack.png" width="18" alt=""> | Slack | [slack.com](https://slack.com/) | Social | Postiz | live · dry-run |
-| <img src="docs/assets/logos/twitch.png" width="18" alt=""> | Twitch | [twitch.tv](https://twitch.tv/) | Social | Postiz | live · dry-run |
-| | Kick | [kick.com](https://kick.com/) | Social | Postiz | live · dry-run |
-| | Warpcast | [warpcast.com](https://warpcast.com/) | Social | Postiz | live · dry-run |
-| | Nostr | [nostr.com](https://nostr.com/) | Social | Postiz | live · dry-run |
-| | Lemmy | [join-lemmy.org](https://join-lemmy.org/) | Social | Postiz | live · dry-run |
-| <img src="docs/assets/logos/email.png" width="18" alt=""> | Listmonk | [listmonk.app](https://listmonk.app/) | Email | Postiz | live · dry-run |
-| <img src="docs/assets/logos/luma.png" width="18" alt=""> | Luma Event Page | [luma.com](https://luma.com/) | Events | native (Luma) | live · dry-run |
-| <img src="docs/assets/logos/eventbrite.png" width="18" alt=""> | Eventbrite | [eventbrite.com](https://eventbrite.com/) | Events | **Composio** | live · dry-run |
-| <img src="docs/assets/logos/gumroad.png" width="18" alt=""> | Gumroad Storefront | [gumroad.com](https://gumroad.com/) | Products | native (Gumroad) | live · dry-run |
-| <img src="docs/assets/logos/github.png" width="18" alt=""> | GitHub Releases | [github.com](https://github.com/) | Products | native (GitHub · TheVeller) | live · dry-run |
+| <img src="docs/assets/logos/discord.png" width="18" alt=""> | Discord | [discord.com](https://discord.com/) | Social | Postiz | confirmed |
+| <img src="docs/assets/logos/slack.png" width="18" alt=""> | Slack | [slack.com](https://slack.com/) | Social | Postiz | confirmed |
+| <img src="docs/assets/logos/twitch.png" width="18" alt=""> | Twitch | [twitch.tv](https://twitch.tv/) | Social | Postiz | confirmed |
+| | Kick | [kick.com](https://kick.com/) | Social | Postiz | confirmed |
+| | Warpcast | [warpcast.com](https://warpcast.com/) | Social | Postiz | confirmed |
+| | Nostr | [nostr.com](https://nostr.com/) | Social | Postiz | confirmed |
+| | Lemmy | [join-lemmy.org](https://join-lemmy.org/) | Social | Postiz | confirmed |
+| <img src="docs/assets/logos/email.png" width="18" alt=""> | Listmonk | [listmonk.app](https://listmonk.app/) | Email | Postiz | confirmed |
+| <img src="docs/assets/logos/luma.png" width="18" alt=""> | Luma Event Page | [luma.com](https://luma.com/) | Events | native (Luma) | confirmed |
+| <img src="docs/assets/logos/eventbrite.png" width="18" alt=""> | Eventbrite | [eventbrite.com](https://eventbrite.com/) | Events | **Composio** | confirmed |
+| <img src="docs/assets/logos/gumroad.png" width="18" alt=""> | Gumroad Storefront | [gumroad.com](https://gumroad.com/) | Products | native (Gumroad) | confirmed |
+| <img src="docs/assets/logos/github.png" width="18" alt=""> | GitHub Releases | [github.com](https://github.com/) | Products | native (GitHub · TheVeller) | confirmed |
 | <img src="docs/assets/logos/skool.png" width="18" alt=""> | Skool | [skool.com](https://skool.com/) | Products | MySkool | discover |
 | <img src="docs/assets/logos/spotify.png" width="18" alt=""> | Spotify | [spotify.com](https://spotify.com/) | Music | ONCE | stub |
 | <img src="docs/assets/logos/apple-music.png" width="18" alt=""> | Apple Music | [music.apple.com](https://music.apple.com/) | Music | ONCE | stub |
 | <img src="docs/assets/logos/youtube.png" width="18" alt=""> | YouTube Music | [music.youtube.com](https://music.youtube.com/) | Music | ONCE | stub |
 | <img src="docs/assets/logos/once.png" width="18" alt=""> | Amazon Music / Tidal / Deezer / Pandora | ONCE network | Music | ONCE | stub |
 
-Postiz v1 write set (dry-run default): **Discord, Slack, Mastodon, Skool, Twitch, Kick, Warpcast, Nostr, Lemmy, Listmonk**. Other Postiz-mapped Notion options (Tumblr, VK, MeWe, Whop, Dribbble, Medium, …) stay catalog-only. MySkool write stays out of scope.
+Postiz v1 write set (confirmation required): **Discord, Slack, Mastodon, Skool, Twitch, Kick, Warpcast, Nostr, Lemmy, Listmonk**. Other Postiz-mapped Notion options (Tumblr, VK, MeWe, Whop, Dribbble, Medium, …) stay catalog-only. MySkool write stays out of scope.
 
 Listmonk is wired via Postiz **and** listed under Content OS Canales (Email). Delivery in this repo = Postiz. The Canales catalog row stays `discover` until a dedicated connector exists.
 
@@ -280,7 +267,7 @@ Nov 2–5 priority: Etsy, Flickr, Stack Exchange, Podbean, listmonk, Loops, Rese
 | ✉️ | Kit (ConvertKit) | [docs](https://developers.kit.com/api-reference/broadcasts/create-a-broadcast) | — / TBD | discover |
 | ✉️ | MailerLite | [docs](https://developers.mailerlite.com/docs/campaigns.html) | — / TBD | discover |
 | ✉️ | beehiiv | [docs](https://developers.beehiiv.com/api-reference/posts/create) | — / TBD | discover |
-| ✉️ | listmonk | — | Postiz (wired · dry-run) | discover (Canales) / live · dry-run (Postiz) |
+| ✉️ | listmonk | — | Postiz (wired) | discover (Canales) / confirmed (Postiz) |
 | ✉️ | Loops | — | — / TBD | discover |
 | ✉️ | Resend | — | — / TBD | discover |
 
@@ -476,11 +463,11 @@ Per-source product/event/music fields stay under each distributor section below.
 
 ---
 
-## <img src="docs/assets/logos/luma.png" width="22" alt=""> Luma (live · dry-run default, events)
+## <img src="docs/assets/logos/luma.png" width="22" alt=""> Luma (confirmed, events)
 
 Workshops, launches, calendar. Env: `LUMA_API_KEY` · webhook `POST /webhooks/publish-luma`.
 
-Dry-run is the default (`resolveLiveGate` + `LUMA_PUBLISH_LIVE`, off unless set). The webhook does not call Luma until both are live.
+The authenticated provider webhook requires explicit confirmation with `?live=true`.
 
 **Channels:** Luma event page (single surface).
 
@@ -552,19 +539,19 @@ Digital storefront for GPT-Chain JSON (and similar) files.
 
 **Daily flow:** fill title / landing / cover / thumbnail + paste JSON into `Template` → Notion automation → `POST /webhooks/publish-gumroad` → status + URLs sync back.
 
-Dry-run is the default (`resolveLiveGate` + `GUMROAD_PUBLISH_LIVE`, off unless set). The webhook does not call Gumroad until both are live.
+The authenticated provider webhook requires explicit confirmation with `?live=true`.
 
 **Draft safety:** missing/invalid `Template` → Gumroad **draft** only; Notion `Unpublished`.
 
-**Unpublish:** `POST /webhooks/unpublish-gumroad` uses the same gate as publish (`resolveLiveGate` + `GUMROAD_PUBLISH_LIVE`, off unless set). Dry-run never calls `gumroad.unpublish()`. **Autopilot:** `GUMROAD_AUTOPILOT_ENABLED=true`.
+**Unpublish** requires an authenticated, explicit `POST /webhooks/unpublish-gumroad?live=true`.
 
 ---
 
-### <img src="docs/assets/logos/github.png" width="22" alt=""> GitHub (live · dry-run default, products)
+### <img src="docs/assets/logos/github.png" width="22" alt=""> GitHub (confirmed, products)
 
 Ship the same product as a **GitHub Release** (assets + notes) under **`TheVeller/` only**. Env: `GITHUB_TOKEN`.
 
-Dry-run is the default (`resolveLiveGate` + `GITHUB_PUBLISH_LIVE`, off unless set). The webhook does not create a Release until both are live. If a live call reaches the use-case without `draft:false`, the Release stays a GitHub draft (`options.draft ?? true`).
+The authenticated provider webhook requires explicit confirmation with `?live=true`.
 
 **Channels:** GitHub Releases (downloadable assets). Catalog metadata import for TheVeller + orgs.
 
@@ -671,7 +658,7 @@ Uses the **shared Social model** above. Live parser keys today:
 | `Video` / `GIF` / `Screenshot` | Files & media | Used when `Image` has fewer than 2 files (priority: Video → GIF → Image → Screenshot) |
 | `File` | Files & media | LinkedIn PDF (`content_type: document`) |
 
-The same ordered slide set is planned for every network. Dry-run returns `accepted` / `trimmed` / `rejected` with a reason (X and Bluesky max 4, Pinterest 2–5, Instagram up to 20 JPEG only, Facebook up to 10). Nothing is dropped silently.
+The same ordered slide set is planned for every network. The media planner returns `accepted` / `trimmed` / `rejected` with a reason (X and Bluesky max 4, Pinterest 2–5, Instagram up to 20 JPEG only, Facebook up to 10). Nothing is dropped silently.
 
 **Optional future overrides (catalog-ready, not required today):** `X Post`, `Bluesky Post`, `Telegram Post`, `WhatsApp Post`.
 
@@ -679,17 +666,17 @@ The same ordered slide set is planned for every network. Dry-run returns `accept
 
 **Targeting:** `?target=0` / `?target=0,2`. **Polling:** backoff `[30s, 10s, 20s, 30s, 40s, 50s, 60s]`.
 
-Dry-run is the default (`resolveLiveGate` + `POSTLY_PUBLISH_LIVE`, off unless set). The webhook and the Postly queue do not call Postly until both are live.
+The authenticated provider webhook requires explicit confirmation with `?live=true`.
 
-**Queue:** `POSTLY_QUEUE_ENABLED` is off by default. Set `POSTLY_QUEUE_ENABLED=true` only as an extra switch. The scheduler still stays idle unless the live gate and `POSTLY_PUBLISH_LIVE` are open.
+The legacy Notion Postly queue is inactive. Schedule new deliveries from the web composer.
 
 ---
 
-### <img src="docs/assets/logos/typefully.png" width="22" alt=""> Typefully (live · dry-run default)
+### <img src="docs/assets/logos/typefully.png" width="22" alt=""> Typefully (confirmed)
 
 Text-first drafts via Typefully Public API v2 (`POST /v2/social-sets/{social_set_id}/drafts`). Auth: `Authorization: Bearer $TYPEFULLY_API_KEY`.
 
-Dry-run is the default (exact payload, **no** HTTP create). The connector **never sends `publish_at`** — drafts, or `plan_at` when `Typefully Schedule` is set (dated but inert). Live create needs `TYPEFULLY_PUBLISH_LIVE=true` and `?live=true`.
+Confirmed publication sends `publish_at: "now"`. The private draft action omits that field.
 
 Webhook: `POST /webhooks/publish-typefully` · discover: `GET /capabilities/typefully`.
 
@@ -745,9 +732,9 @@ media, other platform writes and Notion button execution remain unverified.
 
 ---
 
-### <img src="docs/assets/logos/postiz.png" width="22" alt=""> Postiz (live · dry-run default)
+### <img src="docs/assets/logos/postiz.png" width="22" alt=""> Postiz (confirmed)
 
-Public API client (`POST /public/v1/posts`). Prefer **self-hosted** (`POSTIZ_API_BASE`) — no paid cloud plan assumed. Dry-run is the default: the exact create payload is built and validated, **`POST /posts` is not called**. Live create also needs `POSTIZ_PUBLISH_LIVE=true` and `?live=true`. Immediate `type=now` is never emitted.
+Use the Postiz public posts API with the configured integration and `POSTIZ_API_BASE` on the root backend.
 
 The hosted web app includes a live inventory adapter in Sources/API/MCP. Local Docker setup and operation are documented in [Postiz local](docs/postiz-local.md). Account authorization, hosted-to-server connectivity and publishing remain pending.
 
@@ -815,15 +802,15 @@ Tag `Source Tags` → `ONCE`.
 
 ---
 
-### Restream (live · dry-run only)
+### Restream (event creation)
 
-Create or schedule a Restream event (`POST /v2/user/events/new`). **Always dry-run** — the exact payload is built and validated, the create endpoint is never called, and go-live is out of scope. StreamYard is excluded.
+Create or schedule a Restream event with `POST /v2/user/events/new`. This does not start a broadcast.
 
 Webhook: `POST /webhooks/publish-restream` · discover: `GET /capabilities/restream`.
 
 `streamType`: `studio` | `encoder` | `file`. File events need `Restream File ID`. Looping (`loopsCount`) is a paid feature and is rejected.
 
-Env: `RESTREAM_ACCESS_TOKEN` (optional for dry-run), plus OAuth extras `RESTREAM_CLIENT_ID` / `RESTREAM_CLIENT_SECRET` / `RESTREAM_REFRESH_TOKEN` if you later mint a token locally. Never commit secrets.
+Env: `RESTREAM_ACCESS_TOKEN`, plus OAuth extras `RESTREAM_CLIENT_ID` / `RESTREAM_CLIENT_SECRET` / `RESTREAM_REFRESH_TOKEN` if you later mint a token locally. Never commit secrets.
 
 | Property | Type | Role |
 |---|---|---|
@@ -832,7 +819,7 @@ Env: `RESTREAM_ACCESS_TOKEN` (optional for dry-run), plus OAuth extras `RESTREAM
 | `Restream Start` / `Restream Schedule` | Date | Optional `scheduledFor` |
 | `Restream Stream Type` | Select / text | `studio` / `encoder` / `file` |
 | `Restream File ID` | Rich text | Required when `file` |
-| `Restream Publish Status` | Status | Output (unused on dry-run) |
+| `Restream Publish Status` | Status | Output |
 
 ---
 
@@ -842,22 +829,22 @@ Every `POST /webhooks/*` requires `Authorization: Bearer $WEBHOOK_TOKEN` (`WEBHO
 
 | Method | Path | Role |
 |---|---|---|
-| `POST` | `/webhooks/publish` | Content OS: Pieza → ready Publicaciones (dry-run default) |
-| `POST` | `/webhooks/publish-gumroad` | Gumroad dry-run (default); live needs `GUMROAD_PUBLISH_LIVE` + `resolveLiveGate` |
-| `POST` | `/webhooks/unpublish-gumroad` | Gumroad unpublish dry-run (default); live needs `GUMROAD_PUBLISH_LIVE` + `resolveLiveGate` |
-| `POST` | `/webhooks/publish-postly` | Postly dry-run (default); live needs `POSTLY_PUBLISH_LIVE` + `resolveLiveGate` |
-| `POST` | `/webhooks/publish-luma` | Luma dry-run (default); live needs `LUMA_PUBLISH_LIVE` + `resolveLiveGate` |
-| `POST` | `/webhooks/publish-github` | GitHub dry-run (default); live needs `GITHUB_PUBLISH_LIVE` + `resolveLiveGate` |
-| `POST` | `/webhooks/publish-postiz` | Postiz dry-run (default) or create (`?live=true` + `POSTIZ_PUBLISH_LIVE`) |
-| `POST` | `/webhooks/publish-typefully` | Typefully dry-run draft (default); never `publish_at` |
-| `POST` | `/webhooks/publish-restream` | Restream create/schedule dry-run only |
+| `POST` | `/webhooks/publish` | Explicit action with `?live=true` |
+| `POST` | `/webhooks/publish-gumroad` | Explicit action with `?live=true` |
+| `POST` | `/webhooks/unpublish-gumroad` | Explicit action with `?live=true` |
+| `POST` | `/webhooks/publish-postly` | Explicit action with `?live=true` |
+| `POST` | `/webhooks/publish-luma` | Explicit action with `?live=true` |
+| `POST` | `/webhooks/publish-github` | Explicit action with `?live=true` |
+| `POST` | `/webhooks/publish-postiz` | Explicit action with `?live=true` |
+| `POST` | `/webhooks/publish-typefully` | Explicit action with `?live=true` |
+| `POST` | `/webhooks/publish-restream` | Explicit action with `?live=true` |
 | `GET` | `/capabilities` | Registry + layers + Postly catalog |
 | `GET` | `/capabilities/postly` | Live socials + audience groups |
 | `GET` | `/capabilities/skool` | MySkool discover (or stub message if no key) |
 | `GET` | `/capabilities/github` | GitHub catalog sample (`?owner=`) |
-| `GET` | `/capabilities/postiz` | Postiz wired channels + dry-run flag |
-| `GET` | `/capabilities/typefully` | Typefully platforms + dry-run flag |
-| `GET` | `/capabilities/restream` | Restream create/schedule dry-run only |
+| `GET` | `/capabilities/postiz` | Postiz wired channels |
+| `GET` | `/capabilities/typefully` | Typefully platforms |
+| `GET` | `/capabilities/restream` | Restream event creation |
 
 ---
 
@@ -871,12 +858,12 @@ npm run dev            # http://localhost:3000
 npm run capabilities:check
 ```
 
-Web app and CLI (local, dry-run only):
+Web app and CLI (the CLI schedule command stores preview history only)
 
 ```bash
 cd publisher-web
 npm ci
-npm run dev                                   # web app
+LOOPBACK_PORT=3021 LOOPBACK_INTERNAL_PORT=3022 npm run dev:loopback
 node ../publisher-cli/publisher.mjs --help    # CLI: health, channels, draft create, simulate, fanout, schedule
 ```
 
@@ -889,7 +876,7 @@ ngrok http 3000
 #   https://<ngrok>/webhooks/publish-postly
 #   https://<ngrok>/webhooks/publish-luma
 #   https://<ngrok>/webhooks/publish-github   # optional ?draft=true
-#   https://<ngrok>/webhooks/publish-postiz   # dry-run default
+#   https://<ngrok>/webhooks/publish-postiz   # confirmation required
 ```
 
 ### Environment (minimal)
@@ -906,12 +893,8 @@ WEBHOOK_TOKEN=
 
 # Optional · live (all off by default)
 # LUMA_API_KEY=
-# LUMA_PUBLISH_LIVE=false
+
 # GITHUB_TOKEN=          # TheVeller Releases + catalog
-# GITHUB_PUBLISH_LIVE=false
-# GUMROAD_PUBLISH_LIVE=false
-# POSTLY_PUBLISH_LIVE=false
-# POSTLY_QUEUE_ENABLED=false
 
 # Optional · discover
 # SKOOL_API_KEY=sk_live_xxxxxxxxxxxx
@@ -923,14 +906,14 @@ WEBHOOK_TOKEN=
 # COMPOSIO_CONNECTED_ACCOUNT_ID=
 # COMPOSIO_REDDIT_SUBREDDIT=test
 # COMPOSIO_EVENTBRITE_ORGANIZATION_ID=
-# COMPOSIO_PUBLISH_LIVE=false
+
 # TYPEFULLY_API_KEY=
 # TYPEFULLY_SOCIAL_SET_ID=
-# TYPEFULLY_PUBLISH_LIVE=false
+
 # POSTIZ_API_KEY=
 # POSTIZ_API_BASE=https://your-postiz.example/api/public/v1
 # POSTIZ_INTEGRATIONS=discord:id,slack:id
-# POSTIZ_PUBLISH_LIVE=false
+
 # RESTREAM_ACCESS_TOKEN=
 # ONCE_API_KEY=
 ```
@@ -952,7 +935,7 @@ npm run notion:schema          # Publisher property dump (read-only)
 npm run publisher:report
 ```
 
-`migrate-content-os` is **dry-run by default** and needs **no env** (no `NOTION_TOKEN`, `GUMROAD_TOKEN`, or `POSTLY_*`). With `--dry-run` and no token — or with `--offline` — it uses the static Canales/Cuentas catalog, never reads or writes Notion, and prints a JSON report (per-layer counts, `source_rows` vs `processed_rows`, expected Publicaciones, `would_create`, `skipped_existing`, `excluded`, unmatched channels, `unknown_columns`, `ignored_columns`, and warnings). A real write needs `--live` and `NOTION_TOKEN` only.
+`migrate-content-os` is **preview by default** and needs **no env** (no `NOTION_TOKEN`, `GUMROAD_TOKEN`, or `POSTLY_*`). With `--dry-run` and no token — or with `--offline` — it uses the static Canales/Cuentas catalog, never reads or writes Notion, and prints a JSON report (per-layer counts, `source_rows` vs `processed_rows`, expected Publicaciones, `would_create`, `skipped_existing`, `excluded`, unmatched channels, `unknown_columns`, `ignored_columns`, and warnings). A real write needs `--live` and `NOTION_TOKEN` only.
 
 ```bash
 npm run migrate-content-os -- --snapshot=./exports/publisher-snapshot.json
@@ -991,7 +974,7 @@ Full ledger: **[docs/PROGRESS.md](./docs/PROGRESS.md)** · [repo](https://github
 
 - **Completed:** [#12](https://github.com/crafter-station/openpublisher/issues/12) Gumroad · [#13](https://github.com/crafter-station/openpublisher/issues/13) Postly · [#14](https://github.com/crafter-station/openpublisher/issues/14) Skool discover · [#1](https://github.com/crafter-station/openpublisher/issues/1) Publisher unify · [#2](https://github.com/crafter-station/openpublisher/issues/2) Caption · [#5](https://github.com/crafter-station/openpublisher/issues/5) GitHub · [#9](https://github.com/crafter-station/openpublisher/issues/9) Luma create · [#3](https://github.com/crafter-station/openpublisher/issues/3) Notion MCP/CLI · [#16](https://github.com/crafter-station/openpublisher/issues/16) docs reconcile · [#21](https://github.com/crafter-station/openpublisher/pull/21) `WEBHOOK_TOKEN` + `resolveLiveGate`  
 - **Next:** [#17](https://github.com/crafter-station/openpublisher/issues/17)–[#19](https://github.com/crafter-station/openpublisher/issues/19) planning (handoff / newsletter / metrics)  
-- **Blocked / later:** [#4](https://github.com/crafter-station/openpublisher/issues/4) Skool write · [#6](https://github.com/crafter-station/openpublisher/issues/6) Typefully keys / `TYPEFULLY_PUBLISH_LIVE` (code already live · dry-run) · [#7](https://github.com/crafter-station/openpublisher/issues/7) Postiz keys / `POSTIZ_PUBLISH_LIVE` (code already live · dry-run) · [#8](https://github.com/crafter-station/openpublisher/issues/8) ONCE stub  
+- **Blocked / later:** [#4](https://github.com/crafter-station/openpublisher/issues/4) Skool write · [#6](https://github.com/crafter-station/openpublisher/issues/6) Typefully keys / `TYPEFULLY_PUBLISH_LIVE` (code already confirmed) · [#7](https://github.com/crafter-station/openpublisher/issues/7) Postiz keys / `POSTIZ_PUBLISH_LIVE` (code already confirmed) · [#8](https://github.com/crafter-station/openpublisher/issues/8) ONCE stub  
 - **Catalog only:** [Content OS · Canales en discover](#content-os--canales-en-discover) — no webhooks
 
 ---

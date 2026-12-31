@@ -1,4 +1,5 @@
 'use client';
+import { Publications } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useState, useEffect, useSyncExternalStore } from 'react';
@@ -45,7 +46,7 @@ const sampleJson = JSON.stringify(
     items: [
       {
         title: 'Open Publisher launch',
-        body: 'Simulate a multichannel launch without publishing.',
+        body: 'Preview a multichannel launch without publishing.',
         channels: ['X', 'LinkedIn'],
       },
       {
@@ -109,7 +110,6 @@ type ImportResponse = {
   format: 'json' | 'csv';
   importedCount: number;
   orchestratedCount: number;
-  liveAllowed: boolean;
   items: {
     draftId: string;
     title: string;
@@ -235,14 +235,14 @@ export default function Queue() {
     ),
   ).length;
   const stats = [
-    ['Active simulations', active.length],
+    ['Active previews', active.length],
     [
-      'Ready destinations (Dry-Run)',
+      'Ready destinations',
       items.filter((i) => i.status === 'dry_run_ready').length,
     ],
     ['Pending A3', items.filter((i) => i.a3Status === 'pending').length],
     [
-      'Duplicates / stubs',
+      'Duplicates / handoffs',
       items.filter((i) => i.duplicateWarning).length +
         ' / ' +
         items.filter((i) => i.status === 'stub_only').length,
@@ -302,7 +302,7 @@ export default function Queue() {
       }
       const res = await request<ImportResponse>('drafts/import', 'POST', body);
       setImportNotice(
-        `Campaigns imported: ${res.importedCount} · Simulations created: ${res.orchestratedCount}. Nothing was published.`,
+        `Campaigns imported: ${res.importedCount} · Previews created: ${res.orchestratedCount}. Nothing was published.`,
       );
       setImportText('');
       queue.reload();
@@ -337,13 +337,13 @@ export default function Queue() {
           run.draftId,
           run.draftTitle,
           run.draftRevision,
-          run.status,
+          states[run.status] ?? run.status,
           run.scheduledAt ?? '',
           run.createdAt,
           item.channelId,
           item.connectorId,
           item.accountLabel ?? '',
-          item.status,
+          states[item.status] ?? item.status,
           item.a3Status,
           item.duplicateWarning ?? '',
         ]
@@ -414,8 +414,8 @@ export default function Queue() {
           <span className="op-kicker">Planning</span>
           <h1>{t('Queue')}</h1>
           <p>
-            {runs.length} {runs.length === 1 ? 'simulation' : 'simulations'} ·{' '}
-            {runs.filter((r) => r.status === 'queued').length} scheduled ·{' '}
+            {runs.length} {runs.length === 1 ? 'preview' : 'previews'} ·{' '}
+            {runs.filter((r) => r.status === 'queued').length} planned ·{' '}
             {runs.filter((r) => r.items.some((i) => i.duplicateWarning)).length}{' '}
             with possible duplicates
           </p>
@@ -468,13 +468,15 @@ export default function Queue() {
         </div>
       </div>
 
+      <Publications />
+      <h2>Preview history</h2>
       {importOpen && (
         <section className="op-card op-import-panel">
           <div className="op-between">
             <div>
               <h2>{t('Import batch (JSON/CSV)')}</h2>
               <p>
-                Create drafts and optionally simulate the whole batch. Nothing goes live.
+                Create drafts and optionally preview the whole batch.
               </p>
             </div>
             <button
@@ -536,7 +538,7 @@ export default function Queue() {
                 disabled={importBusy}
                 onChange={(e) => setImportOrchestrate(e.target.checked)}
               />
-              Simulate each imported campaign
+              Preview each imported campaign
             </label>
             <button
               type="button"
@@ -592,7 +594,7 @@ export default function Queue() {
           <Search size={17} />
           <input
             type="search"
-            aria-label="Search simulations"
+            aria-label="Search previews"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by title, account or channel"
@@ -728,7 +730,7 @@ export default function Queue() {
             />
             <span>
               {selectedRunIds.length > 0
-                ? `${selectedRunIds.length} selected (dry-run)`
+                ? `${selectedRunIds.length} selected`
                 : `Select all visible (${displayedRuns.length})`}
             </span>
           </label>
@@ -773,12 +775,12 @@ export default function Queue() {
                     setBulkBusy(false);
                     if (okCount > 0) {
                       setBulkNotice(
-                        `${pastTense} ${okCount} ${okCount === 1 ? 'simulation' : 'simulations'} in dry-run (0 live requests).`,
+                        `${pastTense} ${okCount} ${okCount === 1 ? 'preview' : 'previews'} in preview history.`,
                       );
                     }
                     if (failCount > 0) {
                       setBulkError(
-                        `${failCount} ${failCount === 1 ? 'simulation could' : 'simulations could'} not be updated in its current state.`,
+                        `${failCount} ${failCount === 1 ? 'preview could' : 'previews could'} not be updated in its current state.`,
                       );
                     }
                     setSelectedRunIds([]);
@@ -818,13 +820,13 @@ export default function Queue() {
             queue.data.length === 0 &&
             !(status || connector || channelFilter || publicationSetId || search || duplicates || pending)
               ? 'Your queue is empty'
-              : 'No simulations match your filters'
+              : 'No previews match your filters'
           }
           description={
             queue.data.length === 0 &&
             !(status || connector || channelFilter || publicationSetId || search || duplicates || pending)
               ? 'Load a six-channel sample campaign with Lima times or create a draft in Composer.'
-              : 'Clear the filters or load a sample campaign to review simulations.'
+              : 'Clear the filters or load a sample campaign to review previews.'
           }
           onSeeded={() => queue.reload()}
           secondaryAction={
@@ -880,7 +882,7 @@ export default function Queue() {
                     {campaign.channelCount === 1 ? 'channel' : 'channels'}
                   </strong>
                   <span className="op-tag dry_run_ready">
-                    Ready (Dry-Run) · {campaign.ready}
+                    Ready · {campaign.ready}
                   </span>
                   <span
                     className={
@@ -924,7 +926,7 @@ export default function Queue() {
                         className="op-tag dry_run_ready"
                         data-run-display-status="simulated_keys_missing"
                       >
-                        Simulated · keys missing
+                        Missing keys
                       </span>
                     ) : (
                       <Badge value={run.status} />
@@ -1001,7 +1003,7 @@ export default function Queue() {
       {!queue.busy && view === 'runs' && runs.length > QUEUE_DISPLAY_SIZE && (
         <div className="op-row" data-queue-display="true" style={{ marginTop: 16 }}>
           <small>
-            {'Showing ' + displayedRuns.length + ' of ' + runs.length + ' simulations. Search and filters include all simulations.'}
+            {'Showing ' + displayedRuns.length + ' of ' + runs.length + ' previews. Search and filters include all previews.'}
           </small>
           {displayedRuns.length < runs.length && (
             <button
@@ -1009,7 +1011,7 @@ export default function Queue() {
               className="op-button"
               onClick={() => setDisplay({ key: displayKey, count: displayCount + QUEUE_DISPLAY_SIZE })}
             >
-              Show more simulations
+              Show more previews
             </button>
           )}
         </div>

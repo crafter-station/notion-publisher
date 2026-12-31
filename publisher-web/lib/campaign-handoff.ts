@@ -70,8 +70,6 @@ export type HandoffNormalizedItem = {
   connectorLabel: string;
   accountLabel: string | null;
   status: string;
-  dryRunGate: string;
-  liveAllowed: false;
   a3Status: string;
   duplicateWarning: string | null;
   dedupKey: string;
@@ -103,7 +101,6 @@ export type HandoffNormalizedRun = {
   createdAtUtc: string;
   createdAtLimaIso: string;
   notionWritebackStatus: string;
-  liveAllowed: false;
   items: HandoffNormalizedItem[];
 };
 
@@ -112,7 +109,7 @@ export type CampaignHandoffSummary = {
   activeRuns: number;
   queuedRuns: number;
   totalItems: number;
-  readyDryRunItems: number;
+  readyPreviewItems: number;
   pendingA3Items: number;
   approvedA3Items: number;
   duplicateWarnings: number;
@@ -128,9 +125,6 @@ export type CampaignHandoffReport = {
   timezone: 'America/Lima';
   timezoneLabel: typeof LIMA_TIMEZONE_LABEL;
   workspaceId: string;
-  dryRunOnly: true;
-  liveGate: 'off';
-  liveAllowed: false;
   notionWriteMode: 'preview_only';
   filters: {
     status: string | null;
@@ -365,7 +359,7 @@ export function buildCampaignHandoff(
   const uniqueChannels = new Set<string>();
   const uniqueConnectors = new Set<string>();
   let totalItems = 0;
-  let readyDryRunItems = 0;
+  let readyPreviewItems = 0;
   let pendingA3Items = 0;
   let approvedA3Items = 0;
   let duplicateWarnings = 0;
@@ -379,7 +373,7 @@ export function buildCampaignHandoff(
       uniqueChannels.add(item.channelId);
       uniqueConnectors.add(item.connectorId);
 
-      if (item.status === 'dry_run_ready') readyDryRunItems += 1;
+      if (item.status === 'dry_run_ready') readyPreviewItems += 1;
       if (item.a3Status === 'pending') pendingA3Items += 1;
       if (item.a3Status === 'approved_once') approvedA3Items += 1;
       if (item.duplicateWarning) duplicateWarnings += 1;
@@ -402,8 +396,6 @@ export function buildCampaignHandoff(
         connectorLabel: provider(item.connectorId),
         accountLabel: safeAccountLabel,
         status: item.status,
-        dryRunGate: 'dry-run (live gate off)',
-        liveAllowed: false,
         a3Status: item.a3Status,
         duplicateWarning: item.duplicateWarning,
         dedupKey: computeHandoffDedupKey(
@@ -419,7 +411,7 @@ export function buildCampaignHandoff(
         scheduledAtLimaLabel: itemScheduledUtc
           ? `${formatLimaStamp(itemScheduledUtc)} America/Lima`
           : null,
-        gateReasons: [...item.gateReasons],
+        gateReasons: item.gateReasons.filter((reason) => reason !== 'global_live_gate_off'),
         fallbackConnectors: [...(item.fallbackConnectors ?? [])],
         copyExcerpt: makeExcerpt(copy, 160),
         copyCharCount:
@@ -444,7 +436,7 @@ export function buildCampaignHandoff(
       draftId: run.draftId,
       draftRevision: run.draftRevision,
       draftTitle: sanitizeHandoffText(run.draftTitle || 'Untitled draft'),
-      mode: run.mode || 'dry_run',
+      mode: 'Preview',
       status: run.status,
       scheduledAtUtc: runScheduledUtc,
       scheduledAtLimaIso: runScheduledUtc
@@ -456,7 +448,6 @@ export function buildCampaignHandoff(
       createdAtUtc: createdUtc,
       createdAtLimaIso: formatLimaIso(createdUtc),
       notionWritebackStatus: run.notionWritebackStatus || 'preview_only',
-      liveAllowed: false,
       items: normalizedItems,
     };
   });
@@ -472,9 +463,6 @@ export function buildCampaignHandoff(
     timezone: 'America/Lima',
     timezoneLabel: LIMA_TIMEZONE_LABEL,
     workspaceId: sanitizeHandoffText(input.workspaceId),
-    dryRunOnly: true,
-    liveGate: 'off',
-    liveAllowed: false,
     notionWriteMode: 'preview_only',
     filters: {
       status: input.filters?.status ?? null,
@@ -487,7 +475,7 @@ export function buildCampaignHandoff(
       activeRuns,
       queuedRuns,
       totalItems,
-      readyDryRunItems,
+      readyPreviewItems,
       pendingA3Items,
       approvedA3Items,
       duplicateWarnings,
@@ -516,16 +504,14 @@ function formatUtmLine(utm: HandoffUtmSummary): string {
 }
 
 /**
- * Render a clean, scannable Markdown dry-run handoff checklist for human A3
+ * Render a clean, scannable Markdown preview handoff checklist for human A3
  * review. Never includes any secret or token values.
  */
 export function renderCampaignHandoffMarkdown(
   report: CampaignHandoffReport,
 ): string {
   const lines: string[] = [
-    '# Open Publisher - Campaign Dry-Run Handoff Checklist',
-    '',
-    '> **Safety & Live Gate:** `DRY-RUN ONLY` | `liveGate: off` | `liveAllowed: false` | `notionWriteMode: preview_only` | **Zero secrets included**',
+    '# Open Publisher - Campaign Preview Handoff Checklist',
     '',
     '## Workspace Summary',
     '',
@@ -534,7 +520,7 @@ export function renderCampaignHandoffMarkdown(
     `- **Active Filters:** status=\`${report.filters.status ?? 'all'}\`, connector=\`${report.filters.connector ?? 'all'}\`, runId=\`${report.filters.runId ?? 'all'}\``,
     ...(report.filters.draftId ? [`- **Campaign draft:** \`${report.filters.draftId}\``] : []),
     `- **Campaign Runs:** ${report.summary.totalRuns} total (${report.summary.activeRuns} active, ${report.summary.queuedRuns} scheduled)`,
-    `- **Destinations:** ${report.summary.totalItems} total (${report.summary.readyDryRunItems} dry-run ready)`,
+    `- **Destinations:** ${report.summary.totalItems} total (${report.summary.readyPreviewItems} ready)`,
     `- **A3 Human Approval:** ${report.summary.pendingA3Items} pending, ${report.summary.approvedA3Items} approved once`,
     `- **Duplicate Warnings:** ${report.summary.duplicateWarnings}`,
     `- **Channels:** ${report.summary.uniqueChannels.length ? report.summary.uniqueChannels.map((c) => channel(c)).join(', ') : 'None'}`,
@@ -546,7 +532,7 @@ export function renderCampaignHandoffMarkdown(
     lines.push(
       '## Campaigns',
       '',
-      '_No dry-run campaign simulations match the current filters._',
+      '_No campaign previews match the current filters._',
       '',
     );
   } else {
@@ -557,11 +543,11 @@ export function renderCampaignHandoffMarkdown(
         '',
         `- **Run ID:** \`${run.id}\``,
         `- **Draft ID:** \`${run.draftId}\``,
-        `- **Run Status:** \`${run.status}\` | **Mode:** \`${run.mode}\` | **Live Allowed:** \`false\``,
-        `- **Scheduled (${report.timezone}):** ${run.scheduledAtLimaIso ? `\`${run.scheduledAtLimaIso}\` (${run.scheduledAtLimaLabel})` : 'Unscheduled (manual dry-run)'}`,
+        `- **Run Status:** \`${run.status.replace(/^dry_run_/, '')}\` | **Mode:** \`${run.mode}\``,
+        `- **Scheduled (${report.timezone}):** ${run.scheduledAtLimaIso ? `\`${run.scheduledAtLimaIso}\` (${run.scheduledAtLimaLabel})` : 'Unscheduled (manual preview)'}`,
         `- **Notion Writeback:** \`${run.notionWritebackStatus}\` (read/preview-only; X Post and Twitter Post kept separate)`,
         '',
-        '| Channel | Connector Route | Account | Scheduled (America/Lima) | Dry-Run / Gate | A3 Approval | Dedup Key |',
+        '| Channel | Connector Route | Account | Scheduled (America/Lima) | Preview | A3 Approval | Dedup Key |',
         '| --- | --- | --- | --- | --- | --- | --- |',
       );
 
@@ -572,7 +558,7 @@ export function renderCampaignHandoffMarkdown(
         const routeCell = `${item.channelLabel} (${item.channelId})`;
         const connectorCell = `${item.connectorLabel} (\`${item.connectorId}\`)`;
         const accountCell = item.accountLabel || 'Unassigned';
-        const gateCell = `${item.status} / ${item.dryRunGate}`;
+        const gateCell = item.status.replace(/^dry_run_/, '');
         lines.push(
           `| ${escapeMdCell(routeCell)} | ${escapeMdCell(connectorCell)} | ${escapeMdCell(accountCell)} | ${escapeMdCell(scheduleCell)} | ${escapeMdCell(gateCell)} | \`${escapeMdCell(item.a3Status)}\` | \`${escapeMdCell(item.dedupKey)}\` |`,
         );
@@ -595,7 +581,7 @@ export function renderCampaignHandoffMarkdown(
         lines.push(
           `- [${checked}] **${item.channelLabel}** via **${item.connectorLabel}** (\`${item.connectorId}\`) - Account: ${item.accountLabel || 'Unassigned'}`,
           `  - **Schedule (America/Lima):** ${scheduleText}`,
-          `  - **Dry-Run / Live-Gate:** \`${item.dryRunGate}\` (status: \`${item.status}\`; gates: ${item.gateReasons.length ? item.gateReasons.map((g) => `\`${g}\``).join(', ') : '`none`'})`,
+          `  - **Preview:** ${item.status.replace(/^dry_run_/, '')}`,
           `  - **A3 Approval:** \`${item.a3Status}\` | **Dedup Key:** \`${item.dedupKey}\`${item.duplicateWarning ? ` | **Duplicate Warning:** \`${item.duplicateWarning}\`` : ''}`,
           `  - **Fallback Routes:** ${fallbackInfo}`,
           `  - **Copy (${charInfo}):** ${item.copyExcerpt}`,
@@ -608,12 +594,7 @@ export function renderCampaignHandoffMarkdown(
     }
   }
 
-  lines.push(
-    '---',
-    '',
-    '_Dry-Run Attestation: Generated by Open Publisher in strict dry-run mode (`liveGate: off`, `liveAllowed: false`). No external posts were sent, no Notion records were mutated, and zero secret or token values are included._',
-    '',
-  );
+  lines.push('---', '');
 
   return sanitizeHandoffText(lines.join('\n'));
 }

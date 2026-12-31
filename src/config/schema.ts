@@ -509,8 +509,6 @@ export const PIEZA_OPTIONAL_DESIGN_KEYS = [
 export const PUBLICACION_READY_STATUSES = ['Pendiente', 'Dry-run OK', 'En cola'] as const;
 export const PUBLICACION_READY_STATUSES_ENV = 'NOTION_PUBLICACION_READY_STATUSES';
 
-export const CONTENT_OS_PUBLISH_LIVE_ENV = 'CONTENT_OS_PUBLISH_LIVE';
-
 export const SNAPSHOT_RELATIVE_PATH = 'schema/notion-snapshot.json';
 
 export function listSchemaBases(): SchemaBase[] {

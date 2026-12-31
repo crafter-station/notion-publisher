@@ -1,4 +1,5 @@
 'use client';
+import { Publications, PublishAction } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -43,7 +44,7 @@ import {
   type Draft,
   type Item,
   type Run,
-  type Simulation,
+  type PayloadPreview,
 } from '../../components/dispatch-ui';
 import {
   DEMO_CLEARED_EVENT,
@@ -536,7 +537,7 @@ function LocalCalendar() {
     setBusy(true);
     setError('');
     try {
-      const data = await request<Simulation>(
+      const data = await request<PayloadPreview>(
         'drafts/' + draftId + '/orchestrate',
         'POST',
         { channels: [destination], scheduledAt: iso },
@@ -587,7 +588,7 @@ function LocalCalendar() {
             </span>
           </div>
           <p>
-            All times are in America/Lima (UTC-5). Dry-Run never publishes posts.
+            All times are in America/Lima (UTC-5). Moving a preview leaves confirmed publications unchanged.
           </p>
         </div>
         <div className="op-row">
@@ -616,6 +617,8 @@ function LocalCalendar() {
         </div>
       </div>
 
+      <Publications scheduledOnly />
+      <h2>Preview calendar</h2>
       <section
         className="op-card op-cal-filters"
         aria-label="Calendar filters"
@@ -758,7 +761,7 @@ function LocalCalendar() {
                   compact
                   testId="calendar-agenda"
                   icon={<ListTodo size={18} />}
-                  title="No simulations on the agenda"
+                  title="No previews on the agenda"
                   description="Load a six-channel sample campaign with Lima times or schedule a draft in Composer."
                   onSeeded={() => {
                     queue.reload();
@@ -845,7 +848,7 @@ function LocalCalendar() {
                                 </div>
                                 <div className="op-row op-agenda-badges">
                                   <span className="op-tag approved_once">
-                                    <ShieldCheck size={12} /> Dry-Run
+                                    <ShieldCheck size={12} /> Preview
                                   </span>
                                   <Badge
                                     prefix="A3 · "
@@ -1283,7 +1286,7 @@ function LocalCalendar() {
             >
               <h2>
                 <CalendarPlus size={19} />
-                Add simulation
+                Plan a publication
               </h2>
               <small>
                 <Globe size={12} /> {LIMA_TIMEZONE_LABEL}
@@ -1375,8 +1378,14 @@ function LocalCalendar() {
                 </section>
               )}
               <button className="op-primary" disabled={busy || !draftId}>
-                {t('Schedule')}
+                {t('Preview')}
               </button>
+              <PublishAction scheduled disabled={busy || !draftId} plan={() => ({
+                draftId,
+                revision: drafts.data.find((draft) => draft.id === draftId)?.revision,
+                targets: [{ channel: destination }],
+                scheduledAt: limaDateTimeToUtcIso(focusKey, time),
+              })} />
               <h3>Recent drafts</h3>
               {drafts.data.slice(0, 5).map((d) => (
                 <button
@@ -1409,7 +1418,7 @@ function LocalCalendar() {
         <EmptyStateCard
           testId="calendar"
           icon={<CalendarDays size={22} />}
-          title="No simulations scheduled yet"
+          title="No previews scheduled yet"
           description="Load a six-channel sample campaign at 09:00, 13:00 and 18:30 Lima time, or schedule a draft in Composer."
           onSeeded={() => {
             queue.reload();

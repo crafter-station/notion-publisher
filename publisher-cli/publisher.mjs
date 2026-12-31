@@ -115,7 +115,6 @@ async function main() {
       const payload = {
         ok: true,
         command,
-        liveAllowed: false,
         summary: accounts.summary,
         accounts: accounts.items,
         connectors: (connectors.items || []).map((c) => ({
@@ -180,7 +179,7 @@ async function main() {
       if (!draftId || !channels.length || !at) fail(flags, 'missing_arguments', 'Pass --draft <id>, --channels <A,B> and --at <ISO datetime>.', 2);
       if (!/(Z|[+-]\d{2}:\d{2})$/.test(at) || Number.isNaN(Date.parse(at))) fail(flags, 'invalid_schedule', '--at must be an ISO datetime with offset, e.g. 2027-01-10T15:00:00-05:00.', 2);
       const result = await api(base, cookie, 'drafts/' + encodeURIComponent(draftId) + '/orchestrate', 'POST', { channels, scheduledAt: at });
-      emit(flags, { ok: true, command, liveAllowed: false, scheduledAt: at, ...result }, (p) => [
+      emit(flags, { ok: true, command, scheduledAt: at, ...result }, (p) => [
         'Scheduled dry-run ' + (p.run?.id || '') + ' at ' + p.scheduledAt + ' status ' + (p.run?.status || ''),
         ...(p.items || []).map((i) => '  ' + String(i.channelId).padEnd(20) + String(i.connectorId).padEnd(22) + i.status),
       ].join('\n'));
@@ -205,7 +204,7 @@ async function main() {
         data = await api(base, cookie, 'provider-instances/' + encodeURIComponent(flags.id), 'DELETE');
       } else if (sub === 'map') data = await api(base, cookie, 'provider-instances');
       else fail(flags, 'unknown_command', 'Unknown accounts subcommand: ' + sub, 2);
-      emit(flags, { ok: true, command: 'accounts ' + sub, liveAllowed: false, ...data }, (p) => sub === 'map'
+      emit(flags, { ok: true, command: 'accounts ' + sub, ...data }, (p) => sub === 'map'
         ? (p.channelMap || []).map((e) => '  ' + e.channel.padEnd(22) + e.routes.map((r) => 'via ' + r.providerLabel + ' · ' + r.accountLabel).join(', ')).join('\n')
         : (p.instances || []).map((i) => '  ' + i.id + '  ' + (i.providerLabel + ' · ' + i.label).padEnd(32) + i.envVarName.padEnd(34) + i.health + '  ' + i.channels.join(',')).join('\n'));
       return;
@@ -224,7 +223,7 @@ async function main() {
         if (typeof flags.draft !== 'string' || typeof flags.channels !== 'string') fail(flags, 'missing_arguments', 'Pass --draft <id> and --channels <A,B>.', 2);
         data = await api(base, cookie, 'brands/resolve', 'POST', { draftId: flags.draft, channels: flags.channels.split(',').map((c) => c.trim()).filter(Boolean) });
       } else fail(flags, 'unknown_command', 'Unknown brands subcommand: ' + sub, 2);
-      emit(flags, { ok: true, command: 'brands ' + sub, liveAllowed: false, ...data }, (p) => p.brands
+      emit(flags, { ok: true, command: 'brands ' + sub, ...data }, (p) => p.brands
         ? p.brands.map((b) => '  ' + b.id + '  ' + b.name + ' ' + b.handle + '\n' + b.routes.map((r) => '      ' + r.channel.padEnd(14) + r.routeText + '  ' + r.envVarName + (r.note ? '  (' + r.note + ')' : '')).join('\n')).join('\n')
         : p.resolutions
           ? p.resolutions.map((r) => '  ' + r.channel.padEnd(14) + (r.resolved ? r.routeText + '  ' + r.envVarName : r.reason)).join('\n')
@@ -237,7 +236,7 @@ async function main() {
       const channels = typeof flags.channels === 'string' ? flags.channels.split(',').map((c) => c.trim()).filter(Boolean) : [];
       if (!draftId || !channels.length) fail(flags, 'missing_arguments', 'Pass --draft <id> and --channels <A,B>.', 2);
       const result = await api(base, cookie, 'drafts/' + encodeURIComponent(draftId) + '/orchestrate', 'POST', { channels });
-      emit(flags, { ok: true, command, liveAllowed: false, ...result }, (p) => [
+      emit(flags, { ok: true, command, ...result }, (p) => [
         'Simulation ' + (p.run?.id || '') + ' mode ' + (p.run?.mode || '') + ' status ' + (p.run?.status || ''),
         ...(p.items || []).map((i) => '  ' + String(i.channelId).padEnd(20) + String(i.connectorId).padEnd(22) + i.status),
       ].join('\n'));

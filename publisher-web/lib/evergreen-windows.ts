@@ -74,8 +74,6 @@ export type EvergreenSimulatedSlot = LimaSlot & {
   occurrenceIndex: number;
   dedupKey: string;
   requiresA3Approval: true;
-  dryRunOnly: true;
-  liveAllowed: false;
 };
 
 export type EvergreenSimulation = {
@@ -86,8 +84,6 @@ export type EvergreenSimulation = {
   channels: string[];
   slots: EvergreenSimulatedSlot[];
   requiresA3Approval: true;
-  dryRunOnly: true;
-  liveAllowed: false;
   externalCallsMade: 0;
 };
 
@@ -480,8 +476,6 @@ export function simulateEvergreenSchedule(
         occurrenceIndex,
         dedupKey: `evergreen:${ruleId}:${occurrenceIndex}:${channel}`,
         requiresA3Approval: true,
-        dryRunOnly: true,
-        liveAllowed: false,
       });
     }
   }
@@ -494,8 +488,6 @@ export function simulateEvergreenSchedule(
     channels,
     slots,
     requiresA3Approval: true,
-    dryRunOnly: true,
-    liveAllowed: false,
     externalCallsMade: 0,
   };
 }

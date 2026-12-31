@@ -1,19 +1,8 @@
-/**
- * Shared publish-mode helper. Dry-run is the default: build + validate the
- * exact outbound payload without calling a create/publish endpoint.
- */
-
-export type PublishModeOptions = {
-  /** Default true. Set false only together with an explicit *_PUBLISH_LIVE env flag. */
-  dryRun?: boolean;
-};
+/** Preserve the legacy wire fields. Only an explicit false authorizes a write. */
+export type PublishModeOptions = { dryRun?: boolean };
 
 export function isDryRun(options: PublishModeOptions = {}): boolean {
   return options.dryRun !== false;
-}
-
-export function livePublishAllowed(envFlag: string | undefined): boolean {
-  return envFlag === 'true';
 }
 
 export type ConnectorDryRunResult<TPayload> = {

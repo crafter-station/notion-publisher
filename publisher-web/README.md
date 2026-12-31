@@ -1,27 +1,39 @@
 # Open Publisher web
 
-Private Sites workbench for shared drafts, channel-specific text, review and
-approval, team access, and provider discovery. This checkout is the Site source
-repository; legacy publisher adapters remain in the parent repository.
+Save a draft, choose channels and review the visual mockups. **Preview payload** is local and never sends anything. **Publish** resolves the destinations for review. Confirming submits real writes. In **Events**, review Luma, Eventbrite and Meetup separately. Partiful, Quora and Hacker News require manual handoff.
 
 ## Run
 
-Use Node 22.13 or newer and `npm ci`. Set local Worker bindings in the ignored
-`.dev.vars` file: NOTION_TOKEN, NOTION_DATABASE_ID, POSTLY_API_KEY and
-POSTLY_WORKSPACE_ID. The development owner is the Sites local sign-in identity.
-Hosted administrator bootstrap requires OPEN_PUBLISHER_OWNER_EMAIL.
+Use Node 22.13 or newer. Provide server bindings for D1 (`DB`), private R2 (`BUCKET`) and the desired providers. Keep credentials out of source control. Hosted administrator bootstrap requires `OPEN_PUBLISHER_OWNER_EMAIL`.
 
-Apply generated migrations with:
-
-```
+```sh
+npm ci
 npx wrangler d1 migrations apply DB --local --config wrangler.local.json
-npm run dev
+LOOPBACK_PORT=3021 LOOPBACK_INTERNAL_PORT=3022 npm run dev:loopback
 ```
 
-Run `npx tsc --noEmit` and `npm run build` for compilation. Integration checks in
-`scripts/check-*.mjs` require the local server and existing live Notion/Postly
-read credentials. They create local draft fixtures; credential fixtures are
-revoked or removed. `check-team.mjs` creates and cleans up local role identities.
+Open [the composer](http://127.0.0.1:3021/) or [Events](http://127.0.0.1:3021/events). The loopback launcher generates a private scheduler token and checks for due publications every 15 seconds. Closing the browser is safe. Stopping the server delays delivery until it starts again. A bare vinext process needs a separate authenticated tick source.
+
+## Publishing accounts
+
+| Destination | Server configuration |
+| --- | --- |
+| Typefully | `TYPEFULLY_API_KEY`. Pin `TYPEFULLY_SOCIAL_SET_ID` if more than one set is available. |
+| Postly | `POSTLY_API_KEY`, `POSTLY_WORKSPACE_ID`. Pin `POSTLY_<CHANNEL>_ID` to a single social account when several match. |
+| Postiz | `POSTIZ_API_KEY`, optional `POSTIZ_BASE_URL` and `POSTIZ_<CHANNEL>_ID`. |
+| Reddit | `COMPOSIO_API_KEY`, `COMPOSIO_USER_ID`, `COMPOSIO_REDDIT_CONNECTED_ACCOUNT_ID` and a subreddit. |
+| daily.dev | `DAILY_DEV_TOKEN` and optional `DAILY_DEV_SQUAD_ID`. |
+| Events | `LUMA_API_KEY`, `EVENTBRITE_API_TOKEN` plus organization ID, or `MEETUP_ACCESS_TOKEN` plus group URL name. |
+| Restream | `RESTREAM_ACCESS_TOKEN` creates an event without starting the stream. |
+| Native | `X_USER_ACCESS_TOKEN`, `DEVTO_API_KEY`, `TELEGRAM_BOT_TOKEN` with `TELEGRAM_CHAT_ID`, or `MASTODON_ACCESS_TOKEN` with `MASTODON_BASE_URL`. MySkool needs `SKOOL_API_KEY` and `SKOOL_GROUP_ID`. |
+
+A brand selects a specific instance per channel. Its credential suffix also applies to workspace IDs, account pins and related settings. DistilledBrew uses `TYPEFULLY_API_KEY_DISTILLEDBREW`, `POSTLY_API_KEY_DISTILLEDBREW` and `POSTLY_WORKSPACE_ID_DISTILLEDBREW`. Missing mappings, ambiguous selections and changed routes stop delivery. Review any legacy daily.dev mapping to Postly and select a daily.dev instance instead.
+
+Typefully and Postly upload private image or video attachments from R2. Other adapters reject attached files. Instagram, TikTok and YouTube require media. YouTube needs one video and a title. First comments require Postly. Eventbrite supports online events with ticket quantities and no cover or physical venue. Configure attendee access separately. Meetup and Luma accept free tickets here.
+
+Each channel has its own receipt or error. Retry only a definitive failure. For an unknown outcome or an interrupted write, check the provider first. The scheduler uses the original confirmed content even after edits and fails if account resolution changes. Cancel scheduled items from Queue. Preview history has no path to delivery.
+
+Run `npm run typecheck`, `npm run lint` and `npm run test:dry-run` for isolated verification. See the [runbook](../docs/open-publisher/HOW-TO-RUN.md).
 
 ## Agent access
 
@@ -66,21 +78,13 @@ a separately supported connection path; this stdio bridge does not provide OAuth
 ## Composer checks and previews
 
 The composer checks draft text and attached media against documented format
-limits. **Provider dry-run previews** creates copyable and downloadable local
+limits. **Provider previews** creates copyable and downloadable local
 previews without sending content. See the
 [format documentation](../docs/open-publisher/FORMATS.md) for details.
 
-## Current limits
+## Provider discovery
 
-Publication, scheduling, media uploads, Notion migration/sync and remaining
-provider adapters are under development. Notion and Postly views verify reads,
-not write permissions. The provider map includes unconnected providers.
-
-Runtime dependency audit is clean after the September 8 update. Four moderate
-audit findings remain in the development-only Drizzle migration tool dependency
-chain. No esbuild development server is used. Generated unused shadcn components
-have lint findings; application/server code passes targeted lint. Visual and
-mobile QA are pending.
+Inventory checks verify read access only. Some catalog integrations provide previews or manual handoff only.
 
 Deploy through Sites using `.openai/hosting.json`; keep runtime secrets in Sites.
 Do not create a second Site or commit `.dev.vars`, local D1 state or build output.
@@ -97,8 +101,7 @@ Notion imports preserve the 31 documented Postiz text overrides as independent
 edits those independently of `versions.<channelId>` used by the general channel
 and Typefully. A missing Postiz override inherits general channel copy, then
 shared body. `/api/v1/channels` exposes each key, Notion field and fallback for
-agents. Snapshot mapping v3 preserves v1/v2 merge baselines. Publishing-specific
-settings, media and bidirectional Notion writes remain separate pending work.
+agents. Snapshot mapping v3 preserves v1/v2 merge baselines. Bidirectional Notion sync remains separate.
 
 Current destination catalog: 57 channels. Postiz contributes 34 registered
 integrations grouped by destination, including separate LinkedIn Page and
@@ -108,7 +111,7 @@ read status separately. Catalog coverage does not imply connected accounts.
 
 ## Notion text writeback
 
-`lib/notion-write-plan.ts` builds a minimal text-property update and simulates
+`lib/notion-write-plan.ts` builds a minimal text-property update and previews
 reimport before accepting it. It handles X thread continuation, provider-specific
 Postiz copy and text size limits. Ambiguous shared aliases, unsupported channel
 fields and empty overrides that cannot round-trip are rejected rather than lost.

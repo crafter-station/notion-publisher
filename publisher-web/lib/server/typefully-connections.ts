@@ -1,8 +1,10 @@
+import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
 import type { ConnectionInventory } from './connections';
 const API = 'https://backend.composio.dev/api/v3.1';
 const VERSION = '20260908_00';
 type Config = {
+  TYPEFULLY_API_KEY?: string;
   COMPOSIO_API_KEY?: string;
   COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID?: string;
   COMPOSIO_USER_ID?: string;
@@ -13,22 +15,22 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
     provider: 'typefully',
     state: 'missing_configuration',
     checkedAt: new Date().toISOString(),
-    message: 'Connect Typefully through Composio on the server.',
+    message: 'Missing key: TYPEFULLY_API_KEY',
     accounts: [],
     groups: [],
   };
-  if (
+  if (!config.TYPEFULLY_API_KEY && (
     !config.COMPOSIO_API_KEY ||
     !config.COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID ||
     !config.COMPOSIO_USER_ID
-  )
+  ))
     return result;
   const signal = AbortSignal.timeout(20000);
   async function request(
     path: string,
     body?: object,
   ): Promise<Record<string, unknown>> {
-    const response = await fetch(API + path, {
+    const response = await providerFetch(API + path, {
       method: body ? 'POST' : 'GET',
       headers: {
         'x-api-key': config.COMPOSIO_API_KEY!,
@@ -45,6 +47,15 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
     return data as Record<string, unknown>;
   }
   async function tool(slug: string, args: object) {
+    if (config.TYPEFULLY_API_KEY) {
+      const params = args as {social_set_id?:number;limit?:number;offset?:number};
+      const path = params.social_set_id ? '/' + params.social_set_id : '?offset=' + params.offset + '&limit=' + params.limit;
+      const response = await providerFetch('https://api.typefully.com/v2/social-sets' + path, {
+        headers:{Authorization:'Bearer ' + config.TYPEFULLY_API_KEY}, signal, redirect:'error',
+      });
+      if (!response.ok) throw new Error('Typefully request failed');
+      return await response.json() as Record<string,unknown>;
+    }
     const response = await request('/tools/execute/' + slug, {
       user_id: config.COMPOSIO_USER_ID,
       connected_account_id: config.COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID,
@@ -61,9 +72,10 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
     return response.data as Record<string, unknown>;
   }
   try {
+    if (!config.TYPEFULLY_API_KEY) {
     const account = await request(
       '/connected_accounts/' +
-        encodeURIComponent(config.COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID),
+        encodeURIComponent(config.COMPOSIO_TYPEFULLY_CONNECTED_ACCOUNT_ID!),
     );
     const toolkit = account.toolkit as { slug?: string } | undefined;
     if (
@@ -74,6 +86,7 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
         config.COMPOSIO_USER_ID
     )
       throw new Error('Connection owner or toolkit mismatch');
+    }
     const sets: { id: number; name: string }[] = [];
     const seen = new Set<number>();
     let offset = 0;
@@ -159,7 +172,7 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
       ...result,
       state: 'read_verified',
       message:
-        'Typefully accounts loaded through Composio. Posting permissions and formats are checked separately.',
+        'Typefully accounts loaded. Posting permissions and formats are checked separately.',
     };
   } catch {
     return {
@@ -168,7 +181,7 @@ export async function typefullyConnections(): Promise<ConnectionInventory> {
       accounts: [],
       groups: [],
       message:
-        'Could not verify Typefully through Composio. Check the connection and try again.',
+        'Could not verify Typefully. Check the connection and try again.',
     };
   }
 }
@@ -182,7 +195,7 @@ export async function createPrivateTypefullyDraft(args: object) {
     !config.COMPOSIO_USER_ID
   )
     throw new Error('Missing configuration');
-  const response = await fetch(API + '/tools/execute/TYPEFULLY_CREATE_DRAFT', {
+  const response = await providerFetch(API + '/tools/execute/TYPEFULLY_CREATE_DRAFT', {
     method: 'POST',
     redirect: 'manual',
     signal: AbortSignal.timeout(20000),

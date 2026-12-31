@@ -16,7 +16,7 @@ const emptyReport = buildCampaignHandoff(empty);
 assert.equal(emptyReport.summary.totalRuns, 0);
 assert.match(
   renderCampaignHandoffMarkdown(emptyReport),
-  /No dry-run campaign simulations/,
+  /No campaign previews/,
 );
 
 const report = buildCampaignHandoff({
@@ -53,9 +53,9 @@ const report = buildCampaignHandoff({
 });
 const serialized = JSON.stringify(report);
 const json = JSON.parse(serialized);
-assert.equal(json.dryRunOnly, true);
-assert.equal(json.liveGate, 'off');
-assert.equal(json.liveAllowed, false);
+assert.equal(json.dryRunOnly, undefined);
+assert.equal(json.liveGate, undefined);
+assert.equal(json.liveAllowed, undefined);
 assert.equal(json.notionWriteMode, 'preview_only');
 assert.equal(json.summary.pendingA3Items, 1);
 const [item] = json.runs[0].items;
@@ -65,10 +65,10 @@ assert.equal(item.dedupKey, 'dedup:draft:v1:X:unassigned');
 const markdown = renderCampaignHandoffMarkdown(report);
 assert.match(
   markdown,
-  /^# Open Publisher - Campaign Dry-Run Handoff Checklist/,
+  /^# Open Publisher - Campaign Preview Handoff Checklist/,
 );
-assert.match(markdown, /DRY-RUN ONLY.*liveGate: off.*liveAllowed: false/);
-assert.match(markdown, /Unscheduled \(manual dry-run\)/);
+assert.match(markdown, /Campaign Preview Handoff Checklist/);
+assert.match(markdown, /Unscheduled \(manual preview\)/);
 assert.match(markdown, /### Human A3 Review Checklist/);
 for (const output of [serialized, markdown]) {
   assert.doesNotMatch(
@@ -107,8 +107,8 @@ assert.deepEqual(
   ['2026-12-28', '2027-01-01', '2027-01-04'],
 );
 for (const result of [simulation, ...simulation.slots]) {
-  assert.equal(result.dryRunOnly, true);
-  assert.equal(result.liveAllowed, false);
+  assert.equal(result.dryRunOnly, undefined);
+  assert.equal(result.liveAllowed, undefined);
   assert.equal(result.requiresA3Approval, true);
 }
 assert.equal(simulation.externalCallsMade, 0);
@@ -182,8 +182,8 @@ const routes = {
 const before = await api('demo-seed');
 const seed = await api('demo-seed', 'POST', {}, before.seeded ? 200 : 201);
 try {
-  assert.equal(seed.dryRunOnly, true);
-  assert.equal(seed.liveAllowed, false);
+  assert.equal(seed.dryRunOnly, undefined);
+  assert.equal(seed.liveAllowed, undefined);
   assert.equal(seed.externalCallsMade, 0);
   assert.equal(seed.summary.scheduledSlots.length, 6);
   assert.deepEqual((await api('demo-seed', 'POST', {})).ids, seed.ids);
@@ -229,7 +229,7 @@ try {
     assert.equal(saved.status, status);
     assert.equal(saved.note, note);
     assert.equal(saved.usable, status === 'approved_once');
-    assert.equal(saved.liveAllowed, false);
+    assert.equal(saved.liveAllowed, undefined);
   }
   const note = 'Reviewed locally, pending final decision';
   await api(approval, 'PATCH', { note });

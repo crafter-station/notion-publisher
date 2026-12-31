@@ -45,7 +45,7 @@ export function BrandsPanel() {
       <header className="provider-instances-head">
         <div>
           <h2>Brands</h2>
-          <p>A brand maps each network to one provider account. Drafts need a brand, and a draft never resolves to another brand&apos;s account. Dry-run only.</p>
+          <p>A brand maps each network to one provider account. Drafts need a brand, and a draft never resolves to another brand&apos;s account.</p>
         </div>
         <button type="button" onClick={() => void load()}>Refresh</button>
       </header>

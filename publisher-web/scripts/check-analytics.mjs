@@ -194,8 +194,8 @@ const report7d = aggregatePublisherAnalytics({
   totalDestinations: 48,
 });
 
-assert.equal(report7d.liveAllowed, false);
-assert.equal(report7d.dryRunOnly, true);
+assert.equal(report7d.liveAllowed, undefined);
+assert.equal(report7d.dryRunOnly, undefined);
 assert.equal(report7d.timezone, 'America/Lima');
 assert.equal(report7d.summary.totalRuns, 2);
 assert.equal(report7d.summary.totalItems, 3);
@@ -391,8 +391,8 @@ try {
   const api7d = await api('analytics?range=7d&format=json');
   assert.equal(api7d.range, '7d');
   assert.equal(api7d.timezone, 'America/Lima');
-  assert.equal(api7d.liveAllowed, false);
-  assert.equal(api7d.dryRunOnly, true);
+  assert.equal(api7d.liveAllowed, undefined);
+  assert.equal(api7d.dryRunOnly, undefined);
   assert(api7d.summary.totalRuns >= 2);
   assert(api7d.summary.totalItems >= 3);
   assert(api7d.summary.dedupWarnings >= 2);

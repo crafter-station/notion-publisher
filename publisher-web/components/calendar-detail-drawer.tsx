@@ -293,7 +293,7 @@ export function CalendarDetailDrawer({
           <Link
             className="op-button"
             href={'/queue#run-' + run.id}
-            title="View the full simulation in the queue"
+            title="View the full preview in the queue"
           >
             <ExternalLink size={13} aria-hidden="true" />
             {t('Queue')}
@@ -345,7 +345,7 @@ export function CalendarDetailDrawer({
                 Route · {provider(activeItem.connectorId)}
               </span>
               <span className="op-tag approved_once">
-                <ShieldCheck size={12} /> Dry-Run · Publishing blocked
+                <ShieldCheck size={12} /> Preview
               </span>
               {mode(activeItem.connectorId) && (
                 <Badge value={mode(activeItem.connectorId)} />
@@ -544,7 +544,7 @@ export function CalendarDetailDrawer({
                   onClick={() =>
                     void patchRun(
                       { action: 'reverify' },
-                      'Preflight checks ran again in Dry-Run mode.',
+                      'Preflight checks ran again in Preview mode.',
                     )
                   }
                 >
@@ -556,10 +556,10 @@ export function CalendarDetailDrawer({
                   className="op-danger"
                   disabled={busy}
                   onClick={() => {
-                    if (confirm('Cancel this simulation?')) {
+                    if (confirm('Cancel this preview?')) {
                       void patchRun(
                         { status: 'canceled' },
-                        'Simulation canceled.',
+                        'Preview canceled.',
                       );
                     }
                   }}
@@ -585,9 +585,9 @@ export function CalendarDetailDrawer({
                 Notion writeback plan ·{' '}
                 {detail.notionWritebackPlan.linked
                   ? 'Linked (preview only)'
-                  : 'Unlinked (simulation only)'}
+                  : 'Unlinked (preview only)'}
               </summary>
-              <p>This simulation leaves all Notion properties unchanged.</p>
+              <p>This preview leaves all Notion properties unchanged.</p>
               {bridge ? (
                 <dl className="op-drawer-diff">
                   {bridge.diff.map((row) => (

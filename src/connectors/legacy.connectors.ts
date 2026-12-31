@@ -4,7 +4,10 @@
  * Dry-run builds a payload and does not call the vendor API.
  */
 
+import { LumaService } from '../services/luma.service';
+import { PostlyService } from '../services/postly.service';
 import { env } from '../config/env';
+import { buildPostlyPublishPayload } from '../use-cases/publish-postly.use-case';
 import {
   extractGithubPublishContent,
   extractLumaContent,
@@ -16,7 +19,7 @@ import { resolveDefaultPostlyTargetPlatforms } from '../services/postly-targets.
 import { Connector, ConnectorCapabilities, ConnectorValidation } from './types';
 import { ConnectorResult } from './dry-run';
 
-export type LegacyPageInput = { properties: Record<string, any>; notionPageId?: string };
+export type LegacyPageInput = { properties: Record<string, any>; integrationId?: string; channel?: string };
 
 function dry<T>(payload: T): ConnectorResult<T> {
   return { dry_run: true, called_publish: false, payload };
@@ -31,7 +34,7 @@ export class PostlyConnector implements Connector<LegacyPageInput> {
   async publish(input: LegacyPageInput, options: { dryRun: boolean }) {
     const content = extractPostlyContent(input.properties || {});
     if (!content.is_complete) throw new Error(`Incomplete Postly: ${content.missing.join('; ')}`);
-    if (options.dryRun) {
+    if (options.dryRun !== false) {
       const identifiers = carouselNetworkIds(resolveDefaultPostlyTargetPlatforms().map(p => p.identifier));
       const plan = planPostlyCarousel(content.media, content.document, identifiers, content.unknown);
       return dry({
@@ -41,16 +44,22 @@ export class PostlyConnector implements Connector<LegacyPageInput> {
         media: slidesToPostlyMedia(plan.slides),
       });
     }
-    throw new Error('Postly live publish goes through POST /webhooks/publish-postly (alias)');
+    const target = resolveDefaultPostlyTargetPlatforms().find(candidate =>
+      candidate.id === input.integrationId && candidate.identifier === input.channel?.trim().toLowerCase());
+    if (!target) throw new Error('Select a mapped Postly account for this channel');
+    const { plan, ...payload } = buildPostlyPublishPayload(content, [target]);
+    if (plan.unknown.length || plan.networks[target.identifier]?.status !== 'accepted') {
+      throw new Error('Unsupported Postly media for ' + target.identifier);
+    }
+    const response = await new PostlyService().createPost({ workspace: env.POSTLY_WORKSPACE_ID, ...payload });
+    return { dry_run: false as const, called_publish: true as const, payload, response };
   }
   capabilities(): ConnectorCapabilities {
     return {
       id: 'postly',
       distributor: 'postly',
-      dryRunDefault: true,
-      liveAllowed: false,
       webhook: 'POST /webhooks/publish-postly',
-      notes: 'Content OS path dry-run only. Live stays on the existing alias webhook.',
+      notes: 'Publishes to the selected Postly account.',
     };
   }
 }
@@ -72,10 +81,8 @@ export class GumroadConnector implements Connector<LegacyPageInput> {
     return {
       id: 'gumroad',
       distributor: 'gumroad',
-      dryRunDefault: true,
-      liveAllowed: false,
       webhook: 'POST /webhooks/publish-gumroad',
-      notes: 'Content OS path dry-run only. Live stays on the existing alias webhook.',
+      notes: 'Use the provider webhook to publish.',
     };
   }
 }
@@ -89,17 +96,26 @@ export class LumaConnector implements Connector<LegacyPageInput> {
   async publish(input: LegacyPageInput, options: { dryRun: boolean }) {
     const content = extractLumaContent(input.properties || {});
     if (!content.is_complete) throw new Error(`Incomplete Luma: ${content.missing.join('; ')}`);
-    if (options.dryRun || !env.LUMA_API_KEY) return dry({ kind: 'luma', content });
-    throw new Error('Luma live publish goes through POST /webhooks/publish-luma (alias)');
+    const payload = { kind: 'luma', content };
+    if (options.dryRun !== false) return dry(payload);
+    const service = new LumaService();
+    const response = await service.createEvent({
+      name: content.name,
+      start_at: content.start_at,
+      end_at: content.end_at || undefined,
+      timezone: content.timezone,
+      description_md: content.description_md || undefined,
+      location: content.location || undefined,
+      cover_url: content.cover_url ? await service.uploadCoverFromSource(content.cover_url) : undefined,
+    });
+    return { dry_run: false as const, called_publish: true as const, payload, response };
   }
   capabilities(): ConnectorCapabilities {
     return {
       id: 'luma',
       distributor: 'luma',
-      dryRunDefault: true,
-      liveAllowed: false,
       webhook: 'POST /webhooks/publish-luma',
-      notes: 'Content OS path dry-run only. Live stays on the existing alias webhook.',
+      notes: 'Creates the event and uploads the selected cover.',
     };
   }
 }
@@ -120,10 +136,8 @@ export class GithubConnector implements Connector<LegacyPageInput> {
     return {
       id: 'github',
       distributor: 'github',
-      dryRunDefault: true,
-      liveAllowed: false,
       webhook: 'POST /webhooks/publish-github',
-      notes: 'Content OS path dry-run only. Releases stay on the existing alias webhook.',
+      notes: 'Use the GitHub webhook to create a release.',
     };
   }
 }

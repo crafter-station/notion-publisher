@@ -5,8 +5,6 @@ const { PostizClient } = require('../src/services/postiz.client');
 const { providerRequest } = require('../src/services/provider-http');
 
 async function main() {
-  const gate = require('../src/connectors/live-gate');
-  const originalGate = gate.resolveConnectorLiveGate;
   const originalFetch = global.fetch;
   const calls = [];
   global.fetch = async (url, options) => {
@@ -16,12 +14,6 @@ async function main() {
   try {
     const typefully = new TypefullyClient('fixture-token');
     const draft = { platforms: { x: { enabled: true, posts: [{ text: 'Draft', subscribers_only: true }] } } };
-    assert.throws(() => typefully.createDraft(123, draft), /gate closed/);
-    assert.throws(() => new PostizClient('fixture-token').createPosts([
-      { integration: { id: 'channel' }, settings: { __type: 'x' }, value: [{ content: 'Draft', image: [] }] },
-    ]), /gate closed/);
-    assert.equal(calls.length, 0);
-    gate.resolveConnectorLiveGate = () => ({ dryRun: false });
     await typefully.createDraft(123, draft);
     assert.equal(calls[0].url, 'https://api.typefully.com/v2/social-sets/123/drafts');
     assert.equal(calls[0].options.headers.Authorization, 'Bearer fixture-token');
@@ -47,7 +39,6 @@ async function main() {
     assert.equal(attempts, 1, 'Ambiguous writes must not retry automatically');
     console.log('Provider contract checks passed: drafts, auth, settings, validation, redaction, no automatic write retries.');
   } finally {
-    gate.resolveConnectorLiveGate = originalGate;
     global.fetch = originalFetch;
   }
 }

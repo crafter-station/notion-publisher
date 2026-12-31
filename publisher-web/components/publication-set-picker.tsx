@@ -33,7 +33,7 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
   const [name, setName] = useState('');
   const [provider, setProvider] = useState('typefully');
   const [manualAccountId, setManualAccountId] = useState('');
-  const [typefullyGroup, setTypefullyGroup] = useState('1');
+  const [typefullyGroup, setTypefullyGroup] = useState('');
   const [typefullyChannel, setTypefullyChannel] = useState<(typeof typefullyChannels)[number]>('x');
   const [inventory, setInventory] = useState<ConnectionInventory | null>(null);
   const [accounts, setAccounts] = useState<PublicationSetSnapshot['accounts']>([]);
@@ -69,7 +69,7 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); onBusyChange(false); }
   }
-  function addDryRunAccount() {
+  function addAccount() {
     setError('');
     let nextEntry: PublicationSetSnapshot['accounts'][number];
     if (provider === 'typefully') {
@@ -165,17 +165,17 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
               <input aria-label="Typefully group ID" value={typefullyGroup} maxLength={12} disabled={locked || !!attempt} onChange={event => setTypefullyGroup(event.target.value)} placeholder="1" />
             </label>
             <label>Channel
-              <select aria-label="Dry-run channel" value={typefullyChannel} disabled={locked || !!attempt} onChange={event => setTypefullyChannel(event.target.value as (typeof typefullyChannels)[number])}>
+              <select aria-label="Account channel" value={typefullyChannel} disabled={locked || !!attempt} onChange={event => setTypefullyChannel(event.target.value as (typeof typefullyChannels)[number])}>
                 {typefullyChannels.map(ch => <option key={ch} value={ch}>{ch}</option>)}
               </select>
             </label>
           </>
         ) : (
-          <label>Dry-run account ID
-            <input aria-label="Dry-run account ID" value={manualAccountId} maxLength={120} disabled={locked || !!attempt} onChange={event => setManualAccountId(event.target.value)} placeholder="studio-main" />
+          <label>Account ID
+            <input aria-label="Account ID" value={manualAccountId} maxLength={120} disabled={locked || !!attempt} onChange={event => setManualAccountId(event.target.value)} placeholder="studio-main" />
           </label>
         )}
-        <button type="button" data-set-add-account="true" disabled={locked || !!attempt} onClick={addDryRunAccount}>Add account</button>
+        <button type="button" data-set-add-account="true" disabled={locked || !!attempt} onClick={addAccount}>Add account</button>
       </div>
       {inventory && <fieldset disabled={locked || !!attempt}><legend>Accounts for {inventory.provider}</legend>{inventory.accounts.length === 0 && <p>No connected accounts.</p>}{inventory.accounts.map(account => {
         const checked = accounts.some(item => item.provider === inventory.provider && item.accountId === account.id);
@@ -197,7 +197,7 @@ export function PublicationSetPicker({ value, onChange, disabled, canEdit, onBus
           ))}
         </ul>
       )}
-      <p>{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'} selected. You can combine providers or add local dry-run references.</p>
+      <p>{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'} selected. Select one matching account per channel for publishing.</p>
       <button type="button" data-set-create-submit="true" disabled={locked || !name.trim() || !accounts.length} onClick={() => void create()}>{attempt ? 'Retry creation' : 'Create and select'}</button>
       {attempt && <small>If the response was lost, retrying restores the same set.</small>}
     </div>}

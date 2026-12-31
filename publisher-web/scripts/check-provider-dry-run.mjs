@@ -22,8 +22,8 @@ const draft = { title: 'Release', bodyFor: (channel) => channel === 'Spotify' ? 
 const spotify = { channel: 'Spotify', format: 'post' };
 assert.deepEqual(providersForDestination(spotify).map((c) => c.provider), ['ONCE']);
 const preview = buildProviderDryRun(spotify, 'ONCE', draft);
-assert.equal(preview.dryRunOnly, true);
-assert.equal(preview.liveAllowed, false);
+assert.equal(preview.dryRunOnly, undefined);
+assert.equal(preview.liveAllowed, undefined);
 assert.equal(preview.sent, false);
 assert.equal(preview.capability, 'documented');
 assert.equal(preview.content.body, 'Spotify notes');
@@ -63,7 +63,7 @@ for (const [channel, format, provider] of [['X', 'standard', 'Typefully'], ['Lin
   const route = brandPreviewRoute({ channel, format }, brandContext);
   assert.equal(route.provider, provider, channel);
   const result = buildProviderDryRun({ channel, format }, route.provider || null, draft);
-  assert.equal(result.liveAllowed, false);
+  assert.equal(result.liveAllowed, undefined);
   assert.equal(result.sent, false);
 }
 assert.match(brandPreviewRoute({ channel: 'Bluesky', format: 'post' }, brandContext).note, /no preview capability/);

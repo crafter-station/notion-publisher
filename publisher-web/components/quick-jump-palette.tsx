@@ -193,7 +193,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     group: 'routes',
     label: 'Queue',
     hint: '/queue',
-    keywords: 'queue cola dispatch simulations dry-run batch import export',
+    keywords: 'queue cola dispatch previews batch import export',
     href: '/queue',
     icon: Layers3,
   },
@@ -344,7 +344,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'action-schedule',
     group: 'actions',
-    label: 'Schedule (dry-run)',
+    label: 'Schedule',
     hint: '⌘⇧S',
     keywords: 'schedule slot calendar programar',
     actionId: 'schedule',
@@ -400,7 +400,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     group: 'actions',
     label: 'Load demo campaign',
     hint: 'Local D1 · no external requests',
-    keywords: 'demo seed dry-run sample campaign quickstart onboarding',
+    keywords: 'demo seed sample campaign quickstart onboarding',
     actionId: 'load-demo',
     icon: Sparkles,
   },
@@ -409,7 +409,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     group: 'actions',
     label: 'View safety audit',
     hint: '/settings#safety-audit',
-    keywords: 'safety audit live gate dry-run secrets invariants',
+    keywords: 'safety audit secrets invariants',
     actionId: 'safety-audit',
     icon: ShieldCheck,
   },
@@ -417,7 +417,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     id: 'action-clear-demo',
     group: 'actions',
     label: 'Clear demo data',
-    hint: '[DRY-RUN DEMO] only',
+    hint: '[DEMO] only',
     keywords: 'clear delete remove reset demo cleanup',
     actionId: 'clear-demo',
     icon: Trash2,
@@ -729,7 +729,7 @@ function QuickJumpModal({
       setBusyAction('clear-demo');
       try {
         await triggerDemoClear();
-        setFeedback('[DRY-RUN DEMO] Demo data cleared.');
+        setFeedback('[DEMO] Demo data cleared.');
       } catch (err) {
         setError(
           err instanceof Error ? err.message : 'Could not clear demo data.',
@@ -1087,7 +1087,7 @@ function QuickJumpModal({
 
               <div className="op-quick-jump-group op-shortcuts-actions">
                 <div className="op-quick-jump-group-label">
-                  Quick dry-run actions
+                  Quick actions
                 </div>
                 {allActionItems.map((item) => {
                   const isBusy = busyAction === item.actionId;
