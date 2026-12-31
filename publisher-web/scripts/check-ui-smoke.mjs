@@ -1202,7 +1202,7 @@ try {
   await formatsPage.locator('[data-formats-details="true"]').uncheck();
   const dataFilter = formatsPage.locator('[data-formats-data-filter="true"]');
   await dataFilter.selectOption('chars');
-  await formatsPage.locator('[data-formats-channel="Facebook"]').waitFor();
+  await formatsPage.locator('[data-formats-channel="Medium"]').waitFor();
   assert.equal(await formatsPage.locator('[data-formats-channel="X"] [data-format="standard"]').count(), 0);
   assert.equal(await formatsPage.locator('[data-format-limit="chars"]').count(), await formatsPage.locator('[data-format-limit="chars"][data-format-state="unknown"]').count());
   await dataFilter.selectOption('duration');
