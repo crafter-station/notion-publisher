@@ -1,6 +1,6 @@
 'use client';
 import { ModePreviewCover, useMediaThumbnails } from './mode-media-slot';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import {
   AlertTriangle,
   ArrowBigDown,
