@@ -27,6 +27,8 @@ import {
 import { publishZernioPost } from './zernio/posts';
 import { usesNativeSchedule } from './zernio/register';
 
+import { groupMediaByPost, parsePostMedia, POST_MEDIA_KEY } from '../post-media';
+
 export { resolveTarget, type DeliveryTarget } from './delivery-target';
 
 export type DeliveryContent = {
@@ -93,19 +95,24 @@ async function publishTypefully(
     .map((text) => ({ text }));
   if (posts.some((post) => !post.text.trim()))
     throw new DeliveryError('Finish every post in the thread.');
-  const ids: string[] = [];
-  for (const id of content.mediaIds) {
-    const file = await mediaObject(workspace, id);
-    const session = record(
-      await jsonRequest(base + '/media/upload', headers, {
-        file_name: file.file_name,
-      }),
-    );
-    const mediaId = receipt(session.media_id);
-    await uploadBytes(session.upload_url, file.body);
-    ids.push(mediaId);
+  // #187: each attachment goes to the post it was attached to (post_media);
+  // attachments without an assignment stay on the first post.
+  const groups = groupMediaByPost(content.mediaIds, parsePostMedia(content.settings?.[POST_MEDIA_KEY]), posts.length);
+  for (const [index, group] of groups.entries()) {
+    const ids: string[] = [];
+    for (const id of group) {
+      const file = await mediaObject(workspace, id);
+      const session = record(
+        await jsonRequest(base + '/media/upload', headers, {
+          file_name: file.file_name,
+        }),
+      );
+      const mediaId = receipt(session.media_id);
+      await uploadBytes(session.upload_url, file.body);
+      ids.push(mediaId);
+    }
+    if (ids.length) Object.assign(posts[index], { media_ids: ids });
   }
-  if (ids.length) Object.assign(posts[0], { media_ids: ids });
   const result = record(
     await jsonRequest(base + '/drafts', headers, {
       draft_title: content.title || undefined,

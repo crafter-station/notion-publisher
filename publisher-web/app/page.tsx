@@ -16,6 +16,9 @@ import { ConnectAppsLink } from '../components/connect-apps-rail';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
 import { PostMedia, PostTools } from '../components/post-tools';
+import { CloneEditor, CloneFrame, CloneLinkCard, ClonePost, cloneIdentity, extractFirstUrl, isCloneChannel, type CloneChannel, type CloneMediaItem, type CloneTextareaProps } from '../components/channel-clone';
+import { useMediaThumbnails } from '../components/mode-media-slot';
+import { groupMediaByPost, movePost, parsePostMedia, POST_MEDIA_KEY, remapPostMedia, removePost, serializePostMedia, shiftForInsert, type PostMediaMap } from '../lib/post-media';
 import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
 import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
@@ -27,7 +30,7 @@ import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provi
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
 import { isCancelledError } from '../lib/abort';
 import {
   OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT,
@@ -1269,8 +1272,11 @@ export default function Home() {
     || overLimit > 0;
   function autoSplitActive() {
     if (loading || !supportsThread) return;
-    const next = posts.flatMap((post) => splitEditorPost(channel, post, destinationsForCount));
+    const parts = posts.map((post) => splitEditorPost(channel, post, destinationsForCount));
+    const next = parts.flat();
     if (next.length === posts.length) return;
+    const starts = parts.map((_, i) => parts.slice(0, i).reduce((sum, p) => sum + p.length, 0));
+    changePostMedia((map) => remapPostMedia(map, (old) => starts[old] ?? old));
     const text = threadText(next);
     if (editingOriginal) setBase(text);
     else setVersions((prev) => ({ ...prev, [versionKey]: text }));
@@ -1487,6 +1493,7 @@ export default function Home() {
     if (splitParts.length < 2) return;
     const next = [...posts];
     next.splice(index, 1, ...splitParts);
+    changePostMedia((map) => shiftForInsert(map, index + 1, splitParts.length - 1));
     if (signedIn && role !== 'approver') {
       immediateAutosaveRef.current = true;
     }
@@ -1496,14 +1503,17 @@ export default function Home() {
     const current = posts[index];
     const next = [...posts];
     next.splice(index, 1, current.slice(0, offset).trimEnd(), current.slice(offset).trimStart());
+    changePostMedia((map) => shiftForInsert(map, index + 1));
     updatePosts(next);
     focusThreadPost(index + 1, [0, 0]);
   }
   function moveThreadPost(from: number, to: number, keepFocus = false, selection?: [number, number]) {
     if (from === to || from < 0 || to < 0 || from >= posts.length || to >= posts.length) return;
+    if (mirror) return;
     const next = [...posts];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
+    changePostMedia((map) => movePost(map, from, to));
     updatePosts(next);
     if (keepFocus) focusThreadPost(to, selection);
   }
@@ -1566,19 +1576,64 @@ export default function Home() {
     : loading || saving ? 'Wait until the draft finishes saving' : undefined;
   const refineBrand = library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name;
   const inlineMedia = mediaIds.map((id) => previewMedia.find((m) => m.id === id) ?? { id, mime: '' });
+  // #187: media belongs to a post (channelSettings.post_media, see lib/post-media.ts).
+  // Indexes follow the original copy; a separately edited copy reuses them, clamped.
+  const inlineMediaUrls = useMediaThumbnails(inlineMedia);
+  const postMediaMap = parsePostMedia(channelSettings[POST_MEDIA_KEY]);
+  const postMediaGroups = groupMediaByPost(mediaIds, postMediaMap, supportsThread ? posts.length : 1);
+  const mediaOfPost = (index: number) => (postMediaGroups[index] ?? []).map((id) => inlineMedia.find((m) => m.id === id) ?? { id, mime: '' });
+  const cloneMediaOfPost = (index: number): CloneMediaItem[] =>
+    mediaOfPost(index).map((m) => ({ id: m.id, mime: m.mime, fileName: 'fileName' in m && typeof m.fileName === 'string' ? m.fileName : undefined, src: inlineMediaUrls[m.id] }));
+  function setPostMediaMap(next: (map: PostMediaMap) => PostMediaMap) {
+    setChannelSettings((prev) => {
+      const value = serializePostMedia(next(parsePostMedia(prev[POST_MEDIA_KEY])));
+      if ((prev[POST_MEDIA_KEY] ?? '') === value) return prev;
+      const copy = { ...prev };
+      if (value) copy[POST_MEDIA_KEY] = value;
+      else delete copy[POST_MEDIA_KEY];
+      return copy;
+    });
+  }
+  // Post structure edits move media with their post, only on the original copy.
+  function changePostMedia(next: (map: PostMediaMap) => PostMediaMap) {
+    if (editingOriginal && supportsThread) setPostMediaMap(next);
+  }
+  function detachMedia(ids: string[]) {
+    if (!ids.length) return;
+    for (const id of ids) {
+      const localUrl = localMediaUrlsRef.current[id];
+      if (localUrl) {
+        URL.revokeObjectURL(localUrl);
+        delete localMediaUrlsRef.current[id];
+      }
+    }
+    setPreviewMedia((previous) => previous.filter((item) => !ids.includes(item.id)));
+    setMediaIds((current) => current.filter((value) => !ids.includes(value)));
+  }
+  const postFileTargets = useRef(new WeakMap<File, number>());
   function insertPostAfter(index: number, text = '') {
+    if (mirror) return;
     const next = [...posts];
     next.splice(index + 1, 0, text);
+    changePostMedia((map) => shiftForInsert(map, index + 1));
     updatePosts(next);
     focusThreadPost(index + 1);
   }
+  // Deleting a post drops its media from the draft (the file stays in the media library).
   function deletePost(index: number) {
-    if (posts.length < 2) return;
+    if (posts.length < 2 || mirror) return;
+    if (editingOriginal && supportsThread) {
+      const { dropped } = removePost(postMediaMap, mediaIds, index);
+      setPostMediaMap((map) => removePost(map, mediaIds, index).map);
+      detachMedia(dropped);
+    }
     updatePosts(posts.filter((_, i) => i !== index));
     focusThreadPost(Math.max(0, index - 1));
   }
   // Same path as drag and drop: MediaManager saves an unsaved draft first (#165).
-  function attachPostFile(file: File) {
+  // #187: the file remembers which post asked for it.
+  function attachPostFile(file: File, index = 0) {
+    postFileTargets.current.set(file, index);
     if (!droppedMediaFile && !slotUploadQueue.length) setDroppedMediaFile({ file, seq: Date.now() });
     else setSlotUploadQueue((queue) => [...queue, file]);
   }
@@ -1594,7 +1649,7 @@ export default function Home() {
         addBlocked={postEditBlocked}
         attachBlocked={attachBlocked}
         onAdd={() => insertPostAfter(index)}
-        onFile={attachPostFile}
+        onFile={(file) => attachPostFile(file, index)}
         onDelete={() => deletePost(index)}
         onDuplicate={() => insertPostAfter(index, post)}
         onMove={(to) => moveThreadPost(index, to, true)}
@@ -1616,6 +1671,180 @@ export default function Home() {
       />
     );
   }
+  // #187: the pieces of one editable post, shared by the channel clones and the
+  // generic editor (channels without a clone).
+  const cloneId = isCloneChannel(channel) ? channel : null;
+  const cloneIdentityValue = cloneIdentity(postBrand?.name, postBrand?.handle);
+  function postDragProps(index: number) {
+    return {
+      draggable: posts.length > 1 && !locked,
+      'data-dragging': dragPostIndex === index ? 'true' : undefined,
+      'data-drop-target': dropPostIndex === index && dragPostIndex !== null && dragPostIndex !== index ? 'true' : undefined,
+      onDragStart: (event: ReactDragEvent<HTMLElement>) => {
+        if (posts.length < 2 || locked || event.target instanceof HTMLTextAreaElement) {
+          event.preventDefault();
+          return;
+        }
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/x-open-publisher-post', String(index));
+        setDragPostIndex(index);
+        setDropPostIndex(index);
+      },
+      onDragOver: (event: ReactDragEvent<HTMLElement>) => {
+        const hasPostDrag = dragPostIndex !== null || event.dataTransfer.types.includes('text/x-open-publisher-post');
+        if (!hasPostDrag || dragPostIndex === index) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        if (dropPostIndex !== index) setDropPostIndex(index);
+      },
+      onDragLeave: (event: ReactDragEvent<HTMLElement>) => {
+        if (dragPostIndex === null) return;
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null) && dropPostIndex === index) setDropPostIndex(null);
+      },
+      onDrop: (event: ReactDragEvent<HTMLElement>) => {
+        const transferred = event.dataTransfer.getData('text/x-open-publisher-post');
+        const parsed = transferred !== '' ? Number(transferred) : Number.NaN;
+        const from = dragPostIndex ?? (Number.isInteger(parsed) ? parsed : null);
+        if (from === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setDragPostIndex(null);
+        setDropPostIndex(null);
+        if (from !== index) moveThreadPost(from, index, true);
+      },
+      onDragEnd: () => {
+        setDragPostIndex(null);
+        setDropPostIndex(null);
+      },
+    };
+  }
+  function postHeading(index: number, post: string, brandHeader: boolean) {
+    return (
+      <div className="thread-post-heading">
+        <div className="thread-post-title">
+          {posts.length > 1 && (
+            <button
+              className="thread-drag-handle"
+              type="button"
+              disabled={locked}
+              draggable={!locked}
+              onClick={() => focusThreadPost(index)}
+              aria-label={`Reorder post ${index + 1} with Alt and arrow keys`}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              title="Drag or use Alt+Up/Down to reorder post"
+              onKeyDown={(event) => {
+                if (locked || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                const to = index + (event.key === 'ArrowUp' ? -1 : 1);
+                moveThreadPost(index, to);
+                document.querySelector<HTMLElement>(`[data-thread-post="${to}"] .thread-drag-handle`)?.focus();
+              }}
+            >
+              <GripVertical size={14} />
+            </button>
+          )}
+          {brandHeader && (
+            <div className="thread-post-brand-header">
+              <span className="thread-post-brand-name">{cloneIdentityValue.name}</span>
+              <span className="thread-post-brand-handle">@{cloneIdentityValue.handle}</span>
+              <span className="thread-post-counter">{index + 1}/{posts.length}</span>
+            </div>
+          )}
+          <AiDraftPopover
+            postIndex={index}
+            current={post}
+            channel={channel}
+            title={title}
+            contentType={contentType}
+            disabled={locked}
+            onApply={(text) => updatePosts(posts.map((value, i) => (i === index ? text : value)))}
+            onExpand={(channelId, variant) => {
+              setVersions((prev) => ({ ...prev, [channelId]: variant }));
+              addSuggestedChannel(channelId);
+            }}
+          />
+        </div>
+        {posts.length > 1 && (
+          <div className="thread-actions">
+            <button type="button" disabled={locked || index === 0} aria-label={`Move post ${index + 1} up`} title="Move up (Alt+Up)"
+              onClick={() => moveThreadPost(index, index - 1, true)}>↑</button>
+            <button type="button" disabled={locked || index === posts.length - 1} aria-label={`Move post ${index + 1} down`} title="Move down (Alt+Down)"
+              onClick={() => moveThreadPost(index, index + 1, true)}>↓</button>
+            <button type="button" disabled={locked || posts.length === 1} aria-label={`Delete post ${index + 1}`}
+              onClick={() => deletePost(index)}>Delete</button>
+          </div>
+        )}
+      </div>
+    );
+  }
+// #187: link cards in the editor clone, the same card the preview drawer shows.
+// Visual channels (Instagram, TikTok) never show link cards, as on the platforms.
+function cloneLinkCard(cloneId: CloneChannel | null, text: string, hasMedia: boolean) {
+  if (!cloneId || hasMedia || cloneId === 'Instagram' || cloneId === 'TikTok') return undefined;
+  const url = extractFirstUrl(text);
+  if (!url) return undefined;
+  return cloneId === 'LinkedIn'
+    ? <div className="op-pv-li-double-card" data-linkedin-double-card="true"><CloneLinkCard url={url} variant="linkedin" /></div>
+    : <CloneLinkCard url={url} variant={cloneId === 'X' ? 'x' : cloneId === 'Threads' ? 'threads' : cloneId === 'Bluesky' ? 'bluesky' : 'linkedin'} />;
+}
+
+  function postTextarea(index: number): CloneTextareaProps {
+    return {
+      id: `post-${index}`,
+      rows: 1,
+      placeholder: index ? 'Continue the thread…' : 'Start your post…',
+      readOnly: locked,
+      onKeyDown: (event) => {
+        if (event.key === 'Enter' && event.shiftKey && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+          if (!locked && !event.repeat) insertOrSplitPost(index, event.currentTarget.selectionStart);
+          return;
+        }
+        if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || locked) return;
+        const selection: [number, number] = [event.currentTarget.selectionStart, event.currentTarget.selectionEnd];
+        if (event.key === 'ArrowUp' && index > 0) {
+          event.preventDefault();
+          moveThreadPost(index, index - 1, true, selection);
+        } else if (event.key === 'ArrowDown' && index < posts.length - 1) {
+          event.preventDefault();
+          moveThreadPost(index, index + 1, true, selection);
+        }
+      },
+      onChange: (e) => updatePosts(posts.map((text, i) => (i === index ? e.target.value : text))),
+    };
+  }
+  function postMeta(index: number, post: string, heading?: ReactNode) {
+    const { charCount, maxChars } = editorCount(channel, post, destinationsForCount);
+    return (
+      <div className="thread-post-meta ccl-chrome" role="toolbar" aria-label={'Post ' + (index + 1) + ' tools'}>
+        {heading}
+        <CharacterCount text={post} channel={channel} destinations={destinationsForCount} />
+        {maxChars && charCount > maxChars && (
+          <button type="button" className="split-long-post-btn" data-split-long-post={index} disabled={locked} onClick={() => splitLongPost(index)}>
+            <Scissors size={12} aria-hidden="true" />
+            Auto-split
+          </button>
+        )}
+        {postTools(index, post)}
+      </div>
+    );
+  }
+  const singleCopyTextarea: CloneTextareaProps = {
+    id: 'copy',
+    placeholder: 'What would you like to share?',
+    readOnly: locked,
+    onChange: (e) => {
+      const value = e.target.value;
+      setVersions((prev) => ({ ...prev, [versionKey]: value }));
+    },
+  };
+  const singleCopyMeta = (
+    <div className="thread-post-meta ccl-chrome" role="toolbar" aria-label={'Post tools for ' + channelName}>
+      <CharacterCount text={copy} channel={channel} destinations={destinationsForCount} />
+      {postTools(0, copy)}
+    </div>
+  );
   return (
     <div
       className={`publisher${sidebar ? '' : ' compact'}${focusMode && mode === 'write' ? ' focus-mode' : ''}`}
@@ -2532,233 +2761,48 @@ export default function Home() {
                       aria-label={`Posts for ${channelName}`}
                       data-synced-mirror={mirror ? 'true' : undefined}
                     >
-                      {posts.map((post, index) => (
-                        <div
-                          className="thread-post"
-                          key={index}
-                          data-thread-post={index}
-                          draggable={posts.length > 1 && !locked}
-                          data-dragging={dragPostIndex === index ? 'true' : undefined}
-                          data-drop-target={
-                            dropPostIndex === index &&
-                            dragPostIndex !== null &&
-                            dragPostIndex !== index
-                              ? 'true'
-                              : undefined
-                          }
-                          onDragStart={(event) => {
-                            if (posts.length < 2 || locked) {
-                              event.preventDefault();
-                              return;
-                            }
-                            if (event.target instanceof HTMLTextAreaElement) {
-                              event.preventDefault();
-                              return;
-                            }
-                            event.dataTransfer.effectAllowed = 'move';
-                            event.dataTransfer.setData('text/x-open-publisher-post', String(index));
-                            setDragPostIndex(index);
-                            setDropPostIndex(index);
-                          }}
-                          onDragOver={(event) => {
-                            const hasPostDrag =
-                              dragPostIndex !== null ||
-                              event.dataTransfer.types.includes('text/x-open-publisher-post');
-                            if (!hasPostDrag || dragPostIndex === index) return;
-                            event.preventDefault();
-                            event.dataTransfer.dropEffect = 'move';
-                            if (dropPostIndex !== index) setDropPostIndex(index);
-                          }}
-                          onDragLeave={(event) => {
-                            if (dragPostIndex === null) return;
-                            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && dropPostIndex === index) {
-                              setDropPostIndex(null);
-                            }
-                          }}
-                          onDrop={(event) => {
-                            const transferred = event.dataTransfer.getData('text/x-open-publisher-post');
-                            const parsed = transferred !== '' ? Number(transferred) : Number.NaN;
-                            const from = dragPostIndex ?? (Number.isInteger(parsed) ? parsed : null);
-                            if (from === null) return;
-                            event.preventDefault();
-                            event.stopPropagation();
-                            setDragPostIndex(null);
-                            setDropPostIndex(null);
-                            if (from !== index) moveThreadPost(from, index, true);
-                          }}
-                          onDragEnd={() => {
-                            setDragPostIndex(null);
-                            setDropPostIndex(null);
-                          }}
-                        >
+                      {cloneId ? (
+                        // #187: the editor IS the post: each post renders as the channel clone
+                        // with its textarea exactly where the platform shows the text.
+                        <CloneFrame channel={cloneId} attrs={{ 'data-editor-clone': cloneId }}>
+                          {posts.map((post, index) => (
+                            <ClonePost
+                              key={index}
+                              channel={cloneId}
+                              identity={cloneIdentityValue}
+                              index={index}
+                              count={posts.length}
+                              media={cloneMediaOfPost(index)}
+                              mediaAttrs={{ 'data-post-inline-media': 'true', 'data-post-media-for': String(index) }}
+                              afterMedia={cloneLinkCard(cloneId, post, cloneMediaOfPost(index).length > 0)}
+                              attrs={{ className: 'ccl-editor-post', 'data-thread-post': String(index), ...postDragProps(index) }}
+                              body={
+                                <CloneEditor
+                                  channel={cloneId}
+                                  value={post}
+                                  prefix={cloneId === 'Instagram' ? cloneIdentityValue.handle : undefined}
+                                  textarea={postTextarea(index)}
+                                />
+                              }
+                              footer={postMeta(index, post, postHeading(index, post, false))}
+                            />
+                          ))}
+                        </CloneFrame>
+                      ) : posts.map((post, index) => (
+                        <div className="thread-post" key={index} data-thread-post={index} {...postDragProps(index)}>
                           <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
-                          <div className="thread-post-heading">
-                            <div className="thread-post-title">
-                              {posts.length > 1 && (
-                                <button
-                                  className="thread-drag-handle"
-                                  type="button"
-                                  disabled={locked}
-                                  draggable={!locked}
-                                  onClick={() => focusThreadPost(index)}
-                                  aria-label={`Reorder post ${index + 1} with Alt and arrow keys`}
-                                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                                  title="Drag or use Alt+Up/Down to reorder post"
-                                  onKeyDown={(event) => {
-                                    if (locked || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-                                    event.preventDefault();
-                                    const to = index + (event.key === 'ArrowUp' ? -1 : 1);
-                                    moveThreadPost(index, to);
-                                    document.querySelector<HTMLElement>(
-                                      `[data-thread-post="${to}"] .thread-drag-handle`,
-                                    )?.focus();
-                                  }}
-                                >
-                                  <GripVertical size={14} />
-                                </button>
-                              )}
-                              <div className="thread-post-brand-header">
-                                <span className="thread-post-brand-name">{postBrand?.name ?? 'Your Brand'}</span>
-                                {postBrand?.handle && <span className="thread-post-brand-handle">@{postBrand.handle}</span>}
-                                <span className="thread-post-counter">{index + 1}/{posts.length}</span>
-                              </div>
-                              <AiDraftPopover
-                                postIndex={index}
-                                current={post}
-                                channel={channel}
-                                title={title}
-                                contentType={contentType}
-                                disabled={locked}
-                                onApply={(text) =>
-                                  updatePosts(posts.map((value, i) => (i === index ? text : value)))
-                                }
-                                onExpand={(channelId, variant) => {
-                                  setVersions((prev) => ({ ...prev, [channelId]: variant }));
-                                  addSuggestedChannel(channelId);
-                                }}
-                              />
-                            </div>
-                            {posts.length > 1 && (
-                              <div className="thread-actions">
-                                <button
-                                  type="button"
-                                  disabled={locked || index === 0}
-                                  aria-label={`Move post ${index + 1} up`}
-                                  title="Move up (Alt+Up)"
-                                  onClick={() => moveThreadPost(index, index - 1, true)}
-                                >
-                                  ↑
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={locked || index === posts.length - 1}
-                                  aria-label={`Move post ${index + 1} down`}
-                                  title="Move down (Alt+Down)"
-                                  onClick={() => moveThreadPost(index, index + 1, true)}
-                                >
-                                  ↓
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={locked || posts.length === 1}
-                                  aria-label={`Delete post ${index + 1}`}
-                                  onClick={() =>
-                                    updatePosts(
-                                      posts.filter((_, i) => i !== index),
-                                    )
-                                  }
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                          {postHeading(index, post, true)}
                           <textarea
-                            id={`post-${index}`}
-                            rows={1}
+                            {...postTextarea(index)}
+                            value={post}
                             ref={(field) => {
                               if (!field || CSS.supports('field-sizing', 'content')) return;
                               field.style.height = 'auto';
                               field.style.height = `${field.scrollHeight}px`;
                             }}
-                            placeholder={
-                              index
-                                ? 'Continue the thread…'
-                                : 'Start your post…'
-                            }
-                            readOnly={locked}
-                            value={post}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' && event.shiftKey && (event.metaKey || event.ctrlKey)) {
-                                event.preventDefault();
-                                if (!locked && !event.repeat) {
-                                  insertOrSplitPost(index, event.currentTarget.selectionStart);
-                                }
-                                return;
-                              }
-                              if (
-                                event.altKey &&
-                                !event.metaKey &&
-                                !event.ctrlKey &&
-                                !event.shiftKey &&
-                                event.key === 'ArrowUp' &&
-                                index > 0 &&
-                                !locked
-                              ) {
-                                event.preventDefault();
-                                moveThreadPost(index, index - 1, true, [
-                                  event.currentTarget.selectionStart,
-                                  event.currentTarget.selectionEnd,
-                                ]);
-                                return;
-                              }
-                              if (
-                                event.altKey &&
-                                !event.metaKey &&
-                                !event.ctrlKey &&
-                                !event.shiftKey &&
-                                event.key === 'ArrowDown' &&
-                                index < posts.length - 1 &&
-                                !locked
-                              ) {
-                                event.preventDefault();
-                                moveThreadPost(index, index + 1, true, [
-                                  event.currentTarget.selectionStart,
-                                  event.currentTarget.selectionEnd,
-                                ]);
-                              }
-                            }}
-                            onChange={(e) =>
-                              updatePosts(
-                                posts.map((text, i) =>
-                                  i === index ? e.target.value : text,
-                                ),
-                              )
-                            }
                           />
-                          {index === 0 && <PostMedia items={inlineMedia} />}
-                          <div className="thread-post-meta" role="toolbar">
-                            <CharacterCount text={post} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
-                            {(() => {
-                              const { charCount, maxChars } =
-                                editorCount(channel, post, parseDestinations(channelSettings.destinations));
-                              if (!maxChars || charCount <= maxChars) return null;
-                              return (
-                                <button
-                                  type="button"
-                                  className="split-long-post-btn"
-                                  data-split-long-post={index}
-                                  disabled={locked}
-                                  onClick={() => splitLongPost(index)}
-                                >
-                                  <Scissors size={12} aria-hidden="true" />
-                                  Auto-split
-                                </button>
-                              );
-                            })()}
-                            {postTools(index, post)}
-                          </div>
+                          <PostMedia items={mediaOfPost(index)} />
+                          {postMeta(index, post)}
                         </div>
                       ))}
                       <button
@@ -2781,32 +2825,40 @@ export default function Home() {
                         </span>
                       </div>
                     </div>
+                  ) : cloneId ? (
+                    <CloneFrame channel={cloneId} attrs={{ 'data-editor-clone': cloneId, 'data-single-copy': channel, 'data-synced-mirror': mirror ? 'true' : undefined }}>
+                      <ClonePost
+                        channel={cloneId}
+                        identity={cloneIdentityValue}
+                        media={cloneMediaOfPost(0)}
+                        mediaAttrs={{ 'data-post-inline-media': 'true', 'data-post-media-for': '0' }}
+                        afterMedia={cloneLinkCard(cloneId, copy, cloneMediaOfPost(0).length > 0)}
+                        attrs={{ className: 'ccl-editor-post single-copy-post' }}
+                        body={
+                          <CloneEditor
+                            channel={cloneId}
+                            value={copy}
+                            prefix={cloneId === 'Instagram' ? cloneIdentityValue.handle : undefined}
+                            textarea={singleCopyTextarea}
+                          />
+                        }
+                        footer={singleCopyMeta}
+                      />
+                    </CloneFrame>
                   ) : (
                     <div className="thread-post single-copy-post" data-single-copy={channel} data-synced-mirror={mirror ? 'true' : undefined}>
                       <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
                       <div className="thread-post-heading">
                         <div className="thread-post-title">
                           <div className="thread-post-brand-header">
-                            <span className="thread-post-brand-name">{postBrand?.name ?? 'Your Brand'}</span>
-                            {postBrand?.handle && <span className="thread-post-brand-handle">@{postBrand.handle}</span>}
+                            <span className="thread-post-brand-name">{cloneIdentityValue.name}</span>
+                            <span className="thread-post-brand-handle">@{cloneIdentityValue.handle}</span>
                           </div>
                         </div>
                       </div>
-                      <textarea
-                        id="copy"
-                        placeholder="What would you like to share?"
-                        readOnly={locked}
-                        value={copy}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          setVersions((prev) => ({ ...prev, [versionKey]: value }));
-                        }}
-                      />
-                      <PostMedia items={inlineMedia} />
-                      <div className="thread-post-meta" role="toolbar" aria-label={'Post tools for ' + channelName}>
-                        <CharacterCount text={copy} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
-                        {postTools(0, copy)}
-                      </div>
+                      <textarea {...singleCopyTextarea} value={copy} />
+                      <PostMedia items={mediaOfPost(0)} />
+                      {singleCopyMeta}
                     </div>
                   )}
                   <MediaManager
@@ -2829,7 +2881,12 @@ export default function Home() {
                         setSlotUploadQueue((queue) => queue.slice(1));
                       }
                     }}
-                    onAttach={(id, attached) => {
+                    onAttach={(id, attached, file) => {
+                      const target = file ? postFileTargets.current.get(file) : undefined;
+                      if (target !== undefined) {
+                        postFileTargets.current.delete(file!);
+                        setPostMediaMap((map) => ({ ...map, [id]: target }));
+                      }
                       if (attached?.previewUrl) {
                         const existing = localMediaUrlsRef.current[id];
                         if (existing && existing !== attached.previewUrl) {
@@ -2857,6 +2914,11 @@ export default function Home() {
                         previous.filter((item) => item.id !== id),
                       );
                       setMediaIds((ids) => ids.filter((value) => value !== id));
+                      setPostMediaMap((map) => {
+                        const next = { ...map };
+                        delete next[id];
+                        return next;
+                      });
                       setVariantGroups(previous => {
                         const next = { ...previous };
                         delete next[id];

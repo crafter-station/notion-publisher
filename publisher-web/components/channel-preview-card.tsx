@@ -1,30 +1,23 @@
 'use client';
 import { ModePreviewCover, useMediaThumbnails } from './mode-media-slot';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import {
   AlertTriangle,
   ArrowBigDown,
   ArrowBigUp,
   AtSign,
-  BadgeCheck,
-  BarChart2,
   Bookmark,
   BookOpen,
   CheckCircle2,
   Clock,
   Eye,
   Film,
-  Globe,
   Heart,
   Image as ImageIcon,
   Link2,
   Mail,
   MessageCircle,
   MessageSquare,
-  MoreHorizontal,
-  Repeat2,
-  Send,
-  Share,
   Share2,
   Sparkles,
   Tag,
@@ -51,7 +44,9 @@ import {
   selectMediaVariantsForChannel,
   type MediaItem,
 } from '../lib/media-preflight';
-import { threadPosts } from '../lib/thread-content';
+import { threadChannels, threadPosts } from '../lib/thread-content';
+import { groupMediaByPost, parsePostMedia, POST_MEDIA_KEY } from '../lib/post-media';
+import { CloneFrame, CloneLinkCard, ClonePost, CloneText, cloneIdentity, extractFirstUrl, initialsFrom, isCloneChannel, type CloneMediaItem } from './channel-clone';
 import {
   channel as channelDisplayName,
   provider as providerName,
@@ -87,25 +82,6 @@ function formatBytes(bytes: number): string {
   if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(2)} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${bytes} B`;
-}
-
-function initialsFrom(label: string | null | undefined, fallback = 'CS'): string {
-  const clean = (label ?? '').replace(/^[@/u]+/, '').trim();
-  if (!clean) return fallback;
-  const parts = clean.split(/[\s._-]+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-  return clean.slice(0, 2).toUpperCase();
-}
-
-function handleFrom(label: string | null | undefined, fallback = 'crafterstation'): string {
-  const clean = (label ?? '')
-    .trim()
-    .replace(/^@/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '');
-  return clean || fallback;
 }
 
 function estimateReadMinutes(body: string): number {
@@ -174,123 +150,6 @@ function CompactCharRing({
   );
 }
 
-function extractFirstUrl(text: string): string | null {
-  const match = text.match(/https?:\/\/[^\s<>()]+/i);
-  if (!match) return null;
-  return match[0].replace(/[.,!?;:]+$/, '');
-}
-
-type LinkPreviewData = {
-  host: string;
-  title: string | null;
-  description: string | null;
-  image: string | null;
-  source: 'open_graph' | 'fallback';
-};
-
-const linkPreviewCache = new Map<string, Promise<LinkPreviewData | null>>();
-
-function loadLinkPreview(url: string): Promise<LinkPreviewData | null> {
-  let pending = linkPreviewCache.get(url);
-  if (!pending) {
-    pending = fetch('/api/v1/link-preview?url=' + encodeURIComponent(url), {
-      credentials: 'same-origin',
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: unknown) => {
-        const d = data as LinkPreviewData | null;
-        return d && d.source === 'open_graph' ? d : null;
-      })
-      .catch(() => null);
-    linkPreviewCache.set(url, pending);
-  }
-  return pending;
-}
-
-function useLinkPreview(url: string): LinkPreviewData | null {
-  const [loaded, setLoaded] = useState<{
-    url: string;
-    data: LinkPreviewData | null;
-  } | null>(null);
-  useEffect(() => {
-    let active = true;
-    void loadLinkPreview(url).then((data) => {
-      if (active) setLoaded({ url, data });
-    });
-    return () => {
-      active = false;
-    };
-  }, [url]);
-  return loaded && loaded.url === url ? loaded.data : null;
-}
-
-function PreviewLinkCard({
-  url,
-  variant = 'x',
-}: {
-  url: string;
-  variant?: 'x' | 'linkedin' | 'threads' | 'bluesky';
-}) {
-  let host = url;
-  let pathLabel = '';
-  try {
-    const parsed = new URL(url);
-    host = parsed.hostname.replace(/^www\./, '');
-    const cleanPath = parsed.pathname.replace(/\/$/, '');
-    pathLabel = cleanPath && cleanPath !== '/' ? cleanPath.slice(0, 56) : host;
-  } catch {
-    host = url.slice(0, 40);
-    pathLabel = host;
-  }
-  const preview = useLinkPreview(url);
-  const showImage = Boolean(preview?.image);
-  const cardHost = preview?.host || host;
-  return (
-    <div
-      className={'op-pv-link-card op-pv-link-card-' + variant}
-      data-link-card-preview="true"
-      data-link-card-source={preview ? 'open_graph' : 'fallback'}
-    >
-      <div
-        className={'op-pv-link-card-thumb' + (showImage ? ' has-image' : '')}
-        aria-hidden="true"
-      >
-        {showImage ? (
-          <span
-            className="op-pv-link-card-image"
-            style={{
-              backgroundImage:
-                'url(' + JSON.stringify(preview?.image ?? '') + ')',
-            }}
-          />
-        ) : (
-          <>
-            <Link2 size={16} />
-            <span>{host}</span>
-          </>
-        )}
-      </div>
-      <div className="op-pv-link-card-meta">
-        {preview?.title ? (
-          <>
-            <small>{cardHost}</small>
-            <strong>{preview.title}</strong>
-            {variant === 'linkedin' && preview.description ? (
-              <span className="op-pv-link-card-desc">{preview.description}</span>
-            ) : null}
-          </>
-        ) : variant === 'x' ? (
-          <small>From {host}</small>
-        ) : (
-          <>
-            <small>{host}</small>
-            <strong>{pathLabel}</strong>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function PreviewMediaGrid({
   items,
@@ -388,21 +247,6 @@ function CharMeter({
   );
 }
 
-function splitFold(text: string, limit = 210): { above: string; below: string } {
-  const lines = text.split('\n');
-  if (lines.length > 3) {
-    const above = lines.slice(0, 3).join('\n');
-    const below = lines.slice(3).join('\n');
-    if (Array.from(above).length <= limit) return { above, below };
-  }
-  const chars = Array.from(text);
-  if (chars.length <= limit) return { above: text, below: '' };
-  return {
-    above: chars.slice(0, limit).join(''),
-    below: chars.slice(limit).join(''),
-  };
-}
-
 function FirstCommentBlock({
   text,
   max,
@@ -460,9 +304,6 @@ export function ChannelPreviewCard({
   const resolvedBrand = brand?.complete ? brand : null;
   const accountLabel = suppliedAccountLabel || resolvedBrand?.brand || null;
   const accountHandle = suppliedAccountLabel ? null : resolvedBrand?.handle || null;
-  const [liExpanded, setLiExpanded] = useState(false);
-  const [igExpanded, setIgExpanded] = useState(false);
-  const [igSlideIndex, setIgSlideIndex] = useState(0);
   const routedConnector = brand && !keepConnectorRoute ? brandConnector(channelId, brand) : null;
   const effectiveConnector = routedConnector || connectorId || 'postly';
   const rawTagsSetting =
@@ -569,348 +410,98 @@ export function ChannelPreviewCard({
     </span>
   ) : selectedRoutePill;
 
-  if (channelId === 'X') {
-    const posts = threadPosts(body);
-    const displayName = accountLabel || 'Crafter Station';
-    const handle = handleFrom(accountHandle || accountLabel, 'crafterstation');
-    const avatarText = initialsFrom(accountLabel, 'CS');
-    return (
-      <div
-        className={`op-pv op-pv-x ${compact ? 'compact' : ''}`}
-        data-preview-channel="X"
-        aria-label="X / Twitter preview"
-      >
-        <div className="op-pv-top">
-          <span className="op-pv-badge">
-            <ChannelLogo id="X" size={14} />
-            X · {posts.length > 1 ? `Thread (${posts.length})` : 'Post'}
-          </span>
-          {routePill}
-        </div>
-        <div className="op-pv-thread op-pv-x-thread">
-          {posts.map((post, index) => {
-            const xCount = preview('X', post);
-            const count = xCount.count;
-            return (
-              <article className="op-pv-x-post" key={index}>
-                <div className="op-pv-rail">
-                  <span className="op-pv-avatar op-pv-avatar-x" aria-hidden="true">
-                    {avatarText}
-                  </span>
-                  {index < posts.length - 1 && (
-                    <span className="op-pv-line op-pv-line-x" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="op-pv-x-content">
-                  <header className="op-pv-native-head">
-                    <div className="op-pv-native-identity">
-                      <strong>{displayName}</strong>
-                      <BadgeCheck
-                        size={15}
-                        className="op-pv-verified"
-                        aria-hidden="true"
-                      />
-                      <span className="op-pv-handle">@{handle}</span>
-                      <span className="op-pv-dot" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="op-pv-time">
-                        {posts.length > 1 ? `${index + 1}/${posts.length}` : 'now'}
-                      </span>
-                    </div>
-                    <CompactCharRing count={count} max={xCount.max} label={xCount.unit} />
-                  </header>
-                  <p className="op-pv-text">
-                    {post || 'Start writing your post for X.'}
-                  </p>
-                  {index === 0 && familyMetaLines('X', settings).length > 0 && (
-                    <dl className="op-pv-family-meta" data-preview-family-meta="X">
-                      {familyMetaLines('X', settings).map(([label, value]) => (
-                        <div key={label}>
-                          <dt>{label}</dt>
-                          <dd>{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  {index === 0 && selectedMedia.length > 0 ? (
-                    <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />
-                  ) : (() => {
-                    const cardUrl = extractFirstUrl(post);
-                    return cardUrl ? <PreviewLinkCard url={cardUrl} variant="x" /> : null;
-                  })()}
-                  <div className="op-pv-native-actions op-pv-x-actions" aria-hidden="true">
-                    <span>
-                      <MessageCircle size={15} />
-                    </span>
-                    <span>
-                      <Repeat2 size={16} />
-                    </span>
-                    <span>
-                      <Heart size={15} />
-                    </span>
-                    <span>
-                      <BarChart2 size={15} />
-                    </span>
-                    <span className="op-pv-x-actions-end">
-                      <Bookmark size={15} />
-                      <Share size={14} />
-                    </span>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-        {mediaCheck.warnings.includes('requires_pro') && (
-          <div className="op-pv-alert warn">
-            <AlertTriangle size={15} />
-            Typefully requires Pro for video on X. Try Postly or Postiz.
-          </div>
-        )}
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
-      </div>
-    );
-  }
-
-  if (channelId === 'LinkedIn') {
-    const { above, below } = splitFold(body);
-    const linkedinCount = preview('LinkedIn', body);
-    const charCount = linkedinCount.count;
-    const isComposio = effectiveConnector === 'composio_linkedin';
-    const hasMention = /@[\w.-]+/.test(body);
-    const displayName = accountLabel || 'Crafter Station';
-    const avatarText = initialsFrom(accountLabel, 'CS');
+  // #187: the eight main channels render with the same clone as the editor
+  // (components/channel-clone.tsx); studio chrome stays around the clone.
+  if (isCloneChannel(channelId)) {
+    const cloneId = channelId;
+    const identity = cloneIdentity(accountLabel, accountHandle);
+    const isThread = threadChannels.includes(cloneId);
+    const posts = isThread ? threadPosts(body) : [body];
+    const isVisual = cloneId === 'Instagram' || cloneId === 'TikTok';
+    const visualMedia = isVisual && selectedMedia.length === 0 ? media.filter((m) => m.mime.startsWith('image/') || m.mime.startsWith('video/')) : selectedMedia;
+    const groups = groupMediaByPost(visualMedia.map((m) => m.id), parsePostMedia(settings[POST_MEDIA_KEY]), posts.length);
+    const cloneMedia = (index: number): CloneMediaItem[] => (groups[index] ?? []).map((id) => {
+      const item = visualMedia.find((m) => m.id === id)!;
+      return { id, mime: item.mime, fileName: item.fileName, bytes: item.bytes, src: item.previewUrl || item.url || mediaUrls[id] };
+    });
+    const isComposio = cloneId === 'LinkedIn' && effectiveConnector === 'composio_linkedin';
+    const autoVariant = mediaCheck.status === 'auto_selected_variant';
+    const visualCount = preview(cloneId, body);
+    const maxCap = cloneId === 'TikTok' && effectiveConnector === 'postiz' ? 2000 : visualCount.max;
+    const mixedMedia = hasVideo && hasImage;
+    const mediaRuleOk = cloneId === 'TikTok'
+      ? selectedMedia.length > 0 && ((selectedVideos.length === 1 && selectedMedia.length === 1) || (selectedImages.length === selectedMedia.length && selectedImages.length > 0))
+      : selectedMedia.length > 0;
+    const visibility = settings.mastodon_visibility || 'private';
+    const visibilityNames: Record<string, string> = { private: 'Followers only', unlisted: 'Unlisted', public: 'Public', direct: 'Direct' };
+    const badge = isVisual
+      ? cloneId + ' · ' + (cloneId === 'TikTok' ? '9:16 portrait' : '1:1 Square Feed')
+      : cloneId + ' · ' + (posts.length > 1 ? 'Thread (' + posts.length + ')' : cloneId === 'LinkedIn' || cloneId === 'Facebook' || cloneId === 'Threads' ? 'Feed' : 'Post');
     return (
       <article
-        className={`op-pv op-pv-linkedin ${compact ? 'compact' : ''}`}
-        data-preview-channel="LinkedIn"
-        aria-label="LinkedIn preview"
+        className={'op-pv op-pv-clone ' + (compact ? 'compact' : '')}
+        data-preview-channel={cloneId}
+        aria-label={cloneId === 'X' ? 'X / Twitter preview' : cloneId + ' preview'}
       >
+        <CloneFrame channel={cloneId} attrs={{ 'data-preview-clone': cloneId }}>
+          {posts.map((post, index) => {
+            const count = preview(cloneId, post);
+            const cardUrl = !isVisual ? extractFirstUrl(post) : null;
+            return (
+              <ClonePost
+                key={index}
+                channel={cloneId}
+                identity={identity}
+                index={index}
+                count={posts.length}
+                media={cloneMedia(index)}
+                headEnd={!isVisual ? <CompactCharRing count={count.count} max={count.max} label={count.unit} /> : undefined}
+                body={
+                  <>
+                    <CloneText
+                      channel={cloneId}
+                      text={post}
+                      prefix={cloneId === 'Instagram' ? identity.handle : undefined}
+                      placeholder={'Start writing for ' + channelDisplayName(cloneId) + '.'}
+                    />
+                    {cloneId === 'X' && index === 0 && familyMetaLines('X', settings).length > 0 && (
+                      <dl className="op-pv-family-meta" data-preview-family-meta="X">
+                        {familyMetaLines('X', settings).map(([label, value]) => (
+                          <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </>
+                }
+                afterMedia={cardUrl ? (
+                  cloneId === 'LinkedIn'
+                    ? <div className="op-pv-li-double-card" data-linkedin-double-card="true"><CloneLinkCard url={cardUrl} variant="linkedin" /></div>
+                    : <CloneLinkCard url={cardUrl} variant={cloneId === 'X' ? 'x' : cloneId === 'Threads' ? 'threads' : cloneId === 'Bluesky' ? 'bluesky' : 'linkedin'} />
+                ) : undefined}
+              />
+            );
+          })}
+        </CloneFrame>
         <div className="op-pv-top">
-          <span className="op-pv-badge"><ChannelLogo id="LinkedIn" size={14} /> LinkedIn · Feed</span>
+          <span className="op-pv-badge">
+            <ChannelLogo id={cloneId} size={14} />
+            {badge}
+          </span>
           <div className="op-row">
             {isComposio && (
               <span className="op-tag pending">
                 <AtSign size={12} /> Plain text mentions (Composio)
               </span>
             )}
-            {routePill}
-          </div>
-        </div>
-        <header className="op-pv-li-header">
-          <span className="op-pv-avatar op-pv-avatar-li" aria-hidden="true">
-            {avatarText}
-          </span>
-          <div className="op-pv-li-meta">
-            <div className="op-pv-li-name-row">
-              <strong>{displayName}</strong>
-              <span className="op-pv-li-degree">· 1st</span>
-            </div>
-            <small className="op-pv-li-headline">
-              {resolvedBrand && !suppliedAccountLabel ? 'Publishing Studio · ' + resolvedBrand.brand : 'Publishing Studio · Crafter Station'}
-            </small>
-            <small className="op-pv-li-time">
-              Just now · <Globe size={11} aria-hidden="true" />
-            </small>
-          </div>
-          <CompactCharRing count={charCount} max={linkedinCount.max} label={linkedinCount.unit} />
-        </header>
-        <div className="op-pv-li-body">
-          <p className="op-pv-text">
-            {above || 'Write your LinkedIn post to preview it.'}
-            {below && !liExpanded && (
-              <button
-                type="button"
-                className="op-pv-li-more"
-                onClick={() => setLiExpanded(true)}
-              >
-                ...see more
-              </button>
-            )}
-          </p>
-          {below && (
-            <>
-              {liExpanded && (
-                <>
-                  <p className="op-pv-text op-pv-below expanded">{below}</p>
-                  <button
-                    type="button"
-                    className="op-pv-li-more op-pv-li-less"
-                    onClick={() => setLiExpanded(false)}
-                  >
-                    show less
-                  </button>
-                </>
-              )}
-            </>
-          )}
-        </div>
-        {selectedMedia.length > 0 ? (
-          <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} bleed />
-        ) : (() => {
-          const cardUrl = extractFirstUrl(body);
-          return cardUrl ? (
-            <div className="op-pv-li-double-card" data-linkedin-double-card="true">
-              <PreviewLinkCard url={cardUrl} variant="linkedin" />
-            </div>
-          ) : null;
-        })()}
-        <div className="op-pv-li-reactions" aria-hidden="true">
-          <span className="op-pv-li-reaction-dots">
-            <span className="li-dot like" />
-          </span>
-        </div>
-        <div className="op-pv-li-actions" aria-hidden="true">
-          <span>
-            <ThumbsUp size={20} /> Like
-          </span>
-          <span>
-            <MessageCircle size={20} /> Comment
-          </span>
-          <span>
-            <Repeat2 size={20} /> Repost
-          </span>
-          <span>
-            <Send size={20} /> Share
-          </span>
-        </div>
-        {isComposio && hasMention && (
-          <div className="op-pv-alert warn">
-            <AlertTriangle size={15} />
-            Composio sends LinkedIn @mentions as plain text without tagging profiles.
-          </div>
-        )}
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
-      </article>
-    );
-  }
-
-  if (channelId === 'Threads') {
-    const posts = threadPosts(body);
-    const autoVariant = mediaCheck.status === 'auto_selected_variant';
-    const handle = handleFrom(accountHandle || accountLabel, 'crafterstation');
-    const avatarText = initialsFrom(accountLabel, 'CS');
-    return (
-      <article
-        className={`op-pv op-pv-threads ${compact ? 'compact' : ''}`}
-        data-preview-channel="Threads"
-        aria-label="Preview for Threads"
-      >
-        <div className="op-pv-top">
-          <span className="op-pv-badge">
-            <ChannelLogo id="Threads" size={14} />
-            Threads · {posts.length > 1 ? `Thread (${posts.length})` : 'Feed'}
-          </span>
-          <div className="op-row">
-            {autoVariant ? (
-              <span className="op-tag approved_once">
-                <Sparkles size={12} /> Variant selected automatically
-              </span>
-            ) : (
+            {cloneId === 'Mastodon' && (
               <span className="op-tag">
-                {selectedMedia.length
-                  ? `${selectedMedia.length} variant${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
-                  : `Connector limit ${formatBytes(profile.maxBytes)}`}
+                <Eye size={12} /> {visibilityNames[visibility] ?? visibility}
               </span>
             )}
-            {routePill}
-          </div>
-        </div>
-        <div className="op-pv-thread op-pv-threads-list">
-          {posts.map((post, index) => {
-            const count = preview('Threads', post).count;
-            return (
-              <div className="op-pv-x-post" key={index}>
-                <div className="op-pv-rail">
-                  <span
-                    className="op-pv-avatar op-pv-avatar-threads"
-                    aria-hidden="true"
-                  >
-                    {avatarText}
-                  </span>
-                  {index < posts.length - 1 && (
-                    <span
-                      className="op-pv-line op-pv-line-threads"
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-                <div className="op-pv-x-content">
-                  <header className="op-pv-native-head">
-                    <div className="op-pv-native-identity">
-                      <strong>{handle}</strong>
-                      {posts.length > 1 && (
-                        <span className="op-pv-time">
-                          {index + 1}/{posts.length}
-                        </span>
-                      )}
-                    </div>
-                    <div className="op-pv-head-right">
-                      <CompactCharRing count={count} max={preview('Threads', post).max} />
-                      <MoreHorizontal
-                        size={15}
-                        className="op-pv-muted-icon"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </header>
-                  <p className="op-pv-text">
-                    {post || 'Start writing for Threads.'}
-                  </p>
-                  {index === 0 && selectedMedia.length > 0 ? (
-                    <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />
-                  ) : (() => {
-                    const cardUrl = extractFirstUrl(post);
-                    return cardUrl ? <PreviewLinkCard url={cardUrl} variant="threads" /> : null;
-                  })()}
-                  <div className="op-pv-threads-timestamp">Just now</div>
-                  <div
-                    className="op-pv-native-actions op-pv-threads-actions"
-                    aria-hidden="true"
-                  >
-                    <span>
-                      <Heart size={16} />
-                    </span>
-                    <span>
-                      <MessageCircle size={16} />
-                    </span>
-                    <span>
-                      <Repeat2 size={17} />
-                    </span>
-                    <span>
-                      <Send size={15} />
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
-      </article>
-    );
-  }
-
-  if (channelId === 'Bluesky') {
-    const posts = threadPosts(body);
-    const autoVariant = mediaCheck.status === 'auto_selected_variant';
-    const displayName = accountLabel || 'Crafter Station';
-    const handle = handleFrom(accountHandle || accountLabel, 'crafter');
-    const avatarText = initialsFrom(accountLabel, 'CS');
-    return (
-      <article
-        className={'op-pv op-pv-bluesky ' + (compact ? 'compact' : '')}
-        data-preview-channel="Bluesky"
-        aria-label="Preview for Bluesky"
-      >
-        <div className="op-pv-top">
-          <span className="op-pv-badge">
-            <ChannelLogo id="Bluesky" size={14} />
-            Bluesky · {posts.length > 1 ? 'Thread (' + posts.length + ')' : 'Post'}
-          </span>
-          <div className="op-row">
-            {autoVariant ? (
+            {(cloneId === 'Threads' || cloneId === 'Bluesky' || cloneId === 'Mastodon') && (autoVariant ? (
               <span className="op-tag approved_once">
                 <Sparkles size={12} /> Variant selected automatically
               </span>
@@ -920,149 +511,52 @@ export function ChannelPreviewCard({
                   ? selectedMedia.length + ' variant' + (selectedMedia.length === 1 ? '' : 's') + ' (' + formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0)) + ')'
                   : 'Connector limit ' + formatBytes(profile.maxBytes)}
               </span>
-            )}
+            ))}
             {routePill}
           </div>
         </div>
-        <div className="op-pv-bsky-embed" data-bsky-embed="true">
-          {posts.map((post, index) => {
-            const count = preview('Bluesky', post).count;
-            return (
-              <div className="op-pv-bsky-post" key={index} data-bsky-post={index}>
-                <header className="op-pv-bsky-head">
-                  <span className="op-pv-avatar op-pv-avatar-bsky" aria-hidden="true">
-                    {avatarText}
-                  </span>
-                  <div className="op-pv-bsky-identity">
-                    <div className="op-pv-bsky-name-row">
-                      <strong className="op-pv-bsky-name">{displayName}</strong>
-                    </div>
-                    <div className="op-pv-bsky-handle-row">
-                      <span className="op-pv-bsky-handle">@{handle}.bsky.social</span>
-                      {posts.length > 1 && (
-                        <span className="op-pv-bsky-index">
-                          · {index + 1}/{posts.length}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <CompactCharRing count={count} max={preview('Bluesky', post).max} label="graphemes" />
-                </header>
-                <p className="op-pv-text op-pv-bsky-text">
-                  {post || 'Start writing for Bluesky.'}
-                </p>
-                {index === 0 && selectedMedia.length > 0 ? (
-                  <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />
-                ) : (() => {
-                  const cardUrl = extractFirstUrl(post);
-                  return cardUrl ? <PreviewLinkCard url={cardUrl} variant="bluesky" /> : null;
-                })()}
-                <div className="op-pv-bsky-foot">
-                  <div className="op-pv-bsky-foot-left">
-                    <div
-                      className="op-pv-native-actions op-pv-bsky-actions"
-                      aria-hidden="true"
-                    >
-                      <span>
-                        <MessageCircle size={22} />
-                      </span>
-                      <span>
-                        <Repeat2 size={22} />
-                      </span>
-                      <span>
-                        <Heart size={22} />
-                      </span>
-                    </div>
-                    <span className="op-pv-bsky-time">
-                      {posts.length > 1 && index < posts.length - 1
-                        ? 'Thread continues below'
-                        : 'now'}
-                    </span>
-                  </div>
-                  {index === posts.length - 1 && (
-                    <span className="op-pv-bsky-logo" aria-hidden="true">
-                      <ChannelLogo id="Bluesky" size={26} />
-                      <span>Bluesky</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
-      </article>
-    );
-  }
-
-  if (channelId === 'Mastodon') {
-    const mastodonCount = preview('Mastodon', body);
-    const cap = mastodonCount.max;
-    const count = mastodonCount.count;
-    const autoVariant = mediaCheck.status === 'auto_selected_variant';
-    const visibility = settings.mastodon_visibility || 'private';
-    const visibilityNames: Record<string, string> = {
-      private: 'Followers only',
-      unlisted: 'Unlisted',
-      public: 'Public',
-      direct: 'Direct',
-    };
-    const displayName = accountLabel || 'Crafter Station';
-    const handle = handleFrom(accountHandle || accountLabel, 'crafter');
-    return (
-      <article
-        className={`op-pv op-pv-micro mastodon ${compact ? 'compact' : ''}`}
-        data-preview-channel="Mastodon"
-        aria-label="Preview for Mastodon"
-      >
-        <div className="op-pv-top">
-          <span className="op-pv-badge">Mastodon{cap ? ' · Max. ' + cap : ''}</span>
+        {isVisual && (
           <div className="op-row">
-            <span className="op-tag">
-              <Eye size={12} /> {visibilityNames[visibility] ?? visibility}
+            <span className={'op-tag ' + (mediaCheck.status === 'blocked' || (cloneId === 'TikTok' && !mediaRuleOk) ? 'error' : 'approved_once')}>
+              {mediaCheck.status === 'blocked' || mixedMedia ? (
+                <>
+                  <AlertTriangle size={12} />{' '}
+                  {cloneId === 'TikTok' ? 'TikTok accepts one video or photos, but not both' : 'File blocked during preflight'}
+                </>
+              ) : selectedMedia.length === 0 ? (
+                <>
+                  <AlertTriangle size={12} /> Add a video or photo
+                </>
+              ) : selectedVideos.length === 1 && selectedImages.length === 0 ? (
+                <>
+                  <CheckCircle2 size={12} /> Valid video
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={12} /> Valid photos ({selectedImages.length})
+                </>
+              )}
             </span>
-            {autoVariant ? (
+            {autoVariant && (
               <span className="op-tag approved_once">
-                <Sparkles size={12} /> Variant selected automatically
-              </span>
-            ) : (
-              <span className="op-tag">
-                {selectedMedia.length
-                  ? `${selectedMedia.length} variant${selectedMedia.length === 1 ? '' : 's'} (${formatBytes(selectedMedia.reduce((sum, m) => sum + m.bytes, 0))})`
-                  : `Connector limit ${formatBytes(profile.maxBytes)}`}
+                <Sparkles size={12} /> Compressed variant selected
               </span>
             )}
-            {routePill}
           </div>
-        </div>
-        <header className="op-pv-native-head">
-          <div className="op-pv-author">
-            <span className="op-pv-avatar">{initialsFrom(accountLabel, 'MA')}</span>
-            <div>
-              <strong>{displayName}</strong>
-              <small>@{handle}@mastodon.social · now</small>
-            </div>
+        )}
+        {isVisual && <CharMeter count={visualCount.count} max={maxCap} label={visualCount.unit} />}
+        {cloneId === 'X' && mediaCheck.warnings.includes('requires_pro') && (
+          <div className="op-pv-alert warn">
+            <AlertTriangle size={15} />
+            Typefully requires Pro for video on X. Try Postly or Postiz.
           </div>
-          <CompactCharRing count={count} max={cap} label={mastodonCount.unit} />
-        </header>
-        <p className="op-pv-text">
-          {body || 'Start writing for Mastodon.'}
-        </p>
-        {selectedMedia.length > 0 && <PreviewMediaGrid items={selectedMedia} urls={mediaUrls} />}
-        <div className="op-pv-native-actions" aria-hidden="true">
-          <span>
-            <MessageCircle size={15} />
-          </span>
-          <span>
-            <Repeat2 size={16} />
-          </span>
-          <span>
-            <Heart size={15} />
-          </span>
-          <span>
-            <Bookmark size={15} />
-          </span>
-        </div>
+        )}
+        {isComposio && /@[\w.-]+/.test(body) && (
+          <div className="op-pv-alert warn">
+            <AlertTriangle size={15} />
+            Composio sends LinkedIn @mentions as plain text without tagging profiles.
+          </div>
+        )}
         <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
       </article>
     );
@@ -1183,210 +677,6 @@ export function ChannelPreviewCard({
             )}
           </div>
         )}
-      </article>
-    );
-  }
-
-  if (channelId === 'Instagram' || channelId === 'TikTok') {
-    const visualCount = preview(channelId, body);
-    const maxCap =
-      channelId === 'TikTok' && effectiveConnector === 'postiz' ? 2000 : visualCount.max;
-    const count = visualCount.count;
-    const isTikTok = channelId === 'TikTok';
-    const mixedMedia = hasVideo && hasImage;
-    const mediaRuleOk = isTikTok
-      ? selectedMedia.length > 0 &&
-        ((selectedVideos.length === 1 && selectedMedia.length === 1) ||
-          (selectedImages.length === selectedMedia.length &&
-            selectedImages.length > 0))
-      : selectedMedia.length > 0;
-    const totalSelectedBytes = selectedMedia.reduce(
-      (sum, item) => sum + item.bytes,
-      0,
-    );
-    const visualMedia =
-      selectedMedia.length > 0
-        ? selectedMedia
-        : media.filter(
-            (m) => m.mime.startsWith('image/') || m.mime.startsWith('video/'),
-          );
-    const activeSlideIndex = visualMedia.length
-      ? Math.min(igSlideIndex, visualMedia.length - 1)
-      : 0;
-    const activeVisual = visualMedia[activeSlideIndex];
-    const activeVisualSrc = activeVisual
-      ? activeVisual.previewUrl || activeVisual.url || mediaUrls[activeVisual.id]
-      : undefined;
-    const activeIsVideo = Boolean(activeVisual?.mime.startsWith('video/'));
-    return (
-      <article
-        className={`op-pv op-pv-visual ${isTikTok ? 'tiktok' : 'instagram'} ${compact ? 'compact' : ''}`}
-        data-preview-channel={channelId}
-        aria-label={`Preview for ${channelId}`}
-      >
-        <div className="op-pv-top">
-          <span className="op-pv-badge">
-            <ChannelLogo id={channelId} size={14} />
-            {channelId} · {isTikTok ? '9:16 portrait' : '1:1 Square Feed'}
-          </span>
-          {routePill}
-        </div>
-        {!isTikTok && (
-          <header className="op-pv-ig-header">
-            <div className="op-pv-ig-author">
-              <span className="op-pv-avatar op-pv-avatar-ig" aria-hidden="true">
-                {initialsFrom(accountLabel, 'CS')}
-              </span>
-              <strong>{handleFrom(accountHandle || accountLabel, 'crafterstation')}</strong>
-            </div>
-            <MoreHorizontal size={16} className="op-pv-muted-icon" aria-hidden="true" />
-          </header>
-        )}
-        <div
-          className={`op-pv-visual-frame${!isTikTok ? ' op-pv-ig-square' : ''}${activeVisual && activeVisualSrc ? ' has-media' : ''}`}
-          data-preview-visual-frame={channelId}
-        >
-          {activeVisual && activeVisualSrc ? (
-            <>
-              {activeIsVideo ? (
-                <video
-                  className="op-pv-visual-video"
-                  src={activeVisualSrc}
-                  muted
-                  playsInline
-                  preload="metadata"
-                  data-preview-media-video="true"
-                />
-              ) : (
-                // oxlint-disable-next-line nextjs/no-img-element -- local blob:/data: preview URLs cannot use next/image
-                <img
-                  className="op-pv-visual-img"
-                  src={activeVisualSrc}
-                  alt={activeVisual.fileName || `${channelId} uploaded media`}
-                  data-preview-media-image="true"
-                />
-              )}
-              {visualMedia.length > 1 && (
-                <span className="op-pv-visual-count" aria-hidden="true">
-                  {activeSlideIndex + 1}/{visualMedia.length}
-                </span>
-              )}
-            </>
-          ) : (
-            <div className="op-pv-visual-meta">
-              {selectedVideos.length > 0 ? (
-                <Film size={22} />
-              ) : (
-                <ImageIcon size={22} />
-              )}
-              <strong>
-                {visualMedia.length > 0
-                  ? `${visualMedia.length} ${selectedVideos.length ? 'video' : visualMedia.length === 1 ? 'photo' : 'photos'} · ${formatBytes(totalSelectedBytes || visualMedia.reduce((sum, item) => sum + item.bytes, 0))}`
-                  : 'No file selected'}
-              </strong>
-              <small>
-                Connector limit: {formatBytes(profile.maxBytes)} per file
-              </small>
-            </div>
-          )}
-        </div>
-        <div className="op-row">
-          <span
-            className={
-              'op-tag ' +
-              (mediaCheck.status === 'blocked' || (isTikTok && !mediaRuleOk)
-                ? 'error'
-                : 'approved_once')
-            }
-          >
-            {mediaCheck.status === 'blocked' || mixedMedia ? (
-              <>
-                <AlertTriangle size={12} />{' '}
-                {isTikTok
-                  ? 'TikTok accepts one video or photos, but not both'
-                  : 'File blocked during preflight'}
-              </>
-            ) : selectedMedia.length === 0 ? (
-              <>
-                <AlertTriangle size={12} /> Add a video or photo
-              </>
-            ) : selectedVideos.length === 1 && selectedImages.length === 0 ? (
-              <>
-                <CheckCircle2 size={12} /> Valid video
-              </>
-            ) : (
-              <>
-                <CheckCircle2 size={12} /> Valid photos (
-                {selectedImages.length})
-              </>
-            )}
-          </span>
-          {mediaCheck.status === 'auto_selected_variant' && (
-            <span className="op-tag approved_once">
-              <Sparkles size={12} /> Compressed variant selected
-            </span>
-          )}
-        </div>
-        {!isTikTok && (
-          <>
-            {visualMedia.length > 1 && (
-              <div className="op-pv-ig-dots" role="tablist" aria-label="Instagram carousel slides">
-                {visualMedia.slice(0, 6).map((m, idx) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={idx === activeSlideIndex}
-                    aria-label={`Show slide ${idx + 1}`}
-                    className={idx === activeSlideIndex ? 'active' : ''}
-                    onClick={() => setIgSlideIndex(idx)}
-                  />
-                ))}
-              </div>
-            )}
-            <div className="op-pv-ig-actions" aria-hidden="true">
-              <div className="op-pv-ig-actions-left">
-                <Heart size={18} />
-                <MessageCircle size={18} />
-                <Send size={17} />
-              </div>
-              <Bookmark size={18} />
-            </div>
-          </>
-        )}
-        {(() => {
-          const igFold = !isTikTok ? splitFold(body, 125) : { above: body, below: '' };
-          const igHandle = handleFrom(accountHandle || accountLabel, 'crafterstation');
-          return (
-            <p className="op-pv-text op-pv-ig-caption">
-              {!isTikTok && <strong className="op-pv-ig-caption-handle">{igHandle} </strong>}
-              {igFold.above || `Add a caption for ${channelId}.`}
-              {igFold.below && !igExpanded && (
-                <button
-                  type="button"
-                  className="op-pv-li-more"
-                  onClick={() => setIgExpanded(true)}
-                >
-                  ... more
-                </button>
-              )}
-              {igFold.below && igExpanded && (
-                <>
-                  {igFold.below}
-                  <button
-                    type="button"
-                    className="op-pv-li-more"
-                    onClick={() => setIgExpanded(false)}
-                  >
-                    {' '}less
-                  </button>
-                </>
-              )}
-            </p>
-          );
-        })()}
-        <CharMeter count={count} max={maxCap} label={visualCount.unit} />
-        <FirstCommentBlock text={firstComment} max={firstCommentLimit} channel={channelId} />
       </article>
     );
   }
