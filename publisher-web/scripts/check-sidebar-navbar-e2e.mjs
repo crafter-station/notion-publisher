@@ -133,8 +133,8 @@ try {
   assert.ok(moreBox && moreBox.width >= 200 && moreBox.height >= 160, 'More menu must render visibly with real dimensions');
   assert.ok(moreBox.y >= 44 && moreBox.x >= 0 && moreBox.x + moreBox.width <= 1440, 'More menu must sit cleanly below navbar inside viewport');
 
-  for (const label of ['Media', 'Channels & integrations', 'Agents & Integrations', 'Sources', 'Reviews', 'Settings']) {
-    const item = moreMenu.getByRole('menuitem', { name: label, exact: true });
+  for (const href of ['/media', '/connectors', '/agents', '/sources', '/reviews', '/settings']) {
+    const item = moreMenu.locator(`a[role="menuitem"][href="${href}"]`);
     await item.waitFor({ state: 'visible' });
   }
   // Confirm top-most hit-test at center of first menuitem actually hits the menu (not covered by lower z-index)
