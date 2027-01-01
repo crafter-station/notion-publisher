@@ -1,12 +1,10 @@
 'use client';
 import { PublishAction } from './publications';
 import { formatsFor, parseDestinations, serializeDestinations } from '../lib/destination-formats';
-import { useTranslations } from '../lib/i18n';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { brandConnector, draftBatchSelection } from '../lib/destination-route';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
-import Link from 'next/link';
 import type { PublicationSetSnapshot } from './publication-set-picker';
 import {
   Bookmark,
@@ -17,7 +15,6 @@ import {
   FileText,
   Link2,
   MessageSquarePlus,
-  Play,
   Plus,
   Trash2,
   Wand2,
@@ -58,13 +55,12 @@ import {
   limaLocalInputToUtcIso,
   type StaggerMode,
 } from '../lib/schedule-stagger';
+import { sortChannelIdsByPopularity } from '../lib/channel-order';
 import {
   channel as displayName,
   Badge,
   Caption,
   MediaStatus,
-  ItemRow,
-  Preview,
   provider,
   request,
   routes,
@@ -72,7 +68,6 @@ import {
   mode,
   type Connector,
   type Run,
-  type PayloadPreview,
 } from './dispatch-ui';
 
 type CampaignPreset = {
@@ -118,17 +113,20 @@ type AdaptationPreview = {
 };
 
 export type OrchestrationPanelHandle = {
-  preview: () => void;
   publish: () => void;
   focusSchedule: () => void;
+  // #184: the topbar schedule popover drives the same schedule value.
+  setSchedule: (value: string) => void;
 };
 
 export type OrchestrationActionState = {
-  canPreview: boolean;
   canPublish: boolean;
   scheduled: boolean;
-  previewing: boolean;
   batch: boolean;
+  schedule?: string;
+  // Why Publish/Schedule cannot run yet, for the topbar popover.
+  blockedReason?: string;
+  error?: string;
 };
 
 type Props = {
@@ -151,7 +149,6 @@ type Props = {
     nextSettings?: Record<string, string>,
   ) => void;
   actionRef?: RefObject<OrchestrationPanelHandle | null>;
-  onPreviewed?: () => void;
   onActionStateChange?: (state: OrchestrationActionState) => void;
 };
 
@@ -181,15 +178,12 @@ export function OrchestrationPanel({
   onInsertOriginal,
   actionRef,
   onActionStateChange,
-  onPreviewed,
 }: Props) {
-  const t = useTranslations();
   const catalog = useList<Connector>('connectors');
   const storedBrand = useSyncExternalStore(subscribeBrandContext, getLatestBrandContext, getServerBrandContext);
   const brand = storedBrand && (record ? storedBrand.draftId === record.id : storedBrand.draftId === null) ? storedBrand : null;
   const scheduleInputRef = useRef<HTMLInputElement | null>(null);
   const publishRef = useRef<HTMLButtonElement | null>(null);
-  const previewFnRef = useRef<() => void>(() => {});
   const onActionStateChangeRef = useRef(onActionStateChange);
   useEffect(() => {
     onActionStateChangeRef.current = onActionStateChange;
@@ -199,8 +193,6 @@ export function OrchestrationPanel({
     [selected, select] = useState<string[]>([channel]),
     [labels, setLabels] = useState<Record<string, string>>({}),
     [overrides, choose] = useState<Record<string, string>>({}),
-    [blockDuplicates, setBlockDuplicates] = useState(false),
-    [autoFallback, setAutoFallback] = useState(false),
     [schedule, date] = useState(''),
     [bestSlotNotice, setBestSlotNotice] = useState(''),
     [nextFreeSlotChip, setNextFreeSlotChip] = useState(''),
@@ -235,17 +227,8 @@ export function OrchestrationPanel({
     }>({ key: '', items: [], failed: false }),
     [errorState, setErrorState] = useState<{ revision?: number; text: string }>({
       text: '',
-    }),
-    [busy, lock] = useState(false),
-    [resultState, setResultState] = useState<{
-      revision?: number;
-      value: PayloadPreview | null;
-    }>({ value: null });
+    });
   const error = errorState.revision === record?.revision ? errorState.text : '';
-  const result =
-    resultState.revision === record?.revision ? resultState.value : null;
-  const set = (value: PayloadPreview | null) =>
-    setResultState({ revision: record?.revision, value });
   const fail = (text: string) =>
     setErrorState({ revision: record?.revision, text });
   const mediaKey = `${record?.revision ?? 'none'}:${mediaIds.join(',')}`;
@@ -269,9 +252,10 @@ export function OrchestrationPanel({
               a.accountId.split(':')[1] === id.toLowerCase()),
         ),
     );
-  const destinations = [...new Set(catalog.data.flatMap((c) => c.channels))]
-    .filter((id) => eligible(id).length)
-    .sort((a, b) => displayName(a).localeCompare(displayName(b), 'en'));
+  const destinations = sortChannelIdsByPopularity(
+    [...new Set(catalog.data.flatMap((c) => c.channels))].filter((id) => eligible(id).length),
+    displayName,
+  );
   const custom = destinations.filter(
     (id) => versions[id]?.trim() || versions['postiz_' + id]?.trim(),
   );
@@ -302,7 +286,6 @@ export function OrchestrationPanel({
 
   function change(ids: string[]) {
     select(ids);
-    set(null);
     fail('');
     setAdaptations(null);
     setAdaptNotice('');
@@ -419,7 +402,6 @@ export function OrchestrationPanel({
     }
     choose(nextOverrides);
     setStaggerMode(preset.staggerMode);
-    set(null);
     fail('');
     setAdaptations(null);
     setAdaptNotice('');
@@ -700,10 +682,9 @@ export function OrchestrationPanel({
   }
 
   async function applyNextFreeLimaSlot() {
-    if (busy || findingFreeSlot) return;
+    if (findingFreeSlot) return;
     setFindingFreeSlot(true);
     fail('');
-    set(null);
     const targetChannel = channels[0] ?? channel;
     try {
       const [windowsResult, queueResult] = await Promise.allSettled([
@@ -748,61 +729,6 @@ export function OrchestrationPanel({
     }
   }
 
-  async function previewPayload() {
-    if (!record || disabled || busy) return;
-    let scheduledIso: string | null = null;
-    if (schedule) {
-      try {
-        scheduledIso = limaLocalInputToUtcIso(schedule);
-      } catch {
-        return fail('Choose a valid date and time in America/Lima.');
-      }
-      const nowMs = new Date().getTime();
-      if (Date.parse(scheduledIso) <= nowMs) {
-        return fail('Choose a future date or leave the date blank.');
-      }
-    }
-    lock(true);
-    fail('');
-    set(null);
-    try {
-      set(
-        await request<PayloadPreview>(
-          'drafts/' + record.id + '/orchestrate',
-          'POST',
-          {
-            channels,
-            dedupPolicy: blockDuplicates ? 'block' : 'warn',
-            autoFallback,
-            publicationSetId: publicationSet?.id,
-            accountLabels: Object.fromEntries(
-              channels
-                .filter(
-                  (id) =>
-                    !publicationSet &&
-                    ['native_x', 'native_telegram'].includes(
-                      connectorFor(id),
-                    ) &&
-                    labels[id]?.trim(),
-                )
-                .map((id) => [id, labels[id].trim()]),
-            ),
-            preferredConnectors: Object.fromEntries(
-              channels.map((id) => [id, connectorFor(id)]),
-            ),
-            scheduledAt: scheduledIso,
-            ...(batch && scheduledIso ? { staggerMode } : {}),
-          },
-        ),
-      );
-      onPreviewed?.();
-    } catch (e) {
-      fail((e as Error).message);
-    } finally {
-      lock(false);
-    }
-  }
-
   const builtInPresets = presets.filter((p) => p.builtIn);
   const customPresets = presets.filter((p) => !p.builtIn);
   const hasAnyCopy = Boolean(
@@ -810,21 +736,23 @@ export function OrchestrationPanel({
       title.trim() ||
       channels.some((id) => versions[id]?.trim() || versions['postiz_' + id]?.trim()),
   );
-  const canPreview = Boolean(
+  const canPublish = Boolean(
     channels.length &&
       !channels.some((id) => !connectorFor(id)) &&
       record &&
       !disabled &&
-      !busy &&
       !mediaError &&
-      media.length === mediaIds.length,
+      media.length === mediaIds.length &&
+      hasAnyCopy,
   );
-
-  useEffect(() => {
-    previewFnRef.current = () => {
-      void previewPayload();
-    };
-  });
+  const missingConnector = channels.filter((id) => !connectorFor(id));
+  const blockedReason = !channels.length ? 'Select at least one channel.'
+    : missingConnector.length ? 'No connector available for ' + missingConnector.map(displayName).join(', ') + '.'
+      : !record || disabled ? 'Save the draft before scheduling.'
+        : mediaError ? 'Could not read the attached files.'
+          : media.length !== mediaIds.length ? 'Checking attached files…'
+            : !hasAnyCopy ? 'Write something first.' : '';
+  const [publishError, setPublishError] = useState('');
 
   useEffect(() => {
     function reveal(node: HTMLElement | null) {
@@ -839,35 +767,29 @@ export function OrchestrationPanel({
         reveal(publishRef.current);
         publishRef.current?.click();
       },
-      preview: () => {
-        reveal(scheduleInputRef.current);
-        previewFnRef.current();
-      },
       focusSchedule: () => {
         const input = scheduleInputRef.current;
         if (!input) return;
         reveal(input);
         input.focus({ preventScroll: true });
       },
+      setSchedule: (value: string) => date(value),
     };
     return () => {
       actionRef.current = null;
     };
   }, [actionRef]);
 
-  const previewOptions = Boolean(autoFallback || blockDuplicates ||
-    (batch && schedule && staggerMode !== 'same') || channels.some((id) =>
-      ['native_x', 'native_telegram'].includes(connectorFor(id)) && labels[id]?.trim()));
-  const canPublish = canPreview && !previewOptions && hasAnyCopy;
   useEffect(() => {
     onActionStateChangeRef.current?.({
-      canPreview,
       canPublish,
       scheduled: Boolean(schedule),
-      previewing: busy,
       batch,
+      schedule,
+      blockedReason,
+      error: publishError,
     });
-  }, [canPreview, canPublish, schedule, busy, batch]);
+  }, [canPublish, schedule, batch, blockedReason, publishError]);
 
   return (
     <section className="op op-panel op-card op-form" data-publication-panel="true">
@@ -892,14 +814,12 @@ export function OrchestrationPanel({
           <button
             key={name}
             aria-pressed={batch === !!i}
-            disabled={busy}
             onClick={() => {
               if (i && !batch && requestedDestinations.length && catalog.data.length && initializedBatch !== draftBatchKey) {
                 select(draftBatch.selected);
                 setInitializedBatch(draftBatchKey);
               }
               toggle(!!i);
-              set(null);
               fail('');
               setAdaptations(null);
               setAdaptNotice('');
@@ -928,7 +848,7 @@ export function OrchestrationPanel({
                     </span>
                     <select
                       aria-label="Campaign presets"
-                      disabled={busy || presetBusy}
+                      disabled={presetBusy}
                       value={selectedPresetId}
                       onChange={(e) => applyPreset(e.target.value)}
                     >
@@ -956,7 +876,7 @@ export function OrchestrationPanel({
                   <div className="op-row op-presets-actions">
                     <button
                       type="button"
-                      disabled={!canEdit || !channels.length || busy || presetBusy}
+                      disabled={!canEdit || !channels.length || presetBusy}
                       onClick={() => {
                         setShowSavePreset((open) => !open);
                         setPresetsError('');
@@ -967,7 +887,7 @@ export function OrchestrationPanel({
                     {activePreset && !activePreset.builtIn && canEdit && (
                       <button
                         type="button"
-                        disabled={busy || presetBusy}
+                        disabled={presetBusy}
                         onClick={() => void removeSelectedPreset()}
                       >
                         <Trash2 size={14} /> Delete preset
@@ -1027,7 +947,6 @@ export function OrchestrationPanel({
                 {requestedDestinations.length > 0 && (
                   <button
                     type="button"
-                    disabled={busy}
                     onClick={() => {
                       setSelectedPresetId('');
                       setInitializedBatch(draftBatchKey);
@@ -1038,12 +957,12 @@ export function OrchestrationPanel({
                   </button>
                 )}
                 <button
-                  disabled={!custom.length || busy}
+                  disabled={!custom.length}
                   onClick={() => change(custom)}
                 >
                   Channels with custom copy
                 </button>
-                <button disabled={!publicationSet || busy} onClick={fromSet}>
+                <button disabled={!publicationSet} onClick={fromSet}>
                   Use publication set
                 </button>
                 <small>
@@ -1059,7 +978,6 @@ export function OrchestrationPanel({
                   <label key={id}>
                     <input
                       type="checkbox"
-                      disabled={busy}
                       checked={channels.includes(id)}
                       onChange={(e) =>
                         change(
@@ -1087,13 +1005,13 @@ export function OrchestrationPanel({
             <div className="op-row">
               <button
                 type="button"
-                disabled={busy || !channels.length || !hasAnyCopy}
+                disabled={!channels.length || !hasAnyCopy}
                 onClick={runCopyAdapter}
               >
                 <Wand2 size={14} /> Adapt copy by channel
               </button>
               <small>
-                Runs locally with consistent results and no external requests.
+                Adapts copy to each selected channel&apos;s format and limits.
               </small>
             </div>
             {adaptations && (
@@ -1179,7 +1097,7 @@ export function OrchestrationPanel({
                 </span>
                 <select
                   aria-label="Reusable snippets"
-                  disabled={busy || snippetBusy}
+                  disabled={snippetBusy}
                   value={selectedSnippetId}
                   onChange={(e) => {
                     setSelectedSnippetId(e.target.value);
@@ -1212,7 +1130,7 @@ export function OrchestrationPanel({
                 <button
                   type="button"
                   disabled={
-                    !activeSnippet || !canEdit || !onApplyAdaptedCopy || busy
+                    !activeSnippet || !canEdit || !onApplyAdaptedCopy
                   }
                   onClick={appendSelectedSnippetToCopy}
                 >
@@ -1222,7 +1140,7 @@ export function OrchestrationPanel({
                   firstCommentChannels.length > 0 && (
                     <button
                       type="button"
-                      disabled={!canEdit || busy}
+                      disabled={!canEdit}
                       onClick={applySelectedSnippetAsFirstComment}
                     >
                       Use as first comment
@@ -1230,7 +1148,7 @@ export function OrchestrationPanel({
                   )}
                 <button
                   type="button"
-                  disabled={!canEdit || busy || snippetBusy}
+                  disabled={!canEdit || snippetBusy}
                   onClick={() => {
                     setShowCreateSnippet((open) => !open);
                     setSnippetsError('');
@@ -1241,7 +1159,7 @@ export function OrchestrationPanel({
                 {activeSnippet && !activeSnippet.builtIn && canEdit && (
                   <button
                     type="button"
-                    disabled={busy || snippetBusy}
+                    disabled={snippetBusy}
                     onClick={() => void removeSelectedSnippet()}
                   >
                     <Trash2 size={14} /> Delete snippet
@@ -1326,7 +1244,7 @@ export function OrchestrationPanel({
                 placeholder="e.g. spring-launch"
                 maxLength={120}
                 value={utmCampaign}
-                disabled={busy || !canEdit}
+                disabled={!canEdit}
                 onChange={(e) => {
                   setUtmCampaign(e.target.value);
                   setUtmError('');
@@ -1337,7 +1255,6 @@ export function OrchestrationPanel({
               <button
                 type="button"
                 disabled={
-                  busy ||
                   !canEdit ||
                   !onApplyAdaptedCopy ||
                   !normalizedUtmCampaign
@@ -1348,7 +1265,7 @@ export function OrchestrationPanel({
               </button>
               <small>
                 {normalizedUtmCampaign
-                  ? `utm_campaign=${normalizedUtmCampaign} · no external requests`
+                  ? `utm_campaign=${normalizedUtmCampaign}`
                   : 'Tag HTTPS links with a utm_source for each channel'}
               </small>
             </div>
@@ -1366,7 +1283,7 @@ export function OrchestrationPanel({
                   placeholder="Add a link, resource or call to action as the first comment…"
                   rows={2}
                   maxLength={2000}
-                  disabled={busy || !canEdit}
+                  disabled={!canEdit}
                   value={activeFirstCommentValue}
                   onChange={(e) =>
                     updateFirstCommentForActiveChannels(e.target.value)
@@ -1459,11 +1376,9 @@ export function OrchestrationPanel({
                 <label>
                   {batch ? displayName(id) : 'Connector'}
                   <select
-                    disabled={busy}
                     value={connector}
                     onChange={(e) => {
                       choose({ ...overrides, [id]: e.target.value });
-                      set(null);
                       fail('');
                     }}
                   >
@@ -1552,7 +1467,6 @@ export function OrchestrationPanel({
                         maxLength={100}
                         onChange={(e) => {
                           setLabels({ ...labels, [id]: e.target.value });
-                          set(null);
                         }}
                       />
                     </label>
@@ -1591,7 +1505,6 @@ export function OrchestrationPanel({
                         aria-invalid={
                           liAuthorInvalid ? true : undefined
                         }
-                        disabled={busy}
                         onChange={(e) =>
                           onSetting('linkedin_author_urn', e.target.value)
                         }
@@ -1612,7 +1525,6 @@ export function OrchestrationPanel({
                         value={(
                           settings.linkedin_visibility || 'PUBLIC'
                         ).toUpperCase()}
-                        disabled={busy}
                         onChange={(e) =>
                           onSetting(
                             'linkedin_visibility',
@@ -1625,8 +1537,7 @@ export function OrchestrationPanel({
                       </select>
                     </label>
                     <small>
-                      Optional. An empty author uses the LINKEDIN_AUTHOR_URN
-                      placeholder in the preview payload.
+                      Optional. Defaults to the configured LinkedIn author URN.
                     </small>
                   </fieldset>
                 )}
@@ -1646,7 +1557,6 @@ export function OrchestrationPanel({
                         spellCheck={false}
                         autoComplete="off"
                         aria-invalid={thUserInvalid ? true : undefined}
-                        disabled={busy}
                         onChange={(e) =>
                           onSetting('threads_user_id', e.target.value)
                         }
@@ -1666,7 +1576,6 @@ export function OrchestrationPanel({
                       <select
                         data-native-option="threads_reply_control"
                         value={settings.threads_reply_control || 'everyone'}
-                        disabled={busy}
                         onChange={(e) =>
                           onSetting(
                             'threads_reply_control',
@@ -1684,8 +1593,7 @@ export function OrchestrationPanel({
                       </select>
                     </label>
                     <small>
-                      Optional. An empty user ID uses the THREADS_USER_ID
-                      placeholder in the preview payload.
+                      Optional. Defaults to the configured Threads user ID.
                     </small>
                   </fieldset>
                 )}
@@ -1736,7 +1644,6 @@ export function OrchestrationPanel({
                   date(e.target.value);
                   setBestSlotNotice('');
                   setNextFreeSlotChip('');
-                  set(null);
                 }}
               />
             </label>
@@ -1745,7 +1652,7 @@ export function OrchestrationPanel({
                 type="button"
                 className="op-next-free-btn"
                 data-next-free-slot="true"
-                disabled={busy || findingFreeSlot}
+                disabled={findingFreeSlot}
                 onClick={() => void applyNextFreeLimaSlot()}
               >
                 <CalendarCheck size={14} aria-hidden="true" />
@@ -1754,7 +1661,7 @@ export function OrchestrationPanel({
               <button
                 type="button"
                 className="op-best-time-btn"
-                disabled={busy || findingFreeSlot}
+                disabled={findingFreeSlot}
                 onClick={() => {
                   const targetChannel = channels[0] ?? channel;
                   const suggestion = suggestNextBestSlotLima(targetChannel);
@@ -1763,7 +1670,6 @@ export function OrchestrationPanel({
                   setBestSlotNotice(
                     `${displayName(targetChannel)}: ${suggestion.limaLabel} - ${suggestion.rationale}`,
                   );
-                  set(null);
                   fail('');
                 }}
               >
@@ -1792,11 +1698,9 @@ export function OrchestrationPanel({
                 Batch timing
                 <select
                   aria-label="Stagger mode"
-                  disabled={busy}
                   value={staggerMode}
                   onChange={(e) => {
                     setStaggerMode(e.target.value as StaggerMode);
-                    set(null);
                   }}
                 >
                   <option value="same">All at once</option>
@@ -1848,45 +1752,8 @@ export function OrchestrationPanel({
               })()}
             </div>
           )}
-          <small>Preview options</small>
-          <div className="op-choices">
-            <label>
-              <input
-                type="checkbox"
-                checked={blockDuplicates}
-                disabled={busy}
-                onChange={(e) => {
-                  setBlockDuplicates(e.target.checked);
-                  set(null);
-                }}
-              />
-              Block duplicates across connectors
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={autoFallback}
-                disabled={busy}
-                onChange={(e) => {
-                  setAutoFallback(e.target.checked);
-                  set(null);
-                }}
-              />
-              Switch connectors for incompatible files
-            </label>
-          </div>
-          <button
-            className="op-schedule"
-            disabled={!canPreview}
-            onClick={previewPayload}
-          >
-            <Play size={14} />
-            {busy
-              ? 'Preparing…'
-              : batch ? t('Preview batch') : t('Preview payload')}
-          </button>
           {record && (
-            <PublishAction buttonRef={publishRef} disabled={!canPublish} scheduled={Boolean(schedule)}
+            <PublishAction buttonRef={publishRef} disabled={!canPublish} scheduled={Boolean(schedule)} onError={setPublishError}
               plan={() => ({
                 draftId: record.id,
                 revision: record.revision,
@@ -1897,54 +1764,10 @@ export function OrchestrationPanel({
                 scheduledAt: schedule ? limaLocalInputToUtcIso(schedule) : null,
               })} />
           )}
-          {previewOptions && (
-            <small>Custom account labels, staggered times, duplicate checks and fallback routes apply to previews only. Clear those options to publish to the confirmed accounts.</small>
-          )}
           {(!record || disabled) && (
-            <small>Save the draft before previewing or publishing.</small>
+            <small>Save the draft before publishing.</small>
           )}
           {error && <p role="alert">{error}</p>}
-          {result && !disabled && (
-            <output className="op-result">
-              {batch && (
-                <div className="op-row op-counts">
-                  {Object.entries({
-                    ready: result.items.filter(
-                      (i) => i.status === 'dry_run_ready',
-                    ).length,
-                    warnings: result.items.filter(
-                      (i) =>
-                        i.mediaPreflight.warnings.length ||
-                        i.captionValidation.warnings.length ||
-                        i.a3Status !== 'approved_once',
-                    ).length,
-                    blocked: result.items.filter(
-                      (i) => !['dry_run_ready', 'stub_only'].includes(i.status),
-                    ).length,
-                    stubs: result.items.filter((i) => i.status === 'stub_only')
-                      .length,
-                    duplicates: result.items.filter((i) => i.duplicateWarning)
-                      .length,
-                  }).map(([label, n]) => (
-                    <span key={label} className="op-tag">
-                      {n} {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <Link href={'/queue#run-' + result.run.id}>
-                View preview in queue →
-              </Link>
-              {result.items.map((item, i) => (
-                <ItemRow key={i} item={item} catalog={catalog.data} />
-              ))}
-              <Preview
-                detail={result}
-                runItems={result.items}
-                draftTitle={result.run.draftTitle}
-              />
-            </output>
-          )}
         </>
       )}
     </section>

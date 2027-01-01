@@ -554,7 +554,7 @@ export function Approvals() {
       )}
       {visibleRunItems.length > 0 && (
         <div className="op-pending-runs-a3" data-pending-runs-a3="true">
-          <h3>Previews awaiting A3</h3>
+          <h3>Posts awaiting A3</h3>
           {visibleRunItems.slice(0, runLimit).map((item) => {
             const deciding =
               pendingRunDecision?.key === item.key ? pendingRunDecision : null;
@@ -587,7 +587,7 @@ export function Approvals() {
                     onClick={() => void toggleCopyPreview(item.key, item.draftId)}
                   >
                     <Eye size={13} aria-hidden="true" />
-                    Preview copy
+                    View copy
                     {previewOpen ? (
                       <ChevronUp size={13} aria-hidden="true" />
                     ) : (
@@ -675,11 +675,11 @@ export function Approvals() {
           {visibleRunItems.length > 50 && (
             <div className="op-row" data-review-display="runs" style={{ marginTop: 12 }}>
               <small>
-                {'Showing ' + Math.min(runLimit, visibleRunItems.length) + ' of ' + visibleRunItems.length + ' preview items. Search and filters include all items.'}
+                {'Showing ' + Math.min(runLimit, visibleRunItems.length) + ' of ' + visibleRunItems.length + ' items. Search and filters include all items.'}
               </small>
               {runLimit < visibleRunItems.length && (
                 <button type="button" onClick={() => showMore('runs')}>
-                  Show more preview items
+                  Show more items
                 </button>
               )}
             </div>
@@ -760,7 +760,7 @@ export function Approvals() {
                     }
                   >
                     <Eye size={13} aria-hidden="true" />
-                    Preview copy
+                    View copy
                     {previewOpen ? (
                       <ChevronUp size={13} aria-hidden="true" />
                     ) : (

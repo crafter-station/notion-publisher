@@ -66,7 +66,8 @@ type ActionId =
   | 'ai-iterate'
   | 'ai-expand'
   | 'ai-suggest-channels'
-  | 'ai-adapt-cascade';
+  | 'ai-adapt-cascade'
+  | 'ai-chat';
 
 const COMPOSER_COMMANDS: readonly ActionId[] = [
   'add-destination',
@@ -79,6 +80,7 @@ const COMPOSER_COMMANDS: readonly ActionId[] = [
   'ai-expand',
   'ai-suggest-channels',
   'ai-adapt-cascade',
+  'ai-chat',
 ];
 
 type PaletteItem = {
@@ -278,9 +280,9 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
   {
     id: 'route-onboarding',
     group: 'routes',
-    label: 'Onboarding',
+    label: 'Onboarding / Setup',
     hint: '/onboarding',
-    keywords: 'onboarding setup inicio start connect sources providers',
+    keywords: 'onboarding setup inicio start connect sources providers first run wizard',
     href: '/onboarding',
     icon: Plug,
   },
@@ -447,6 +449,15 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     icon: Layers3,
   },
   {
+    id: 'action-ai-chat',
+    group: 'actions',
+    label: 'Open draft chat',
+    hint: '',
+    keywords: 'ai chat assistant draft',
+    actionId: 'ai-chat',
+    icon: Sparkles,
+  },
+  {
     id: 'action-toggle-theme',
     group: 'actions',
     label: 'Toggle Light / Dark theme',
@@ -459,7 +470,7 @@ const PALETTE_ITEMS: readonly PaletteItem[] = [
     id: 'action-load-demo',
     group: 'actions',
     label: 'Load demo campaign',
-    hint: 'Local D1 · no external requests',
+    hint: 'Local workspace database',
     keywords: 'demo seed sample campaign quickstart onboarding',
     actionId: 'load-demo',
     icon: Sparkles,

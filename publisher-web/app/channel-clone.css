@@ -1,0 +1,715 @@
+/* ================================================================
+   #187 — Channel clones (components/channel-clone.tsx)
+   One token set per channel, shared by the composer editor and the
+   preview drawer. Every value is documented with its source and date in
+   docs/open-publisher/channel-render-tokens.md. Dark is the default;
+   html[data-theme='light'] switches to the platform's light values.
+   ================================================================ */
+
+.ccl {
+  /* structure */
+  --ccl-radius: 12px;
+  --ccl-pad-x: 16px;
+  --ccl-pad-y: 12px;
+  --ccl-gap: 12px;
+  --ccl-post-gap: 16px;
+  --ccl-body-gap: 2px;
+  --ccl-avatar: 40px;
+  --ccl-avatar-radius: 50%;
+  --ccl-media-radius: 12px;
+  --ccl-media-gap: 2px;
+  --ccl-line-w: 2px;
+  --ccl-line-r: 0px;
+  /* type */
+  --ccl-text-size: 15px;
+  --ccl-text-lh: 20px;
+  --ccl-name-size: 15px;
+  --ccl-name-lh: 20px;
+  --ccl-name-weight: 700;
+  --ccl-meta-size: 15px;
+  --ccl-meta-lh: 20px;
+  --ccl-sub-size: 13px;
+  --ccl-sub-lh: 16px;
+  --ccl-action-icon: 18px;
+  --ccl-action-size: 14px;
+  --ccl-action-weight: 600;
+  --ccl-verified: 16px;
+  --ccl-entity-weight: 400;
+  /* The platform's feed column: the clone never grows wider than the real post. */
+  --ccl-feed-width: 600px;
+
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--ccl-feed-width);
+  min-width: 0;
+  text-align: left;
+  font-family: var(--ccl-font);
+  color: var(--ccl-ink);
+  background: var(--ccl-bg);
+  border: 1px solid var(--ccl-border);
+  border-radius: var(--ccl-radius);
+}
+
+/* ── X (platform.twitter.com official embed, dark = "dim"; timeline 403) ── */
+.ccl[data-ccl='X'] {
+  --ccl-feed-width: 598px;
+  --ccl-font: -apple-system, "system-ui", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --ccl-bg: rgb(21, 32, 43);
+  --ccl-ink: rgb(247, 249, 249);
+  --ccl-muted: rgb(139, 152, 165);
+  --ccl-link: rgb(107, 201, 251);
+  --ccl-border: rgb(56, 68, 77);
+  --ccl-line: rgb(56, 68, 77);
+  --ccl-action: rgb(139, 152, 165);
+  --ccl-verified-color: rgb(29, 155, 240);
+  --ccl-avatar-bg: rgb(47, 51, 54);
+  --ccl-avatar-ink: rgb(231, 233, 234);
+  --ccl-radius: 16px;
+  --ccl-media-radius: 16px;
+  --ccl-avatar: 40px;
+  --ccl-verified: 18px;
+  --ccl-action-icon: 20px;
+}
+html[data-theme='light'] .ccl[data-ccl='X'] {
+  --ccl-bg: rgb(255, 255, 255);
+  --ccl-ink: rgb(15, 20, 25);
+  --ccl-muted: rgb(83, 100, 113);
+  --ccl-link: rgb(0, 111, 214);
+  --ccl-border: rgb(207, 217, 222);
+  --ccl-line: rgb(207, 217, 222);
+  --ccl-action: rgb(83, 100, 113);
+  --ccl-avatar-bg: rgb(207, 217, 222);
+  --ccl-avatar-ink: rgb(83, 100, 113);
+}
+
+/* ── Threads (threads.com public profile + post pages; Meta CSS tokens) ── */
+.ccl[data-ccl='Threads'] {
+  --ccl-feed-width: 640px;
+  --ccl-font: system-ui, -apple-system, "system-ui", Roboto, Helvetica, Arial, sans-serif;
+  --ccl-bg: rgb(16, 16, 16);
+  --ccl-ink: rgb(243, 245, 247);
+  --ccl-muted: rgb(119, 119, 119);
+  --ccl-link: rgb(24, 163, 254);
+  --ccl-border: rgb(51, 54, 56);
+  --ccl-line: rgb(51, 54, 56);
+  --ccl-action: rgb(204, 204, 204);
+  --ccl-verified-color: rgb(0, 149, 246);
+  --ccl-avatar-bg: rgb(239, 239, 239);
+  --ccl-avatar-ink: rgb(16, 16, 16);
+  --ccl-avatar: 36px;
+  --ccl-pad-x: 24px;
+  --ccl-pad-y: 16px;
+  --ccl-text-size: 15px;
+  --ccl-text-lh: 21px;
+  --ccl-name-size: 15px;
+  --ccl-name-lh: 21px;
+  --ccl-name-weight: 600;
+  --ccl-meta-size: 15px;
+  --ccl-meta-lh: 21px;
+  --ccl-body-gap: 4px;
+  --ccl-media-radius: 8px;
+  --ccl-media-gap: 6px;
+  --ccl-line-r: 2px;
+  --ccl-verified: 12px;
+  --ccl-action-icon: 20px;
+}
+html[data-theme='light'] .ccl[data-ccl='Threads'] {
+  --ccl-bg: rgb(255, 255, 255);
+  --ccl-ink: rgb(0, 0, 0);
+  --ccl-muted: rgb(153, 153, 153);
+  --ccl-link: rgb(0, 149, 246);
+  --ccl-border: rgb(224, 224, 224);
+  --ccl-line: rgb(224, 224, 224);
+  --ccl-action: rgb(66, 66, 66);
+}
+
+/* ── Bluesky (bsky.app public profile + post thread) ── */
+.ccl[data-ccl='Bluesky'] {
+  --ccl-feed-width: 600px;
+  --ccl-font: InterVariable, -apple-system, "system-ui", "Segoe UI", Roboto, "Liberation Sans", Helvetica, Arial, sans-serif;
+  --ccl-bg: rgb(21, 29, 40);
+  --ccl-ink: rgb(255, 255, 255);
+  --ccl-muted: rgb(171, 184, 201);
+  --ccl-link: rgb(77, 151, 255);
+  --ccl-border: rgb(44, 58, 78);
+  --ccl-line: rgb(44, 58, 78);
+  --ccl-action: rgb(111, 131, 159);
+  --ccl-verified-color: rgb(77, 151, 255);
+  --ccl-avatar-bg: rgb(28, 39, 54);
+  --ccl-avatar-ink: rgb(171, 184, 201);
+  --ccl-avatar: 42px;
+  --ccl-gap: 10px;
+  --ccl-pad-x: 18px;
+  --ccl-text-size: 15px;
+  --ccl-text-lh: 20px;
+  --ccl-name-size: 15px;
+  --ccl-name-lh: 17px;
+  --ccl-name-weight: 600;
+  --ccl-meta-size: 15px;
+  --ccl-meta-lh: 17px;
+  --ccl-body-gap: 4px;
+  --ccl-media-radius: 8px;
+  --ccl-media-gap: 4px;
+  --ccl-action-icon: 18px;
+}
+html[data-theme='light'] .ccl[data-ccl='Bluesky'] {
+  --ccl-bg: rgb(255, 255, 255);
+  --ccl-ink: rgb(0, 0, 0);
+  --ccl-muted: rgb(64, 81, 104);
+  --ccl-link: rgb(0, 106, 255);
+  --ccl-border: rgb(212, 219, 226);
+  --ccl-line: rgb(212, 219, 226);
+  --ccl-action: rgb(64, 81, 104);
+  --ccl-avatar-bg: rgb(212, 219, 226);
+  --ccl-avatar-ink: rgb(64, 81, 104);
+}
+
+/* ── Mastodon (mastodon.social v5.0.4 public post page) ── */
+.ccl[data-ccl='Mastodon'] {
+  --ccl-feed-width: 600px;
+  --ccl-font: Inter, sans-serif;
+  --ccl-bg: rgb(21, 21, 30);
+  --ccl-ink: rgb(238, 237, 243);
+  --ccl-muted: rgba(238, 237, 243, 0.8);
+  --ccl-link: rgb(209, 199, 255);
+  --ccl-border: rgba(209, 199, 255, 0.2);
+  --ccl-line: rgba(209, 199, 255, 0.2);
+  --ccl-action: rgb(238, 237, 243);
+  --ccl-verified-color: rgb(209, 199, 255);
+  --ccl-avatar-bg: rgba(209, 199, 255, 0.08);
+  --ccl-avatar-ink: rgb(238, 237, 243);
+  --ccl-avatar: 40px;
+  --ccl-gap: 8px;
+  --ccl-text-size: 15px;
+  --ccl-text-lh: 21.9px;
+  --ccl-name-size: 15px;
+  --ccl-name-lh: 21.9px;
+  --ccl-name-weight: 700;
+  --ccl-meta-size: 15px;
+  --ccl-meta-lh: 21.9px;
+  --ccl-sub-size: 13px;
+  --ccl-sub-lh: 16.9px;
+  --ccl-body-gap: 8px;
+  --ccl-media-radius: 8px;
+  --ccl-action-icon: 20px;
+}
+html[data-theme='light'] .ccl[data-ccl='Mastodon'] {
+  --ccl-bg: rgb(255, 255, 255);
+  --ccl-ink: rgb(33, 33, 44);
+  --ccl-muted: rgba(33, 33, 44, 0.8);
+  --ccl-link: rgb(71, 48, 156);
+  --ccl-border: rgba(112, 93, 214, 0.2);
+  --ccl-line: rgba(112, 93, 214, 0.2);
+  --ccl-action: rgb(33, 33, 44);
+  --ccl-avatar-bg: rgba(112, 93, 214, 0.08);
+  --ccl-avatar-ink: rgb(33, 33, 44);
+}
+
+/* ── LinkedIn (public post page, light only when logged out; dark = repo clone) ── */
+.ccl[data-ccl='LinkedIn'] {
+  --ccl-feed-width: 555px;
+  --ccl-font: -apple-system, system-ui, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", "Fira Sans", Ubuntu, Oxygen, "Oxygen Sans", Cantarell, "Droid Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Lucida Grande", Helvetica, Arial, sans-serif;
+  --ccl-bg: rgb(27, 31, 35);
+  --ccl-ink: rgba(255, 255, 255, 0.9);
+  --ccl-muted: rgba(255, 255, 255, 0.6);
+  --ccl-link: rgb(112, 181, 249);
+  --ccl-border: rgb(56, 62, 68);
+  --ccl-line: rgb(56, 62, 68);
+  --ccl-action: rgba(255, 255, 255, 0.6);
+  --ccl-verified-color: rgba(255, 255, 255, 0.6);
+  --ccl-avatar-bg: rgb(10, 102, 194);
+  --ccl-avatar-ink: rgb(255, 255, 255);
+  --ccl-radius: 8px;
+  --ccl-avatar: 48px;
+  --ccl-gap: 8px;
+  --ccl-text-size: 14px;
+  --ccl-text-lh: 21px;
+  --ccl-name-size: 14px;
+  --ccl-name-lh: 21px;
+  --ccl-name-weight: 600;
+  --ccl-meta-size: 14px;
+  --ccl-meta-lh: 21px;
+  --ccl-sub-size: 12px;
+  --ccl-sub-lh: 16px;
+  --ccl-body-gap: 8px;
+  --ccl-media-radius: 0px;
+  --ccl-action-icon: 20px;
+  --ccl-action-size: 14px;
+  --ccl-action-weight: 600;
+  --ccl-entity-weight: 600;
+  --ccl-more-weight: 500;
+}
+html[data-theme='light'] .ccl[data-ccl='LinkedIn'] {
+  --ccl-bg: rgb(255, 255, 255);
+  --ccl-ink: rgba(0, 0, 0, 0.9);
+  --ccl-muted: rgba(0, 0, 0, 0.6);
+  --ccl-link: rgb(10, 102, 194);
+  --ccl-border: rgba(0, 0, 0, 0.08);
+  --ccl-line: rgba(0, 0, 0, 0.08);
+  --ccl-action: rgba(0, 0, 0, 0.6);
+}
+
+/* ── Facebook (public photo page, light; Facebook's own --fb dark/light CSS tokens) ── */
+.ccl[data-ccl='Facebook'] {
+  --ccl-feed-width: 500px;
+  --ccl-font: system-ui, -apple-system, "system-ui", ".SFNSText-Regular", sans-serif;
+  --ccl-bg: #252728;
+  --ccl-ink: #E2E5E9;
+  --ccl-muted: #B0B3B8;
+  --ccl-link: #5AA7FF;
+  --ccl-border: #65686C;
+  --ccl-line: #65686C;
+  --ccl-action: #B0B3B8;
+  --ccl-verified-color: #0866FF;
+  --ccl-avatar-bg: #333334;
+  --ccl-avatar-ink: #E2E5E9;
+  --ccl-radius: 8px;
+  --ccl-avatar: 40px;
+  --ccl-gap: 8px;
+  --ccl-text-size: 15px;
+  --ccl-text-lh: 20px;
+  --ccl-name-size: 15px;
+  --ccl-name-lh: 20px;
+  --ccl-name-weight: 600;
+  --ccl-sub-size: 13px;
+  --ccl-sub-lh: 16px;
+  --ccl-body-gap: 12px;
+  --ccl-media-radius: 0px;
+  --ccl-action-icon: 18px;
+  --ccl-action-size: 15px;
+  --ccl-action-weight: 600;
+  --ccl-verified: 12px;
+}
+html[data-theme='light'] .ccl[data-ccl='Facebook'] {
+  --ccl-bg: #FFFFFF;
+  --ccl-ink: #080809;
+  --ccl-muted: #65686C;
+  --ccl-link: #0064D1;
+  --ccl-border: #D0D3D7;
+  --ccl-line: #D0D3D7;
+  --ccl-action: #65686C;
+  --ccl-avatar-bg: #F0F2F5;
+  --ccl-avatar-ink: #080809;
+}
+
+/* ── Instagram (instagram.com public reel page + Instagram's --ig CSS tokens) ── */
+.ccl[data-ccl='Instagram'] {
+  --ccl-feed-width: 470px;
+  --ccl-font: -apple-system, "system-ui", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --ccl-bg: rgb(12, 16, 20);
+  --ccl-ink: rgb(245, 245, 245);
+  --ccl-muted: rgb(168, 168, 168);
+  --ccl-link: rgb(112, 141, 255);
+  --ccl-border: rgb(43, 48, 54);
+  --ccl-line: rgb(43, 48, 54);
+  --ccl-action: rgb(248, 249, 249);
+  --ccl-surface: rgb(37, 41, 46);
+  --ccl-verified-color: rgb(112, 141, 255);
+  --ccl-avatar-bg: rgb(37, 41, 46);
+  --ccl-avatar-ink: rgb(245, 245, 245);
+  --ccl-radius: 4px;
+  --ccl-avatar: 32px;
+  --ccl-gap: 12px;
+  --ccl-text-size: 14px;
+  --ccl-text-lh: 18px;
+  --ccl-name-size: 14px;
+  --ccl-name-lh: 18px;
+  --ccl-name-weight: 600;
+  --ccl-meta-size: 14px;
+  --ccl-meta-lh: 18px;
+  --ccl-action-icon: 24px;
+  --ccl-verified: 12px;
+}
+html[data-theme='light'] .ccl[data-ccl='Instagram'] {
+  --ccl-bg: rgb(255, 255, 255);
+  --ccl-ink: rgb(0, 0, 0);
+  --ccl-muted: rgb(115, 115, 115);
+  --ccl-link: rgb(65, 80, 247);
+  --ccl-border: rgb(219, 223, 228);
+  --ccl-line: rgb(219, 223, 228);
+  --ccl-action: rgb(12, 16, 20);
+  --ccl-surface: rgb(243, 245, 247);
+  --ccl-avatar-bg: rgb(243, 245, 247);
+  --ccl-avatar-ink: rgb(0, 0, 0);
+}
+
+/* ── TikTok (profile pages show a captcha; measured on the public embed player
+   https://www.tiktok.com/embed/v2/6718335390845095173). Caption size is not exposed
+   by the embed: repo clone value. ── */
+.ccl[data-ccl='TikTok'] {
+  --ccl-feed-width: 325px;
+  --ccl-font: TikTokSans, TikTokSans16pt, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --ccl-bg: rgb(0, 0, 0);
+  --ccl-ink: rgb(255, 255, 255);
+  --ccl-muted: rgba(255, 255, 255, 0.9);
+  --ccl-link: rgb(255, 255, 255);
+  --ccl-border: rgba(255, 255, 255, 0.12);
+  --ccl-line: rgba(255, 255, 255, 0.12);
+  --ccl-action: rgb(255, 255, 255);
+  --ccl-avatar-bg: rgb(37, 41, 46);
+  --ccl-avatar-ink: rgb(255, 255, 255);
+  --ccl-radius: 8px;
+  --ccl-avatar: 36px;
+  --ccl-text-size: 15px;
+  --ccl-text-lh: 20px;
+  --ccl-name-size: 17.28px;
+  --ccl-name-lh: 19px;
+  --ccl-name-weight: 500;
+  --ccl-action-icon: 24px;
+}
+
+/* ── Shared pieces ─────────────────────────────────────────────── */
+.ccl .ccl-text {
+  margin: 0;
+  font-family: var(--ccl-font);
+  font-size: var(--ccl-text-size);
+  line-height: var(--ccl-text-lh);
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--ccl-ink);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 4;
+}
+.ccl .ccl-link, .ccl .ccl-mention, .ccl .ccl-tag { color: var(--ccl-link); }
+/* Read-only text may use the platform's entity weight (LinkedIn 600). The
+   editor mirror keeps 400 so glyphs stay aligned with the textarea. */
+.ccl p.ccl-text .ccl-link, .ccl p.ccl-text .ccl-mention, .ccl p.ccl-text .ccl-tag { font-weight: var(--ccl-entity-weight); }
+.ccl .ccl-placeholder { color: var(--ccl-muted); }
+.ccl .ccl-prefix { font-weight: var(--ccl-name-weight); }
+.ccl .ccl-more {
+  display: inline;
+  margin: 0 0 0 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ccl-muted);
+  font: inherit;
+  font-weight: var(--ccl-more-weight, 400);
+  cursor: pointer;
+}
+
+.ccl .ccl-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--ccl-avatar);
+  height: var(--ccl-avatar);
+  border-radius: var(--ccl-avatar-radius);
+  overflow: hidden;
+  background: var(--ccl-avatar-bg);
+  color: var(--ccl-avatar-ink);
+  font-family: var(--ccl-font);
+  font-size: calc(var(--ccl-avatar) * 0.34);
+  font-weight: 600;
+  line-height: 1;
+}
+.ccl .ccl-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.ccl .ccl-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ccl .ccl-head-meta { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.ccl .ccl-name-row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ccl .ccl-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--ccl-name-size);
+  line-height: var(--ccl-name-lh);
+  font-weight: var(--ccl-name-weight);
+  color: var(--ccl-ink);
+}
+.ccl .ccl-head .ccl-muted {
+  flex: none;
+  font-size: var(--ccl-meta-size);
+  line-height: var(--ccl-meta-lh);
+  font-weight: 400;
+  color: var(--ccl-muted);
+}
+/* The handle gives way long before the display name does, as on the platforms. */
+.ccl .ccl-head .ccl-handle { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ccl .ccl-name-row .ccl-name { flex: 0 1 auto; min-width: 3em; }
+.ccl .ccl-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ccl-sub-size);
+  line-height: var(--ccl-sub-lh);
+  font-weight: 400;
+  color: var(--ccl-muted);
+}
+.ccl .ccl-globe { width: 12px; height: 12px; }
+.ccl .ccl-verified { flex: none; width: var(--ccl-verified); height: var(--ccl-verified); color: var(--ccl-verified-color); }
+.ccl .ccl-more-icon { flex: none; width: 20px; height: 20px; color: var(--ccl-muted); }
+
+.ccl .ccl-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ccl-action);
+  pointer-events: none;
+  user-select: none;
+}
+.ccl .ccl-actions-group { display: inline-flex; align-items: center; gap: 16px; }
+.ccl .ccl-action { display: inline-flex; align-items: center; gap: 6px; color: var(--ccl-action); }
+.ccl .ccl-action svg { width: var(--ccl-action-icon); height: var(--ccl-action-icon); stroke-width: 1.75; }
+.ccl .ccl-action-label { font-size: var(--ccl-action-size); line-height: 21px; font-weight: var(--ccl-action-weight); }
+
+/* Media */
+.ccl .ccl-media { margin-top: 12px; }
+.ccl .ccl-grid {
+  display: grid;
+  gap: var(--ccl-media-gap);
+  overflow: hidden;
+  border-radius: var(--ccl-media-radius);
+  border: 1px solid var(--ccl-border);
+}
+.ccl .ccl-grid[data-count='2'] { grid-template-columns: 1fr 1fr; aspect-ratio: 16 / 9; }
+.ccl .ccl-grid[data-count='3'] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 16 / 9; }
+.ccl .ccl-grid[data-count='3'] > :first-child { grid-row: 1 / 3; }
+.ccl .ccl-grid[data-count='4'] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 16 / 9; }
+.ccl .ccl-media-tile { position: relative; min-width: 0; min-height: 0; background: color-mix(in srgb, var(--ccl-muted) 14%, var(--ccl-bg)); }
+.ccl .ccl-grid[data-count='1'] .ccl-media-tile { max-height: 510px; }
+.ccl .ccl-media-tile img, .ccl .ccl-media-tile video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ccl .ccl-grid[data-count='1'] .ccl-media-tile img, .ccl .ccl-grid[data-count='1'] .ccl-media-tile video { height: auto; max-height: 510px; }
+.ccl .ccl-media-empty { display: grid; place-items: center; gap: 4px; min-height: 120px; height: 100%; color: var(--ccl-muted); font-size: 12px; }
+.ccl .ccl-media-empty svg { width: 20px; height: 20px; }
+.ccl .ccl-row { display: flex; gap: var(--ccl-media-gap); overflow-x: auto; scrollbar-width: none; }
+.ccl .ccl-row .ccl-media-tile { flex: 0 0 auto; width: 245px; height: 245px; border-radius: var(--ccl-media-radius); overflow: hidden; }
+
+/* ── Rail family: X, Threads, Bluesky, Mastodon ── */
+.ccl[data-ccl-family='rail'] { padding: var(--ccl-pad-y) var(--ccl-pad-x); }
+.ccl[data-ccl-family='rail'] .ccl-post {
+  display: grid;
+  grid-template-columns: var(--ccl-avatar) minmax(0, 1fr);
+  column-gap: var(--ccl-gap);
+  min-width: 0;
+}
+.ccl[data-ccl-family='rail'] .ccl-rail { display: flex; flex-direction: column; align-items: center; min-height: 100%; }
+.ccl[data-ccl-family='rail'] .ccl-connector {
+  flex: 1 1 auto;
+  width: var(--ccl-line-w);
+  min-height: 12px;
+  margin: 4px 0 -4px;
+  border-radius: var(--ccl-line-r);
+  background: var(--ccl-line);
+}
+.ccl[data-ccl-family='rail'] .ccl-main { min-width: 0; }
+.ccl[data-ccl-family='rail'] .ccl-post:not(:last-child) > .ccl-main { padding-bottom: var(--ccl-post-gap); }
+.ccl[data-ccl-family='rail'] .ccl-body { margin-top: var(--ccl-body-gap); }
+.ccl[data-ccl-family='rail'] .ccl-actions { margin-top: 12px; }
+.ccl[data-ccl='X'] .ccl-actions { max-width: 100%; }
+.ccl[data-ccl='Threads'] .ccl-actions { justify-content: flex-start; gap: 0; margin-top: 8px; }
+.ccl[data-ccl='Threads'] .ccl-action { min-width: 54px; }
+.ccl[data-ccl='Bluesky'] .ccl-actions-group:first-child { flex: 1; justify-content: space-between; max-width: 46%; }
+/* Measured on bsky.app: two images render as two square tiles (515x254 at 600px). */
+.ccl[data-ccl='Bluesky'] .ccl-grid[data-count='2'] { aspect-ratio: 2 / 1; }
+.ccl[data-ccl='Bluesky'] .ccl-actions { margin-top: 8px; }
+.ccl[data-ccl='Mastodon'] .ccl-actions-group:first-child { gap: 44px; }
+.ccl[data-ccl='Mastodon'] .ccl-head .ccl-head-meta { gap: 0; }
+
+/* ── Card family: LinkedIn, Facebook ── */
+.ccl[data-ccl-family='card'] .ccl-post { position: relative; padding-top: 12px; }
+.ccl[data-ccl-family='card'] .ccl-post + .ccl-post { border-top: 1px solid var(--ccl-border); }
+.ccl[data-ccl-family='card'] .ccl-card-head { display: flex; align-items: flex-start; gap: var(--ccl-gap); padding: 0 var(--ccl-pad-x); }
+.ccl[data-ccl-family='card'] .ccl-card-head .ccl-head { flex: 1; }
+.ccl[data-ccl-family='card'] .ccl-body { padding: var(--ccl-body-gap) var(--ccl-pad-x) 0; }
+.ccl[data-ccl-family='card'] .ccl-media { margin: 8px 0 0; }
+.ccl[data-ccl-family='card'] .ccl-grid { border: 0; border-radius: 0; }
+.ccl[data-ccl-family='card'] .ccl-actions {
+  justify-content: space-around;
+  margin: 8px var(--ccl-pad-x) 0;
+  padding: 2px 0;
+  border-top: 1px solid var(--ccl-border);
+}
+.ccl[data-ccl-family='card'] .ccl-action { padding: 10px 8px; }
+.ccl[data-ccl='Facebook'] .ccl-actions { margin-top: 12px; }
+.ccl[data-ccl-family='card'] .ccl-connector { display: none; }
+
+/* ── Instagram ── */
+.ccl[data-ccl='Instagram'] .ccl-post + .ccl-post { border-top: 1px solid var(--ccl-border); }
+.ccl[data-ccl='Instagram'] .ccl-ig-head { display: flex; align-items: center; gap: var(--ccl-gap); padding: 12px 14px; }
+.ccl[data-ccl='Instagram'] .ccl-ig-head .ccl-head { flex: 1; align-items: center; }
+.ccl[data-ccl='Instagram'] .ccl-media { margin: 0; }
+.ccl[data-ccl='Instagram'] .ccl-carousel-frame, .ccl[data-ccl='Instagram'] .ccl-ig-empty {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: var(--ccl-surface);
+}
+.ccl[data-ccl='Instagram'] .ccl-ig-empty { display: grid; place-items: center; color: var(--ccl-muted); }
+.ccl[data-ccl='Instagram'] .ccl-ig-empty svg { width: 32px; height: 32px; }
+.ccl[data-ccl='Instagram'] .ccl-carousel-frame .ccl-media-tile { position: absolute; inset: 0; }
+.ccl[data-ccl='Instagram'] .ccl-dots { display: flex; justify-content: center; gap: 4px; padding: 10px 0 0; }
+.ccl[data-ccl='Instagram'] .ccl-dots button { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%; background: var(--ccl-muted); opacity: 0.5; cursor: pointer; }
+.ccl[data-ccl='Instagram'] .ccl-dots button.active { background: rgb(0, 149, 246); opacity: 1; }
+.ccl[data-ccl='Instagram'] .ccl-actions { padding: 6px 12px 4px; }
+.ccl[data-ccl='Instagram'] .ccl-body { padding: 4px 14px 12px; }
+.ccl .ccl-carousel-count {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── TikTok ── */
+.ccl[data-ccl='TikTok'] { overflow: hidden; border: 0; }
+.ccl[data-ccl='TikTok'] .ccl-post + .ccl-post { margin-top: 12px; }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-frame { position: relative; aspect-ratio: 9 / 16; background: rgb(22, 24, 35); border-radius: var(--ccl-radius); overflow: hidden; }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-cover { position: absolute; inset: 0; }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-cover .ccl-media-tile { height: 100%; }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-side {
+  position: absolute;
+  right: 8px;
+  bottom: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.ccl[data-ccl='TikTok'] .ccl-tiktok-side .ccl-avatar { border: 1px solid #fff; }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-side .ccl-actions { flex-direction: column; gap: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-side .ccl-action svg { fill: #fff; stroke: #fff; }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-caption {
+  position: absolute;
+  left: 12px;
+  right: 72px;
+  bottom: 14px;
+  display: grid;
+  gap: 4px;
+  max-height: 62%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+.ccl[data-ccl='TikTok'] .ccl-tiktok-caption .ccl-name { font-size: var(--ccl-name-size); line-height: var(--ccl-name-lh); }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-sound { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--ccl-muted); }
+.ccl[data-ccl='TikTok'] .ccl-tiktok-sound svg { width: 14px; height: 14px; }
+
+/* ── In-place editor: mirror + transparent textarea ── */
+.ccl .ccl-edit { position: relative; display: grid; min-width: 0; }
+.ccl .ccl-edit > .ccl-edit-mirror,
+.ccl .ccl-edit > .ccl-edit-input {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ccl .ccl-edit > .ccl-edit-mirror { pointer-events: none; }
+.publisher .ccl .ccl-edit > textarea.ccl-edit-input,
+.publisher .composer-shell.uc-shell .writing-area .ccl .ccl-edit > textarea.ccl-edit-input {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--ccl-font);
+  font-size: var(--ccl-text-size);
+  line-height: var(--ccl-text-lh);
+  font-weight: 400;
+  letter-spacing: normal;
+  color: transparent;
+  caret-color: var(--ccl-ink);
+  -webkit-text-fill-color: transparent;
+}
+.publisher .ccl .ccl-edit > textarea.ccl-edit-input::placeholder { color: var(--ccl-muted); -webkit-text-fill-color: var(--ccl-muted); opacity: 1; }
+.publisher .ccl .ccl-edit > textarea.ccl-edit-input::selection { background: color-mix(in srgb, var(--ccl-link) 35%, transparent); }
+.publisher .ccl .ccl-edit:focus-within { outline: 1px solid color-mix(in srgb, var(--ccl-link) 45%, transparent); outline-offset: 6px; border-radius: 4px; }
+.publisher [data-synced-mirror='true'] .ccl .ccl-edit > textarea.ccl-edit-input { cursor: default; }
+.ccl .ccl-fold { position: relative; display: inline; }
+/* The cut point: a zero-width bar, so the editable text never shifts or hides. */
+.ccl .ccl-fold::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 0.1em;
+  width: 2px;
+  height: 1.1em;
+  border-radius: 1px;
+  background: var(--ccl-link);
+}
+/* The platform's own label ("…more", "See more") appears while the post is hovered or edited. */
+.ccl .ccl-fold-label {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  transform: translate(-50%, -2px);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ccl-bg);
+  color: var(--ccl-muted);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px var(--ccl-border);
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+.ccl .ccl-edit:hover .ccl-fold-label,
+.ccl .ccl-edit:focus-within .ccl-fold-label { opacity: 1; }
+.ccl .ccl-folded { opacity: 0.55; }
+.ccl[data-ccl='TikTok'] .ccl-edit-mirror, .ccl[data-ccl='TikTok'] p.ccl-text { color: #fff; }
+
+/* ── Editor chrome inside a clone (counter, per-post tools): studio, not platform ── */
+.publisher .ccl .ccl-chrome {
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  color: var(--op-quiet);
+}
+.publisher .composer-shell.uc-shell .ccl .ccl-chrome.thread-post-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 28px;
+  padding-top: 8px;
+}
+.publisher .ccl[data-ccl-family='card'] .ccl-chrome.thread-post-meta,
+.publisher .ccl[data-ccl='Instagram'] .ccl-chrome.thread-post-meta { padding: 4px var(--ccl-pad-x) 8px; }
+.publisher .ccl[data-ccl='TikTok'] .ccl-chrome.thread-post-meta { padding: 8px 0 0; background: var(--op-canvas); }
+.publisher .ccl .ccl-chrome .character-count { color: var(--op-quiet); }
+.publisher .ccl .thread-post-heading { display: inline-flex; align-items: center; gap: 2px; order: -1; }
+.publisher .ccl .thread-post-heading:not(:has(.thread-drag-handle)) .thread-post-title:empty { display: none; }
+.publisher .ccl .thread-post-heading .thread-post-title { display: inline-flex; align-items: center; gap: 2px; }
+.publisher .ccl .thread-drag-handle { color: var(--ccl-muted); background: transparent; border: 0; padding: 2px; cursor: grab; }
+.publisher .ccl .ccl-editor-post[data-drop-target='true'] { box-shadow: inset 0 2px 0 var(--op-blue); }
+.publisher .ccl .ccl-editor-post[data-dragging='true'] { opacity: 0.5; }
+
+/* ── Preview drawer: studio chrome around the clone ── */
+.op-pv-clone { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: transparent; }
+.op-pv-clone > .ccl { order: 0; align-self: center; }
+.op-pv-clone > .op-pv-top { order: 20; padding: 0 2px; border: 0; background: transparent; opacity: 0.85; }
+.op-pv-clone > .op-pv-first-comment, .op-pv-clone > .op-pv-alert, .op-pv-clone > .op-row, .op-pv-clone > .op-meter { order: 10; }
+.op-pv-clone .ccl-head .op-pv-ring { flex: none; }
+.op-pv-clone.compact .ccl { font-size: inherit; }

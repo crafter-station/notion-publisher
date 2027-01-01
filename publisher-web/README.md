@@ -38,6 +38,21 @@ Each channel has its own receipt or error. Retry only a definitive failure. For 
 
 Run `npm run typecheck`, `npm run lint` and `npm run test:dry-run` for isolated verification. See the [runbook](../docs/open-publisher/HOW-TO-RUN.md).
 
+## Connectors detected on this machine
+
+The app runtime cannot read local files, so `npm run agents:bridge` (127.0.0.1:3119) looks for provider keys in MCP configs, CLIs and provider config files. Restart it after updating. It rejects requests from web pages, and the app only calls it when opened on localhost.
+
+`/connectors` lists what was found, with the channels known for each connector. `/sources` shows only detected content inputs, such as Notion. Nothing is stored until **Import** is clicked. The bridge then sends that one credential encrypted with a key derived from the vault master key, and the app saves it as a new account without changing existing ones. **Check channels** makes a read-only request to the provider with that credential. **Remove import** deletes only the imported account and its vault entry.
+
+| Endpoint | Body | Result |
+| --- | --- | --- |
+| `GET /api/v1/local-connectors` | | `{ bridge, items }`, names and metadata only |
+| `POST /api/v1/local-connectors/import` | `{ detectionId }` | `{ outcome, instanceId, label, missingEnvVars }` |
+| `DELETE /api/v1/local-connectors/import/:instanceId` | | `{ removed, instanceId, detectionId }` |
+| `POST /api/v1/local-connectors/channels` | `{ detectionId }` | `{ state, channels }` |
+
+These need a signed-in browser session; API tokens are refused. `npm run test:local-connectors` covers the flow with invented credentials.
+
 ## Agent access
 
 Create a scoped credential in `/settings`. Configure these outside source control:

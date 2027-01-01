@@ -1,5 +1,10 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import {
+  UNASSIGNED_BRAND,
+  refreshBrandLibrary,
+  useBrandLibrary,
+} from '../lib/active-brand';
 
 // Run 24: generic RSS/JSON feed source.
 // Add a public feed URL, see its items, and turn an item into a draft.
@@ -18,6 +23,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function FeedSourcePanel({ compact = false }: { compact?: boolean }) {
+  const brandLibrary = useBrandLibrary();
+  const activeBrandId =
+    brandLibrary.active && brandLibrary.active !== UNASSIGNED_BRAND
+      ? brandLibrary.active
+      : undefined;
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [url, setUrl] = useState('');
   const [active, setActive] = useState<{ url: string; title: string; format: string; items: FeedItem[] } | null>(null);
@@ -96,9 +106,14 @@ export function FeedSourcePanel({ compact = false }: { compact?: boolean }) {
     try {
       const data = await call<{ draft: { id: string } }>('sources/feeds/draft', {
         method: 'POST',
-        body: JSON.stringify({ url: active.url, itemId: item.id }),
+        body: JSON.stringify({
+          url: active.url,
+          itemId: item.id,
+          ...(activeBrandId ? { brandId: activeBrandId } : {}),
+        }),
       });
       setCreated((prev) => ({ ...prev, [item.id]: data.draft.id }));
+      void refreshBrandLibrary();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
     } finally {

@@ -4,6 +4,7 @@
 // Shows env var NAMES only, never values.
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { sortChannelIdsByPopularity } from '../lib/channel-order';
 import {
   defaultEnvVarName,
   providerDefinitions,
@@ -11,6 +12,7 @@ import {
   type ChannelMapEntry,
   type ProviderInstance,
 } from '../lib/provider-instances';
+import { PROVIDER_INSTANCES_CHANGED_EVENT } from '../lib/use-onboarding';
 
 type Payload = { instances: ProviderInstance[]; channelMap: ChannelMapEntry[] };
 
@@ -63,6 +65,7 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
     setError('');
     try {
       setData(await fn());
+      window.dispatchEvent(new Event(PROVIDER_INSTANCES_CHANGED_EVENT));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed');
     } finally {
@@ -142,7 +145,11 @@ export function ProviderInstancesPanel({ compact = false }: { compact?: boolean 
             </div>
             {channelEdit === inst.id && (
               <div className="provider-instances-channels" data-provider-instance-channels="true">
-                {(providerDefinitions.find((p) => p.id === inst.provider)?.channels ?? []).concat(inst.channels.filter((c) => !(providerDefinitions.find((p) => p.id === inst.provider)?.channels ?? []).includes(c))).map((c) => (
+                {sortChannelIdsByPopularity(
+                  (providerDefinitions.find((p) => p.id === inst.provider)?.channels ?? []).concat(
+                    inst.channels.filter((c) => !(providerDefinitions.find((p) => p.id === inst.provider)?.channels ?? []).includes(c)),
+                  ),
+                ).map((c) => (
                   <label key={c}>
                     <input
                       type="checkbox"

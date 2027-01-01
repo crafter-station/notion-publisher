@@ -1,5 +1,6 @@
 'use client';
-import { useBrandLibrary, matchesBrand } from '../../lib/active-brand';
+import { UNASSIGNED_BRAND, useBrandLibrary, matchesBrand, setActiveBrand } from '../../lib/active-brand';
+import { sortChannelIdsByPopularity } from '../../lib/channel-order';
 import { Publications } from '../../components/publications';
 import { useTranslations } from '../../lib/i18n';
 import { LocalSignIn, SIGN_IN_REQUIRED } from '../../components/local-sign-in';
@@ -43,11 +44,10 @@ import {
 
 const sampleJson = JSON.stringify(
   {
-    orchestrateDryRun: true,
     items: [
       {
         title: 'Open Publisher launch',
-        body: 'Preview a multichannel launch without publishing.',
+        body: 'Announce the multichannel launch.',
         channels: ['X', 'LinkedIn'],
       },
       {
@@ -62,9 +62,9 @@ const sampleJson = JSON.stringify(
 );
 
 const sampleCsv = [
-  'title,body,channels,orchestrateDryRun',
-  '"Weekly roundup","Product updates ready for review.","X|Threads",true',
-  '"Technical note","Automatic media variant checks.","Devto|Mastodon",true',
+  'title,body,channels',
+  '"Weekly roundup","Product updates ready for review.","X|Threads"',
+  '"Technical note","Automatic media variant checks.","Devto|Mastodon"',
 ].join('\n');
 
 function escapeCsvCell(value: string | number | null | undefined): string {
@@ -150,7 +150,6 @@ export default function Queue() {
   const [importOpen, setImportOpen] = useState(false);
   const [importFormat, setImportFormat] = useState<'json' | 'csv'>('json');
   const [importText, setImportText] = useState('');
-  const [importOrchestrate, setImportOrchestrate] = useState(true);
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState('');
   const [importNotice, setImportNotice] = useState('');
@@ -162,7 +161,10 @@ export default function Queue() {
     const timer = window.setTimeout(() => setCopiedDraftId(null), 2000);
     return () => window.clearTimeout(timer);
   }, [copiedDraftId]);
-  const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
+  const [selectedRunState, setSelectedRunState] = useState<{
+    brand: string;
+    ids: string[];
+  }>({ brand: '', ids: [] });
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNotice, setBulkNotice] = useState('');
   const [bulkError, setBulkError] = useState('');
@@ -173,6 +175,20 @@ export default function Queue() {
   if (publicationSetId) filters.set('publicationSetId', publicationSetId);
   const allQueue = useList<Run>('queue?' + filters);
   const brandLibrary = useBrandLibrary();
+  const activeBrand = brandLibrary.brands.find((b) => b.id === brandLibrary.active);
+  const selectedRunIds =
+    selectedRunState.brand === brandLibrary.active ? selectedRunState.ids : [];
+  function setSelectedRunIds(
+    next: string[] | ((current: string[]) => string[]),
+  ) {
+    setSelectedRunState((prev) => {
+      const current = prev.brand === brandLibrary.active ? prev.ids : [];
+      return {
+        brand: brandLibrary.active,
+        ids: typeof next === 'function' ? next(current) : next,
+      };
+    });
+  }
   const queue = { ...allQueue, data: allQueue.data.filter((r) => matchesBrand(brandLibrary.active, r.draftId, brandLibrary.assignments)) };
   const { reload: reloadQueue } = queue;
   const catalog = useList<Connector>('connectors');
@@ -180,9 +196,10 @@ export default function Queue() {
   const setNames = new Map(sets.data.map((set) => [set.id, set.name]));
 
   // Run 23: filter runs by channel, client side.
-  const queueChannels = [
-    ...new Set(queue.data.flatMap((r) => r.items.map((i) => i.channelId))),
-  ].sort((a, b) => channel(a).localeCompare(channel(b), 'en'));
+  const queueChannels = sortChannelIdsByPopularity(
+    [...new Set(queue.data.flatMap((r) => r.items.map((i) => i.channelId)))],
+    channel,
+  );
   const matches = queue.data.filter(
     (r) => !channelFilter || r.items.some((i) => i.channelId === channelFilter),
   ).filter((r) =>
@@ -238,7 +255,7 @@ export default function Queue() {
     ),
   ).length;
   const stats = [
-    ['Active previews', active.length],
+    ['Active items', active.length],
     [
       'Ready destinations',
       items.filter((i) => i.status === 'dry_run_ready').length,
@@ -278,7 +295,7 @@ export default function Queue() {
         body = {
           format: 'csv',
           csv: importText,
-          orchestrateDryRun: importOrchestrate,
+          orchestrateDryRun: false,
         };
       } else {
         let parsed: unknown;
@@ -290,14 +307,14 @@ export default function Queue() {
         if (Array.isArray(parsed)) {
           body = {
             format: 'json',
-            orchestrateDryRun: importOrchestrate,
+            orchestrateDryRun: false,
             items: parsed,
           };
         } else if (parsed && typeof parsed === 'object') {
           body = {
             format: 'json',
-            orchestrateDryRun: importOrchestrate,
             ...(parsed as Record<string, unknown>),
+            orchestrateDryRun: false,
           };
         } else {
           throw new Error('Enter a JSON array or an object with an items field.');
@@ -305,7 +322,7 @@ export default function Queue() {
       }
       const res = await request<ImportResponse>('drafts/import', 'POST', body);
       setImportNotice(
-        `Campaigns imported: ${res.importedCount} · Previews created: ${res.orchestratedCount}. Nothing was published.`,
+        `Drafts imported: ${res.importedCount}.`,
       );
       setImportText('');
       queue.reload();
@@ -417,8 +434,8 @@ export default function Queue() {
           <span className="op-kicker">Planning</span>
           <h1>{t('Queue')}</h1>
           <p>
-            {runs.length} {runs.length === 1 ? 'preview' : 'previews'} ·{' '}
-            {runs.filter((r) => r.status === 'queued').length} planned ·{' '}
+            {runs.length} {runs.length === 1 ? 'item' : 'items'} ·{' '}
+            {runs.filter((r) => r.status === 'queued').length} scheduled ·{' '}
             {runs.filter((r) => r.items.some((i) => i.duplicateWarning)).length}{' '}
             with possible duplicates
           </p>
@@ -471,15 +488,28 @@ export default function Queue() {
         </div>
       </div>
 
+      {brandLibrary.active && (
+        <div className="op-brand-banner" data-brand-filter-banner="true" data-active-brand={activeBrand?.name ?? brandLibrary.active}>
+          <span>
+            Showing queue for{' '}
+            <strong>{activeBrand?.name ?? (brandLibrary.active === UNASSIGNED_BRAND ? 'Unassigned drafts' : 'Selected brand')}</strong>
+            {activeBrand?.handle ? ` (${activeBrand.handle})` : ''}
+          </span>
+          <div className="op-brand-banner-actions">
+            <button type="button" onClick={() => setActiveBrand('')}>Show all brands</button>
+          </div>
+        </div>
+      )}
+
       <Publications />
-      <h2>Preview history</h2>
+      <h2>Queue history</h2>
       {importOpen && (
         <section className="op-card op-import-panel">
           <div className="op-between">
             <div>
               <h2>{t('Import batch (JSON/CSV)')}</h2>
               <p>
-                Create drafts and optionally preview the whole batch.
+                Create drafts in bulk from JSON or CSV.
               </p>
             </div>
             <button
@@ -527,22 +557,13 @@ export default function Queue() {
             placeholder={
               importFormat === 'json'
                 ? '{"items":[{"title":"Campaign","body":"Draft copy","channels":["X","LinkedIn"]}]}'
-                : 'title,body,channels,orchestrateDryRun\n"Campaign","Draft copy","X|LinkedIn",true'
+                : 'title,body,channels\n"Campaign","Draft copy","X|LinkedIn"'
             }
             value={importText}
             disabled={importBusy}
             onChange={(e) => setImportText(e.target.value)}
           />
           <div className="op-between">
-            <label className="op-import-check">
-              <input
-                type="checkbox"
-                checked={importOrchestrate}
-                disabled={importBusy}
-                onChange={(e) => setImportOrchestrate(e.target.checked)}
-              />
-              Preview each imported campaign
-            </label>
             <button
               type="button"
               className="op-primary"
@@ -597,7 +618,7 @@ export default function Queue() {
           <Search size={17} />
           <input
             type="search"
-            aria-label="Search previews"
+            aria-label="Search queue"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by title, account or channel"
@@ -778,12 +799,12 @@ export default function Queue() {
                     setBulkBusy(false);
                     if (okCount > 0) {
                       setBulkNotice(
-                        `${pastTense} ${okCount} ${okCount === 1 ? 'preview' : 'previews'} in preview history.`,
+                        `${pastTense} ${okCount} ${okCount === 1 ? 'item' : 'items'}.`,
                       );
                     }
                     if (failCount > 0) {
                       setBulkError(
-                        `${failCount} ${failCount === 1 ? 'preview could' : 'previews could'} not be updated in its current state.`,
+                        `${failCount} ${failCount === 1 ? 'item could' : 'items could'} not be updated in its current state.`,
                       );
                     }
                     setSelectedRunIds([]);
@@ -823,13 +844,13 @@ export default function Queue() {
             queue.data.length === 0 &&
             !(status || connector || channelFilter || publicationSetId || search || duplicates || pending)
               ? 'Your queue is empty'
-              : 'No previews match your filters'
+              : 'No items match your filters'
           }
           description={
             queue.data.length === 0 &&
             !(status || connector || channelFilter || publicationSetId || search || duplicates || pending)
               ? 'Load a six-channel sample campaign with Lima times or create a draft in Composer.'
-              : 'Clear the filters or load a sample campaign to review previews.'
+              : 'Clear the filters or load a sample campaign.'
           }
           onSeeded={() => queue.reload()}
           secondaryAction={
@@ -927,7 +948,7 @@ export default function Queue() {
                     {isKeysMissingDryRun(run) ? (
                       <span
                         className="op-tag dry_run_ready"
-                        data-run-display-status="simulated_keys_missing"
+                        data-run-display-status="keys_missing"
                       >
                         Missing keys
                       </span>
@@ -1006,7 +1027,7 @@ export default function Queue() {
       {!queue.busy && view === 'runs' && runs.length > QUEUE_DISPLAY_SIZE && (
         <div className="op-row" data-queue-display="true" style={{ marginTop: 16 }}>
           <small>
-            {'Showing ' + displayedRuns.length + ' of ' + runs.length + ' previews. Search and filters include all previews.'}
+            {'Showing ' + displayedRuns.length + ' of ' + runs.length + ' items. Search and filters include all items.'}
           </small>
           {displayedRuns.length < runs.length && (
             <button
@@ -1014,7 +1035,7 @@ export default function Queue() {
               className="op-button"
               onClick={() => setDisplay({ key: displayKey, count: displayCount + QUEUE_DISPLAY_SIZE })}
             >
-              Show more previews
+              Show more items
             </button>
           )}
         </div>

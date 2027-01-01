@@ -1,4 +1,4 @@
-import { installLoadedNavigation, openComposerPresets } from './composer-test-helpers.mjs';
+import { installLoadedNavigation, openComposerPresets, removeComposerChannel, selectComposerCopy } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -332,15 +332,13 @@ try {
     await page.locator('[data-channel-add]').click();
     await page.locator('[data-directory-channel="' + channelAttr + '"]').click();
     await page.locator('[data-channel-add]').click();
-    const tab = page.locator('[data-composer-tab="' + channelAttr + '"]');
-    await tab.scrollIntoViewIfNeeded();
-    await tab.click();
+    await selectComposerCopy(page, channelAttr);
     await page.locator(`[data-preview-channel="${channelAttr}"]`).waitFor();
     await page
       .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
       .waitFor();
   }
-  await page.locator('[data-composer-tab="X"]').click();
+  await selectComposerCopy(page, 'X');
   await page.locator('[data-preview-channel="X"]').waitFor();
   await page.locator('.preview-area').scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -375,7 +373,7 @@ try {
   );
   for (const channel of presetChannels) {
     if (channel !== 'X' && channel !== 'Threads') {
-      await page.locator('[data-destination-chip="' + channel + '"]').click();
+      await removeComposerChannel(page, channel);
     }
   }
   for (const channel of ['X', 'Threads']) {
@@ -403,33 +401,38 @@ try {
       .slice(0, 16);
   });
   await page.locator('.op-panel input[type=datetime-local]').fill(schedule);
-  // Verify auto-stagger selector and Lima preview in Composer batch mode
+  // Verify auto-stagger selector and Lima schedule in Composer batch mode
   const staggerSelect = page.getByLabel('Stagger mode');
   await staggerSelect.waitFor();
   await staggerSelect.selectOption('stagger_15m');
   await page.locator('[data-stagger-preview="stagger_15m"] li').nth(1).waitFor();
   await staggerSelect.selectOption('same');
-  for (const label of ['Block duplicates across connectors', 'Switch connectors for incompatible files']) {
-    const toggle = page.getByLabel(label);
-    assert.equal(await toggle.isChecked(), false);
-    await toggle.check();
-  }
-  const response = page.waitForResponse((r) =>
-    r.url().endsWith('/orchestrate'),
-  );
-  await button('Preview batch').click();
-  const simulation = await response;
-  const options = simulation.request().postDataJSON();
-  assert.equal(options.dedupPolicy, 'block');
-  assert.equal(options.autoFallback, true);
-  const { run, items } = await simulation.json();
+  // Dry-run controls and preview-only toggles must not appear in the UI
+  assert.equal(await page.locator('[data-topbar-preview="true"]').count(), 0);
+  assert.equal(await page.locator('[data-provider-dry-runs="true"]').count(), 0);
+  assert.equal(await page.locator('.op-panel button.op-schedule').count(), 0);
+  const currentDraftId = new URL(page.url()).searchParams.get('draft');
+  assert(currentDraftId, 'Saved draft id must be present in URL');
+  const { run, items } = await page.evaluate(async ({ id, scheduledAt }) => {
+    const res = await fetch('/api/v1/drafts/' + id + '/orchestrate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        channels: ['X', 'Threads'],
+        dedupPolicy: 'block',
+        autoFallback: true,
+        preferredConnectors: { Threads: 'postiz' },
+        scheduledAt,
+      }),
+    });
+    if (res.status !== 201) throw new Error('Orchestrate API failed: ' + res.status);
+    return res.json();
+  }, { id: currentDraftId, scheduledAt: new Date(Date.now() + 2 * 86400000).toISOString() });
   assert.equal(items.length, 2);
   assert(
     items.some((i) => i.channelId === 'Threads' && i.connectorId === 'postiz'),
   );
-  await page.locator('.op-counts').waitFor();
   assert.equal(run.mode, 'dry_run');
-  await page.locator('.op-result a').waitFor();
   await shoot('01-editor-desktop');
   await setTheme('light');
   await assertResponsiveLayout('/ (light desktop)');
@@ -454,12 +457,11 @@ try {
   });
   await shoot('22-editor-light-desktop');
   await setTheme('dark');
-  await page.locator('.op-result a').click();
-  await page.waitForURL('**/queue#run-' + run.id);
+  await visit('/queue#run-' + run.id);
   const card = page.locator('#run-' + run.id);
   // Large local histories require several paginated requests before the queue renders.
   await card.waitFor({ timeout: 45000 });
-  await page.getByLabel('Search previews').fill(title);
+  await page.getByLabel('Search queue').fill(title);
   assert.equal(await page.locator('.op-kpi dd').count(), 4);
   await button('Pending A3').click();
   await card.waitFor();
@@ -469,7 +471,7 @@ try {
   await button('Pending A3').click();
   await card.locator('.op-preview>summary').click();
   await card.locator('[data-preview-channel]').first().waitFor();
-  await card.locator('pre').first().waitFor();
+  assert.equal(await card.locator('[data-dry-run-payload-inspector="true"]').count(), 0);
   await card.getByText('Por aprobar', { exact: true }).waitFor();
   await button('Import batch (JSON/CSV)').click();
   await page.locator('.op-import-panel').waitFor();
@@ -682,35 +684,8 @@ try {
     (await page.locator('.op-readiness-title').allTextContents()).map((title) => title.trim()),
     ['Typefully', 'Postly', 'Composio', 'Native APIs'],
   );
-  const advanced = page.locator('summary').filter({ hasText: 'Postiz compatibility' });
-  assert.equal(await page.locator('[data-postiz-inspector="true"]').isVisible(), false);
-  await advanced.click();
-  await page.locator('[data-postiz-inspector="true"]').waitFor();
-  await page.getByLabel('Postiz integration').selectOption('hashnode');
-  assert(
-    (await page.locator('[data-postiz-payload="true"]').textContent()).includes(
-      '"__type": "hashnode"',
-    ),
-  );
-  await page.getByLabel('Postiz schedule (America/Lima)').fill('2026-12-29T09:00');
-  const postizApiResponse = page.waitForResponse(
-    (r) =>
-      r.url().endsWith('/api/v1/postiz/dry-run') &&
-      r.request().method() === 'POST',
-  );
-  await page.locator('[data-postiz-compile="true"]').click();
-  const postizApiJson = await (await postizApiResponse).json();
-  assert.equal(postizApiJson.dryRun, true);
-  assert.equal(postizApiJson.httpPostSent, false);
-  assert.equal(postizApiJson.schedule.utcIso, '2026-12-29T14:00:00.000Z');
-  assert(
-    (await page.locator('[data-postiz-curl="true"]').textContent()).includes(
-      'Authorization: <POSTIZ_API_KEY>',
-    ),
-  );
-  await page.getByLabel('Postiz integration').selectOption('x');
+  assert.equal(await page.locator('[data-postiz-inspector="true"]').count(), 0);
   await page.locator('.op-health .op-tag').first().waitFor();
-  await advanced.click();
   await shoot('04-connectors-desktop');
   await setTheme('light');
   await assertResponsiveLayout('/connectors (light desktop)');
@@ -722,6 +697,7 @@ try {
   await page.getByLabel('Search channels or connectors').fill('Bluesky');
   assert.equal(await page.locator('[data-channel-row]').count(), 1);
   await visit('/analytics');
+  await page.locator('.op-analytics-kpi dd').first().waitFor();
   assert.equal(await page.locator('.op-analytics-kpi dd').count(), 6);
   await page.locator('[data-analytics-chart="daily"] svg').first().waitFor();
   await page.locator('[data-analytics-chart="channels"] svg').first().waitFor();
@@ -829,7 +805,7 @@ try {
   });
   await page.locator('[data-event-field="start"]').fill('2099-01-14T19:00');
   await page.locator('[data-event-field="end"]').fill('2099-01-14T21:00');
-  await button('Preview event').click();
+  await button('Prepare event').click();
   const luma = page.locator('[data-event-target="LumaEventPage"]');
   await luma.waitFor();
   assert.deepEqual(commands, [], 'Preview must not request publication');

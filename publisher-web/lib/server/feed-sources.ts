@@ -1,5 +1,6 @@
 import { ApiError, context, respond } from './context';
 import { readInput } from './drafts';
+import { validateDraftBrand } from './brands';
 import { draftFromFeedItem, parseFeed, type ParsedFeed } from '../sources/feed-parse';
 
 // Run 24: generic RSS/JSON feed source.
@@ -142,17 +143,33 @@ export async function draftFromFeed(request: Request) {
   const input = (await readInput(request)) as Record<string, unknown>;
   const url = checkUrl(input.url);
   const itemId = typeof input.itemId === 'string' ? input.itemId : '';
+  const requestedBrand = input.brandId;
+  const brandId =
+    requestedBrand === undefined || requestedBrand === null || requestedBrand === ''
+      ? null
+      : await validateDraftBrand(ctx.db, ctx.workspaceId, ctx.role, requestedBrand);
   const feed = await readFeed(url);
   const item = feed.items.find((i) => i.id === itemId);
   if (!item) throw new ApiError(404, 'feed_item_not_found', 'That item is no longer in the feed. Load it again.');
   const draft = draftFromFeedItem(item);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  await ctx.db
+  const insertDraft = ctx.db
     .prepare(
       'INSERT INTO drafts (id,workspace_id,title,body,versions,channel_settings,status,revision,created_by,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,1,?,?,?,?)',
     )
-    .bind(id, ctx.workspaceId, draft.title, draft.body, '{}', '{}', 'draft', ctx.userId, ctx.userId, now, now)
-    .run();
-  return respond({ draft: { id, title: draft.title, body: draft.body }, source: { url, itemId, format: feed.format } }, 201);
+    .bind(id, ctx.workspaceId, draft.title, draft.body, '{}', '{}', 'draft', ctx.userId, ctx.userId, now, now);
+  if (brandId) {
+    await ctx.db.batch([
+      insertDraft,
+      ctx.db
+        .prepare(
+          'INSERT INTO draft_brands (workspace_id, draft_id, brand_id, updated_at) VALUES (?,?,?,?) ON CONFLICT(workspace_id, draft_id) DO NOTHING',
+        )
+        .bind(ctx.workspaceId, id, brandId, now),
+    ]);
+  } else {
+    await insertDraft.run();
+  }
+  return respond({ draft: { id, title: draft.title, body: draft.body, brandId }, source: { url, itemId, format: feed.format } }, 201);
 }

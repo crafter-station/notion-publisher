@@ -8,8 +8,9 @@ import ts from 'typescript';
 // Also fails if a listed brand still uses a hand-drawn invented path.
 
 const channelsSource = (await readFile(new URL('../lib/channel-families.ts', import.meta.url), 'utf8')) + '\n' +
+    (await readFile(new URL('../lib/channel-order.ts', import.meta.url), 'utf8')) + '\n' +
     (await readFile(new URL('../lib/postiz-integrations.ts', import.meta.url), 'utf8')) + '\n' +
-    (await readFile(new URL('../lib/channels.ts', import.meta.url), 'utf8')).replace(/^import .*;$/mg, '');
+    (await readFile(new URL('../lib/channels.ts', import.meta.url), 'utf8')).replace(/^import .*;$/mg, '').replace(/^export \{[^}]+\};$/mg, '');
 const channelsJs = ts.transpileModule(channelsSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { channelCatalog } = await import('data:text/javascript;base64,' + Buffer.from(channelsJs).toString('base64'));
 
@@ -81,8 +82,9 @@ for (const [name, snippet] of invented) {
   assert(!brand.includes(snippet), name + ' still uses a hand-drawn invented path');
 }
 
-const sources = await readFile(new URL('../app/sources/page.tsx', import.meta.url), 'utf8');
-assert(!sources.includes('channel-monogram'), 'Sources page still renders monogram fallbacks');
-assert(sources.includes('<ChannelLogo id={c.id}'), 'Sources page must render ChannelLogo for every channel');
+const channelsStudio = await readFile(new URL('../components/channels-integrations.tsx', import.meta.url), 'utf8');
+assert(!channelsStudio.includes('channel-monogram'), 'Channels studio still renders monogram fallbacks');
+assert(channelsStudio.includes('<ChannelLogo id={row.id}'), 'Channels studio must render ChannelLogo for every channel');
+assert(brand.includes("src: '/brands/restream.svg'"), 'Restream must use its official SVG mark');
 
 console.log('Brand logos passed: all ' + channelCatalog.length + ' channels and ' + providers.length + ' providers have a real logo; no invented paths for Postiz/MySkool/daily.dev.');

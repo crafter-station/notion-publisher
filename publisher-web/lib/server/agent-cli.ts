@@ -27,6 +27,11 @@ const resolvedBackend = new Map<AgentCliId, string>();
 const BRIDGE = 'http://127.0.0.1:3119';
 const MOCK_HEADER = 'x-open-publisher-agent-cli-mock';
 
+const DETECTION_TTL_MS = 45_000;
+type DetectionResult = { agents: AgentCliStatus[]; runtime: 'node' | 'mock' | 'unavailable' | 'bridge' };
+let detectionCache: { result: DetectionResult; expiresAt: number } | null = null;
+let detectionInFlight: Promise<DetectionResult> | null = null;
+
 export type RunnerResult = { code: number; out: string };
 export type Runner = (
   bin: string,
@@ -45,6 +50,30 @@ export type AgentCliRuntimeDeps = {
 export function resetAgentCliCache(): void {
   resolved.clear();
   resolvedBackend.clear();
+  detectionCache = null;
+  detectionInFlight = null;
+}
+
+
+export function parseAgyOutput(out: string): { text: string; error: string; status: string; reason: string } {
+  const trimmed = out.trim();
+  const start = trimmed.indexOf('{');
+  if (start >= 0) {
+    try {
+      const data = JSON.parse(trimmed.slice(start)) as { response?: unknown; error?: unknown; status?: unknown; finished_reason?: unknown };
+      if (data && typeof data === 'object' && ('response' in data || 'status' in data || 'error' in data)) {
+        return {
+          text: typeof data.response === 'string' ? data.response.trim() : '',
+          error: typeof data.error === 'string' ? data.error.trim() : '',
+          status: typeof data.status === 'string' ? data.status : '',
+          reason: typeof data.finished_reason === 'string' ? data.finished_reason : '',
+        };
+      }
+    } catch {
+      // Fall through to plain text.
+    }
+  }
+  return { text: trimmed, error: '', status: '', reason: '' };
 }
 
 export function agyGenerateArgs(prompt: string): string[] {
@@ -146,7 +175,7 @@ async function nodeRunner(): Promise<Runner | null> {
           let errorOut = '';
           const timer = setTimeout(() => {
             child.kill();
-            resolve({ code: -1, out });
+            resolve({ code: -1, out: out + errorOut });
           }, timeoutMs);
           child.stdout.on('data', (d: Uint8Array) => (out += String(d)));
           child.stderr.on('data', (d: Uint8Array) => (errorOut += String(d)));
@@ -235,15 +264,9 @@ function runtimeHome(deps?: AgentCliRuntimeDeps): string {
   return runtimeEnv?.HOME || '';
 }
 
-export async function detectAgentClis(
-  override?: string | null,
-  deps?: AgentCliRuntimeDeps,
-): Promise<{ agents: AgentCliStatus[]; runtime: 'node' | 'mock' | 'unavailable' | 'bridge' }> {
-  const scenario = mockScenario(override);
-  if (scenario) {
-    const mocked = mockAgentDetection(scenario);
-    return { agents: mocked.agents, runtime: mocked.runtime === 'unavailable' ? 'unavailable' : 'mock' };
-  }
+async function detectAgentClisCore(
+  deps: AgentCliRuntimeDeps | undefined,
+): Promise<DetectionResult> {
   const bridge = deps?.bridge ?? fromBridge;
   const bridged = await bridge(null);
   if (bridged) {
@@ -358,6 +381,31 @@ export async function detectAgentClis(
   return { agents, runtime: 'node' };
 }
 
+export async function detectAgentClis(
+  override?: string | null,
+  deps?: AgentCliRuntimeDeps,
+): Promise<DetectionResult> {
+  const scenario = mockScenario(override);
+  if (scenario) {
+    const mocked = mockAgentDetection(scenario);
+    return { agents: mocked.agents, runtime: mocked.runtime === 'unavailable' ? 'unavailable' : 'mock' };
+  }
+  if (deps === undefined) {
+    if (detectionCache && Date.now() < detectionCache.expiresAt) return detectionCache.result;
+    if (detectionInFlight) return detectionInFlight;
+    detectionInFlight = detectAgentClisCore(undefined).then((result) => {
+      detectionCache = { result, expiresAt: Date.now() + DETECTION_TTL_MS };
+      detectionInFlight = null;
+      return result;
+    }).catch((err: unknown) => {
+      detectionInFlight = null;
+      throw err;
+    });
+    return detectionInFlight;
+  }
+  return detectAgentClisCore(deps);
+}
+
 export async function runAgentCli(
   id: AgentCliId,
   prompt: string,
@@ -435,6 +483,29 @@ export async function runAgentCli(
   const result = await run(bin, args, AGENT_RUN_TIMEOUT_MS, extraEnv);
   const latencyMs = Date.now() - started;
   if (!result) return { ok: false, text: '', message: agent.label + ' is not installed.', latencyMs, model: null };
+  if (id === 'gemini' && fallbackModel === AGY_MODEL) {
+    const parsed = parseAgyOutput(result.out);
+    if (parsed.text) {
+      return {
+        ok: true,
+        text: parsed.text,
+        message: 'Answered with ' + agent.label + ' using your local subscription.',
+        latencyMs,
+        model: inferModel(id, parsed.text) ?? fallbackModel,
+      };
+    }
+    const usage = await run(bin, ['usage'], 15000);
+    const detail = parsed.error || parsed.reason || parsed.status || ('exit ' + result.code);
+    const five = /Gemini Models\s+Five Hour Limit Remaining\s+(\d+(?:\.\d+)?)%/i.exec(usage?.out || '');
+    const quota = five && Number(five[1]) === 0 ? ' Gemini five-hour limit remaining is 0%.' : '';
+    return {
+      ok: false,
+      text: '',
+      message: 'Gemini via agy returned no text: ' + detail + '.' + quota,
+      latencyMs,
+      model: AGY_MODEL,
+    };
+  }
   if (result.code !== 0) {
     return {
       ok: false,

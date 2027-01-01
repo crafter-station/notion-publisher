@@ -1,4 +1,4 @@
-import { chooseComposerChannels } from './composer-test-helpers.mjs';
+import { chooseComposerChannels, removeComposerChannel, selectComposerCopy } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -86,7 +86,7 @@ try {
 
   console.log('[native-composer-options] 2. LinkedIn default route hides native options');
   await page.locator('[data-destination-chip="LinkedIn"]').click();
-  await page.locator('[data-composer-tab="LinkedIn"]').click();
+  await selectComposerCopy(page, 'LinkedIn');
   {
     const tools = page.locator('[data-inspector-tools="true"]');
     if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
@@ -123,9 +123,9 @@ try {
   assert.equal(await liVisibility.inputValue(), 'CONNECTIONS');
 
   console.log('[native-composer-options] 4. native_threads shows user ID and reply control');
-  await page.locator('[data-destination-chip="LinkedIn"]').click();
+  await removeComposerChannel(page, 'LinkedIn');
   await page.locator('[data-destination-chip="Threads"]').click();
-  await page.locator('[data-composer-tab="Threads"]').click();
+  await selectComposerCopy(page, 'Threads');
   {
     const tools = page.locator('[data-inspector-tools="true"]');
     if ((await tools.count()) && !(await tools.evaluate((el) => el.open))) {
@@ -216,13 +216,19 @@ try {
   assert.equal(await authorInput.inputValue(), 'urn:li:organization:555', 'Author URN persists across reload');
   assert.equal(await thReply.inputValue(), 'mentioned_only', 'Reply control persists across reload');
 
-  const responsePromise = page.waitForResponse(
-    (res) => res.url().endsWith('/api/v1/drafts/' + draftId + '/orchestrate') && res.request().method() === 'POST',
-  );
-  await page.locator('.op-panel button.op-schedule').click();
-  const response = await responsePromise;
-  assert.equal(response.status(), 201);
-  const simulation = await response.json();
+  assert.equal(await page.locator('.op-panel button.op-schedule').count(), 0, 'Dry-run button must not appear in Composer UI');
+  const simulation = await page.evaluate(async (id) => {
+    const res = await fetch('/api/v1/drafts/' + id + '/orchestrate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        channels: ['LinkedIn', 'Threads'],
+        preferredConnectors: { LinkedIn: 'native_linkedin', Threads: 'native_threads' },
+      }),
+    });
+    if (res.status !== 201) throw new Error('Expected 201, got ' + res.status);
+    return res.json();
+  }, draftId);
   assert.equal(simulation.run.mode, 'dry_run');
   assert.equal(simulation.run.liveAllowed, undefined);
   const liItem = simulation.items.find((item) => item.connectorId === 'native_linkedin');

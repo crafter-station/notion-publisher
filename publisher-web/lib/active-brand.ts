@@ -43,6 +43,7 @@ const KEY = 'open-publisher:active-brand';
 const CACHE_KEY = 'open-publisher:active-brand-meta';
 export const UNASSIGNED_BRAND = '__unassigned__';
 export const BRANDS_UPDATED_EVENT = 'open-publisher:brands-updated';
+export const ACTIVE_BRAND_CHANGED_EVENT = 'open-publisher:active-brand-changed';
 
 export function notifyBrandsUpdated() {
   if (typeof window !== 'undefined') {
@@ -124,6 +125,9 @@ export function setActiveBrand(active: string) {
   }
   writeCachedBrand(cachedBrand);
   emit({ active, cachedBrand });
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ACTIVE_BRAND_CHANGED_EVENT, { detail: { active } }));
+  }
 }
 
 export async function refreshBrandLibrary(includeBrands = false) {

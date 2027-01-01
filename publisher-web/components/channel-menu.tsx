@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import { ChannelLogo } from './brand-logo';
 import { CHANNEL_MENU_GROUPS, channelMenuGroup } from '../lib/channel-groups';
+import { sortChannelsByPopularity } from '../lib/channel-order';
 
 export type ChannelMenuItem = {
   id: string;
@@ -26,8 +27,12 @@ export function ChannelMenu({
     const q = query.trim().toLowerCase();
     return CHANNEL_MENU_GROUPS.map((group) => ({
       group,
-      items: items.filter(
-        (item) => channelMenuGroup(item.id) === group && (!q || item.name.toLowerCase().includes(q)),
+      items: sortChannelsByPopularity(
+        items.filter(
+          (item) => channelMenuGroup(item.id) === group && (!q || item.name.toLowerCase().includes(q)),
+        ),
+        (item) => item.id,
+        (item) => item.name,
       ),
     })).filter((entry) => entry.items.length > 0);
   }, [items, query]);

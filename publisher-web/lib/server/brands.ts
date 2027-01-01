@@ -153,10 +153,12 @@ export async function listBrands(db: D1Database, workspaceId: string): Promise<B
 async function ready(db: D1Database, workspaceId: string) {
   await ensureTables(db);
   await db.prepare('CREATE TABLE IF NOT EXISTS brand_seeds (workspace_id text PRIMARY KEY)').run();
-  if (await db.prepare('SELECT 1 FROM brand_seeds WHERE workspace_id=?').bind(workspaceId).first()) return;
-  if (!(await db.prepare('SELECT 1 FROM brands WHERE workspace_id=?').bind(workspaceId).first()))
-    await seedBrands(db, workspaceId);
-  await db.prepare('INSERT OR IGNORE INTO brand_seeds VALUES (?)').bind(workspaceId).run();
+  if (!(await db.prepare('SELECT 1 FROM brand_seeds WHERE workspace_id=?').bind(workspaceId).first())) {
+    if (!(await db.prepare('SELECT 1 FROM brands WHERE workspace_id=?').bind(workspaceId).first()))
+      await seedBrands(db, workspaceId);
+    await db.prepare('INSERT OR IGNORE INTO brand_seeds VALUES (?)').bind(workspaceId).run();
+  }
+  await ensureCrafterStation(db, workspaceId);
 }
 
 // Add Crafter Station once, including to workspaces seeded before it existed.

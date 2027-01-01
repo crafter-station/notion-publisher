@@ -54,14 +54,14 @@ body {
 
 :root {
   color-scheme: dark;
-  --op-canvas: #111113;
+  --op-canvas: #101117;
   --op-chrome: #161619;
   --op-surface: #1C1C20;
   --op-hover: #26262B;
   --op-line: #27272D;
   --op-strong: #36363F;
-  --op-ink: #FAFAFA;
-  --op-quiet: #A1A1AA;
+  --op-ink: #F0F0F2;
+  --op-quiet: #8A8D98;
   --op-muted: #71717A;
   --op-blue: #3898FF;
   --op-blue-hover: #2684ED;
@@ -389,13 +389,6 @@ html[data-theme='light'] {
   color: var(--muted);
   padding-top: 18px;
 }
-.draft-notice {
-  background: var(--op-hover);
-  padding: 16px 24px;
-  border-top: 1px solid var(--op-line);
-  font-size: 13px;
-  color: var(--op-quiet);
-}
 .inspector {
   padding: 13px 0;
   font-size: 14px;
@@ -457,13 +450,6 @@ html[data-theme='light'] {
   color: var(--muted);
   font-size: 13px;
 }
-.desk-footer {
-  display: flex;
-  justify-content: space-between;
-  margin: 26px 42px;
-  font-size: 12px;
-  color: var(--muted);
-}
 .preview-area {
   padding: 38px 25px;
   min-height: 390px;
@@ -491,8 +477,7 @@ html[data-theme='light'] {
 }
 @media (min-width: 1600px) {
   .composer-shell,
-  .page-heading,
-  .desk-footer {
+  .page-heading {
     max-width: 1240px;
     margin-left: auto;
     margin-right: auto;
@@ -585,16 +570,6 @@ html[data-theme='light'] {
   }
   .inspector {
     padding: 15px 8px;
-  }
-  .desk-footer {
-    margin: 20px;
-    font-size: 12px;
-  }
-  .desk-footer span:last-child {
-    display: none;
-  }
-  .draft-notice {
-    padding: 14px 18px;
   }
   .publisher button {
     min-height: 40px;

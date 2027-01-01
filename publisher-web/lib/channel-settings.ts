@@ -1,3 +1,5 @@
+import { assertPostMedia, POST_MEDIA_KEY, POST_MEDIA_MAX } from './post-media';
+
 export const FIRST_COMMENT_CHANNELS = [
   'X',
   'LinkedIn',
@@ -50,6 +52,8 @@ export const redditSettings = {
 // Local preview metadata is never projected onto unrelated Notion properties.
 const previewFields: Record<string, number> = {
   first_comment: 10000,
+  // #187: per-post media assignment (JSON, see lib/post-media.ts).
+  [POST_MEDIA_KEY]: POST_MEDIA_MAX,
   firstComment: 10000,
   first_comment_X: 2000,
   first_comment_LinkedIn: 3000,
@@ -133,8 +137,16 @@ export function parseChannelSettings(value: unknown): Record<string, string> {
       Object.hasOwn(previewFields, key) &&
       typeof field === 'string' &&
       field.length <= previewFields[key]
-    )
+    ) {
+      if (key === POST_MEDIA_KEY && field) {
+        try {
+          assertPostMedia(field);
+        } catch {
+          throw new Error('Campo de canal desconocido o demasiado largo: ' + key);
+        }
+      }
       continue;
+    }
     const spec = redditSettings[key as keyof typeof redditSettings];
     if (
       !Object.hasOwn(redditSettings, key) ||

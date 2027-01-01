@@ -32,6 +32,8 @@ import { deleteVaultSecrets, listVaultHints, writeVaultSecret } from './credenti
 import { credentialPresent, envConfigured, resolveCredential } from './credential-resolver';
 import { invalidMockSecret, mockMode, providerAuthMode } from './connect-flow';
 import { discoverZernioInstanceChannels } from './zernio/discover';
+import { checkComposioAuth } from './composio-adapter';
+import { jsonRequest } from './delivery-transport';
 
 export type ProviderInstanceRow = {
   id: string;
@@ -464,11 +466,27 @@ export async function discoverProviderInstance(request: Request, id: string) {
   const discovered =
     row.provider === 'zernio' && input.discoveredChannels === undefined
       ? await discoverZernioInstanceChannels(row.env_var_name, mockMode())
-      : cleanDiscovered(
-          row.provider,
-          input.discoveredChannels,
-          mockMode() || input.discoveredChannels !== undefined,
-        );
+      : row.provider === 'composio' && input.discoveredChannels === undefined && !mockMode()
+        ? await (async () => {
+            const secret = await resolveCredential(ctx.db, ctx.workspaceId, row.env_var_name);
+            if (!secret) return [];
+            const suffix = envSuffix(row.env_var_name, 'COMPOSIO_API_KEY');
+            const userId = await resolveCredential(ctx.db, ctx.workspaceId, fieldEnvName('COMPOSIO_USER_ID', suffix));
+            const auth = await checkComposioAuth(
+              jsonRequest,
+              {
+                [row.env_var_name]: secret,
+                ...(userId ? { [fieldEnvName('COMPOSIO_USER_ID', suffix)]: userId } : {}),
+              },
+              suffix,
+            );
+            return auth.discoveredChannels;
+          })()
+        : cleanDiscovered(
+            row.provider,
+            input.discoveredChannels,
+            mockMode() || input.discoveredChannels !== undefined,
+          );
   const quota = parseQuota(row.provider, row.quota_json, discovered.length);
   quota.channelsUsed = discovered.length;
   const channels = discovered.length ? discovered.map((c) => c.id) : serializeInstance(row).channels;
@@ -589,6 +607,39 @@ export async function applyTestResult(
       lastTestedAt: now,
     });
     return { status: 'invalid_key' as AccountStatus, discovered: [] as DiscoveredChannel[] };
+  }
+  if (row.provider === 'composio' && !mockMode()) {
+    const suffix = envSuffix(row.env_var_name, 'COMPOSIO_API_KEY');
+    const userId = await resolveCredential(db, workspaceId, fieldEnvName('COMPOSIO_USER_ID', suffix));
+    const auth = await checkComposioAuth(
+      jsonRequest,
+      {
+        [row.env_var_name]: secret.trim(),
+        ...(userId ? { [fieldEnvName('COMPOSIO_USER_ID', suffix)]: userId } : {}),
+      },
+      suffix,
+    );
+    const channels = auth.discoveredChannels.length
+      ? auth.discoveredChannels.map((c) => c.id)
+      : serializeInstance(row).channels;
+    const quota = parseQuota(row.provider, row.quota_json, auth.discoveredChannels.length);
+    quota.channelsUsed = auth.discoveredChannels.length;
+    await persistAccount(db, workspaceId, row.id, {
+      status: auth.status,
+      statusMessage: auth.ok ? '' : auth.message,
+      discovered: auth.discoveredChannels,
+      channels,
+      quota,
+      lastTestedAt: now,
+    });
+    if (auth.ok && row.brand_id && auth.discoveredChannels.length) {
+      try {
+        await mapDiscoveredRoutes(db, workspaceId, row.brand_id, row.id, auth.discoveredChannels.map((c) => c.id));
+      } catch {
+        // brand_routes may not exist yet
+      }
+    }
+    return { status: auth.status, discovered: auth.discoveredChannels };
   }
   const discovered = discoverForTest(row.provider, row.id, row.env_var_name);
   const channels = discovered.length ? discovered.map((c) => c.id) : serializeInstance(row).channels;

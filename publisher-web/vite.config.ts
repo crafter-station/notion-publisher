@@ -16,7 +16,7 @@ const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === 'seatbelt';
 const localBindingConfig = {
   vars: Object.fromEntries(
     ['OPEN_PUBLISHER_PROVIDER_MOCK', 'OPEN_PUBLISHER_MOCK_KEYS', 'OPEN_PUBLISHER_AI_MOCK',
-     'OPEN_PUBLISHER_AGENT_CLI_MOCK',
+     'OPEN_PUBLISHER_AGENT_CLI_MOCK', 'AGENT_BRIDGE_PORT',
      'OPEN_PUBLISHER_SCHEDULER_TOKEN', 'OPEN_PUBLISHER_MOCK_MULTIPLE', 'OPEN_PUBLISHER_MOCK_MISSING', 'OPEN_PUBLISHER_MOCK_FAILURE',
      'OPEN_PUBLISHER_MASTER_KEY']
       .filter(key => process.env[key]).map(key => [key, process.env[key]!])),
@@ -62,6 +62,28 @@ export default defineConfig(async () => {
           new URL('./node_modules/pkce-challenge/dist/index.node.js', import.meta.url),
         ),
       },
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'lucide-react',
+        '@base-ui/react',
+        'clsx',
+        'class-variance-authority',
+        'cmdk',
+        'embla-carousel-react',
+        'input-otp',
+        'react-day-picker',
+        'react-markdown',
+        'react-resizable-panels',
+        'recharts',
+        'tailwind-merge',
+      ],
     },
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }

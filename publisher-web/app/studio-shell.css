@@ -44,11 +44,42 @@ html[data-theme='dark'] .publisher {
 .bs-menu [role='menuitemradio']:hover,
 .bs-menu [role='menuitemradio']:focus-visible,
 .bs-menu [aria-checked='true'] { background: var(--op-hover); outline: none; }
-.bs-menu a { display: block; margin-top: 4px; padding: 8px; border-top: 1px solid var(--op-line); color: var(--op-quiet); font-size: 12px; text-decoration: none; }
+.bs-menu a { display: block; padding: 8px; color: var(--op-quiet); font-size: 12px; text-decoration: none; border-radius: 6px; }
+.bs-menu a:hover { background: var(--op-hover); color: var(--op-ink); }
+.bs-menu-footer { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--op-line); display: grid; gap: 2px; }
+.bs-menu-action {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--op-ink);
+  font-size: 12px; font-weight: 500; text-align: left;
+}
+.bs-menu-action:hover, .bs-menu-action:focus-visible { background: var(--op-hover); outline: none; }
+.bs-create-form { display: grid; gap: 6px; padding: 6px; }
+.bs-create-form input {
+  width: 100%; min-width: 0; height: 30px; padding: 4px 8px;
+  border: 1px solid var(--op-line); border-radius: 6px;
+  background: var(--op-canvas); color: var(--op-ink); font-size: 12px;
+}
+.bs-create-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.bs-create-cancel, .bs-create-submit {
+  padding: 4px 10px; border-radius: 6px; border: 1px solid var(--op-line);
+  font-size: 12px; background: transparent; color: var(--op-ink);
+}
+.bs-create-submit { background: var(--op-blue); border-color: var(--op-blue); color: #fff; }
+.bs-create-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 .bs-menu p, .bs-error { padding: 4px 8px; margin: 0; color: var(--op-danger); font-size: 12px; }
-.bs-compact { width: 170px; flex: none; margin-left: 12px; z-index: 50; }
-.bs-compact .bs-trigger { min-height: 32px; padding: 4px 6px; }
-.bs-compact .bs-label small { display: none; }
+.op-brand-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin: 0 0 14px; padding: 8px 12px;
+  border: 1px solid var(--op-line); border-radius: 10px;
+  background: var(--op-surface, transparent); font-size: 13px; color: var(--op-ink);
+}
+.op-brand-banner small { color: var(--op-muted, var(--op-quiet)); font-size: 12px; }
+.op-brand-banner-actions { display: inline-flex; align-items: center; gap: 8px; }
+.op-brand-banner button {
+  padding: 4px 10px; border: 1px solid var(--op-line); border-radius: 6px;
+  background: transparent; color: var(--op-ink); font-size: 12px; cursor: pointer;
+}
+.op-brand-banner button:hover { border-color: var(--op-muted, var(--op-quiet)); }
 
 .sl-controls { display: flex; align-items: center; gap: 4px; position: relative; z-index: 20; margin-bottom: 8px; }
 .publisher .sl-controls .rail-view-tabs {
@@ -144,16 +175,40 @@ html[data-theme='dark'] .publisher {
 .sl-list-heading a:hover { color: var(--op-ink); text-decoration: underline; }
 .publisher .sl-empty { padding: 12px 8px; font-size: 12px; }
 
-.publisher .topbar { height: 40px; min-height: 40px; padding: 0 12px; background: var(--op-canvas); border-bottom-color: var(--op-line); gap: 8px; }
+.publisher .topbar { height: 44px; min-height: 44px; padding: 0 12px; background: var(--op-canvas); border-bottom-color: var(--op-line); gap: 8px; }
 .publisher .topbar > div:first-child { flex: 1; min-width: 0; gap: 4px; }
 .publisher .topbar .icon-button { display: inline-flex; padding: 4px; }
-.publisher .sl-header-tabs { flex: 1; min-width: 0; overflow: hidden; }
-.publisher .sl-header-tabs[hidden] { display: none; }
-.publisher .sl-header-tabs .uc-tabs { padding: 0; border: 0; gap: 2px; overflow-x: auto; }
-.publisher .sl-header-tabs .uc-tabs button { height: 28px; padding: 0 8px; border: 0; border-radius: 6px; font-size: 12px; }
-.publisher .sl-header-tabs .uc-tabs button[aria-selected='true'] { background: var(--op-hover); color: var(--op-ink); }
+.publisher .sl-header-channels { flex: 0 1 auto; min-width: 0; }
+.publisher .sl-header-channels[hidden] { display: none; }
 .publisher .topbar-actions { flex: none; gap: 6px; }
-.publisher .topbar .topbar-actions > button { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+.publisher .topbar .topbar-actions > button,
+.publisher .topbar .topbar-actions > .topbar-schedule-wrap > button { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+/* #184: Schedule opens a visible popover anchored under the button. */
+.publisher .topbar-schedule-wrap { position: relative; display: inline-flex; flex: none; }
+.publisher .schedule-popover {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  margin: 0;
+  z-index: 80;
+  display: grid;
+  gap: 10px;
+  width: 280px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: var(--op-surface);
+  color: var(--op-ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  font-size: 13px;
+}
+.publisher .schedule-popover label { display: grid; gap: 6px; color: var(--op-quiet); font-size: 12px; }
+.publisher .schedule-popover input { min-height: 32px; color: var(--op-ink); }
+.publisher .schedule-popover p { margin: 0; color: var(--op-quiet); font-size: 12px; }
+.publisher .schedule-popover-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.publisher .schedule-popover-actions button { min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+.publisher .schedule-popover-confirm { background: #F59E0B; color: #111113; border: 1px solid transparent; font-weight: 600; }
+.publisher .schedule-popover-confirm:disabled { opacity: 0.5; }
 .publisher .desk { min-width: 0; background: var(--op-canvas); }
 
 @media (min-width: 721px) {
@@ -218,18 +273,6 @@ html[data-theme='dark'] .publisher {
   .publisher .topbar > div:first-child > .icon-button { display: none; }
 }
 
-@media (min-width: 721px) {
-  .publisher .composer-shell:has(.uc-selector)[data-view='write'] .composer-panes {
-    grid-template-columns: minmax(0, 533px) minmax(0, 533px);
-    justify-content: center;
-  }
-}
-@media (min-width: 721px) and (max-width: 1099px) {
-  .publisher .composer-shell:has(.uc-selector)[data-view='write'] .composer-panes {
-    grid-template-columns: minmax(0, 533px);
-  }
-}
-
 .mode-shortcut { margin-left: auto; padding-left: 12px; color: var(--op-quiet, #8a94a8); font-size: 11px; }
 
 .bs-logo { display: block; width: 100%; height: 100%; background-size: cover; background-position: center; }
@@ -244,3 +287,224 @@ html[data-theme='dark'] .publisher {
   width: 14px; height: 14px; min-width: 14px; margin: 0; padding: 0;
 }
 .publisher fieldset.uc-accounts { flex: 1 1 360px; }
+
+/* #168 — Muted Publish button in topbar. Schedule keeps its solid amber
+   fill from dispatch.css (restored in #182). */
+.publisher .topbar .topbar-publish-btn:not(:disabled),
+.publisher .topbar .topbar-publish-btn:not(:disabled) span {
+  color: var(--op-blue);
+}
+.publisher .topbar .topbar-publish-btn:not(:disabled) {
+  background: var(--op-blue-soft);
+  border: 1px solid color-mix(in srgb, var(--op-blue) 22%, transparent);
+  font-weight: 500;
+}
+.publisher .topbar .topbar-publish-btn:not(:disabled):hover,
+.publisher .topbar .topbar-publish-btn:not(:disabled):hover span {
+  color: var(--op-blue);
+}
+.publisher .topbar .topbar-publish-btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--op-blue) 20%, var(--op-surface));
+}
+html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled),
+html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) span {
+  color: var(--op-blue);
+}
+html[data-theme='light'] .publisher .topbar .topbar-publish-btn:not(:disabled) {
+  background: var(--op-blue-soft);
+  border: 1px solid color-mix(in srgb, var(--op-blue) 22%, transparent);
+}
+
+/* #168 — Save button icon-only style (smaller, quieter) */
+.publisher .topbar .topbar-actions > .save-button {
+  background: transparent;
+  border: 1px solid var(--op-strong);
+  color: var(--op-quiet);
+}
+.publisher .topbar .topbar-actions > .save-button:hover:not(:disabled) {
+  background: var(--op-hover);
+  color: var(--op-ink);
+  border-color: var(--op-line);
+}
+.publisher .topbar .topbar-actions > .save-button:disabled {
+  opacity: 0.4;
+}
+
+/* Mobile: adjust topbar height for auto */
+@media (max-width: 768px) {
+  .publisher .topbar { height: auto; min-height: 44px; }
+}
+
+/* ================================================================
+   #182 — Channel selector restored in the composer topbar.
+   ComposerChannels is portaled into .sl-header-channels; keep it a
+   single compact row that fits the 44px bar and scrolls horizontally
+   when space runs out. The directory opens as a popover under the bar.
+   ================================================================ */
+.publisher .topbar { position: relative; }
+.publisher .topbar .sl-header-channels .uc-selector {
+  position: static;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.publisher .topbar .sl-header-channels .uc-selector-row {
+  flex-wrap: nowrap;
+  gap: 0;
+  min-width: 0;
+}
+.publisher .topbar .sl-header-channels fieldset.uc-accounts {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  /* Flex gap is measured between border boxes. Selected rings are drawn inset
+     and the check badge overhangs at most 3.5px (offset + halo), so 10px
+     always leaves >= 6px of visible space between neighbours. */
+  gap: 10px;
+  min-width: 0;
+  /* Room for the check badge (top/right overhang + halo) so overflow never clips it. */
+  padding: 5px 5px 4px 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.publisher .topbar .sl-header-channels fieldset.uc-accounts::-webkit-scrollbar { display: none; }
+.publisher .topbar .sl-header-channels .uc-account {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid var(--op-line);
+  background: var(--op-chrome);
+  box-shadow: none;
+  opacity: 1;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.publisher .topbar .sl-header-channels .uc-avatar {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  transition: filter 150ms, opacity 150ms;
+}
+/* Round brand icons: the button is the round tile, the logo's square frame goes away. */
+.publisher .topbar .sl-header-channels .uc-avatar .op-brand-logo.is-framed {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+/* Unselected: brand color, slightly muted but recognizable.
+   Selected: full vivid brand color, blue ring and check badge. */
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='false'] .uc-avatar {
+  filter: grayscale(0.3) saturate(0.85);
+  opacity: 0.72;
+}
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='false']:hover:not(:disabled) {
+  border-color: var(--op-quiet);
+}
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='false']:hover:not(:disabled) .uc-avatar {
+  filter: none;
+  opacity: 1;
+}
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='true'] {
+  border-color: var(--op-blue);
+  /* Inset so the 2px ring stays inside the 30px circle and never eats the gap. */
+  box-shadow: inset 0 0 0 1px var(--op-blue);
+  background: var(--op-surface);
+}
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='true'] .uc-avatar {
+  filter: none;
+  opacity: 1;
+}
+.publisher .topbar .sl-header-channels .uc-check {
+  z-index: 1;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 1.5px var(--op-canvas);
+}
+.publisher .topbar .sl-header-channels .uc-check svg { width: 8px; height: 8px; }
+/* #184: selected channels are tabs. The active one gets a thicker ring and a
+   tinted fill (no check), a small remove control, and a red "!" when its copy
+   has errors. Everything stays inside the 30px circle or the fieldset padding. */
+.publisher .topbar .sl-header-channels .uc-account-tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.publisher .topbar .sl-header-channels .uc-account[aria-pressed='true'][data-active-channel='true'] {
+  box-shadow: inset 0 0 0 2px var(--op-blue);
+  background: color-mix(in srgb, var(--op-blue) 22%, var(--op-surface));
+}
+.publisher .topbar .sl-header-channels .uc-tab-remove {
+  position: absolute;
+  z-index: 2;
+  top: -2px;
+  right: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  min-width: 13px;
+  min-height: 13px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--op-ink);
+  color: var(--op-canvas);
+  box-shadow: 0 0 0 1.5px var(--op-canvas);
+  opacity: 0.75;
+}
+.publisher .topbar .sl-header-channels .uc-tab-remove:hover,
+.publisher .topbar .sl-header-channels .uc-tab-remove:focus-visible { opacity: 1; background: var(--op-danger); color: #fff; }
+.publisher .topbar .sl-header-channels .uc-tab-error {
+  position: absolute;
+  z-index: 1;
+  right: -2px;
+  bottom: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--op-danger);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 1.5px var(--op-canvas);
+}
+.publisher .topbar .sl-header-channels .uc-add {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  margin-left: 4px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.publisher .topbar .sl-header-channels .uc-add:hover { background: var(--op-hover); }
+/* Connect prompts are available from the directory and channel pages; keep the bar single-row. */
+.publisher .topbar .sl-header-channels .connect-inline-list { display: none; }
+.publisher .topbar .sl-header-channels .uc-directory {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 12px;
+  z-index: 60;
+  width: min(640px, calc(100% - 24px));
+  margin: 0;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+}
+@media (max-width: 768px) {
+  .publisher .topbar .sl-header-channels { flex: 1 1 auto; }
+  .publisher .topbar .sl-header-channels .uc-account { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+  .publisher .topbar .sl-header-channels .uc-avatar { width: 30px; height: 30px; }
+  .publisher .topbar .sl-header-channels .uc-add { height: 36px; min-height: 36px; }
+  .publisher .topbar .sl-header-channels .uc-directory { left: 8px; width: calc(100% - 16px); }
+}

@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { WandSparkles, X } from 'lucide-react';
-import { abortWithReason, isAbortError } from '../lib/abort';
+import { Sparkles, WandSparkles, X } from 'lucide-react';
+import { ToolButton } from './post-tools';
+import { abortWithReason, isCancelledError } from '../lib/abort';
 import { refineActions, type ComposerAiSource } from '../lib/composer-ai';
 
 export function RefinePost({
-  postIndex, current, channel, format, brand, disabled, onApply,
+  postIndex, current, channel, format, brand, disabled, blocked, icon, onApply,
 }: {
   postIndex: number;
   current: string;
@@ -14,6 +15,10 @@ export function RefinePost({
   format?: string;
   brand?: string;
   disabled?: boolean;
+  /** Icon mode: why Refine cannot run here (shown in the tooltip). */
+  blocked?: string;
+  /** #184: render as the sparkle button of the per-post toolbar. */
+  icon?: boolean;
   onApply: (text: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -81,7 +86,7 @@ export function RefinePost({
       }
       if (!abort.signal.aborted) setResult({ text: data.text, original, source: data.source });
     } catch (e) {
-      if (!isAbortError(e, abort.signal)) setError(e instanceof Error ? e.message : 'Could not refine this post.');
+      if (!isCancelledError(e, abort.signal)) setError(e instanceof Error ? e.message : 'Could not refine this post.');
     } finally {
       if (controller.current === abort) controller.current = null;
       if (!abort.signal.aborted) setBusy('');
@@ -93,13 +98,21 @@ export function RefinePost({
   const stale = result !== null && result.original !== current;
 
   return (
-    <span className="refine-post">
-      <button ref={trigger} type="button" className="refine-trigger" data-refine-trigger={postIndex}
-        aria-label={'Refine post ' + (postIndex + 1)} aria-haspopup="dialog"
-        title={current.trim() ? 'Refine' : 'Write something to refine this post'}
-        disabled={disabled || !current.trim()} onClick={() => { setPrompt(''); setOpen(true); }}>
-        <WandSparkles size={14} aria-hidden="true" /> Refine
-      </button>
+    <span className={icon ? 'refine-post refine-post-icon' : 'refine-post'}>
+      {icon ? (
+        <ToolButton tool="refine" label={'Refine post ' + (postIndex + 1) + ' with AI'} hint="Refine with AI"
+          blocked={blocked || (current.trim() ? undefined : 'Write something first')}
+          buttonRef={trigger} hasPopup="dialog" expanded={open} onClick={() => { setPrompt(''); setOpen(true); }}>
+          <Sparkles size={13} aria-hidden="true" />
+        </ToolButton>
+      ) : (
+        <button ref={trigger} type="button" className="refine-trigger" data-refine-trigger={postIndex}
+          aria-label={'Refine post ' + (postIndex + 1)} aria-haspopup="dialog"
+          title={current.trim() ? 'Refine' : 'Write something to refine this post'}
+          disabled={disabled || !current.trim()} onClick={() => { setPrompt(''); setOpen(true); }}>
+          <WandSparkles size={14} aria-hidden="true" /> Refine
+        </button>
+      )}
       {open && (
         <dialog ref={dialog} className="refine-dialog" aria-label={'Refine post ' + (postIndex + 1)}
           onCancel={(e) => { e.preventDefault(); e.stopPropagation(); close(); }}

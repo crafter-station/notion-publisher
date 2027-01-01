@@ -128,6 +128,23 @@ export function unbrandedDestinationRoute(
   };
 }
 
+/** Deduplicate provider/route text for Composer preview pills (e.g. "Typefully" + "via Typefully · distilledbrew" -> "Typefully · distilledbrew"). */
+export function formatPreviewRouteLabel(connectorName: string, instanceRoute?: string | null): string {
+  const cleanProvider = connectorName.trim();
+  if (!instanceRoute) return cleanProvider;
+  const cleanedRoute = instanceRoute.trim().replace(/^via\s+/i, '');
+  if (!cleanedRoute) return cleanProvider;
+  const parts = cleanedRoute
+    .split(/\s*·\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (!parts.length) return cleanProvider;
+  if (cleanProvider && parts[0].toLowerCase() === cleanProvider.toLowerCase()) {
+    return parts.join(' · ');
+  }
+  return cleanProvider ? `${cleanProvider} · ${parts.join(' · ')}` : parts.join(' · ');
+}
+
 /** Visible route label for visual previews of a branded draft. */
 export function brandPreviewRouteLabel(channel: string, context: BrandRouteContext): BrandPreviewRouteLabel {
   const r = context.resolutions[channel];
@@ -140,7 +157,8 @@ export function brandPreviewRouteLabel(channel: string, context: BrandRouteConte
   }
   const parsed = r.routeText.startsWith('via ') ? r.routeText.slice(4).split(' · ')[0] : r.routeText;
   const provider = r.providerLabel || r.provider || parsed;
-  return { text: 'Route · ' + provider + ' · ' + (r.brand || context.brand), title: 'Route · ' + provider + ' · ' + r.routeText };
+  const concise = formatPreviewRouteLabel(provider, r.routeText);
+  return { text: 'Route · ' + provider + ' · ' + (r.brand || context.brand), title: 'Route · ' + concise };
 }
 
 /** Dispatch connector for a resolved brand route, or null when the brand has no usable route. */

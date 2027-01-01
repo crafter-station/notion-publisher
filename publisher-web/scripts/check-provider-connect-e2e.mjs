@@ -1,16 +1,14 @@
 // Browser e2e: Connect apps catalog, Zernio detail, two accounts, composer inline prompt.
 // Mocked HTTP only. Never publishes.
 import assert from 'node:assert/strict';
-import { mkdir, copyFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const base = process.env.OPEN_PUBLISHER_TEST_URL || process.env.TEST_BASE_URL || 'http://127.0.0.1:3000';
-const screenDir = process.argv[2] || join(process.env.OPEN_PUBLISHER_TEST_DIR || '/tmp', 'screens');
-const artifactDir = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : screenDir;
+const screenDir = process.argv[2] || join(process.env.OPEN_PUBLISHER_TEST_DIR || tmpdir(), 'screens');
 await mkdir(screenDir, { recursive: true });
-await mkdir(artifactDir, { recursive: true });
 
 const login = await fetch(base + '/signin-with-chatgpt?return_to=/', { redirect: 'manual' });
 const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin: base, 'content-type': 'application/json' };
@@ -40,7 +38,6 @@ const mobile = { width: 390, height: 844 };
 async function shot(page, name) {
   const file = name + '.png';
   await page.screenshot({ path: join(screenDir, file), fullPage: true });
-  await copyFile(join(screenDir, file), join(artifactDir, file)).catch(() => undefined);
 }
 
 try {

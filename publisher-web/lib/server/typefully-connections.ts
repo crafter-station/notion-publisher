@@ -1,5 +1,6 @@
 import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
+import { vaultOverlay } from './credential-overlay';
 import type { ConnectionInventory } from './connections';
 const API = 'https://backend.composio.dev/api/v3.1';
 const VERSION = '20260908_00';
@@ -10,7 +11,10 @@ type Config = {
   COMPOSIO_USER_ID?: string;
 };
 export async function typefullyConnections(): Promise<ConnectionInventory> {
-  const config = env as unknown as Config;
+  const config = {
+    ...(env as unknown as Config),
+    ...vaultOverlay(),
+  } as Config;
   const result: ConnectionInventory = {
     provider: 'typefully',
     state: 'missing_configuration',

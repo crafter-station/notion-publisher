@@ -1,6 +1,8 @@
 import { providerFetch } from './provider-fetch';
 import { env } from 'cloudflare:workers';
 import { ApiError } from './context';
+import { generateWithSubscription } from './composer-ai';
+import type { ComposerAiSource } from '../composer-ai';
 import { localDeterministicProvider, type FanOutProposal } from '../fan-out';
 import { contentTypeById, type ContentTypeId } from '../content-types';
 
@@ -28,7 +30,7 @@ export type AiProviderInfo = {
   kind: 'ai' | 'mock' | 'local';
 };
 
-type ProviderKind = 'gateway' | 'openai' | 'anthropic' | 'mock' | 'local';
+type ProviderKind = 'gateway' | 'openai' | 'anthropic' | 'mock' | 'local' | 'subscription';
 
 const PROVIDERS: { id: ProviderKind; label: string; envName: string | null }[] = [
   { id: 'gateway', label: 'Vercel AI Gateway', envName: 'AI_GATEWAY_API_KEY' },
@@ -176,6 +178,16 @@ async function complete(system: string, user: string): Promise<string> {
   throw new Error('complete called without an AI provider');
 }
 
+function subscriptionResult(source: ComposerAiSource): { provider: AiProviderInfo; externalCallsMade: number } {
+  if (source.kind === 'fallback') {
+    return { provider: { id: 'local', label: source.label, envName: null, configured: true, kind: 'local' }, externalCallsMade: 0 };
+  }
+  return {
+    provider: { id: 'subscription', label: source.label, envName: null, configured: true, kind: source.kind === 'mock' ? 'mock' : 'ai' },
+    externalCallsMade: source.kind === 'agent' ? 1 : 0,
+  };
+}
+
 export async function writeDraft(input: {
   mode: AiMode;
   inputs: AiInputs;
@@ -183,13 +195,11 @@ export async function writeDraft(input: {
   instruction: string;
   channel: string;
 }): Promise<{ text: string; provider: AiProviderInfo; externalCallsMade: number }> {
-  const kind = activeKind();
-  const status = aiProviderStatus().active;
-  if (kind === 'mock') return { text: mockDraft(input.mode, input.inputs, input.current, input.instruction), provider: status, externalCallsMade: 0 };
-  if (kind === 'local') return { text: localDraft(input.mode, input.inputs, input.current, input.instruction), provider: status, externalCallsMade: 0 };
+  if (activeKind() === 'mock') return { text: mockDraft(input.mode, input.inputs, input.current, input.instruction), provider: aiProviderStatus().active, externalCallsMade: 0 };
+  const local = localDraft(input.mode, input.inputs, input.current, input.instruction);
   const prompt = draftPrompt(input.mode, input.inputs, input.current, input.instruction, input.channel);
-  const text = await complete(prompt.system, prompt.user);
-  return { text, provider: status, externalCallsMade: 1 };
+  const result = await generateWithSubscription(prompt.system, prompt.user, () => mockDraft(input.mode, input.inputs, input.current, input.instruction));
+  return { text: result.text ?? local, ...subscriptionResult(result.source) };
 }
 
 export async function expandDraft(input: {
@@ -200,22 +210,24 @@ export async function expandDraft(input: {
   const kind = activeKind();
   const status = aiProviderStatus().active;
   const local = await localDeterministicProvider.proposeFanOut(input);
-  if (kind === 'mock' || kind === 'local') {
-    const proposals = kind === 'mock' ? local.map((p) => ({ ...p, variant: '[mock expand] ' + p.variant })) : local;
-    return { proposals, provider: status, externalCallsMade: 0 };
+  if (kind === 'mock') {
+    return { proposals: local.map((p) => ({ ...p, variant: '[mock expand] ' + p.variant })), provider: status, externalCallsMade: 0 };
   }
   const family = contentTypeById(input.contentType);
   const system = 'You adapt one post into channel-specific variants. Return only JSON: an object whose keys are channel ids and whose values are the variant text.';
   const user =
     'Channels: ' + family.channels.join(', ') + '\n\nTitle: ' + input.title + '\n\nPost:\n' + input.body + '\n\nRespect each channel format and length.';
-  const raw = await complete(system, user);
+  const result = await generateWithSubscription(system, user, () => JSON.stringify(Object.fromEntries(local.map((p) => [p.channelId, '[mock expand] ' + p.variant]))));
   let parsed: Record<string, unknown> = {};
-  try {
-    const start = raw.indexOf('{');
-    const end = raw.lastIndexOf('}');
-    parsed = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
-  } catch {
-    parsed = {};
+  if (result.text) {
+    try {
+      const start = result.text.indexOf('{');
+      const end = result.text.lastIndexOf('}');
+      const value: unknown = JSON.parse(result.text.slice(start, end + 1));
+      if (value && typeof value === 'object' && !Array.isArray(value)) parsed = value as Record<string, unknown>;
+    } catch {
+      parsed = {};
+    }
   }
   const proposals = local.map((p) => {
     const variant = parsed[p.channelId];
@@ -223,7 +235,7 @@ export async function expandDraft(input: {
       ? { ...p, variant: variant.trim(), reason: 'AI variant. ' + p.reason }
       : p;
   });
-  return { proposals, provider: status, externalCallsMade: 1 };
+  return { proposals, ...subscriptionResult(result.source) };
 }
 
 export async function testAiProvider(): Promise<{ ok: boolean; provider: AiProviderInfo; message: string; externalCallsMade: number }> {

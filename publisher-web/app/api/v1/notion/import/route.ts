@@ -5,6 +5,7 @@ import {
   ApiError,
 } from '../../../../../lib/server/context';
 import { readInput, parseDraft } from '../../../../../lib/server/drafts';
+import { validateDraftBrand } from '../../../../../lib/server/brands';
 import {
   notionContent,
   notionSnapshot,
@@ -16,6 +17,11 @@ export async function POST(request: Request) {
   return handle(async () => {
     const ctx = await context(request, true);
     const input = await readInput(request);
+    const requestedBrand = (input as { brandId?: unknown } | null)?.brandId;
+    const brandId =
+      requestedBrand === undefined || requestedBrand === null || requestedBrand === ''
+        ? null
+        : await validateDraftBrand(ctx.db, ctx.workspaceId, ctx.role, requestedBrand);
     const requestedFixtureId =
       typeof input?.fixtureId === 'string'
         ? input.fixtureId.trim()
@@ -39,7 +45,7 @@ export async function POST(request: Request) {
       const now = new Date().toISOString();
       // Local fixture import stays strictly dry-run: zero live Notion reads/writes
       // and no live notion_links row.
-      await ctx.db
+      const insertDraft = ctx.db
         .prepare(
           'INSERT INTO drafts (id,workspace_id,title,body,versions,channel_settings,publication_set,status,revision,created_by,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?,?,?)',
         )
@@ -56,11 +62,23 @@ export async function POST(request: Request) {
           ctx.userId,
           now,
           now,
-        )
-        .run();
+        );
+      if (brandId) {
+        await ctx.db.batch([
+          insertDraft,
+          ctx.db
+            .prepare(
+              'INSERT INTO draft_brands (workspace_id, draft_id, brand_id, updated_at) VALUES (?,?,?,?) ON CONFLICT(workspace_id, draft_id) DO NOTHING',
+            )
+            .bind(ctx.workspaceId, id, brandId, now),
+        ]);
+      } else {
+        await insertDraft.run();
+      }
       return respond(
         {
           id,
+          brandId,
           imported: true,
           source: 'local_fixture',
           fixtureId: fixture.id,
@@ -117,7 +135,7 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     // A transaction and deterministic ID make concurrent imports idempotent.
     // Never update an existing draft: it may contain newer team edits.
-    await ctx.db.batch([
+    const statements = [
       ctx.db
         .prepare(
           'INSERT INTO drafts (id,workspace_id,title,body,versions,channel_settings,status,revision,created_by,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,1,?,?,?,?) ON CONFLICT(id) DO NOTHING',
@@ -148,7 +166,17 @@ export async function POST(request: Request) {
           notionSnapshot(row.properties),
           now,
         ),
-    ]);
-    return respond({ id, imported: true }, 201);
+    ];
+    if (brandId) {
+      statements.push(
+        ctx.db
+          .prepare(
+            'INSERT INTO draft_brands (workspace_id, draft_id, brand_id, updated_at) VALUES (?,?,?,?) ON CONFLICT(workspace_id, draft_id) DO NOTHING',
+          )
+          .bind(ctx.workspaceId, id, brandId, now),
+      );
+    }
+    await ctx.db.batch(statements);
+    return respond({ id, brandId, imported: true }, 201);
   });
 }

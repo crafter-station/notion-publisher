@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { base } from './local-test-url.mjs';
 import { verifyIsolation } from './test-server.mjs';
@@ -10,7 +10,7 @@ if (process.env.OPEN_PUBLISHER_TEST_DIR) {
   await verifyIsolation(base, process.env);
 }
 
-const ARTIFACTS = existsSync('/opt/cursor') ? '/opt/cursor/artifacts' : join(process.env.OPEN_PUBLISHER_TEST_DIR || '/tmp', 'screens');
+const ARTIFACTS = join(process.env.OPEN_PUBLISHER_TEST_DIR || tmpdir(), 'screens');
 await mkdir(ARTIFACTS, { recursive: true });
 
 const browser = await chromium.launch({
@@ -26,11 +26,6 @@ async function shoot(page, name) {
   const file = `channels-integrations-${label}-${name}.png`;
   const dest = join(ARTIFACTS, file);
   await page.screenshot({ path: dest, fullPage: true, animations: 'disabled' });
-  const isolated = process.env.OPEN_PUBLISHER_TEST_DIR;
-  if (isolated) {
-    await mkdir(join(isolated, 'screens'), { recursive: true });
-    await copyFile(dest, join(isolated, 'screens', file));
-  }
   return dest;
 }
 
@@ -67,8 +62,10 @@ try {
   await shoot(page, 'connectors-matrix-mobile');
 
   await page.setViewportSize(desktop);
-  await page.goto(base + '/sources#providers', { waitUntil: 'networkidle' });
-  await page.locator('#providers [data-publishing-routes="true"]').waitFor();
+  await page.goto(base + '/sources', { waitUntil: 'networkidle' });
+  await page.locator('[data-notion-bridge="true"]').waitFor();
+  assert.equal(await page.locator('#providers').count(), 0, 'Sources page must not duplicate publishing providers');
+  assert.equal(await page.locator('#channels').count(), 0, 'Sources page must not duplicate channel catalog');
   await shoot(page, 'sources-routes-desktop');
   await page.setViewportSize(mobile);
   await shoot(page, 'sources-routes-mobile');

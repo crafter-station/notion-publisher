@@ -294,7 +294,7 @@ export function EvergreenWindowsPanel({
       <div className="op-evergreen-head">
         <h2 id="evergreen-heading">Scheduling windows (Lima) and evergreen queue</h2>
         <p>
-          Set channel hours in America/Lima and preview recurring slots. X and Threads use separate schedules.
+          Set channel hours in America/Lima and manage recurring schedules. X and Threads use separate schedules.
         </p>
       </div>
       {loadError && <p className="op-evergreen-error">{loadError}</p>}
@@ -430,7 +430,7 @@ export function EvergreenWindowsPanel({
                   {rule.active ? 'Pause' : 'Activate'}
                 </button>
                 <button type="button" onClick={() => void previewRule(rule)}>
-                  Preview schedule
+                  View upcoming slots
                 </button>
                 <button type="button" onClick={() => void removeRule(rule)}>
                   Delete
@@ -441,7 +441,7 @@ export function EvergreenWindowsPanel({
               )}
               {preview && (
                 <div className="op-slot-list">
-                  <p>Preview · A3 required</p>
+                  <p>Upcoming slots · A3 required</p>
                   {preview.slots.map((slot) => (
                     <div key={slot.dedupKey} className="op-slot">
                       <b>

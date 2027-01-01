@@ -1,16 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 import { LocalSignIn } from './local-sign-in';
 import {
-  AGENT_ACCESS,
   AGENT_FEATURES,
   AGENT_IDS,
   type AgentCliId,
   type AgentCliStatus,
 } from '../lib/agent-cli-catalog';
+import { abortWithReason, isCancelledError } from '../lib/abort';
 
 type Detection = {
   agents: AgentCliStatus[];
@@ -90,10 +90,6 @@ function writePrefs(next: Prefs) {
   window.dispatchEvent(new Event(PREFS_EVENT));
 }
 
-const subscribeOrigin = () => () => {};
-const getOrigin = () => window.location.origin;
-const getServerOrigin = () => '';
-
 function statusLabel(agent: AgentCliStatus): { text: string; kind: 'ready' | 'login' | 'missing' } {
   if (!agent.installed) return { text: 'Not installed', kind: 'missing' };
   if (agent.login === 'logged-in') return { text: 'Ready', kind: 'ready' };
@@ -114,66 +110,14 @@ function runtimeNote(runtime: string): string {
   }
 }
 
-function mcpSnippet(kind: 'claude' | 'codex' | 'cursor', origin: string): string {
-  const env = {
-    OPEN_PUBLISHER_URL: origin || 'http://127.0.0.1:3000',
-    OPEN_PUBLISHER_TOKEN: '<personal token>',
-  };
-  switch (kind) {
-    case 'claude':
-    case 'cursor':
-      return JSON.stringify(
-        {
-          mcpServers: {
-            'open-publisher': {
-              command: 'node',
-              args: ['/absolute/path/to/publisher-web/scripts/open-publisher-mcp.mjs'],
-              env,
-            },
-          },
-        },
-        null,
-        2,
-      );
-    case 'codex':
-      return [
-        '[mcp_servers.open-publisher]',
-        'command = "node"',
-        'args = ["/absolute/path/to/publisher-web/scripts/open-publisher-mcp.mjs"]',
-        '',
-        '[mcp_servers.open-publisher.env]',
-        'OPEN_PUBLISHER_URL = "' + env.OPEN_PUBLISHER_URL + '"',
-        'OPEN_PUBLISHER_TOKEN = "<personal token>"',
-      ].join('\n');
-    default: {
-      const _exhaustive: never = kind;
-      return _exhaustive;
-    }
-  }
-}
-
-function cliSnippet(): string {
-  return ['node scripts/open-publisher.mjs session', 'node scripts/open-publisher.mjs channels'].join('\n');
-}
-
-function apiSnippet(origin: string): string {
-  const base = origin || 'http://127.0.0.1:3000';
-  return [
-    'GET  ' + base + '/api/v1/ai/agents',
-    'POST ' + base + '/api/v1/ai/agents   {"agent":"claude"}',
-    'POST ' + base + '/api/v1/ai/actions  {"agent":"auto","action":{"kind":"refine",...}}',
-  ].join('\n');
-}
-
 export function AgentsIntegrations() {
   const [agents, setAgents] = useState<AgentCliStatus[] | null>(null);
   const [runtime, setRuntime] = useState('');
   const [tests, setTests] = useState<Record<string, TestResult | { error: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [detecting, setDetecting] = useState(false);
   const [copied, setCopied] = useState('');
-  const origin = useSyncExternalStore(subscribeOrigin, getOrigin, getServerOrigin);
   const prefs = parsePrefs(useSyncExternalStore(subscribePrefs, prefsSnapshot, () => ''));
-  const [mcpClient, setMcpClient] = useState<'claude' | 'codex' | 'cursor'>('claude');
   const [needsSignIn, setNeedsSignIn] = useState(false);
 
   function setPrefs(update: Prefs | ((current: Prefs) => Prefs)) {
@@ -181,23 +125,28 @@ export function AgentsIntegrations() {
   }
 
   async function detect() {
-    const response = await fetch('/api/v1/ai/agents');
-    if (response.status === 401) {
-      setNeedsSignIn(true);
-      setAgents([]);
-      return;
+    setDetecting(true);
+    try {
+      const response = await fetch('/api/v1/ai/agents');
+      if (response.status === 401) {
+        setNeedsSignIn(true);
+        setAgents([]);
+        return;
+      }
+      const data = (await response.json()) as Detection;
+      setNeedsSignIn(false);
+      setAgents(data.agents);
+      setRuntime(data.runtime);
+    } finally {
+      setDetecting(false);
     }
-    const data = (await response.json()) as Detection;
-    setNeedsSignIn(false);
-    setAgents(data.agents);
-    setRuntime(data.runtime);
   }
 
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/v1/ai/agents')
+    const abort = new AbortController();
+    fetch('/api/v1/ai/agents', { signal: abort.signal })
       .then(async (response) => {
-        if (cancelled) return;
+        if (abort.signal.aborted) return;
         if (response.status === 401) {
           setNeedsSignIn(true);
           setAgents([]);
@@ -208,12 +157,10 @@ export function AgentsIntegrations() {
         setAgents(data.agents);
         setRuntime(data.runtime);
       })
-      .catch(() => {
-        if (!cancelled) setAgents([]);
+      .catch((err) => {
+        if (!isCancelledError(err, abort.signal)) setAgents([]);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => abortWithReason(abort, 'unmount');
   }, []);
 
   async function test(id: AgentCliId) {
@@ -263,7 +210,6 @@ export function AgentsIntegrations() {
   }
 
   const note = runtimeNote(runtime);
-  const mcp = useMemo(() => mcpSnippet(mcpClient, origin), [mcpClient, origin]);
   const noneInstalled = Boolean(agents && agents.every((agent) => !agent.installed));
   const readyCount = (agents ?? []).filter((agent) => agent.installed && agent.login === 'logged-in').length;
   const loginCount = (agents ?? []).filter((agent) => agent.installed && agent.login !== 'logged-in').length;
@@ -273,7 +219,7 @@ export function AgentsIntegrations() {
 
   if (needsSignIn) {
     return (
-      <div className="op op-page op-studio op-agents-studio" data-agents-page="true">
+      <div className="op op-page op-studio op-ia-page op-agents-studio" data-agents-page="true">
         <LocalSignIn />
       </div>
     );
@@ -281,20 +227,33 @@ export function AgentsIntegrations() {
 
   return (
     <section
-      className="op op-page op-studio op-agents-studio"
+      className="op op-page op-studio op-ia-page op-agents-studio"
       data-agents-page="true"
       data-agent-runtime={runtime}
-      aria-label="Agents and integrations"
+      aria-label="AI CLIs and subscriptions"
     >
-      <header className="op-agents-head">
+      <header className="op-heading op-ia-header">
         <div>
-          <span className="op-kicker">Agents and integrations</span>
-          <h2>Local agent CLIs</h2>
+          <span className="op-kicker">AI subscriptions</span>
+          <h1>Agents</h1>
           <p>
-            Uses the Claude Code, Codex, or Gemini CLI you already pay for on this Mac. It never asks you to paste a
-            key.
+            Use the Claude Code, Codex, or Gemini CLI subscription you already pay for on this Mac without pasting API
+            keys.
           </p>
         </div>
+        <button
+          type="button"
+          className="op-primary"
+          data-agent-refresh="true"
+          disabled={detecting}
+          onClick={() => void detect()}
+        >
+          <RefreshCw size={14} className={detecting ? 'op-spin' : ''} aria-hidden="true" />
+          {detecting ? 'Detecting…' : 'Detect CLIs'}
+        </button>
+      </header>
+
+      <div className="op-agents-summary-bar">
         <div className="op-agents-counts" aria-label="CLI status counts">
           <span>
             {agents ? readyCount : 0}
@@ -309,53 +268,55 @@ export function AgentsIntegrations() {
             <small>Missing</small>
           </span>
         </div>
-      </header>
 
-      <div className="op-agents-lead">
-        <label>
-          Default
-          <select
-            value={prefs.defaultAgent}
-            data-agent-default="true"
-            onChange={(event) =>
-              setPrefs((prev) => ({ ...prev, defaultAgent: event.target.value as Prefs['defaultAgent'] }))
-            }
-          >
-            <option value="auto">Auto (first ready CLI)</option>
-            {(agents ?? []).map((agent) => (
-              <option key={agent.id} value={agent.id} disabled={!agent.installed}>
-                {agent.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <ol data-agent-fallback="true" aria-label="Fallback order">
-          {prefs.fallback.map((id, index) => {
-            const agent = (agents ?? []).find((item) => item.id === id);
-            return (
-              <li key={id} data-agent-fallback-item={id}>
-                <span>
-                  {index + 1} {agent?.label || id}
-                </span>
-                <button type="button" aria-label={'Move ' + (agent?.label || id) + ' up'} disabled={index === 0} onClick={() => moveFallback(id, -1)}>
-                  <ChevronUp size={14} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={'Move ' + (agent?.label || id) + ' down'}
-                  disabled={index === prefs.fallback.length - 1}
-                  onClick={() => moveFallback(id, 1)}
-                >
-                  <ChevronDown size={14} aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <button type="button" data-agent-refresh="true" onClick={() => void detect()}>
-          Detect again
-        </button>
-        {note && <small data-agent-runtime-note="true">{note}</small>}
+        <div className="op-agents-lead">
+          <label>
+            Default
+            <select
+              value={prefs.defaultAgent}
+              data-agent-default="true"
+              onChange={(event) =>
+                setPrefs((prev) => ({ ...prev, defaultAgent: event.target.value as Prefs['defaultAgent'] }))
+              }
+            >
+              <option value="auto">Auto (first ready CLI)</option>
+              {(agents ?? []).map((agent) => (
+                <option key={agent.id} value={agent.id} disabled={!agent.installed}>
+                  {agent.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ol data-agent-fallback="true" aria-label="Fallback order">
+            {prefs.fallback.map((id, index) => {
+              const agent = (agents ?? []).find((item) => item.id === id);
+              return (
+                <li key={id} data-agent-fallback-item={id}>
+                  <span>
+                    {index + 1} {agent?.label || id}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={'Move ' + (agent?.label || id) + ' up'}
+                    disabled={index === 0}
+                    onClick={() => moveFallback(id, -1)}
+                  >
+                    <ChevronUp size={14} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={'Move ' + (agent?.label || id) + ' down'}
+                    disabled={index === prefs.fallback.length - 1}
+                    onClick={() => moveFallback(id, 1)}
+                  >
+                    <ChevronDown size={14} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          {note && <small data-agent-runtime-note="true">{note}</small>}
+        </div>
       </div>
 
       {agents === null && (
@@ -402,7 +363,11 @@ export function AgentsIntegrations() {
                   <code data-agent-command={agent.id} data-agent-command-kind={commandKind}>
                     {command}
                   </code>
-                  <button type="button" data-agent-copy={agent.id} onClick={() => void copy(command, agent.id + '-' + commandKind)}>
+                  <button
+                    type="button"
+                    data-agent-copy={agent.id}
+                    onClick={() => void copy(command, agent.id + '-' + commandKind)}
+                  >
                     Copy
                   </button>
                   {copied === agent.id + '-' + commandKind && <output>Copied</output>}
@@ -446,7 +411,7 @@ export function AgentsIntegrations() {
       </ul>
 
       <section className="op-agents-secondary">
-        <h3>What this agent powers</h3>
+        <h2>What this agent powers</h2>
         <p>Refine is ready in the composer. Planned features stay off until they ship.</p>
         <ul className="op-agents-features">
           {AGENT_FEATURES.map((feature) => {
@@ -456,7 +421,11 @@ export function AgentsIntegrations() {
               <li key={feature.id} data-agent-feature={feature.id} data-agent-feature-status={feature.status}>
                 <div>
                   <strong>{feature.label}</strong>
-                  {planned && <span className="op-agents-planned">Planned{'spec' in feature ? ' · ' + feature.spec : ''}</span>}
+                  {planned && (
+                    <span className="op-agents-planned">
+                      Planned{'spec' in feature ? ' · ' + feature.spec : ''}
+                    </span>
+                  )}
                   {'href' in feature && feature.href && !planned && (
                     <Link href={feature.href} className="op-inline-link">
                       Open composer
@@ -484,96 +453,6 @@ export function AgentsIntegrations() {
           })}
         </ul>
       </section>
-
-      <section className="op-agents-secondary">
-        <h3>Let your agent use Open Publisher</h3>
-        <p>
-          Same workspace through the CLI, the local API, or MCP. Replace values in angle brackets. Create a personal
-          token in Settings. Planned wrappers stay labeled planned.
-        </p>
-        <ul className="op-agents-access">
-          {AGENT_ACCESS.map((item) => (
-            <li key={item.id} data-agent-access={item.id} data-agent-access-status={item.status}>
-              <div>
-                <strong>{item.label}</strong>
-                {item.status === 'planned' && (
-                  <span className="op-agents-planned">Planned{'spec' in item ? ' · ' + item.spec : ''}</span>
-                )}
-              </div>
-              <small>{item.detail}</small>
-              {item.id === 'cli' && item.status === 'ready' && (
-                <Snippet
-                  id="cli"
-                  text={cliSnippet()}
-                  copied={copied}
-                  onCopy={() => void copy(cliSnippet(), 'cli')}
-                />
-              )}
-              {item.id === 'api' && item.status === 'ready' && (
-                <Snippet
-                  id="api"
-                  text={apiSnippet(origin)}
-                  copied={copied}
-                  onCopy={() => void copy(apiSnippet(origin), 'api')}
-                />
-              )}
-              {item.id === 'mcp' && item.status === 'ready' && (
-                <>
-                  <div className="op-agents-tabs" role="tablist" aria-label="MCP client">
-                    {(['claude', 'codex', 'cursor'] as const).map((client) => (
-                      <button
-                        key={client}
-                        type="button"
-                        role="tab"
-                        aria-selected={mcpClient === client}
-                        data-agent-mcp={client}
-                        onClick={() => setMcpClient(client)}
-                      >
-                        {client === 'claude' ? 'Claude Code' : client === 'codex' ? 'Codex' : 'Cursor'}
-                      </button>
-                    ))}
-                  </div>
-                  <Snippet
-                    id="mcp"
-                    text={mcp}
-                    copied={copied}
-                    onCopy={() => void copy(mcp, 'mcp')}
-                    extra={{ 'data-agent-mcp-client': mcpClient }}
-                  />
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
     </section>
-  );
-}
-
-function Snippet({
-  id,
-  text,
-  copied,
-  onCopy,
-  extra,
-}: {
-  id: string;
-  text: string;
-  copied: string;
-  onCopy: () => void;
-  extra?: Record<string, string>;
-}) {
-  return (
-    <>
-      <pre className="op-agents-snippet" data-agent-snippet={id} {...extra}>
-        {text}
-      </pre>
-      <div className="op-agents-copy">
-        <output>{copied === id ? 'Copied' : ''}</output>
-        <button type="button" data-agent-copy-snippet={id} onClick={onCopy}>
-          Copy
-        </button>
-      </div>
-    </>
   );
 }

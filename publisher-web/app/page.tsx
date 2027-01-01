@@ -1,11 +1,12 @@
 'use client';
 import { BrandSwitcher } from '../components/brand-switcher';
 import { ActiveLibraryFilters, NewDraftChevron, StudioLibraryControls, type LibraryFilters } from '../components/studio-library-controls';
-import { UNASSIGNED_BRAND, draftLibraryView, matchesBrand, refreshBrandLibrary, setActiveBrand, useBrandLibrary, type LibraryPublication, type LibraryView } from '../lib/active-brand';
+import { ACTIVE_BRAND_CHANGED_EVENT, UNASSIGNED_BRAND, draftLibraryView, matchesBrand, refreshBrandLibrary, setActiveBrand, useBrandLibrary, type LibraryPublication, type LibraryView } from '../lib/active-brand';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Search } from 'lucide-react';
 import { useProviderInstances } from '../lib/use-provider-instances';
 import { BRAND_CHANGED_EVENT, DraftBrandBar } from '../components/draft-brand-bar';
+import { useComposerAxis } from '../hooks/use-composer-axis';
 import { pickInstanceRoute, routeText } from '../lib/provider-instances';
 import { defaultInstanceRoute } from '../lib/destination-route';
 import { useTranslations } from '../lib/i18n';
@@ -14,17 +15,23 @@ import { ChannelLogo } from '../components/brand-logo';
 import { ConnectAppsLink } from '../components/connect-apps-rail';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
-import { CascadeAiToolbar, CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
+import { PostMedia, PostTools } from '../components/post-tools';
+import { CloneEditor, CloneFrame, CloneLinkCard, ClonePost, cloneIdentity, extractFirstUrl, isCloneChannel, type CloneChannel, type CloneMediaItem, type CloneTextareaProps } from '../components/channel-clone';
+import { useMediaThumbnails } from '../components/mode-media-slot';
+import { groupMediaByPost, movePost, parsePostMedia, POST_MEDIA_KEY, remapPostMedia, removePost, serializePostMedia, shiftForInsert, type PostMediaMap } from '../lib/post-media';
+import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
+import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
-import { ComposerChannels, ComposerChannelSettings, ComposerTabs } from '../components/composer-channels';
+import { ComposerChannels, ComposerChannelSettings } from '../components/composer-channels';
+import { isCustomCopy, normalizePrimary, primaryChannelOf, resyncChannel, unsyncChannel } from '../lib/channel-sync';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
-import { ProviderDryRuns } from '../components/provider-dry-run';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
 import { channelCopy as limitCheckChannelCopy } from '../lib/postiz-versions';
 import { contentTypeById, type ContentTypeId } from '../lib/content-types';
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
+import { isCancelledError } from '../lib/abort';
 import {
   OPEN_PUBLISHER_TOGGLE_SIDEBAR_EVENT,
   getSidebarCollapsedServerSnapshot,
@@ -63,7 +70,7 @@ import {
 import { editorCount, splitEditorPost } from '../lib/editor-text';
 import { resolveFirstComment } from '../lib/channel-settings';
 import { validationByChannel, type PostInput } from '../lib/validate-post';
-import { channelCatalog } from '../lib/channels';
+import { channelCatalog, sortChannelIdsByPopularity, sortChannelsByPopularity } from '../lib/channels';
 import {
   computeThreadStats,
   threadChannels,
@@ -71,7 +78,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Play, Plus, Scissors, Settings2, Smartphone, Trash2, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Link2, Maximize2, MessageSquare, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Save, Scissors, Settings2, Smartphone, Trash2, Unlink, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -113,15 +120,18 @@ function draftTags(draft: DraftSummary): string[] {
 }
 
 function draftActiveChannels(draft: DraftSummary): string[] {
+  const labelOf = (id: string) => channelCatalog.find((c) => c.id === id)?.name ?? id;
   const destinations = draft.channelSettings?.destinations;
-  if (destinations !== undefined) return parseDestinations(destinations).map((d) => d.channel);
+  if (destinations !== undefined) {
+    return sortChannelIdsByPopularity(parseDestinations(destinations).map((d) => d.channel), labelOf);
+  }
   if (!draft.versions) return [];
   const seen = new Set<string>();
   for (const [key, value] of Object.entries(draft.versions)) {
     if (!value || !value.trim()) continue;
     seen.add(key.replace(/^postiz_/, ''));
   }
-  return [...seen];
+  return sortChannelIdsByPopularity([...seen], labelOf);
 }
 
 function draftStatusMeta(status?: string): { label: string; tone: string } {
@@ -168,7 +178,9 @@ export default function Home() {
   const [pendingBrand, setPendingBrand] = useState<string | null>(null);
   const [libraryView, setLibraryView] = useState<LibraryView>('drafts');
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>({ sort: 'updated-desc', platform: '', tag: '' });
-  const [headerTabs, setHeaderTabs] = useState<HTMLDivElement | null>(null);
+  const [headerChannels, setHeaderChannels] = useState<HTMLDivElement | null>(null);
+  const [composerShell, setComposerShell] = useState<HTMLDivElement | null>(null);
+  useComposerAxis(composerShell);
   const activeForNew = library.active && library.active !== UNASSIGNED_BRAND ? library.active : '';
   const newDraftBrand = pendingBrand ?? activeForNew;
   const providerInstances = useProviderInstances();
@@ -201,6 +213,10 @@ export default function Home() {
     [base, setBase] = useState(''),
     [storedChannel, setChannel] = useState('X');
   const [copyTab, setCopyTab] = useState<{ session: number; channel: string } | null>(null);
+  const [resyncConfirm, setResyncConfirm] = useState<string | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleNote, setScheduleNote] = useState('');
+  const schedulePopoverRef = useRef<HTMLDivElement | null>(null);
   const [contentType, setContentType] = useState<ContentTypeId>('social');
   const sidebarCollapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
@@ -224,10 +240,8 @@ export default function Home() {
   const orchestrationRef = useRef<OrchestrationPanelHandle | null>(null);
   const [orchestrationAction, setOrchestrationAction] =
     useState<OrchestrationActionState>({
-      canPreview: false,
       canPublish: false,
       scheduled: false,
-      previewing: false,
       batch: false,
     });
   const [channelSettings, setChannelSettings] = useState<
@@ -471,7 +485,7 @@ export default function Home() {
           );
         setDrafts(data.items);
       })
-      .catch((e) => setMessage(e.message));
+      .catch((e) => { if (!isCancelledError(e)) setMessage(e instanceof Error ? e.message : 'Could not load drafts.'); });
     void fetch('/api/v1/connectors')
       .then(async (r) => {
         if (!r.ok) return;
@@ -570,6 +584,24 @@ export default function Home() {
     setActiveBrand(id);
     setLibraryView('drafts');
   }
+  const onExternalBrandChange = useEffectEvent((nextBrand: string) => {
+    setPendingBrand(null);
+    if (record && !saving && !dirty && nextBrand) {
+      const current = library.assignments[record.id] ?? '';
+      const expected = nextBrand === UNASSIGNED_BRAND ? '' : nextBrand;
+      if (current !== expected) {
+        newDraft();
+      }
+    }
+  });
+  useEffect(() => {
+    function handleBrandChange(event: Event) {
+      const nextBrand = (event as CustomEvent<{ active?: string }>).detail?.active ?? '';
+      onExternalBrandChange(nextBrand);
+    }
+    window.addEventListener(ACTIVE_BRAND_CHANGED_EVENT, handleBrandChange);
+    return () => window.removeEventListener(ACTIVE_BRAND_CHANGED_EVENT, handleBrandChange);
+  }, []);
   const failedSave = useRef<{ id?: string; snapshot: string } | null>(null);
   async function save(): Promise<string | null> {
     failedSave.current = null;
@@ -735,6 +767,8 @@ export default function Home() {
       window.setTimeout(() => {
         window.dispatchEvent(new CustomEvent(CASCADE_AI_EVENT, { detail: command === 'ai-suggest-channels' ? 'suggest' : 'cascade' }));
       }, 120);
+    } else if (command === 'ai-chat') {
+      window.setTimeout(() => window.dispatchEvent(new Event(COMPOSER_CHAT_EVENT)), 120);
     } else if (command.startsWith('ai-')) {
       const trigger = document.querySelector<HTMLElement>('[data-ai-draft-trigger="0"]');
       const root = trigger?.closest('[data-ai-draft]');
@@ -959,8 +993,8 @@ export default function Home() {
           );
         }
       })
-      .catch((error) => {
-        if (active) setMessage(error.message);
+      .catch((error: unknown) => {
+        if (active && !isCancelledError(error)) setMessage(error instanceof Error ? error.message : 'Could not open this draft.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -1104,8 +1138,17 @@ export default function Home() {
     ? channelCatalog.filter((c) => versions[c.id] !== undefined || versions[postizVersionKey(c.id)] !== undefined).map((c) => c.id)
     : [];
   const tabChannels = [...new Set([...selectedDestinations.map((d) => d.channel), ...legacyChannels])];
-  const editingOriginal = !copyTab || copyTab.session !== draftSessionKey || !tabChannels.includes(copyTab.channel);
-  const channel = editingOriginal ? (selectedDestinations[0]?.channel ?? storedChannel) : copyTab!.channel;
+  // #184: the selected channels are tabs. The primary channel (X when selected,
+  // otherwise the first in MAU order) edits the original body; every other
+  // channel mirrors it until edited separately (see lib/channel-sync.ts).
+  const channelLabelOf = (id: string) => channelCatalog.find((c) => c.id === id)?.name ?? id;
+  // Short names for compact UI text ("Synced with X", not "X / Twitter").
+  const shortLabelOf = (id: string) => channelLabelOf(id).split(' / ')[0];
+  const primaryChannel = primaryChannelOf(tabChannels, channelLabelOf);
+  const activeTab = copyTab && copyTab.session === draftSessionKey && tabChannels.includes(copyTab.channel)
+    ? copyTab.channel : primaryChannel;
+  const editingOriginal = !activeTab || activeTab === primaryChannel;
+  const channel = activeTab ?? storedChannel;
   function selectCopyTab(id: string | null) {
     setCopyTab(id === null ? null : { session: draftSessionKey, channel: id });
     if (id !== null) setChannel(id);
@@ -1115,6 +1158,35 @@ export default function Home() {
     setChannelSettings((prev) => ({ ...prev, destinations: serializeDestinations(next), content_type: families[0] }));
     setContentType(families[0]);
     if (!editingOriginal && !next.some((d) => d.channel === channel)) setCopyTab(null);
+  }
+  const channelIsCustom = (id: string) => id !== primaryChannel && isCustomCopy(versions, id, postizCopy && Object.hasOwn(postizFields, id));
+  // The primary never keeps its own copy: when the primary changes to a channel
+  // that was edited separately (or a legacy draft stored one), that copy becomes
+  // the original and still-synced channels keep their previous text.
+  const primaryCopyPending = primaryChannel !== null && versions[primaryChannel] !== undefined;
+  // Adjusted during render (not in an effect) so the editor never shows a stale primary.
+  const [lastPrimary, setLastPrimary] = useState<{ session: number; channel: string | null }>({ session: draftSessionKey, channel: primaryChannel });
+  const previousPrimary = lastPrimary.session === draftSessionKey ? lastPrimary.channel : null;
+  if (lastPrimary.session !== draftSessionKey || lastPrimary.channel !== primaryChannel) {
+    setLastPrimary({ session: draftSessionKey, channel: primaryChannel });
+  }
+  if (primaryCopyPending) {
+    const normalized = normalizePrimary(base, versions, tabChannels, primaryChannel, previousPrimary);
+    if (normalized) {
+      const clean = snapshot === saved;
+      setBase(normalized.base);
+      setVersions(normalized.versions);
+      // Same effective text per channel, so a clean draft stays clean.
+      if (clean) setSaved(JSON.stringify({ title, body: normalized.base, versions: normalized.versions, channelSettings, mediaIds, publicationSet }));
+    }
+  }
+  function unsyncActive() {
+    if (editingOriginal) return;
+    setVersions((prev) => unsyncChannel(prev, base, channel, isPostizCopy));
+  }
+  function resyncActive() {
+    if (editingOriginal) return;
+    setVersions((prev) => resyncChannel(prev, channel, isPostizCopy));
   }
   function addSuggestedChannel(id: string) {
     if (channelCatalog.some((c) => c.id === id) && !selectedDestinations.some((d) => d.channel === id))
@@ -1138,8 +1210,11 @@ export default function Home() {
     return picked ? routeText(picked.providerLabel, picked.accountLabel) : null;
   };
   const versionKey = isPostizCopy ? postizVersionKey(channel) : channel;
-  const custom = !editingOriginal && versions[versionKey] !== undefined,
+  const custom = !editingOriginal && isCustomCopy(versions, channel, isPostizCopy),
     copy = editingOriginal ? base : channelCopy(versions, base, channel, isPostizCopy);
+  // A synced channel shows the primary's text read-only and follows it live.
+  const mirror = !editingOriginal && !custom;
+  const locked = loading || mirror;
   const supportsThread = editingOriginal || threadChannels.includes(channel);
   const posts = supportsThread ? threadPosts(copy) : [copy];
   const stats = computeThreadStats(posts);
@@ -1173,6 +1248,104 @@ export default function Home() {
     ]),
   );
   const hasBlockingErrors = Object.values(channelValidation).some((result) => result.blocking);
+  const postBrand = library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand));
+  const postBrandInitials = !postBrand?.name ? 'OP'
+    : postBrand.name === 'TheVeller' ? 'TV'
+    : postBrand.name === 'DistilledBrew' ? 'DB'
+    : postBrand.name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
+  const destinationsForCount = parseDestinations(channelSettings.destinations);
+  const limitOf = (id: string) => editorCount(id, '', destinationsForCount).maxChars;
+  const overLimitText = (id: string) => {
+    const max = limitOf(id);
+    return shortLabelOf(id) + ' is over its ' + (max ? max.toLocaleString('en-US') + '-character ' : '') + 'limit';
+  };
+  // Schedule and Publish stay disabled while ANY selected channel has errors,
+  // not only the one being edited; this is the visible reason.
+  const blockedChannels = sortChannelIdsByPopularity(
+    selectedDestinations.filter((d) => channelValidation[d.channel]?.blocking).map((d) => d.channel),
+    channelLabelOf,
+  );
+  const publishBlockedReason = blockedChannels.length
+    ? 'Schedule and Publish are disabled: ' + blockedChannels.map((id) =>
+      channelValidation[id].errors.some((item) => item.code === 'text_limit')
+        ? overLimitText(id)
+        : shortLabelOf(id) + ' has ' + (channelValidation[id].errors.length === 1 ? 'an error' : 'errors')).join('; ') + '.'
+    : '';
+  const activeOverLimit = (channelValidation[channel]?.errors ?? []).some((item) => item.code === 'text_limit')
+    || overLimit > 0;
+  function autoSplitActive() {
+    if (loading || !supportsThread) return;
+    const parts = posts.map((post) => splitEditorPost(channel, post, destinationsForCount));
+    const next = parts.flat();
+    if (next.length === posts.length) return;
+    const starts = parts.map((_, i) => parts.slice(0, i).reduce((sum, p) => sum + p.length, 0));
+    changePostMedia((map) => remapPostMedia(map, (old) => starts[old] ?? old));
+    const text = threadText(next);
+    if (editingOriginal) setBase(text);
+    else setVersions((prev) => ({ ...prev, [versionKey]: text }));
+  }
+  const primaryLabel = primaryChannel ? shortLabelOf(primaryChannel) : '';
+  const activeLabel = shortLabelOf(channel);
+  const syncedCount = tabChannels.filter((id) => id !== primaryChannel && !channelIsCustom(id)).length;
+  const syncState = editingOriginal ? 'primary' : custom ? 'custom' : 'synced';
+  const confirmingResync = resyncConfirm === channel && custom;
+  // #184: one compact line above the post: which copy this is, the sync
+  // control, and a remove control. Replaces the #182 copy switcher menu.
+  const syncRow = activeTab ? (
+    <div className="uc-sync-row" data-channel-sync-row={channel} data-sync-state={syncState}>
+      {confirmingResync ? (
+        <div className="uc-sync-confirm" role="alertdialog" aria-modal="false" aria-labelledby="resync-confirm-text" data-resync-dialog={channel}>
+          <span id="resync-confirm-text">Re-sync {activeLabel} with {primaryLabel}? Your separate {activeLabel} edits will be replaced.</span>
+          <button type="button" className="uc-sync-action" data-resync-cancel="true" onClick={() => setResyncConfirm(null)}>Cancel</button>
+          <button type="button" className="uc-sync-action uc-sync-danger" data-resync-confirm="true" ref={(el) => el?.focus()}
+            onClick={() => { resyncActive(); setResyncConfirm(null); }}>Re-sync</button>
+        </div>
+      ) : (
+        <>
+          <span className="uc-sync-status" data-sync-status={syncState}>
+            {syncState === 'primary' ? <Feather size={12} aria-hidden="true" /> : syncState === 'synced' ? <Link2 size={12} aria-hidden="true" /> : <Unlink size={12} aria-hidden="true" />}
+            {syncState === 'primary'
+              ? activeLabel + ' · Original' + (syncedCount ? ' · ' + syncedCount + ' synced' : '')
+              : syncState === 'synced' ? 'Synced with ' + primaryLabel : 'Edited separately'}
+          </span>
+          {mirror && (
+            <button type="button" className="uc-sync-action" data-channel-unsync={channel} disabled={loading || role === 'approver'}
+              title={'Give ' + activeLabel + ' its own copy'} onClick={unsyncActive}>Edit separately</button>
+          )}
+          {custom && (
+            <button type="button" className="uc-sync-action" data-channel-resync={channel} disabled={loading || role === 'approver'}
+              title={'Mirror ' + primaryLabel + ' again'} onClick={() => setResyncConfirm(channel)}>Re-sync with {primaryLabel}</button>
+          )}
+          <button type="button" className="uc-sync-action uc-sync-remove" data-channel-remove-inline={channel}
+            disabled={loading || saving || role === 'approver'} aria-label={'Remove ' + activeLabel}
+            title={'Remove ' + activeLabel} onClick={() => changeDestinations(selectedDestinations.filter((d) => d.channel !== channel))}>
+            <X size={12} aria-hidden="true" />
+          </button>
+        </>
+      )}
+    </div>
+  ) : null;
+  const syncHints = activeTab && (activeOverLimit || publishBlockedReason) ? (
+    <div className="uc-sync-hints">
+      {activeOverLimit && (
+        <p className="uc-sync-hint" data-over-limit-hint={channel}>
+          <span>{overLimitText(channel)}.</span>
+          {mirror && (
+            <button type="button" className="uc-sync-link" disabled={loading || role === 'approver'} onClick={unsyncActive}>Edit separately</button>
+          )}
+          {supportsThread && (
+            <button type="button" className="uc-sync-link" data-auto-split-channel={channel} disabled={loading || role === 'approver'}
+              onClick={autoSplitActive}>Auto-split{mirror ? ' as a separate copy' : ''}</button>
+          )}
+        </p>
+      )}
+      {publishBlockedReason && (
+        <output className="uc-sync-hint uc-sync-blocked" id="publish-blocked-reason" data-publish-blocked-reason="true">
+          {publishBlockedReason}
+        </output>
+      )}
+    </div>
+  ) : null;
   const [queueCount, setQueueCount] = useState<number | null>(null);
   const [queueRevision, setQueueRevision] = useState(0);
   function refreshQueueCount() {
@@ -1239,9 +1412,12 @@ export default function Home() {
     const order = (a[key] ?? '').localeCompare(b[key] ?? '');
     return libraryFilters.sort.endsWith('asc') ? order : -order;
   });
-  const libraryPlatforms = [...new Set(brandedDrafts.flatMap(draftActiveChannels))]
-    .map((id) => ({ id, name: channelCatalog.find((c) => c.id === id)?.name ?? id }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const libraryPlatforms = sortChannelsByPopularity(
+    [...new Set(brandedDrafts.flatMap(draftActiveChannels))]
+      .map((id) => ({ id, name: channelCatalog.find((c) => c.id === id)?.name ?? id })),
+    (item) => item.id,
+    (item) => item.name,
+  );
   const libraryTags = [...new Set(brandedDrafts.flatMap(draftTags))].sort();
   const changeLibraryView = useCallback((next: LibraryView) => setLibraryView(next), []);
   const libraryControls = (mobile: boolean) => (
@@ -1270,13 +1446,19 @@ export default function Home() {
   const newDraftMenu = (
     <NewDraftChevron
       disabled={saving || loading || role === 'approver'}
-      items={[
-        { channel: 'X', format: 'standard', label: 'X (Twitter)' },
-        { channel: 'X', format: 'article', label: 'X Article' },
-        ...['LinkedIn', 'Threads', 'Bluesky', 'Mastodon', 'Substack'].map((id) => ({
-          id,
-        })).map(({ id }) => ({ channel: id, format: formatsFor(id)[0].id, label: channelCatalog.find((c) => c.id === id)?.name ?? id })),
-      ]}
+      items={sortChannelsByPopularity(
+        [
+          { channel: 'X', format: 'standard', label: 'X (Twitter)' },
+          { channel: 'X', format: 'article', label: 'X Article' },
+          ...['Facebook', 'Instagram', 'YouTube', 'TikTok', 'LinkedIn', 'Threads', 'Bluesky', 'Mastodon', 'Substack'].map((id) => ({
+            channel: id,
+            format: formatsFor(id)[0].id,
+            label: channelCatalog.find((c) => c.id === id)?.name ?? id,
+          })),
+        ],
+        (item) => item.channel,
+        (item) => item.label,
+      )}
       onChoose={newChannelDraft}
       onManage={() => {
         setMobileDraftsOpen(false);
@@ -1314,6 +1496,7 @@ export default function Home() {
     if (splitParts.length < 2) return;
     const next = [...posts];
     next.splice(index, 1, ...splitParts);
+    changePostMedia((map) => shiftForInsert(map, index + 1, splitParts.length - 1));
     if (signedIn && role !== 'approver') {
       immediateAutosaveRef.current = true;
     }
@@ -1323,22 +1506,348 @@ export default function Home() {
     const current = posts[index];
     const next = [...posts];
     next.splice(index, 1, current.slice(0, offset).trimEnd(), current.slice(offset).trimStart());
+    changePostMedia((map) => shiftForInsert(map, index + 1));
     updatePosts(next);
     focusThreadPost(index + 1, [0, 0]);
   }
   function moveThreadPost(from: number, to: number, keepFocus = false, selection?: [number, number]) {
     if (from === to || from < 0 || to < 0 || from >= posts.length || to >= posts.length) return;
+    if (mirror) return;
     const next = [...posts];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
+    changePostMedia((map) => movePost(map, from, to));
     updatePosts(next);
     if (keepFocus) focusThreadPost(to, selection);
   }
+  // #184: Schedule always opens a visible popover. An unsaved draft is saved
+  // first; nothing is ever scheduled or published without the review dialog.
+  async function openSchedule() {
+    if (scheduleOpen) {
+      setScheduleOpen(false);
+      return;
+    }
+    if (focusMode) setFocusMode(false);
+    if (view === 'preview') setView('write');
+    setScheduleNote('');
+    setScheduleOpen(true);
+    if (!record || dirty) {
+      if (!signedIn) {
+        setScheduleNote('Sign in to save this draft before scheduling.');
+        return;
+      }
+      if (role === 'approver') {
+        setScheduleNote('Approvers cannot save or schedule drafts.');
+        return;
+      }
+      const id = await save();
+      if (!id) setScheduleNote('Could not save the draft. Try again before scheduling.');
+    }
+  }
+  useEffect(() => {
+    if (!scheduleOpen) return;
+    const onPointer = (event: PointerEvent) => {
+      if (schedulePopoverRef.current && !schedulePopoverRef.current.contains(event.target as Node)) setScheduleOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setScheduleOpen(false);
+      schedulePopoverRef.current?.querySelector<HTMLButtonElement>('[data-topbar-schedule]')?.focus();
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [scheduleOpen]);
   function updatePosts(next: string[]) {
+    if (mirror) return;
     const nextThread = threadText(next);
     if (editingOriginal) setBase(nextThread);
     else setVersions((prev) => ({ ...prev, [versionKey]: nextThread }));
   }
+  // #184: per-post toolbar actions. A synced channel is read-only here; its
+  // modifying actions explain why and offer "Edit separately" instead.
+  const postReadOnly = mirror
+    ? activeLabel + ' is synced with ' + primaryLabel + '. Choose Edit separately to change it here.'
+    : undefined;
+  const postEditBlocked = loading ? 'The draft is still loading'
+    : role === 'approver' ? 'Approvers cannot edit posts' : undefined;
+  const attachBlocked = !signedIn ? 'Sign in to attach media'
+    : role === 'approver' ? 'Approvers cannot attach media'
+    : loading || saving ? 'Wait until the draft finishes saving' : undefined;
+  const refineBrand = library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name;
+  const inlineMedia = mediaIds.map((id) => previewMedia.find((m) => m.id === id) ?? { id, mime: '' });
+  // #187: media belongs to a post (channelSettings.post_media, see lib/post-media.ts).
+  // Indexes follow the original copy; a separately edited copy reuses them, clamped.
+  const inlineMediaUrls = useMediaThumbnails(inlineMedia);
+  const postMediaMap = parsePostMedia(channelSettings[POST_MEDIA_KEY]);
+  const postMediaGroups = groupMediaByPost(mediaIds, postMediaMap, supportsThread ? posts.length : 1);
+  const mediaOfPost = (index: number) => (postMediaGroups[index] ?? []).map((id) => inlineMedia.find((m) => m.id === id) ?? { id, mime: '' });
+  const cloneMediaOfPost = (index: number): CloneMediaItem[] =>
+    mediaOfPost(index).map((m) => ({ id: m.id, mime: m.mime, fileName: 'fileName' in m && typeof m.fileName === 'string' ? m.fileName : undefined, src: inlineMediaUrls[m.id] }));
+  function setPostMediaMap(next: (map: PostMediaMap) => PostMediaMap) {
+    setChannelSettings((prev) => {
+      const value = serializePostMedia(next(parsePostMedia(prev[POST_MEDIA_KEY])));
+      if ((prev[POST_MEDIA_KEY] ?? '') === value) return prev;
+      const copy = { ...prev };
+      if (value) copy[POST_MEDIA_KEY] = value;
+      else delete copy[POST_MEDIA_KEY];
+      return copy;
+    });
+  }
+  // Post structure edits move media with their post, only on the original copy.
+  function changePostMedia(next: (map: PostMediaMap) => PostMediaMap) {
+    if (editingOriginal && supportsThread) setPostMediaMap(next);
+  }
+  function detachMedia(ids: string[]) {
+    if (!ids.length) return;
+    for (const id of ids) {
+      const localUrl = localMediaUrlsRef.current[id];
+      if (localUrl) {
+        URL.revokeObjectURL(localUrl);
+        delete localMediaUrlsRef.current[id];
+      }
+    }
+    setPreviewMedia((previous) => previous.filter((item) => !ids.includes(item.id)));
+    setMediaIds((current) => current.filter((value) => !ids.includes(value)));
+  }
+  const postFileTargets = useRef(new WeakMap<File, number>());
+  function insertPostAfter(index: number, text = '') {
+    if (mirror) return;
+    const next = [...posts];
+    next.splice(index + 1, 0, text);
+    changePostMedia((map) => shiftForInsert(map, index + 1));
+    updatePosts(next);
+    focusThreadPost(index + 1);
+  }
+  // Deleting a post drops its media from the draft (the file stays in the media library).
+  function deletePost(index: number) {
+    if (posts.length < 2 || mirror) return;
+    if (editingOriginal && supportsThread) {
+      const { dropped } = removePost(postMediaMap, mediaIds, index);
+      setPostMediaMap((map) => removePost(map, mediaIds, index).map);
+      detachMedia(dropped);
+    }
+    updatePosts(posts.filter((_, i) => i !== index));
+    focusThreadPost(Math.max(0, index - 1));
+  }
+  // Same path as drag and drop: MediaManager saves an unsaved draft first (#165).
+  // #187: the file remembers which post asked for it.
+  function attachPostFile(file: File, index = 0) {
+    postFileTargets.current.set(file, index);
+    if (!droppedMediaFile && !slotUploadQueue.length) setDroppedMediaFile({ file, seq: Date.now() });
+    else setSlotUploadQueue((queue) => [...queue, file]);
+  }
+  function postTools(index: number, post: string) {
+    return (
+      <PostTools
+        index={index}
+        count={posts.length}
+        text={post}
+        readOnly={postReadOnly}
+        canThread={supportsThread}
+        singleLabel={activeLabel}
+        addBlocked={postEditBlocked}
+        attachBlocked={attachBlocked}
+        onAdd={() => insertPostAfter(index)}
+        onFile={(file) => attachPostFile(file, index)}
+        onDelete={() => deletePost(index)}
+        onDuplicate={() => insertPostAfter(index, post)}
+        onMove={(to) => moveThreadPost(index, to, true)}
+        onUnsync={mirror && role !== 'approver' && !loading ? unsyncActive : undefined}
+        refine={
+          <RefinePost
+            key={draftSessionKey + ':' + (editingOriginal ? 'original' : channel) + ':' + index + ':' + (record?.id ?? '')}
+            icon
+            postIndex={index}
+            current={post}
+            channel={channel}
+            format={selectedDestinations.find((d) => d.channel === channel)?.format}
+            brand={refineBrand}
+            disabled={locked || role === 'approver'}
+            blocked={postReadOnly || postEditBlocked}
+            onApply={(text) => updatePosts(posts.map((value, i) => (i === index ? text : value)))}
+          />
+        }
+      />
+    );
+  }
+  // #187: the pieces of one editable post, shared by the channel clones and the
+  // generic editor (channels without a clone).
+  const cloneId = isCloneChannel(channel) ? channel : null;
+  const cloneIdentityValue = cloneIdentity(postBrand?.name, postBrand?.handle);
+  function postDragProps(index: number) {
+    return {
+      draggable: posts.length > 1 && !locked,
+      'data-dragging': dragPostIndex === index ? 'true' : undefined,
+      'data-drop-target': dropPostIndex === index && dragPostIndex !== null && dragPostIndex !== index ? 'true' : undefined,
+      onDragStart: (event: ReactDragEvent<HTMLElement>) => {
+        if (posts.length < 2 || locked || event.target instanceof HTMLTextAreaElement) {
+          event.preventDefault();
+          return;
+        }
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/x-open-publisher-post', String(index));
+        setDragPostIndex(index);
+        setDropPostIndex(index);
+      },
+      onDragOver: (event: ReactDragEvent<HTMLElement>) => {
+        const hasPostDrag = dragPostIndex !== null || event.dataTransfer.types.includes('text/x-open-publisher-post');
+        if (!hasPostDrag || dragPostIndex === index) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        if (dropPostIndex !== index) setDropPostIndex(index);
+      },
+      onDragLeave: (event: ReactDragEvent<HTMLElement>) => {
+        if (dragPostIndex === null) return;
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null) && dropPostIndex === index) setDropPostIndex(null);
+      },
+      onDrop: (event: ReactDragEvent<HTMLElement>) => {
+        const transferred = event.dataTransfer.getData('text/x-open-publisher-post');
+        const parsed = transferred !== '' ? Number(transferred) : Number.NaN;
+        const from = dragPostIndex ?? (Number.isInteger(parsed) ? parsed : null);
+        if (from === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setDragPostIndex(null);
+        setDropPostIndex(null);
+        if (from !== index) moveThreadPost(from, index, true);
+      },
+      onDragEnd: () => {
+        setDragPostIndex(null);
+        setDropPostIndex(null);
+      },
+    };
+  }
+  function postHeading(index: number, post: string, brandHeader: boolean) {
+    return (
+      <div className="thread-post-heading">
+        <div className="thread-post-title">
+          {posts.length > 1 && (
+            <button
+              className="thread-drag-handle"
+              type="button"
+              disabled={locked}
+              draggable={!locked}
+              onClick={() => focusThreadPost(index)}
+              aria-label={`Reorder post ${index + 1} with Alt and arrow keys`}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              title="Drag or use Alt+Up/Down to reorder post"
+              onKeyDown={(event) => {
+                if (locked || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                const to = index + (event.key === 'ArrowUp' ? -1 : 1);
+                moveThreadPost(index, to);
+                document.querySelector<HTMLElement>(`[data-thread-post="${to}"] .thread-drag-handle`)?.focus();
+              }}
+            >
+              <GripVertical size={14} />
+            </button>
+          )}
+          {brandHeader && (
+            <div className="thread-post-brand-header">
+              <span className="thread-post-brand-name">{cloneIdentityValue.name}</span>
+              <span className="thread-post-brand-handle">@{cloneIdentityValue.handle}</span>
+              <span className="thread-post-counter">{index + 1}/{posts.length}</span>
+            </div>
+          )}
+          <AiDraftPopover
+            postIndex={index}
+            current={post}
+            channel={channel}
+            title={title}
+            contentType={contentType}
+            disabled={locked}
+            onApply={(text) => updatePosts(posts.map((value, i) => (i === index ? text : value)))}
+            onExpand={(channelId, variant) => {
+              setVersions((prev) => ({ ...prev, [channelId]: variant }));
+              addSuggestedChannel(channelId);
+            }}
+          />
+        </div>
+        {posts.length > 1 && (
+          <div className="thread-actions">
+            <button type="button" disabled={locked || index === 0} aria-label={`Move post ${index + 1} up`} title="Move up (Alt+Up)"
+              onClick={() => moveThreadPost(index, index - 1, true)}>↑</button>
+            <button type="button" disabled={locked || index === posts.length - 1} aria-label={`Move post ${index + 1} down`} title="Move down (Alt+Down)"
+              onClick={() => moveThreadPost(index, index + 1, true)}>↓</button>
+            <button type="button" disabled={locked || posts.length === 1} aria-label={`Delete post ${index + 1}`}
+              onClick={() => deletePost(index)}>Delete</button>
+          </div>
+        )}
+      </div>
+    );
+  }
+// #187: link cards in the editor clone, the same card the preview drawer shows.
+// Visual channels (Instagram, TikTok) never show link cards, as on the platforms.
+function cloneLinkCard(cloneId: CloneChannel | null, text: string, hasMedia: boolean) {
+  if (!cloneId || hasMedia || cloneId === 'Instagram' || cloneId === 'TikTok') return undefined;
+  const url = extractFirstUrl(text);
+  if (!url) return undefined;
+  return cloneId === 'LinkedIn'
+    ? <div className="op-pv-li-double-card" data-linkedin-double-card="true"><CloneLinkCard url={url} variant="linkedin" /></div>
+    : <CloneLinkCard url={url} variant={cloneId === 'X' ? 'x' : cloneId === 'Threads' ? 'threads' : cloneId === 'Bluesky' ? 'bluesky' : 'linkedin'} />;
+}
+
+  function postTextarea(index: number): CloneTextareaProps {
+    return {
+      id: `post-${index}`,
+      rows: 1,
+      placeholder: index ? 'Continue the thread…' : 'Start your post…',
+      readOnly: locked,
+      onKeyDown: (event) => {
+        if (event.key === 'Enter' && event.shiftKey && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+          if (!locked && !event.repeat) insertOrSplitPost(index, event.currentTarget.selectionStart);
+          return;
+        }
+        if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || locked) return;
+        const selection: [number, number] = [event.currentTarget.selectionStart, event.currentTarget.selectionEnd];
+        if (event.key === 'ArrowUp' && index > 0) {
+          event.preventDefault();
+          moveThreadPost(index, index - 1, true, selection);
+        } else if (event.key === 'ArrowDown' && index < posts.length - 1) {
+          event.preventDefault();
+          moveThreadPost(index, index + 1, true, selection);
+        }
+      },
+      onChange: (e) => updatePosts(posts.map((text, i) => (i === index ? e.target.value : text))),
+    };
+  }
+  function postMeta(index: number, post: string, heading?: ReactNode) {
+    const { charCount, maxChars } = editorCount(channel, post, destinationsForCount);
+    return (
+      <div className="thread-post-meta ccl-chrome" role="toolbar" aria-label={'Post ' + (index + 1) + ' tools'}>
+        {heading}
+        <CharacterCount text={post} channel={channel} destinations={destinationsForCount} />
+        {maxChars && charCount > maxChars && (
+          <button type="button" className="split-long-post-btn" data-split-long-post={index} disabled={locked} onClick={() => splitLongPost(index)}>
+            <Scissors size={12} aria-hidden="true" />
+            Auto-split
+          </button>
+        )}
+        {postTools(index, post)}
+      </div>
+    );
+  }
+  const singleCopyTextarea: CloneTextareaProps = {
+    id: 'copy',
+    placeholder: 'What would you like to share?',
+    readOnly: locked,
+    onChange: (e) => {
+      const value = e.target.value;
+      setVersions((prev) => ({ ...prev, [versionKey]: value }));
+    },
+  };
+  const singleCopyMeta = (
+    <div className="thread-post-meta ccl-chrome" role="toolbar" aria-label={'Post tools for ' + channelName}>
+      <CharacterCount text={copy} channel={channel} destinations={destinationsForCount} />
+      {postTools(0, copy)}
+    </div>
+  );
   return (
     <div
       className={`publisher${sidebar ? '' : ' compact'}${focusMode && mode === 'write' ? ' focus-mode' : ''}`}
@@ -1534,7 +2043,7 @@ export default function Home() {
             <span className="op-connect-apps-topbar">
               <ConnectAppsLink compact />
             </span>
-            <div className="sl-header-tabs" ref={setHeaderTabs} hidden={mode !== 'write'} />
+            <div className="sl-header-channels" ref={setHeaderChannels} hidden={mode !== 'write'} />
             {mode !== 'write' && (
               <strong>{mode === 'plan' ? t('Plan') : t('Analyze')}</strong>
             )}
@@ -1554,98 +2063,110 @@ export default function Home() {
             {mode === 'write' && (
               <button
                 type="button"
-                className="focus-toggle-button"
+                className="topbar-icon-btn"
+                aria-pressed={view === 'preview'}
+                title={view === 'preview' ? 'Back to editor' : 'Preview'}
+                onClick={() => setView(view === 'preview' ? 'write' : 'preview')}
+              >
+                <Eye size={15} aria-hidden="true" />
+              </button>
+            )}
+            {mode === 'write' && (
+              <button
+                type="button"
+                className="topbar-icon-btn"
+                title="Open AI chat"
+                aria-label="Open AI chat"
+                onClick={() => document.dispatchEvent(new CustomEvent(COMPOSER_CHAT_EVENT))}
+              >
+                <MessageSquare size={15} aria-hidden="true" />
+              </button>
+            )}
+            {mode === 'write' && (
+              <button
+                type="button"
+                className="focus-toggle-button topbar-icon-btn"
                 data-focus-toggle="true"
                 aria-pressed={focusMode}
                 title={focusMode ? 'Exit Focus mode (Esc)' : 'Toggle Focus mode (Cmd+Shift+F)'}
                 onClick={() => setFocusMode((current) => !current)}
               >
                 {focusMode ? (
-                  <Minimize2 size={14} aria-hidden="true" />
+                  <Minimize2 size={15} aria-hidden="true" />
                 ) : (
-                  <Maximize2 size={14} aria-hidden="true" />
+                  <Maximize2 size={15} aria-hidden="true" />
                 )}
-                <span>{focusMode ? t('Exit focus') : t('Focus')}</span>
-                <kbd aria-hidden="true" data-shortcut="⌘⇧F" />
               </button>
             )}
             <button
-              className="save-button"
+              className="save-button topbar-icon-btn"
               disabled={saving || !dirty || !signedIn}
+              data-unsaved={dirty && !saving && !loading && signedIn ? 'true' : undefined}
+              title={saving ? 'Saving…' : 'Save draft (⌘S)'}
+              aria-label={saving ? 'Saving…' : 'Save draft'}
               onClick={save}
             >
-              {loading
-                ? 'Opening…'
-                : saving
-                  ? (setOperation ? 'Processing set…' : 'Saving…')
-                  : t('Save draft')}
-              {!saving && <kbd aria-hidden="true" data-shortcut="⌘S" />}
+              <Save size={15} aria-hidden="true" />
             </button>
             {mode === 'write' && (
-              <button
-                type="button"
-                className="topbar-schedule-btn"
-                data-topbar-schedule="true"
-                disabled={hasBlockingErrors}
-                data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
-                title={
-                  hasBlockingErrors
-                    ? 'Fix channel errors before scheduling'
-                    : orchestrationAction.scheduled
-                      ? 'Review scheduled publication'
-                      : 'Choose a time in America/Lima'
-                }
-                onClick={() => {
-                  if (focusMode) setFocusMode(false);
-                  if (view === 'preview') setView('write');
-                  requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                      if (orchestrationAction.scheduled && orchestrationAction.canPublish) {
-                        orchestrationRef.current?.publish();
-                      } else {
-                        orchestrationRef.current?.focusSchedule();
-                      }
-                    });
-                  });
-                }}
-              >
-                <CalendarClock size={14} aria-hidden="true" />
-                <span>{t('Schedule')}</span>
-              </button>
-            )}
-            {mode === 'write' && (
-              <button
-                type="button"
-                className="topbar-preview-btn"
-                data-topbar-preview="true"
-                disabled={
-                  !orchestrationAction.canPreview ||
-                  orchestrationAction.previewing
-                }
-                title={
-                  orchestrationAction.previewing
-                    ? 'Preparing payload preview…'
-                    : !record || dirty
-                      ? 'Save the draft to preview the payload'
-                      : 'Preview the payload'
-                }
-                onClick={() => {
-                  if (focusMode) setFocusMode(false);
-                  orchestrationRef.current?.preview();
-                }}
-              >
-                <Play size={13} aria-hidden="true" />
-                <span>
-                  {orchestrationAction.previewing
-                    ? 'Preparing…'
-                    : t('Preview payload')}
-                </span>
-              </button>
+              <div className="topbar-schedule-wrap" ref={schedulePopoverRef}>
+                <button
+                  type="button"
+                  className="topbar-schedule-btn"
+                  data-topbar-schedule="true"
+                  disabled={hasBlockingErrors}
+                  data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
+                  aria-describedby={hasBlockingErrors ? 'publish-blocked-reason' : undefined}
+                  aria-haspopup="dialog"
+                  aria-expanded={scheduleOpen}
+                  aria-controls="schedule-popover"
+                  title={hasBlockingErrors ? publishBlockedReason : 'Choose a time in America/Lima'}
+                  onClick={() => void openSchedule()}
+                >
+                  <CalendarClock size={14} aria-hidden="true" />
+                  <span>{t('Schedule')}</span>
+                </button>
+                {scheduleOpen && (
+                  <dialog open className="schedule-popover" id="schedule-popover" aria-label="Schedule post" data-schedule-popover="true">
+                    <strong>Schedule post</strong>
+                    {saving ? (
+                      <output data-schedule-status="saving">Saving draft…</output>
+                    ) : (
+                      <>
+                        <label>
+                          Date and time (America/Lima)
+                          <input type="datetime-local" data-schedule-input="true" ref={(el) => el?.focus({ preventScroll: true })}
+                            value={orchestrationAction.schedule ?? ''}
+                            onChange={(event) => orchestrationRef.current?.setSchedule(event.target.value)} />
+                        </label>
+                        {(scheduleNote || orchestrationAction.blockedReason || orchestrationAction.error) && (
+                          <output data-schedule-status="blocked">
+                            {scheduleNote || orchestrationAction.error || orchestrationAction.blockedReason}
+                          </output>
+                        )}
+                        <div className="schedule-popover-actions">
+                          <button type="button" data-schedule-cancel="true" onClick={() => setScheduleOpen(false)}>Cancel</button>
+                          <button type="button" className="schedule-popover-confirm" data-schedule-confirm="true"
+                            disabled={!orchestrationAction.canPublish || hasBlockingErrors || !orchestrationAction.schedule}
+                            title="Review the targets before anything is scheduled"
+                            onClick={() => {
+                              setScheduleOpen(false);
+                              // Opens the review dialog; nothing is scheduled until it is confirmed there.
+                              orchestrationRef.current?.publish();
+                            }}>Review schedule</button>
+                        </div>
+                      </>
+                    )}
+                  </dialog>
+                )}
+              </div>
             )}
             {mode === 'write' && !orchestrationAction.scheduled && (
               <button type="button" data-topbar-publish="true" className="topbar-publish-btn"
                 disabled={!orchestrationAction.canPublish || hasBlockingErrors}
                 data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
+                aria-describedby={hasBlockingErrors ? 'publish-blocked-reason' : undefined}
+                title={hasBlockingErrors ? publishBlockedReason : orchestrationAction.canPublish ? 'Publish now (asks for confirmation)' : orchestrationAction.blockedReason || undefined}
                 onClick={() => {
                   if (focusMode) setFocusMode(false);
                   orchestrationRef.current?.publish();
@@ -1921,7 +2442,7 @@ export default function Home() {
             />
           )}
           {signedIn && <PublicationSetPicker value={publicationSet} onChange={setPublicationSet} onBusyChange={busy => {setSaving(busy); setSetOperation(busy);}} disabled={saving} canEdit={role === 'administrator' || role === 'editor'} />}
-          <div className="composer-shell" data-view={view}>
+          <div className="composer-shell uc-shell" data-view={view} ref={setComposerShell}>
             <section className="composer">
               {focusMode && (
                 <div className="focus-mode-bar" data-focus-mode-bar="true">
@@ -2151,19 +2672,24 @@ export default function Home() {
                   )}
                 </div>
               )}
-              <ComposerChannels
-                draftId={record?.id || null}
-                value={selectedDestinations}
-                disabled={loading || saving || role === 'approver'}
-                onChange={changeDestinations}
-              >
-                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
-              </ComposerChannels>
-              {headerTabs ? createPortal(
-                <ComposerTabs channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} />,
-                headerTabs,
+              {headerChannels ? createPortal(
+                <ComposerChannels
+                  draftId={record?.id || null}
+                  value={selectedDestinations}
+                  disabled={loading || saving || role === 'approver'}
+                  onChange={changeDestinations}
+                  activeChannel={activeTab}
+                  primaryChannel={primaryChannel}
+                  onActivate={selectCopyTab}
+                  isCustom={channelIsCustom}
+                  errors={channelErrorMessages}
+                />,
+                headerChannels,
               ) : null}
-              <div className="composer-panes" id="composer-copy-panel" role="tabpanel" aria-labelledby={'composer-tab-' + (editingOriginal ? 'original' : channel)}>
+              <div className="uc-brand-slot" hidden>
+                <DraftBrandBar draftId={record?.id || null} channels={selectedDestinations.map((d) => d.channel)} pendingBrand={newDraftBrand} onPendingBrand={setPendingBrand} disabled={saving || loading || role === 'approver'} />
+              </div>
+              <div className="composer-panes" id="composer-copy-panel">
                 <div
                   hidden={view === 'preview'}
                   className="writing-area"
@@ -2209,21 +2735,17 @@ export default function Home() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
-                  {!editingOriginal && (
+                  {syncRow}
+                  {syncHints}
+                  {activeTab && (
                     <ComposerChannelSettings
                       destination={selectedDestinations.find((d) => d.channel === channel) ?? { channel, format: formatsFor(channel)[0].id }}
                       draftId={record?.id || null}
                       defaultConnectors={connectorCatalog}
                       disabled={loading || saving || role === 'approver'}
-                      custom={custom}
                       onFormat={(format) => changeDestinations(selectedDestinations.some((d) => d.channel === channel)
                         ? selectedDestinations.map((d) => d.channel === channel ? { ...d, format } : d)
                         : [...selectedDestinations, { channel, format }])}
-                      onRestore={() => setVersions((prev) => {
-                        const next = { ...prev };
-                        delete next[versionKey];
-                        return next;
-                      })}
                       onRemove={() => {
                         changeDestinations(selectedDestinations.filter((d) => d.channel !== channel));
                         setCopyTab(null);
@@ -2234,263 +2756,62 @@ export default function Home() {
                     htmlFor={supportsThread ? 'post-0' : 'copy'}
                     className="sr-only"
                   >
-                    {editingOriginal ? 'Original copy' : 'Copy for ' + channelName + (isPostizCopy ? ' · Postiz' : '')}
+                    {editingOriginal ? 'Original copy' + (activeTab ? ' for ' + channelName : '') : 'Copy for ' + channelName + (isPostizCopy ? ' · Postiz' : '') + (mirror ? ', synced with ' + primaryLabel + ' (read-only)' : '')}
                   </label>
                   {supportsThread ? (
                     <div
                       className="thread-editor"
                       aria-label={`Posts for ${channelName}`}
+                      data-synced-mirror={mirror ? 'true' : undefined}
                     >
-                      {posts.map((post, index) => (
-                        <div
-                          className="thread-post"
-                          key={index}
-                          data-thread-post={index}
-                          draggable={posts.length > 1 && !loading}
-                          data-dragging={dragPostIndex === index ? 'true' : undefined}
-                          data-drop-target={
-                            dropPostIndex === index &&
-                            dragPostIndex !== null &&
-                            dragPostIndex !== index
-                              ? 'true'
-                              : undefined
-                          }
-                          onDragStart={(event) => {
-                            if (posts.length < 2 || loading) {
-                              event.preventDefault();
-                              return;
-                            }
-                            if (event.target instanceof HTMLTextAreaElement) {
-                              event.preventDefault();
-                              return;
-                            }
-                            event.dataTransfer.effectAllowed = 'move';
-                            event.dataTransfer.setData('text/x-open-publisher-post', String(index));
-                            setDragPostIndex(index);
-                            setDropPostIndex(index);
-                          }}
-                          onDragOver={(event) => {
-                            const hasPostDrag =
-                              dragPostIndex !== null ||
-                              event.dataTransfer.types.includes('text/x-open-publisher-post');
-                            if (!hasPostDrag || dragPostIndex === index) return;
-                            event.preventDefault();
-                            event.dataTransfer.dropEffect = 'move';
-                            if (dropPostIndex !== index) setDropPostIndex(index);
-                          }}
-                          onDragLeave={(event) => {
-                            if (dragPostIndex === null) return;
-                            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && dropPostIndex === index) {
-                              setDropPostIndex(null);
-                            }
-                          }}
-                          onDrop={(event) => {
-                            const transferred = event.dataTransfer.getData('text/x-open-publisher-post');
-                            const parsed = transferred !== '' ? Number(transferred) : Number.NaN;
-                            const from = dragPostIndex ?? (Number.isInteger(parsed) ? parsed : null);
-                            if (from === null) return;
-                            event.preventDefault();
-                            event.stopPropagation();
-                            setDragPostIndex(null);
-                            setDropPostIndex(null);
-                            if (from !== index) moveThreadPost(from, index, true);
-                          }}
-                          onDragEnd={() => {
-                            setDragPostIndex(null);
-                            setDropPostIndex(null);
-                          }}
-                        >
-                          <span className="thread-node" aria-hidden="true">{(() => {
-                            const id = record ? library.assignments[record.id] : newDraftBrand;
-                            const name = library.brands.find((item) => item.id === id)?.name;
-                            if (!name) return 'OP';
-                            if (name === 'TheVeller') return 'TV';
-                            if (name === 'DistilledBrew') return 'DB';
-                            return name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
-                          })()}</span>
-                          <div className="thread-post-heading">
-                            <div className="thread-post-title">
-                              {posts.length > 1 && (
-                                <button
-                                  className="thread-drag-handle"
-                                  type="button"
-                                  disabled={loading}
-                                  draggable={!loading}
-                                  onClick={() => focusThreadPost(index)}
-                                  aria-label={`Reorder post ${index + 1} with Alt and arrow keys`}
-                                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                                  title="Drag or use Alt+Up/Down to reorder post"
-                                  onKeyDown={(event) => {
-                                    if (loading || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-                                    event.preventDefault();
-                                    const to = index + (event.key === 'ArrowUp' ? -1 : 1);
-                                    moveThreadPost(index, to);
-                                    document.querySelector<HTMLElement>(
-                                      `[data-thread-post="${to}"] .thread-drag-handle`,
-                                    )?.focus();
-                                  }}
-                                >
-                                  <GripVertical size={14} />
-                                </button>
-                              )}
-                              <label htmlFor={`post-${index}`}>
-                                Post {index + 1}
-                              </label>
-                              <AiDraftPopover
-                                postIndex={index}
-                                current={post}
-                                channel={channel}
-                                title={title}
-                                contentType={contentType}
-                                disabled={loading}
-                                onApply={(text) =>
-                                  updatePosts(posts.map((value, i) => (i === index ? text : value)))
-                                }
-                                onExpand={(channelId, variant) => {
-                                  setVersions((prev) => ({ ...prev, [channelId]: variant }));
-                                  addSuggestedChannel(channelId);
-                                }}
-                              />
-                              <RefinePost
-                                key={draftSessionKey + ':' + (editingOriginal ? 'original' : channel) + ':' + index + ':' + (record?.id ?? '')}
-                                postIndex={index}
-                                current={post}
-                                channel={channel}
-                                format={selectedDestinations.find((d) => d.channel === channel)?.format}
-                                brand={library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name}
-                                disabled={loading || role === 'approver'}
-                                onApply={(text) => updatePosts(posts.map((value, i) => (i === index ? text : value)))}
-                              />
-                            </div>
-                            {posts.length > 1 && (
-                              <div className="thread-actions">
-                                <button
-                                  type="button"
-                                  disabled={loading || index === 0}
-                                  aria-label={`Move post ${index + 1} up`}
-                                  title="Move up (Alt+Up)"
-                                  onClick={() => moveThreadPost(index, index - 1, true)}
-                                >
-                                  ↑
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={loading || index === posts.length - 1}
-                                  aria-label={`Move post ${index + 1} down`}
-                                  title="Move down (Alt+Down)"
-                                  onClick={() => moveThreadPost(index, index + 1, true)}
-                                >
-                                  ↓
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={loading || posts.length === 1}
-                                  aria-label={`Delete post ${index + 1}`}
-                                  onClick={() =>
-                                    updatePosts(
-                                      posts.filter((_, i) => i !== index),
-                                    )
-                                  }
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                      {cloneId ? (
+                        // #187: the editor IS the post: each post renders as the channel clone
+                        // with its textarea exactly where the platform shows the text.
+                        <CloneFrame channel={cloneId} attrs={{ 'data-editor-clone': cloneId }}>
+                          {posts.map((post, index) => (
+                            <ClonePost
+                              key={index}
+                              channel={cloneId}
+                              identity={cloneIdentityValue}
+                              index={index}
+                              count={posts.length}
+                              media={cloneMediaOfPost(index)}
+                              mediaAttrs={{ 'data-post-inline-media': 'true', 'data-post-media-for': String(index) }}
+                              afterMedia={cloneLinkCard(cloneId, post, cloneMediaOfPost(index).length > 0)}
+                              attrs={{ className: 'ccl-editor-post', 'data-thread-post': String(index), ...postDragProps(index) }}
+                              body={
+                                <CloneEditor
+                                  channel={cloneId}
+                                  value={post}
+                                  prefix={cloneId === 'Instagram' ? cloneIdentityValue.handle : undefined}
+                                  textarea={postTextarea(index)}
+                                />
+                              }
+                              footer={postMeta(index, post, postHeading(index, post, false))}
+                            />
+                          ))}
+                        </CloneFrame>
+                      ) : posts.map((post, index) => (
+                        <div className="thread-post" key={index} data-thread-post={index} {...postDragProps(index)}>
+                          <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
+                          {postHeading(index, post, true)}
                           <textarea
-                            id={`post-${index}`}
-                            rows={1}
+                            {...postTextarea(index)}
+                            value={post}
                             ref={(field) => {
                               if (!field || CSS.supports('field-sizing', 'content')) return;
                               field.style.height = 'auto';
                               field.style.height = `${field.scrollHeight}px`;
                             }}
-                            placeholder={
-                              index
-                                ? 'Continue the thread…'
-                                : 'Start your post…'
-                            }
-                            readOnly={loading}
-                            value={post}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' && event.shiftKey && (event.metaKey || event.ctrlKey)) {
-                                event.preventDefault();
-                                if (!loading && !event.repeat) {
-                                  insertOrSplitPost(index, event.currentTarget.selectionStart);
-                                }
-                                return;
-                              }
-                              if (
-                                event.altKey &&
-                                !event.metaKey &&
-                                !event.ctrlKey &&
-                                !event.shiftKey &&
-                                event.key === 'ArrowUp' &&
-                                index > 0 &&
-                                !loading
-                              ) {
-                                event.preventDefault();
-                                moveThreadPost(index, index - 1, true, [
-                                  event.currentTarget.selectionStart,
-                                  event.currentTarget.selectionEnd,
-                                ]);
-                                return;
-                              }
-                              if (
-                                event.altKey &&
-                                !event.metaKey &&
-                                !event.ctrlKey &&
-                                !event.shiftKey &&
-                                event.key === 'ArrowDown' &&
-                                index < posts.length - 1 &&
-                                !loading
-                              ) {
-                                event.preventDefault();
-                                moveThreadPost(index, index + 1, true, [
-                                  event.currentTarget.selectionStart,
-                                  event.currentTarget.selectionEnd,
-                                ]);
-                              }
-                            }}
-                            onChange={(e) =>
-                              updatePosts(
-                                posts.map((text, i) =>
-                                  i === index ? e.target.value : text,
-                                ),
-                              )
-                            }
                           />
-                          <small className="thread-post-meta">
-                            <CharacterCount text={post} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
-                            {(() => {
-                              const { charCount, maxChars } =
-                                editorCount(channel, post, parseDestinations(channelSettings.destinations));
-                              if (!maxChars || charCount <= maxChars) return null;
-                              return (
-                                <button
-                                  type="button"
-                                  className="split-long-post-btn"
-                                  data-split-long-post={index}
-                                  disabled={loading}
-                                  onClick={() => splitLongPost(index)}
-                                >
-                                  <Scissors size={12} aria-hidden="true" />
-                                  Auto-split
-                                </button>
-                              );
-                            })()}
-                            {post.trim() && (() => {
-                              const count = editorCount(channel, post, parseDestinations(channelSettings.destinations));
-                              return count.maxChars && count.charCount > count.maxChars ? <span>Shorten or split this post</span> : null;
-                            })()}
-                          </small>
+                          <PostMedia items={mediaOfPost(index)} />
+                          {postMeta(index, post)}
                         </div>
                       ))}
                       <button
                         type="button"
                         className="add-thread-post"
-                        disabled={loading}
+                        disabled={locked}
                         onClick={appendPost}
                       >
                         + Add post to thread <kbd aria-hidden="true" data-shortcut="⌘⇧↵" />
@@ -2507,17 +2828,41 @@ export default function Home() {
                         </span>
                       </div>
                     </div>
+                  ) : cloneId ? (
+                    <CloneFrame channel={cloneId} attrs={{ 'data-editor-clone': cloneId, 'data-single-copy': channel, 'data-synced-mirror': mirror ? 'true' : undefined }}>
+                      <ClonePost
+                        channel={cloneId}
+                        identity={cloneIdentityValue}
+                        media={cloneMediaOfPost(0)}
+                        mediaAttrs={{ 'data-post-inline-media': 'true', 'data-post-media-for': '0' }}
+                        afterMedia={cloneLinkCard(cloneId, copy, cloneMediaOfPost(0).length > 0)}
+                        attrs={{ className: 'ccl-editor-post single-copy-post' }}
+                        body={
+                          <CloneEditor
+                            channel={cloneId}
+                            value={copy}
+                            prefix={cloneId === 'Instagram' ? cloneIdentityValue.handle : undefined}
+                            textarea={singleCopyTextarea}
+                          />
+                        }
+                        footer={singleCopyMeta}
+                      />
+                    </CloneFrame>
                   ) : (
-                    <textarea
-                      id="copy"
-                      placeholder="What would you like to share?"
-                      readOnly={loading}
-                      value={copy}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setVersions((prev) => ({ ...prev, [versionKey]: value }));
-                      }}
-                    />
+                    <div className="thread-post single-copy-post" data-single-copy={channel} data-synced-mirror={mirror ? 'true' : undefined}>
+                      <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
+                      <div className="thread-post-heading">
+                        <div className="thread-post-title">
+                          <div className="thread-post-brand-header">
+                            <span className="thread-post-brand-name">{cloneIdentityValue.name}</span>
+                            <span className="thread-post-brand-handle">@{cloneIdentityValue.handle}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <textarea {...singleCopyTextarea} value={copy} />
+                      <PostMedia items={mediaOfPost(0)} />
+                      {singleCopyMeta}
+                    </div>
                   )}
                   <MediaManager
                     key={draftSessionKey}
@@ -2539,7 +2884,12 @@ export default function Home() {
                         setSlotUploadQueue((queue) => queue.slice(1));
                       }
                     }}
-                    onAttach={(id, attached) => {
+                    onAttach={(id, attached, file) => {
+                      const target = file ? postFileTargets.current.get(file) : undefined;
+                      if (target !== undefined) {
+                        postFileTargets.current.delete(file!);
+                        setPostMediaMap((map) => ({ ...map, [id]: target }));
+                      }
                       if (attached?.previewUrl) {
                         const existing = localMediaUrlsRef.current[id];
                         if (existing && existing !== attached.previewUrl) {
@@ -2567,6 +2917,11 @@ export default function Home() {
                         previous.filter((item) => item.id !== id),
                       );
                       setMediaIds((ids) => ids.filter((value) => value !== id));
+                      setPostMediaMap((map) => {
+                        const next = { ...map };
+                        delete next[id];
+                        return next;
+                      });
                       setVariantGroups(previous => {
                         const next = { ...previous };
                         delete next[id];
@@ -2594,24 +2949,13 @@ export default function Home() {
                   </>}
                   <details className="uc-secondary">
                     <summary>Checks and settings</summary>
-                <DraftLimitChecks
+                  <DraftLimitChecks
                     destinations={parseDestinations(channelSettings.destinations)}
                     title={title}
                     bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
                     settings={channelSettings}
                     hasMedia={mediaIds.length > 0}
                     mediaIds={mediaIds}
-                  />
-                  <ProviderDryRuns
-                    unsavedComposer
-                    defaultConnectors={connectorCatalog}
-                    draftId={record?.id ?? null}
-                    destinations={parseDestinations(channelSettings.destinations)}
-                    title={title}
-                    bodyFor={(destinationChannel) => limitCheckChannelCopy(versions, base, destinationChannel, postizCopy && Object.hasOwn(postizFields, destinationChannel))}
-                    settings={channelSettings}
-                    mediaIds={mediaIds}
-                    onRestreamFileIdChange={(value) => setChannelSettings((prev) => ({ ...prev, restream_file_id: value }))}
                   />
                   {(editingOriginal ? inferFamilies(selectedDestinations) : selectedDestinations.filter((d) => d.channel === channel).map(familyForDestination))
                     .filter((family) => selectedDestinations.length > 0 || family !== 'social')
@@ -2744,8 +3088,19 @@ export default function Home() {
                   </div>
                 </div>
               <div className="preview-area uc-preview">
-                <div className="uc-preview-head">Preview</div>
-                {(editingOriginal && selectedDestinations.length ? selectedDestinations.map((d) => d.channel) : [channel]).map((previewChannel) => {
+                <div className="uc-preview-head">
+                  <span>Preview</span>
+                  <button type="button" title="Close preview" aria-label="Close preview" onClick={() => setView('write')}>
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </div>
+                {(editingOriginal && selectedDestinations.length
+                  ? sortChannelIdsByPopularity(
+                      selectedDestinations.map((d) => d.channel),
+                      (id) => channelCatalog.find((c) => c.id === id)?.name ?? id,
+                    )
+                  : [channel]
+                ).map((previewChannel) => {
                   const postiz = postizCopy && Object.hasOwn(postizFields, previewChannel);
                   const body = channelCopy(versions, base, previewChannel, !editingOriginal && postiz);
                   return (
@@ -2796,12 +3151,11 @@ export default function Home() {
                 })}
               </div>
               </div>
-              <output className="draft-notice">
-                {message ||
-                  (record
-                    ? 'Team draft · Version ' + record.revision
-                    : 'Save your draft to continue on another device.')}
-              </output>
+              {message && (
+                <output className="composer-status" data-composer-status="true" aria-live="polite">
+                  {message}
+                </output>
+              )}
             </section>
             <aside className="inspector">
               <details className="inspector-tools" data-inspector-tools="true">
@@ -2864,7 +3218,6 @@ export default function Home() {
                 postiz={isPostizCopy}
                 publicationSet={publicationSet}
                 actionRef={orchestrationRef}
-                onPreviewed={refreshQueueCount}
                 onActionStateChange={setOrchestrationAction}
                 onSetting={(key, value) =>
                   setChannelSettings((prev) => {
@@ -2974,10 +3327,6 @@ export default function Home() {
               </details>
             </aside>
           </div>
-          <footer className="desk-footer">
-            <span>Fewer tabs. More room to write.</span>
-            <span>Open Publisher / Crafter Station</span>
-          </footer>
           <div className="mobile-action-bar" data-mobile-action-bar="true" role="toolbar" aria-label="Composer actions">
             <button
               type="button"
@@ -3060,8 +3409,13 @@ export default function Home() {
           </section>
         )}
       {mode === 'write' && signedIn && (
-        <CascadeAiToolbar
-          key={draftSessionKey + ':' + (record?.id ?? 'new')}
+        <ComposerAssistant
+          draftId={record?.id ?? null}
+          title={title}
+          activeChannel={editingOriginal ? null : channel}
+          activeText={copy}
+          onApplyOriginal={(text) => setBase(text)}
+          key={draftSessionKey}
           original={base}
           channels={selectedDestinations
             .filter((d, i, all) => all.findIndex((other) => other.channel === d.channel) === i)
