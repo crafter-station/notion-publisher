@@ -1006,3 +1006,79 @@ html .publisher.compact .mobile-mode-switcher { display: none; }
   .publisher .uc-sync-action { height: 36px; min-height: 36px; }
   .publisher .uc-sync-remove { width: 36px; }
 }
+
+/* ================================================================
+   #184 — Per-post tools: tooltips, More menu, inline media
+   ================================================================ */
+.publisher .thread-post-toolbar { position: relative; }
+.publisher .post-tool { position: relative; display: inline-flex; }
+.publisher .post-toolbar-btn[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+.publisher .post-toolbar-btn[aria-disabled='true']:hover { background: transparent; color: var(--op-quiet); }
+.publisher .post-toolbar-btn:focus-visible { outline: 2px solid var(--op-ink); outline-offset: 1px; }
+.publisher .post-tool-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: max-content;
+  max-width: 240px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--op-ink);
+  color: var(--op-canvas);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+/* Shown on hover and keyboard focus; Escape dismisses it, and it hides while its menu or dialog is open. */
+.publisher .post-tool:not([data-tip-dismissed]):not(:has(> [aria-expanded='true'])):hover > .post-tool-tip,
+.publisher .post-tool:not([data-tip-dismissed]):not(:has(> [aria-expanded='true'])):has(> .post-toolbar-btn:focus-visible) > .post-tool-tip { opacity: 1; visibility: visible; }
+.publisher .post-tools-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 4px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: var(--op-canvas);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+.publisher .post-tools-menu [role='menuitem'] {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--op-ink);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.publisher .post-tools-menu [role='menuitem'] small { grid-column: 2; color: var(--op-quiet); font-size: 11px; }
+.publisher .post-tools-menu [role='menuitem']:hover:not([aria-disabled='true']),
+.publisher .post-tools-menu [role='menuitem']:focus-visible { background: var(--op-hover); outline: none; }
+.publisher .post-tools-menu [role='menuitem'][aria-disabled='true'] { color: var(--op-quiet); cursor: default; }
+.publisher .post-tools-menu [role='menuitem'][aria-disabled='true'] > svg { opacity: 0.5; }
+.publisher .post-tools-menu-note { margin: 2px 4px 4px; padding: 6px 8px; border-radius: 6px; background: var(--op-chrome); color: var(--op-quiet); font-size: 12px; line-height: 16px; }
+.publisher .post-tools-note:empty { display: none; }
+.publisher .post-tools-note { position: absolute; top: calc(100% + 4px); right: 0; padding: 2px 8px; border-radius: 6px; background: var(--op-chrome); font-size: 12px; white-space: nowrap; }
+.publisher .post-inline-media { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.publisher .post-inline-media li { overflow: hidden; width: 120px; height: 120px; border: 1px solid var(--op-line); border-radius: 12px; background: var(--op-chrome); }
+.publisher .post-inline-media img, .publisher .post-inline-media video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.publisher .post-inline-media span { display: flex; align-items: center; justify-content: center; height: 100%; padding: 8px; font-size: 12px; color: var(--op-quiet); overflow-wrap: anywhere; text-align: center; }
+.publisher .composer-shell.uc-shell .thread-post > .post-inline-media { grid-column: 2; grid-row: 3; }
+.publisher .composer-shell.uc-shell .thread-post:has(> .post-inline-media) > .thread-post-meta { grid-row: 4; }
+.publisher .composer-shell.uc-shell .thread-post:has(> .post-inline-media) > .thread-node { grid-row: 1 / 5; }
+/* Show upload progress and messages even before the first chip exists. */
+.publisher .composer-shell.uc-shell .media-manager:has(.op-media-progress, output) { display: block; }

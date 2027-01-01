@@ -15,6 +15,7 @@ import { ChannelLogo } from '../components/brand-logo';
 import { ConnectAppsLink } from '../components/connect-apps-rail';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
+import { PostMedia, PostTools } from '../components/post-tools';
 import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
 import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
@@ -74,7 +75,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, ImagePlus, Link2, Maximize2, MessageSquare, Minimize2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Save, Scissors, Settings2, Smartphone, Sparkles, Trash2, Unlink, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, Link2, Maximize2, MessageSquare, Minimize2, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Save, Scissors, Settings2, Smartphone, Trash2, Unlink, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -1553,6 +1554,68 @@ export default function Home() {
     if (editingOriginal) setBase(nextThread);
     else setVersions((prev) => ({ ...prev, [versionKey]: nextThread }));
   }
+  // #184: per-post toolbar actions. A synced channel is read-only here; its
+  // modifying actions explain why and offer "Edit separately" instead.
+  const postReadOnly = mirror
+    ? activeLabel + ' is synced with ' + primaryLabel + '. Choose Edit separately to change it here.'
+    : undefined;
+  const postEditBlocked = loading ? 'The draft is still loading'
+    : role === 'approver' ? 'Approvers cannot edit posts' : undefined;
+  const attachBlocked = !signedIn ? 'Sign in to attach media'
+    : role === 'approver' ? 'Approvers cannot attach media'
+    : loading || saving ? 'Wait until the draft finishes saving' : undefined;
+  const refineBrand = library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name;
+  const inlineMedia = mediaIds.map((id) => previewMedia.find((m) => m.id === id) ?? { id, mime: '' });
+  function insertPostAfter(index: number, text = '') {
+    const next = [...posts];
+    next.splice(index + 1, 0, text);
+    updatePosts(next);
+    focusThreadPost(index + 1);
+  }
+  function deletePost(index: number) {
+    if (posts.length < 2) return;
+    updatePosts(posts.filter((_, i) => i !== index));
+    focusThreadPost(Math.max(0, index - 1));
+  }
+  // Same path as drag and drop: MediaManager saves an unsaved draft first (#165).
+  function attachPostFile(file: File) {
+    if (!droppedMediaFile && !slotUploadQueue.length) setDroppedMediaFile({ file, seq: Date.now() });
+    else setSlotUploadQueue((queue) => [...queue, file]);
+  }
+  function postTools(index: number, post: string) {
+    return (
+      <PostTools
+        index={index}
+        count={posts.length}
+        text={post}
+        readOnly={postReadOnly}
+        canThread={supportsThread}
+        singleLabel={activeLabel}
+        addBlocked={postEditBlocked}
+        attachBlocked={attachBlocked}
+        onAdd={() => insertPostAfter(index)}
+        onFile={attachPostFile}
+        onDelete={() => deletePost(index)}
+        onDuplicate={() => insertPostAfter(index, post)}
+        onMove={(to) => moveThreadPost(index, to, true)}
+        onUnsync={mirror && role !== 'approver' && !loading ? unsyncActive : undefined}
+        refine={
+          <RefinePost
+            key={draftSessionKey + ':' + (editingOriginal ? 'original' : channel) + ':' + index + ':' + (record?.id ?? '')}
+            icon
+            postIndex={index}
+            current={post}
+            channel={channel}
+            format={selectedDestinations.find((d) => d.channel === channel)?.format}
+            brand={refineBrand}
+            disabled={locked || role === 'approver'}
+            blocked={postReadOnly || postEditBlocked}
+            onApply={(text) => updatePosts(posts.map((value, i) => (i === index ? text : value)))}
+          />
+        }
+      />
+    );
+  }
   return (
     <div
       className={`publisher${sidebar ? '' : ' compact'}${focusMode && mode === 'write' ? ' focus-mode' : ''}`}
@@ -2575,16 +2638,6 @@ export default function Home() {
                                   addSuggestedChannel(channelId);
                                 }}
                               />
-                              <RefinePost
-                                key={draftSessionKey + ':' + (editingOriginal ? 'original' : channel) + ':' + index + ':' + (record?.id ?? '')}
-                                postIndex={index}
-                                current={post}
-                                channel={channel}
-                                format={selectedDestinations.find((d) => d.channel === channel)?.format}
-                                brand={library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name}
-                                disabled={locked || role === 'approver'}
-                                onApply={(text) => updatePosts(posts.map((value, i) => (i === index ? text : value)))}
-                              />
                             </div>
                             {posts.length > 1 && (
                               <div className="thread-actions">
@@ -2684,6 +2737,7 @@ export default function Home() {
                               )
                             }
                           />
+                          {index === 0 && <PostMedia items={inlineMedia} />}
                           <div className="thread-post-meta" role="toolbar">
                             <CharacterCount text={post} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
                             {(() => {
@@ -2703,53 +2757,7 @@ export default function Home() {
                                 </button>
                               );
                             })()}
-                            <span className="thread-post-toolbar">
-                              <button
-                                type="button"
-                                className="post-toolbar-btn"
-                                title="Add post to thread"
-                                aria-label="Add post to thread"
-                                disabled={locked}
-                                onClick={appendPost}
-                              >
-                                <Plus size={13} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                className="post-toolbar-btn op-media-attach-btn"
-                                title="Attach media"
-                                aria-label="Attach media"
-                                disabled={loading || saving || role === 'approver'}
-                                onClick={() => {
-                                  const btn = document.querySelector<HTMLButtonElement>(`[data-thread-post="${index}"] .media-picker input`);
-                                  btn?.click();
-                                }}
-                              >
-                                <ImagePlus size={13} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                className="post-toolbar-btn"
-                                title="AI Refine"
-                                aria-label="AI Refine"
-                                disabled={locked || role === 'approver'}
-                                onClick={() => {
-                                  const btn = document.querySelector<HTMLButtonElement>(`[data-refine-trigger="${index}"]`);
-                                  btn?.click();
-                                }}
-                              >
-                                <Sparkles size={13} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                className="post-toolbar-btn"
-                                title="More options"
-                                aria-label="More options"
-                                disabled={loading}
-                              >
-                                <MoreHorizontal size={13} aria-hidden="true" />
-                              </button>
-                            </span>
+                            {postTools(index, post)}
                           </div>
                         </div>
                       ))}
@@ -2794,6 +2802,11 @@ export default function Home() {
                           setVersions((prev) => ({ ...prev, [versionKey]: value }));
                         }}
                       />
+                      <PostMedia items={inlineMedia} />
+                      <div className="thread-post-meta" role="toolbar" aria-label={'Post tools for ' + channelName}>
+                        <CharacterCount text={copy} channel={channel} destinations={parseDestinations(channelSettings.destinations)} />
+                        {postTools(0, copy)}
+                      </div>
                     </div>
                   )}
                   <MediaManager
