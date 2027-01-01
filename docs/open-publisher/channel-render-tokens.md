@@ -207,3 +207,13 @@ properties, one block per channel). This page records where every value comes fr
   would need per-copy media lists, so it is left as is.
 - Delivery: Typefully receives `media_ids` per post. Other providers still get
   the draft's media on the first post, as before.
+
+## Link cards in the editor
+
+- The editor clone shows the same link card as the preview drawer when a post has
+  a URL and no media. CloneLinkCard and extractFirstUrl live in
+  publisher-web/components/channel-clone.tsx and are used by both.
+- Instagram and TikTok never show link cards, as on those platforms.
+- The card layout is the preview drawer's existing card (thumbnail area, host,
+  title). It is not re-measured per platform; the Mastodon reference card is a
+  horizontal layout with description and author, which this card does not match.
