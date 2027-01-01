@@ -94,6 +94,8 @@ const CHECKS = [
   'check-platform-text.mjs',
   'check-priority-bugs-unit.mjs',
   'check-issue-159-e2e.mjs',
+  'check-sidebar-navbar-unit.mjs',
+  'check-sidebar-navbar-e2e.mjs',
 ];
 
 function sleep(ms) {

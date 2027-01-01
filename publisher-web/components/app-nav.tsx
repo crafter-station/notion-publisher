@@ -108,7 +108,8 @@ function AppNav({
   const t = useTranslations();
   const path = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreOpenPath, setMoreOpenPath] = useState<string | null>(null);
+  const moreOpen = moreOpenPath === path;
   const [morePos, setMorePos] = useState<{ top: number; left: number } | null>(null);
   const moreRef = useRef<HTMLDivElement | null>(null);
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -129,13 +130,8 @@ function AppNav({
     setMorePos({ top: Math.round(rect.bottom + 6), left: Math.round(left) });
   }, []);
 
-  useEffect(() => {
-    setMoreOpen(false);
-  }, [path]);
-
   useLayoutEffect(() => {
     if (!moreOpen) return;
-    updateMorePos();
     const frame = window.requestAnimationFrame(updateMorePos);
     window.addEventListener('resize', updateMorePos);
     window.addEventListener('scroll', updateMorePos, true);
@@ -155,13 +151,13 @@ function AppNav({
         !moreRef.current?.contains(target) &&
         !moreMenuRef.current?.contains(target)
       ) {
-        setMoreOpen(false);
+        setMoreOpenPath(null);
       }
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setMoreOpen(false);
+        setMoreOpenPath(null);
         moreBtnRef.current?.focus();
       }
     }
@@ -230,7 +226,7 @@ function AppNav({
               aria-haspopup="menu"
               onClick={() => {
                 if (!moreOpen) updateMorePos();
-                setMoreOpen((open) => !open);
+                setMoreOpenPath(moreOpen ? null : path);
               }}
             >
               <span>{activeSecondary ? t(activeSecondary[1]) : 'More'}</span>
@@ -282,7 +278,7 @@ function AppNav({
                 href={href}
                 role="menuitem"
                 aria-current={path === href ? 'page' : undefined}
-                onClick={() => setMoreOpen(false)}
+                onClick={() => setMoreOpenPath(null)}
               >
                 <Icon size={14} aria-hidden="true" />
                 <span>{t(label)}</span>

@@ -224,9 +224,12 @@ export default function Home() {
     getSidebarCollapsedServerSnapshot,
   );
   const sidebar = !sidebarCollapsed;
-  const [sidebarHydrated, setSidebarHydrated] = useState(false);
+  const sidebarHydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   useEffect(() => {
-    setSidebarHydrated(true);
     syncSidebarDomAttribute(sidebarCollapsed);
   }, [sidebarCollapsed]);
   const [versions, setVersions] = useState<Record<string, string>>({}),
