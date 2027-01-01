@@ -59,7 +59,8 @@ export function MediaManager({
   revision?: number;
   mediaIds: string[];
   disabled: boolean;
-  onAttach: (id: string, media?: AttachedMediaPreview) => void;
+  /** `file` is the uploaded File (#187: lets the composer attach it to a specific post). */
+  onAttach: (id: string, media?: AttachedMediaPreview, file?: File) => void;
   onRemove: (id: string) => void;
   externalDragActive?: boolean;
   droppedFile?: { file: File; seq: number } | null;
@@ -180,7 +181,7 @@ export function MediaManager({
         mime: session.declaredType,
         variantGroup: session.variantGroup,
         previewUrl,
-      });
+      }, next.file);
       setAttempt(null);
       setProgress(100);
       setMessage(
