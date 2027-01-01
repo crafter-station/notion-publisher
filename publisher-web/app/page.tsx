@@ -210,6 +210,9 @@ export default function Home() {
     [storedChannel, setChannel] = useState('X');
   const [copyTab, setCopyTab] = useState<{ session: number; channel: string } | null>(null);
   const [resyncConfirm, setResyncConfirm] = useState<string | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleNote, setScheduleNote] = useState('');
+  const schedulePopoverRef = useRef<HTMLDivElement | null>(null);
   const [contentType, setContentType] = useState<ContentTypeId>('social');
   const sidebarCollapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
@@ -1503,6 +1506,47 @@ export default function Home() {
     updatePosts(next);
     if (keepFocus) focusThreadPost(to, selection);
   }
+  // #184: Schedule always opens a visible popover. An unsaved draft is saved
+  // first; nothing is ever scheduled or published without the review dialog.
+  async function openSchedule() {
+    if (scheduleOpen) {
+      setScheduleOpen(false);
+      return;
+    }
+    if (focusMode) setFocusMode(false);
+    if (view === 'preview') setView('write');
+    setScheduleNote('');
+    setScheduleOpen(true);
+    if (!record || dirty) {
+      if (!signedIn) {
+        setScheduleNote('Sign in to save this draft before scheduling.');
+        return;
+      }
+      if (role === 'approver') {
+        setScheduleNote('Approvers cannot save or schedule drafts.');
+        return;
+      }
+      const id = await save();
+      if (!id) setScheduleNote('Could not save the draft. Try again before scheduling.');
+    }
+  }
+  useEffect(() => {
+    if (!scheduleOpen) return;
+    const onPointer = (event: PointerEvent) => {
+      if (schedulePopoverRef.current && !schedulePopoverRef.current.contains(event.target as Node)) setScheduleOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setScheduleOpen(false);
+      schedulePopoverRef.current?.querySelector<HTMLButtonElement>('[data-topbar-schedule]')?.focus();
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [scheduleOpen]);
   function updatePosts(next: string[]) {
     if (mirror) return;
     const nextThread = threadText(next);
@@ -1770,44 +1814,64 @@ export default function Home() {
               <Save size={15} aria-hidden="true" />
             </button>
             {mode === 'write' && (
-              <button
-                type="button"
-                className="topbar-schedule-btn"
-                data-topbar-schedule="true"
-                disabled={hasBlockingErrors}
-                data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
-                aria-describedby={hasBlockingErrors ? 'publish-blocked-reason' : undefined}
-                title={
-                  hasBlockingErrors
-                    ? publishBlockedReason
-                    : orchestrationAction.scheduled
-                      ? 'Review scheduled publication'
-                      : 'Choose a time in America/Lima'
-                }
-                onClick={() => {
-                  if (focusMode) setFocusMode(false);
-                  if (view === 'preview') setView('write');
-                  requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                      if (orchestrationAction.scheduled && orchestrationAction.canPublish) {
-                        orchestrationRef.current?.publish();
-                      } else {
-                        orchestrationRef.current?.focusSchedule();
-                      }
-                    });
-                  });
-                }}
-              >
-                <CalendarClock size={14} aria-hidden="true" />
-                <span>{t('Schedule')}</span>
-              </button>
+              <div className="topbar-schedule-wrap" ref={schedulePopoverRef}>
+                <button
+                  type="button"
+                  className="topbar-schedule-btn"
+                  data-topbar-schedule="true"
+                  disabled={hasBlockingErrors}
+                  data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
+                  aria-describedby={hasBlockingErrors ? 'publish-blocked-reason' : undefined}
+                  aria-haspopup="dialog"
+                  aria-expanded={scheduleOpen}
+                  aria-controls="schedule-popover"
+                  title={hasBlockingErrors ? publishBlockedReason : 'Choose a time in America/Lima'}
+                  onClick={() => void openSchedule()}
+                >
+                  <CalendarClock size={14} aria-hidden="true" />
+                  <span>{t('Schedule')}</span>
+                </button>
+                {scheduleOpen && (
+                  <dialog open className="schedule-popover" id="schedule-popover" aria-label="Schedule post" data-schedule-popover="true">
+                    <strong>Schedule post</strong>
+                    {saving ? (
+                      <output data-schedule-status="saving">Saving draft…</output>
+                    ) : (
+                      <>
+                        <label>
+                          Date and time (America/Lima)
+                          <input type="datetime-local" data-schedule-input="true" ref={(el) => el?.focus({ preventScroll: true })}
+                            value={orchestrationAction.schedule ?? ''}
+                            onChange={(event) => orchestrationRef.current?.setSchedule(event.target.value)} />
+                        </label>
+                        {(scheduleNote || orchestrationAction.blockedReason || orchestrationAction.error) && (
+                          <output data-schedule-status="blocked">
+                            {scheduleNote || orchestrationAction.error || orchestrationAction.blockedReason}
+                          </output>
+                        )}
+                        <div className="schedule-popover-actions">
+                          <button type="button" data-schedule-cancel="true" onClick={() => setScheduleOpen(false)}>Cancel</button>
+                          <button type="button" className="schedule-popover-confirm" data-schedule-confirm="true"
+                            disabled={!orchestrationAction.canPublish || hasBlockingErrors || !orchestrationAction.schedule}
+                            title="Review the targets before anything is scheduled"
+                            onClick={() => {
+                              setScheduleOpen(false);
+                              // Opens the review dialog; nothing is scheduled until it is confirmed there.
+                              orchestrationRef.current?.publish();
+                            }}>Review schedule</button>
+                        </div>
+                      </>
+                    )}
+                  </dialog>
+                )}
+              </div>
             )}
             {mode === 'write' && !orchestrationAction.scheduled && (
               <button type="button" data-topbar-publish="true" className="topbar-publish-btn"
                 disabled={!orchestrationAction.canPublish || hasBlockingErrors}
                 data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
                 aria-describedby={hasBlockingErrors ? 'publish-blocked-reason' : undefined}
-                title={hasBlockingErrors ? publishBlockedReason : undefined}
+                title={hasBlockingErrors ? publishBlockedReason : orchestrationAction.canPublish ? 'Publish now (asks for confirmation)' : orchestrationAction.blockedReason || undefined}
                 onClick={() => {
                   if (focusMode) setFocusMode(false);
                   orchestrationRef.current?.publish();

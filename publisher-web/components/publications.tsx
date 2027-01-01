@@ -146,11 +146,13 @@ export function PublishAction({
   disabled,
   scheduled,
   buttonRef,
+  onError,
 }: {
   plan: () => Plan;
   disabled?: boolean;
   scheduled?: boolean;
   buttonRef?: Ref<HTMLButtonElement>;
+  onError?: (message: string) => void;
 }) {
   const t = useTranslations();
   const [review, setReview] = useState<Confirmation | null>(null);
@@ -161,6 +163,7 @@ export function PublishAction({
   async function prepare() {
     setBusy(true);
     setError('');
+    onError?.('');
     setItems([]);
     try {
       const body = plan();
@@ -180,6 +183,7 @@ export function PublishAction({
       });
     } catch (e) {
       setError((e as Error).message);
+      onError?.((e as Error).message);
     } finally {
       setBusy(false);
     }

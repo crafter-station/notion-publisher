@@ -181,7 +181,34 @@ html[data-theme='dark'] .publisher {
 .publisher .sl-header-channels { flex: 0 1 auto; min-width: 0; }
 .publisher .sl-header-channels[hidden] { display: none; }
 .publisher .topbar-actions { flex: none; gap: 6px; }
-.publisher .topbar .topbar-actions > button { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+.publisher .topbar .topbar-actions > button,
+.publisher .topbar .topbar-actions > .topbar-schedule-wrap > button { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+/* #184: Schedule opens a visible popover anchored under the button. */
+.publisher .topbar-schedule-wrap { position: relative; display: inline-flex; flex: none; }
+.publisher .schedule-popover {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  margin: 0;
+  z-index: 80;
+  display: grid;
+  gap: 10px;
+  width: 280px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: var(--op-surface);
+  color: var(--op-ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  font-size: 13px;
+}
+.publisher .schedule-popover label { display: grid; gap: 6px; color: var(--op-quiet); font-size: 12px; }
+.publisher .schedule-popover input { min-height: 32px; color: var(--op-ink); }
+.publisher .schedule-popover p { margin: 0; color: var(--op-quiet); font-size: 12px; }
+.publisher .schedule-popover-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.publisher .schedule-popover-actions button { min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; }
+.publisher .schedule-popover-confirm { background: #F59E0B; color: #111113; border: 1px solid transparent; font-weight: 600; }
+.publisher .schedule-popover-confirm:disabled { opacity: 0.5; }
 .publisher .desk { min-width: 0; background: var(--op-canvas); }
 
 @media (min-width: 721px) {
