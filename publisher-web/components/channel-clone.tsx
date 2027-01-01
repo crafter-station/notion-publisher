@@ -3,7 +3,7 @@
 // editor (the editor IS the post) and the preview drawer (ChannelPreviewCard).
 // Every measured value lives in app/channel-clone.css as --ccl-* tokens;
 // sources and dates are in docs/open-publisher/channel-render-tokens.md.
-import { useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import {
   BadgeCheck,
   BarChart2,
@@ -503,6 +503,125 @@ export function CloneFrame({ channel, children, className, attrs }: {
   return (
     <div className={'ccl' + (className ? ' ' + className : '')} data-ccl={channel} data-ccl-family={FAMILY[channel]} {...attrs}>
       {children}
+    </div>
+  );
+}
+
+// Link cards moved from channel-preview-card.tsx so the editor clone and the preview drawer share one card (#187).
+export function extractFirstUrl(text: string): string | null {
+  const match = text.match(/https?:\/\/[^\s<>()]+/i);
+  if (!match) return null;
+  return match[0].replace(/[.,!?;:]+$/, '');
+}
+
+type LinkPreviewData = {
+  host: string;
+  title: string | null;
+  description: string | null;
+  image: string | null;
+  source: 'open_graph' | 'fallback';
+};
+
+const linkPreviewCache = new Map<string, Promise<LinkPreviewData | null>>();
+
+function loadLinkPreview(url: string): Promise<LinkPreviewData | null> {
+  let pending = linkPreviewCache.get(url);
+  if (!pending) {
+    pending = fetch('/api/v1/link-preview?url=' + encodeURIComponent(url), {
+      credentials: 'same-origin',
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: unknown) => {
+        const d = data as LinkPreviewData | null;
+        return d && d.source === 'open_graph' ? d : null;
+      })
+      .catch(() => null);
+    linkPreviewCache.set(url, pending);
+  }
+  return pending;
+}
+
+function useLinkPreview(url: string): LinkPreviewData | null {
+  const [loaded, setLoaded] = useState<{
+    url: string;
+    data: LinkPreviewData | null;
+  } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void loadLinkPreview(url).then((data) => {
+      if (active) setLoaded({ url, data });
+    });
+    return () => {
+      active = false;
+    };
+  }, [url]);
+  return loaded && loaded.url === url ? loaded.data : null;
+}
+
+export function CloneLinkCard({
+  url,
+  variant = 'x',
+}: {
+  url: string;
+  variant?: 'x' | 'linkedin' | 'threads' | 'bluesky';
+}) {
+  let host = url;
+  let pathLabel = '';
+  try {
+    const parsed = new URL(url);
+    host = parsed.hostname.replace(/^www\./, '');
+    const cleanPath = parsed.pathname.replace(/\/$/, '');
+    pathLabel = cleanPath && cleanPath !== '/' ? cleanPath.slice(0, 56) : host;
+  } catch {
+    host = url.slice(0, 40);
+    pathLabel = host;
+  }
+  const preview = useLinkPreview(url);
+  const showImage = Boolean(preview?.image);
+  const cardHost = preview?.host || host;
+  return (
+    <div
+      className={'op-pv-link-card op-pv-link-card-' + variant}
+      data-link-card-preview="true"
+      data-link-card-source={preview ? 'open_graph' : 'fallback'}
+    >
+      <div
+        className={'op-pv-link-card-thumb' + (showImage ? ' has-image' : '')}
+        aria-hidden="true"
+      >
+        {showImage ? (
+          <span
+            className="op-pv-link-card-image"
+            style={{
+              backgroundImage:
+                'url(' + JSON.stringify(preview?.image ?? '') + ')',
+            }}
+          />
+        ) : (
+          <>
+            <Link2 size={16} />
+            <span>{host}</span>
+          </>
+        )}
+      </div>
+      <div className="op-pv-link-card-meta">
+        {preview?.title ? (
+          <>
+            <small>{cardHost}</small>
+            <strong>{preview.title}</strong>
+            {variant === 'linkedin' && preview.description ? (
+              <span className="op-pv-link-card-desc">{preview.description}</span>
+            ) : null}
+          </>
+        ) : variant === 'x' ? (
+          <small>From {host}</small>
+        ) : (
+          <>
+            <small>{host}</small>
+            <strong>{pathLabel}</strong>
+          </>
+        )}
+      </div>
     </div>
   );
 }

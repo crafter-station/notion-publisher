@@ -16,7 +16,7 @@ import { ConnectAppsLink } from '../components/connect-apps-rail';
 import { AiDraftPopover } from '../components/ai-draft-popover';
 import { RefinePost } from '../components/refine-post';
 import { PostMedia, PostTools } from '../components/post-tools';
-import { CloneEditor, CloneFrame, ClonePost, cloneIdentity, isCloneChannel, type CloneMediaItem, type CloneTextareaProps } from '../components/channel-clone';
+import { CloneEditor, CloneFrame, CloneLinkCard, ClonePost, cloneIdentity, extractFirstUrl, isCloneChannel, type CloneChannel, type CloneMediaItem, type CloneTextareaProps } from '../components/channel-clone';
 import { useMediaThumbnails } from '../components/mode-media-slot';
 import { groupMediaByPost, movePost, parsePostMedia, POST_MEDIA_KEY, remapPostMedia, removePost, serializePostMedia, shiftForInsert, type PostMediaMap } from '../lib/post-media';
 import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
@@ -1778,6 +1778,17 @@ export default function Home() {
       </div>
     );
   }
+// #187: link cards in the editor clone, the same card the preview drawer shows.
+// Visual channels (Instagram, TikTok) never show link cards, as on the platforms.
+function cloneLinkCard(cloneId: CloneChannel | null, text: string, hasMedia: boolean) {
+  if (!cloneId || hasMedia || cloneId === 'Instagram' || cloneId === 'TikTok') return undefined;
+  const url = extractFirstUrl(text);
+  if (!url) return undefined;
+  return cloneId === 'LinkedIn'
+    ? <div className="op-pv-li-double-card" data-linkedin-double-card="true"><CloneLinkCard url={url} variant="linkedin" /></div>
+    : <CloneLinkCard url={url} variant={cloneId === 'X' ? 'x' : cloneId === 'Threads' ? 'threads' : cloneId === 'Bluesky' ? 'bluesky' : 'linkedin'} />;
+}
+
   function postTextarea(index: number): CloneTextareaProps {
     return {
       id: `post-${index}`,
@@ -2763,6 +2774,7 @@ export default function Home() {
                               count={posts.length}
                               media={cloneMediaOfPost(index)}
                               mediaAttrs={{ 'data-post-inline-media': 'true', 'data-post-media-for': String(index) }}
+                              afterMedia={cloneLinkCard(cloneId, post, cloneMediaOfPost(index).length > 0)}
                               attrs={{ className: 'ccl-editor-post', 'data-thread-post': String(index), ...postDragProps(index) }}
                               body={
                                 <CloneEditor
@@ -2820,6 +2832,7 @@ export default function Home() {
                         identity={cloneIdentityValue}
                         media={cloneMediaOfPost(0)}
                         mediaAttrs={{ 'data-post-inline-media': 'true', 'data-post-media-for': '0' }}
+                        afterMedia={cloneLinkCard(cloneId, copy, cloneMediaOfPost(0).length > 0)}
                         attrs={{ className: 'ccl-editor-post single-copy-post' }}
                         body={
                           <CloneEditor
