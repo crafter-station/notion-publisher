@@ -58,13 +58,16 @@ export function normalizePrimary(
   versions: Record<string, string>,
   channels: readonly string[],
   primary: string | null,
+  previousPrimary: string | null = null,
 ): { base: string; versions: Record<string, string> } | null {
   if (!primary || versions[primary] === undefined) return null;
   const nextBase = versions[primary];
   const next = { ...versions };
   delete next[primary];
   if (nextBase !== base) {
-    for (const channel of channels) {
+    // A removed previous primary keeps its text too, so re-adding it restores it.
+    const keep = previousPrimary && previousPrimary !== primary ? [...channels, previousPrimary] : channels;
+    for (const channel of keep) {
       if (channel !== primary && next[channel] === undefined) next[channel] = base;
     }
   }

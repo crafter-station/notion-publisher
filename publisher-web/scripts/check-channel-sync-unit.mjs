@@ -9,7 +9,7 @@ async function load(url) {
   if (cache.has(url.href)) return cache.get(url.href);
   const source = await readFile(url, 'utf8');
   let js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-  for (const match of [...js.matchAll(/from\s+['"](\.[^'"]+)['"]/g)]) {
+  for (const match of js.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
     const dep = await load(new URL(match[1] + '.ts', url));
     js = js.replace(match[0], 'from ' + JSON.stringify(dep));
   }
@@ -59,6 +59,11 @@ assert.deepEqual(removed, { base: 'LinkedIn text', versions: { Threads: 'X text'
 for (const [channel, text] of [['LinkedIn', 'LinkedIn text'], ['Threads', 'X text'], ['Bluesky', 'X text']]) {
   assert.equal(channelCopy(removed.versions, removed.base, channel), text, channel + ' effective text is preserved');
 }
+// Removing X keeps X's text in its own entry, so re-adding X restores it.
+const xRemoved = normalizePrimary('X text', { LinkedIn: 'LinkedIn text' }, ['LinkedIn'], 'LinkedIn', 'X');
+assert.deepEqual(xRemoved, { base: 'LinkedIn text', versions: { X: 'X text' } });
+const xReadded = normalizePrimary(xRemoved.base, xRemoved.versions, ['X', 'LinkedIn'], 'X', 'LinkedIn');
+assert.deepEqual(xReadded, { base: 'X text', versions: { LinkedIn: 'LinkedIn text' } });
 // Primary without its own copy: nothing changes.
 assert.equal(normalizePrimary('X text', { LinkedIn: 'x' }, ['X', 'LinkedIn'], 'X'), null);
 assert.equal(normalizePrimary('X text', {}, [], null), null);

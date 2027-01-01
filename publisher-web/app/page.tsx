@@ -19,7 +19,8 @@ import { CASCADE_AI_EVENT } from '../components/cascade-ai-toolbar';
 import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-chat';
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
-import { ComposerChannels, ComposerChannelSettings, ComposerCopyMenu } from '../components/composer-channels';
+import { ComposerChannels, ComposerChannelSettings } from '../components/composer-channels';
+import { isCustomCopy, normalizePrimary, primaryChannelOf, resyncChannel, unsyncChannel } from '../lib/channel-sync';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
 import { inferFamilies, familyForDestination, formatsFor, parseDestinations, serializeDestinations, type DestinationSelection } from '../lib/destination-formats';
@@ -73,7 +74,7 @@ import {
   threadText,
 } from '../lib/thread-content';
 import type { mergeNotionContent } from '../lib/notion-content';
-import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, ImagePlus, Maximize2, MessageSquare, Minimize2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Save, Scissors, Settings2, Smartphone, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { CalendarClock, Check, Copy, CopyPlus, Eye, Feather, FolderOpen, GripVertical, ImagePlus, Link2, Maximize2, MessageSquare, Minimize2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, PenLine, Plus, Save, Scissors, Settings2, Smartphone, Sparkles, Trash2, Unlink, Upload, X } from 'lucide-react';
 import { DryRunQuickstart } from '../components/dry-run-quickstart';
 import {
   DEMO_CLEARED_EVENT,
@@ -208,6 +209,7 @@ export default function Home() {
     [base, setBase] = useState(''),
     [storedChannel, setChannel] = useState('X');
   const [copyTab, setCopyTab] = useState<{ session: number; channel: string } | null>(null);
+  const [resyncConfirm, setResyncConfirm] = useState<string | null>(null);
   const [contentType, setContentType] = useState<ContentTypeId>('social');
   const sidebarCollapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
@@ -1126,8 +1128,17 @@ export default function Home() {
     ? channelCatalog.filter((c) => versions[c.id] !== undefined || versions[postizVersionKey(c.id)] !== undefined).map((c) => c.id)
     : [];
   const tabChannels = [...new Set([...selectedDestinations.map((d) => d.channel), ...legacyChannels])];
-  const editingOriginal = !copyTab || copyTab.session !== draftSessionKey || !tabChannels.includes(copyTab.channel);
-  const channel = editingOriginal ? (selectedDestinations[0]?.channel ?? storedChannel) : copyTab!.channel;
+  // #184: the selected channels are tabs. The primary channel (X when selected,
+  // otherwise the first in MAU order) edits the original body; every other
+  // channel mirrors it until edited separately (see lib/channel-sync.ts).
+  const channelLabelOf = (id: string) => channelCatalog.find((c) => c.id === id)?.name ?? id;
+  // Short names for compact UI text ("Synced with X", not "X / Twitter").
+  const shortLabelOf = (id: string) => channelLabelOf(id).split(' / ')[0];
+  const primaryChannel = primaryChannelOf(tabChannels, channelLabelOf);
+  const activeTab = copyTab && copyTab.session === draftSessionKey && tabChannels.includes(copyTab.channel)
+    ? copyTab.channel : primaryChannel;
+  const editingOriginal = !activeTab || activeTab === primaryChannel;
+  const channel = activeTab ?? storedChannel;
   function selectCopyTab(id: string | null) {
     setCopyTab(id === null ? null : { session: draftSessionKey, channel: id });
     if (id !== null) setChannel(id);
@@ -1137,6 +1148,35 @@ export default function Home() {
     setChannelSettings((prev) => ({ ...prev, destinations: serializeDestinations(next), content_type: families[0] }));
     setContentType(families[0]);
     if (!editingOriginal && !next.some((d) => d.channel === channel)) setCopyTab(null);
+  }
+  const channelIsCustom = (id: string) => id !== primaryChannel && isCustomCopy(versions, id, postizCopy && Object.hasOwn(postizFields, id));
+  // The primary never keeps its own copy: when the primary changes to a channel
+  // that was edited separately (or a legacy draft stored one), that copy becomes
+  // the original and still-synced channels keep their previous text.
+  const primaryCopyPending = primaryChannel !== null && versions[primaryChannel] !== undefined;
+  // Adjusted during render (not in an effect) so the editor never shows a stale primary.
+  const [lastPrimary, setLastPrimary] = useState<{ session: number; channel: string | null }>({ session: draftSessionKey, channel: primaryChannel });
+  const previousPrimary = lastPrimary.session === draftSessionKey ? lastPrimary.channel : null;
+  if (lastPrimary.session !== draftSessionKey || lastPrimary.channel !== primaryChannel) {
+    setLastPrimary({ session: draftSessionKey, channel: primaryChannel });
+  }
+  if (primaryCopyPending) {
+    const normalized = normalizePrimary(base, versions, tabChannels, primaryChannel, previousPrimary);
+    if (normalized) {
+      const clean = snapshot === saved;
+      setBase(normalized.base);
+      setVersions(normalized.versions);
+      // Same effective text per channel, so a clean draft stays clean.
+      if (clean) setSaved(JSON.stringify({ title, body: normalized.base, versions: normalized.versions, channelSettings, mediaIds, publicationSet }));
+    }
+  }
+  function unsyncActive() {
+    if (editingOriginal) return;
+    setVersions((prev) => unsyncChannel(prev, base, channel, isPostizCopy));
+  }
+  function resyncActive() {
+    if (editingOriginal) return;
+    setVersions((prev) => resyncChannel(prev, channel, isPostizCopy));
   }
   function addSuggestedChannel(id: string) {
     if (channelCatalog.some((c) => c.id === id) && !selectedDestinations.some((d) => d.channel === id))
@@ -1160,8 +1200,11 @@ export default function Home() {
     return picked ? routeText(picked.providerLabel, picked.accountLabel) : null;
   };
   const versionKey = isPostizCopy ? postizVersionKey(channel) : channel;
-  const custom = !editingOriginal && versions[versionKey] !== undefined,
+  const custom = !editingOriginal && isCustomCopy(versions, channel, isPostizCopy),
     copy = editingOriginal ? base : channelCopy(versions, base, channel, isPostizCopy);
+  // A synced channel shows the primary's text read-only and follows it live.
+  const mirror = !editingOriginal && !custom;
+  const locked = loading || mirror;
   const supportsThread = editingOriginal || threadChannels.includes(channel);
   const posts = supportsThread ? threadPosts(copy) : [copy];
   const stats = computeThreadStats(posts);
@@ -1200,11 +1243,94 @@ export default function Home() {
     : postBrand.name === 'TheVeller' ? 'TV'
     : postBrand.name === 'DistilledBrew' ? 'DB'
     : postBrand.name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase();
-  // #182: the copy switcher sits in the post header (thread post 1, or the single
-  // per-channel copy) so it stays reachable whichever copy is being edited.
-  const copyMenu = tabChannels.length > 0 ? (
-    <div className="uc-edit-tabs" data-composer-edit-tabs="true">
-      <ComposerCopyMenu channels={tabChannels} original={editingOriginal} channel={channel} versions={versions} onChange={selectCopyTab} errors={channelErrorMessages} />
+  const destinationsForCount = parseDestinations(channelSettings.destinations);
+  const limitOf = (id: string) => editorCount(id, '', destinationsForCount).maxChars;
+  const overLimitText = (id: string) => {
+    const max = limitOf(id);
+    return shortLabelOf(id) + ' is over its ' + (max ? max.toLocaleString('en-US') + '-character ' : '') + 'limit';
+  };
+  // Schedule and Publish stay disabled while ANY selected channel has errors,
+  // not only the one being edited; this is the visible reason.
+  const blockedChannels = sortChannelIdsByPopularity(
+    selectedDestinations.filter((d) => channelValidation[d.channel]?.blocking).map((d) => d.channel),
+    channelLabelOf,
+  );
+  const publishBlockedReason = blockedChannels.length
+    ? 'Schedule and Publish are disabled: ' + blockedChannels.map((id) =>
+      channelValidation[id].errors.some((item) => item.code === 'text_limit')
+        ? overLimitText(id)
+        : shortLabelOf(id) + ' has ' + (channelValidation[id].errors.length === 1 ? 'an error' : 'errors')).join('; ') + '.'
+    : '';
+  const activeOverLimit = (channelValidation[channel]?.errors ?? []).some((item) => item.code === 'text_limit')
+    || overLimit > 0;
+  function autoSplitActive() {
+    if (loading || !supportsThread) return;
+    const next = posts.flatMap((post) => splitEditorPost(channel, post, destinationsForCount));
+    if (next.length === posts.length) return;
+    const text = threadText(next);
+    if (editingOriginal) setBase(text);
+    else setVersions((prev) => ({ ...prev, [versionKey]: text }));
+  }
+  const primaryLabel = primaryChannel ? shortLabelOf(primaryChannel) : '';
+  const activeLabel = shortLabelOf(channel);
+  const syncedCount = tabChannels.filter((id) => id !== primaryChannel && !channelIsCustom(id)).length;
+  const syncState = editingOriginal ? 'primary' : custom ? 'custom' : 'synced';
+  const confirmingResync = resyncConfirm === channel && custom;
+  // #184: one compact line above the post: which copy this is, the sync
+  // control, and a remove control. Replaces the #182 copy switcher menu.
+  const syncRow = activeTab ? (
+    <div className="uc-sync-row" data-channel-sync-row={channel} data-sync-state={syncState}>
+      {confirmingResync ? (
+        <div className="uc-sync-confirm" role="alertdialog" aria-modal="false" aria-labelledby="resync-confirm-text" data-resync-dialog={channel}>
+          <span id="resync-confirm-text">Re-sync {activeLabel} with {primaryLabel}? Your separate {activeLabel} edits will be replaced.</span>
+          <button type="button" className="uc-sync-action" data-resync-cancel="true" onClick={() => setResyncConfirm(null)}>Cancel</button>
+          <button type="button" className="uc-sync-action uc-sync-danger" data-resync-confirm="true" ref={(el) => el?.focus()}
+            onClick={() => { resyncActive(); setResyncConfirm(null); }}>Re-sync</button>
+        </div>
+      ) : (
+        <>
+          <span className="uc-sync-status" data-sync-status={syncState}>
+            {syncState === 'primary' ? <Feather size={12} aria-hidden="true" /> : syncState === 'synced' ? <Link2 size={12} aria-hidden="true" /> : <Unlink size={12} aria-hidden="true" />}
+            {syncState === 'primary'
+              ? activeLabel + ' · Original' + (syncedCount ? ' · ' + syncedCount + ' synced' : '')
+              : syncState === 'synced' ? 'Synced with ' + primaryLabel : 'Edited separately'}
+          </span>
+          {mirror && (
+            <button type="button" className="uc-sync-action" data-channel-unsync={channel} disabled={loading || role === 'approver'}
+              title={'Give ' + activeLabel + ' its own copy'} onClick={unsyncActive}>Edit separately</button>
+          )}
+          {custom && (
+            <button type="button" className="uc-sync-action" data-channel-resync={channel} disabled={loading || role === 'approver'}
+              title={'Mirror ' + primaryLabel + ' again'} onClick={() => setResyncConfirm(channel)}>Re-sync with {primaryLabel}</button>
+          )}
+          <button type="button" className="uc-sync-action uc-sync-remove" data-channel-remove-inline={channel}
+            disabled={loading || saving || role === 'approver'} aria-label={'Remove ' + activeLabel}
+            title={'Remove ' + activeLabel} onClick={() => changeDestinations(selectedDestinations.filter((d) => d.channel !== channel))}>
+            <X size={12} aria-hidden="true" />
+          </button>
+        </>
+      )}
+    </div>
+  ) : null;
+  const syncHints = activeTab && (activeOverLimit || publishBlockedReason) ? (
+    <div className="uc-sync-hints">
+      {activeOverLimit && (
+        <p className="uc-sync-hint" data-over-limit-hint={channel}>
+          <span>{overLimitText(channel)}.</span>
+          {mirror && (
+            <button type="button" className="uc-sync-link" disabled={loading || role === 'approver'} onClick={unsyncActive}>Edit separately</button>
+          )}
+          {supportsThread && (
+            <button type="button" className="uc-sync-link" data-auto-split-channel={channel} disabled={loading || role === 'approver'}
+              onClick={autoSplitActive}>Auto-split{mirror ? ' as a separate copy' : ''}</button>
+          )}
+        </p>
+      )}
+      {publishBlockedReason && (
+        <output className="uc-sync-hint uc-sync-blocked" id="publish-blocked-reason" data-publish-blocked-reason="true">
+          {publishBlockedReason}
+        </output>
+      )}
     </div>
   ) : null;
   const [queueCount, setQueueCount] = useState<number | null>(null);
@@ -1378,6 +1504,7 @@ export default function Home() {
     if (keepFocus) focusThreadPost(to, selection);
   }
   function updatePosts(next: string[]) {
+    if (mirror) return;
     const nextThread = threadText(next);
     if (editingOriginal) setBase(nextThread);
     else setVersions((prev) => ({ ...prev, [versionKey]: nextThread }));
@@ -1649,9 +1776,10 @@ export default function Home() {
                 data-topbar-schedule="true"
                 disabled={hasBlockingErrors}
                 data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
+                aria-describedby={hasBlockingErrors ? 'publish-blocked-reason' : undefined}
                 title={
                   hasBlockingErrors
-                    ? 'Fix channel errors before scheduling'
+                    ? publishBlockedReason
                     : orchestrationAction.scheduled
                       ? 'Review scheduled publication'
                       : 'Choose a time in America/Lima'
@@ -1678,6 +1806,8 @@ export default function Home() {
               <button type="button" data-topbar-publish="true" className="topbar-publish-btn"
                 disabled={!orchestrationAction.canPublish || hasBlockingErrors}
                 data-validation-blocked={hasBlockingErrors ? 'true' : undefined}
+                aria-describedby={hasBlockingErrors ? 'publish-blocked-reason' : undefined}
+                title={hasBlockingErrors ? publishBlockedReason : undefined}
                 onClick={() => {
                   if (focusMode) setFocusMode(false);
                   orchestrationRef.current?.publish();
@@ -2189,6 +2319,11 @@ export default function Home() {
                   value={selectedDestinations}
                   disabled={loading || saving || role === 'approver'}
                   onChange={changeDestinations}
+                  activeChannel={activeTab}
+                  primaryChannel={primaryChannel}
+                  onActivate={selectCopyTab}
+                  isCustom={channelIsCustom}
+                  errors={channelErrorMessages}
                 />,
                 headerChannels,
               ) : null}
@@ -2241,21 +2376,17 @@ export default function Home() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
-                  {!editingOriginal && (
+                  {syncRow}
+                  {syncHints}
+                  {activeTab && (
                     <ComposerChannelSettings
                       destination={selectedDestinations.find((d) => d.channel === channel) ?? { channel, format: formatsFor(channel)[0].id }}
                       draftId={record?.id || null}
                       defaultConnectors={connectorCatalog}
                       disabled={loading || saving || role === 'approver'}
-                      custom={custom}
                       onFormat={(format) => changeDestinations(selectedDestinations.some((d) => d.channel === channel)
                         ? selectedDestinations.map((d) => d.channel === channel ? { ...d, format } : d)
                         : [...selectedDestinations, { channel, format }])}
-                      onRestore={() => setVersions((prev) => {
-                        const next = { ...prev };
-                        delete next[versionKey];
-                        return next;
-                      })}
                       onRemove={() => {
                         changeDestinations(selectedDestinations.filter((d) => d.channel !== channel));
                         setCopyTab(null);
@@ -2266,19 +2397,20 @@ export default function Home() {
                     htmlFor={supportsThread ? 'post-0' : 'copy'}
                     className="sr-only"
                   >
-                    {editingOriginal ? 'Original copy' : 'Copy for ' + channelName + (isPostizCopy ? ' · Postiz' : '')}
+                    {editingOriginal ? 'Original copy' + (activeTab ? ' for ' + channelName : '') : 'Copy for ' + channelName + (isPostizCopy ? ' · Postiz' : '') + (mirror ? ', synced with ' + primaryLabel + ' (read-only)' : '')}
                   </label>
                   {supportsThread ? (
                     <div
                       className="thread-editor"
                       aria-label={`Posts for ${channelName}`}
+                      data-synced-mirror={mirror ? 'true' : undefined}
                     >
                       {posts.map((post, index) => (
                         <div
                           className="thread-post"
                           key={index}
                           data-thread-post={index}
-                          draggable={posts.length > 1 && !loading}
+                          draggable={posts.length > 1 && !locked}
                           data-dragging={dragPostIndex === index ? 'true' : undefined}
                           data-drop-target={
                             dropPostIndex === index &&
@@ -2288,7 +2420,7 @@ export default function Home() {
                               : undefined
                           }
                           onDragStart={(event) => {
-                            if (posts.length < 2 || loading) {
+                            if (posts.length < 2 || locked) {
                               event.preventDefault();
                               return;
                             }
@@ -2339,14 +2471,14 @@ export default function Home() {
                                 <button
                                   className="thread-drag-handle"
                                   type="button"
-                                  disabled={loading}
-                                  draggable={!loading}
+                                  disabled={locked}
+                                  draggable={!locked}
                                   onClick={() => focusThreadPost(index)}
                                   aria-label={`Reorder post ${index + 1} with Alt and arrow keys`}
                                   aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                                   title="Drag or use Alt+Up/Down to reorder post"
                                   onKeyDown={(event) => {
-                                    if (loading || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                                    if (locked || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
                                     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
                                     event.preventDefault();
                                     const to = index + (event.key === 'ArrowUp' ? -1 : 1);
@@ -2364,14 +2496,13 @@ export default function Home() {
                                 {postBrand?.handle && <span className="thread-post-brand-handle">@{postBrand.handle}</span>}
                                 <span className="thread-post-counter">{index + 1}/{posts.length}</span>
                               </div>
-                              {index === 0 && copyMenu}
                               <AiDraftPopover
                                 postIndex={index}
                                 current={post}
                                 channel={channel}
                                 title={title}
                                 contentType={contentType}
-                                disabled={loading}
+                                disabled={locked}
                                 onApply={(text) =>
                                   updatePosts(posts.map((value, i) => (i === index ? text : value)))
                                 }
@@ -2387,7 +2518,7 @@ export default function Home() {
                                 channel={channel}
                                 format={selectedDestinations.find((d) => d.channel === channel)?.format}
                                 brand={library.brands.find((item) => item.id === (record ? library.assignments[record.id] : newDraftBrand))?.name}
-                                disabled={loading || role === 'approver'}
+                                disabled={locked || role === 'approver'}
                                 onApply={(text) => updatePosts(posts.map((value, i) => (i === index ? text : value)))}
                               />
                             </div>
@@ -2395,7 +2526,7 @@ export default function Home() {
                               <div className="thread-actions">
                                 <button
                                   type="button"
-                                  disabled={loading || index === 0}
+                                  disabled={locked || index === 0}
                                   aria-label={`Move post ${index + 1} up`}
                                   title="Move up (Alt+Up)"
                                   onClick={() => moveThreadPost(index, index - 1, true)}
@@ -2404,7 +2535,7 @@ export default function Home() {
                                 </button>
                                 <button
                                   type="button"
-                                  disabled={loading || index === posts.length - 1}
+                                  disabled={locked || index === posts.length - 1}
                                   aria-label={`Move post ${index + 1} down`}
                                   title="Move down (Alt+Down)"
                                   onClick={() => moveThreadPost(index, index + 1, true)}
@@ -2413,7 +2544,7 @@ export default function Home() {
                                 </button>
                                 <button
                                   type="button"
-                                  disabled={loading || posts.length === 1}
+                                  disabled={locked || posts.length === 1}
                                   aria-label={`Delete post ${index + 1}`}
                                   onClick={() =>
                                     updatePosts(
@@ -2439,12 +2570,12 @@ export default function Home() {
                                 ? 'Continue the thread…'
                                 : 'Start your post…'
                             }
-                            readOnly={loading}
+                            readOnly={locked}
                             value={post}
                             onKeyDown={(event) => {
                               if (event.key === 'Enter' && event.shiftKey && (event.metaKey || event.ctrlKey)) {
                                 event.preventDefault();
-                                if (!loading && !event.repeat) {
+                                if (!locked && !event.repeat) {
                                   insertOrSplitPost(index, event.currentTarget.selectionStart);
                                 }
                                 return;
@@ -2456,7 +2587,7 @@ export default function Home() {
                                 !event.shiftKey &&
                                 event.key === 'ArrowUp' &&
                                 index > 0 &&
-                                !loading
+                                !locked
                               ) {
                                 event.preventDefault();
                                 moveThreadPost(index, index - 1, true, [
@@ -2472,7 +2603,7 @@ export default function Home() {
                                 !event.shiftKey &&
                                 event.key === 'ArrowDown' &&
                                 index < posts.length - 1 &&
-                                !loading
+                                !locked
                               ) {
                                 event.preventDefault();
                                 moveThreadPost(index, index + 1, true, [
@@ -2500,7 +2631,7 @@ export default function Home() {
                                   type="button"
                                   className="split-long-post-btn"
                                   data-split-long-post={index}
-                                  disabled={loading}
+                                  disabled={locked}
                                   onClick={() => splitLongPost(index)}
                                 >
                                   <Scissors size={12} aria-hidden="true" />
@@ -2514,7 +2645,7 @@ export default function Home() {
                                 className="post-toolbar-btn"
                                 title="Add post to thread"
                                 aria-label="Add post to thread"
-                                disabled={loading}
+                                disabled={locked}
                                 onClick={appendPost}
                               >
                                 <Plus size={13} aria-hidden="true" />
@@ -2537,7 +2668,7 @@ export default function Home() {
                                 className="post-toolbar-btn"
                                 title="AI Refine"
                                 aria-label="AI Refine"
-                                disabled={loading || role === 'approver'}
+                                disabled={locked || role === 'approver'}
                                 onClick={() => {
                                   const btn = document.querySelector<HTMLButtonElement>(`[data-refine-trigger="${index}"]`);
                                   btn?.click();
@@ -2561,7 +2692,7 @@ export default function Home() {
                       <button
                         type="button"
                         className="add-thread-post"
-                        disabled={loading}
+                        disabled={locked}
                         onClick={appendPost}
                       >
                         + Add post to thread <kbd aria-hidden="true" data-shortcut="⌘⇧↵" />
@@ -2579,7 +2710,7 @@ export default function Home() {
                       </div>
                     </div>
                   ) : (
-                    <div className="thread-post single-copy-post" data-single-copy={channel}>
+                    <div className="thread-post single-copy-post" data-single-copy={channel} data-synced-mirror={mirror ? 'true' : undefined}>
                       <span className="thread-node" aria-hidden="true">{postBrandInitials}</span>
                       <div className="thread-post-heading">
                         <div className="thread-post-title">
@@ -2587,13 +2718,12 @@ export default function Home() {
                             <span className="thread-post-brand-name">{postBrand?.name ?? 'Your Brand'}</span>
                             {postBrand?.handle && <span className="thread-post-brand-handle">@{postBrand.handle}</span>}
                           </div>
-                          {copyMenu}
                         </div>
                       </div>
                       <textarea
                         id="copy"
                         placeholder="What would you like to share?"
-                        readOnly={loading}
+                        readOnly={locked}
                         value={copy}
                         onChange={(e) => {
                           const value = e.target.value;
