@@ -43,14 +43,22 @@ export function installLoadedNavigation(page) {
   }
 }
 
-// #182: per-channel copy tabs live in a compact menu in the first post's brand
-// header. Items stay mounted (hidden) while it is closed; open it when needed.
-export async function openComposerCopyMenu(page) {
-  const trigger = page.locator('[data-composer-copy-menu="true"]');
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+// #184: the selected channels in the topbar are the copy tabs (they replaced
+// the #182 copy menu). Clicking a selected channel shows its version; clicking
+// it again does not remove it. 'original' means the primary channel's tab.
+export async function selectComposerCopy(page, channel) {
+  const tab = channel === 'original'
+    ? page.locator('[data-composer-tab][data-sync-state="primary"]')
+    : page.locator('[data-composer-tab="' + channel + '"]');
+  await tab.click();
+  if (channel !== 'original') await page.locator('[data-composer-tab="' + channel + '"][data-active-channel="true"]').waitFor();
 }
 
-export async function selectComposerCopy(page, channel) {
-  await openComposerCopyMenu(page);
-  await page.locator('[data-composer-tab="' + channel + '"]').click();
+// Removes a selected channel through the remove control on its active tab.
+export async function removeComposerChannel(page, channel) {
+  const chip = page.locator('[data-destination-chip="' + channel + '"]');
+  if ((await chip.getAttribute('aria-pressed')) !== 'true') return;
+  await selectComposerCopy(page, channel);
+  await page.locator('[data-channel-remove="' + channel + '"]').click();
+  await page.locator('[data-destination-chip="' + channel + '"][aria-pressed="false"]').waitFor();
 }

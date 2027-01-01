@@ -1,4 +1,4 @@
-import { installLoadedNavigation, chooseComposerChannels, openComposerCopyMenu } from './composer-test-helpers.mjs';
+import { installLoadedNavigation, chooseComposerChannels, selectComposerCopy } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -59,7 +59,7 @@ try {
   await page.locator('.op-nav').waitFor();
   await page.locator('#post-0').waitFor();
   await page.locator('.op-local-sign-in').waitFor({ state: 'detached' }).catch(() => {});
-  await page.locator('.save-status').filter({ hasNotText: 'Loading studio…' }).waitFor();
+  await page.locator('.save-status').filter({ hasNotText: 'Loading studio…' }).waitFor({ state: 'attached' });
   bootstrapped = true;
 
   page.on('dialog', (dialog) => dialog.accept());
@@ -68,8 +68,11 @@ try {
 
   const stamp = Date.now().toString(36).toUpperCase();
   const title = 'Channel badges ' + stamp;
-  await page.locator('.draft-title').fill(title);
-  await page.waitForFunction((expected) => document.querySelector('input.draft-title')?.value === expected, title);
+  // The internal title field is hidden in the single-column layout (#168).
+  if (await page.locator('.draft-title').isVisible()) {
+    await page.locator('.draft-title').fill(title);
+    await page.waitForFunction((expected) => document.querySelector('input.draft-title')?.value === expected, title);
+  }
 
   const longPost = Array.from({ length: 14 }, (_, index) =>
     'Sentence ' +
@@ -109,12 +112,15 @@ try {
     throw error;
   }
 
-  await page.locator('[data-composer-copy-menu="true"][data-has-error="true"]').waitFor();
-  await openComposerCopyMenu(page);
+  // #184: each over-limit channel tab in the topbar carries a red "!" badge.
   for (const channel of ['Threads', 'Bluesky', 'Mastodon']) {
-    await page.locator('[data-composer-tab="' + channel + '"]').waitFor();
-    await page.locator('[data-channel-error="' + channel + '"]').waitFor();
+    await page.locator('[data-composer-tab="' + channel + '"][data-has-error="true"]').waitFor();
+    await page.locator('[data-channel-error="' + channel + '"]').waitFor({ state: 'attached' });
   }
+  const reason = page.locator('[data-publish-blocked-reason="true"]');
+  await reason.waitFor();
+  assert.match(await reason.innerText(), /Bluesky is over its 300-character limit/);
+  assert.equal(await page.locator('[data-topbar-schedule="true"]').getAttribute('aria-describedby'), 'publish-blocked-reason');
 
   assert.equal(await page.locator('[data-topbar-schedule="true"]').isDisabled(), true);
   assert.equal(await page.locator('[data-topbar-publish="true"]').isDisabled(), true);
@@ -125,6 +131,10 @@ try {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({ path: screenshotPath, animations: 'disabled' });
 
+  // Adding a channel makes it active; synced mirrors are read-only, so split on
+  // the primary (Threads, first in MAU order) which holds the original.
+  await selectComposerCopy(page, 'original');
+  assert.equal(await page.locator('[data-composer-tab="Threads"]').getAttribute('data-active-channel'), 'true');
   const splitBtn = page.locator('[data-split-long-post="0"]');
   await splitBtn.waitFor();
   assert.match((await splitBtn.textContent())?.trim() ?? '', /Auto-split/);

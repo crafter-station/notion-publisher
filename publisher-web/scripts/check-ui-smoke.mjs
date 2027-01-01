@@ -1,4 +1,4 @@
-import { installLoadedNavigation, openComposerPresets, selectComposerCopy } from './composer-test-helpers.mjs';
+import { installLoadedNavigation, openComposerPresets, removeComposerChannel, selectComposerCopy } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -373,7 +373,7 @@ try {
   );
   for (const channel of presetChannels) {
     if (channel !== 'X' && channel !== 'Threads') {
-      await page.locator('[data-destination-chip="' + channel + '"]').click();
+      await removeComposerChannel(page, channel);
     }
   }
   for (const channel of ['X', 'Threads']) {
