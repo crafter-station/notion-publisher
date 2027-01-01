@@ -115,12 +115,18 @@ type AdaptationPreview = {
 export type OrchestrationPanelHandle = {
   publish: () => void;
   focusSchedule: () => void;
+  // #184: the topbar schedule popover drives the same schedule value.
+  setSchedule: (value: string) => void;
 };
 
 export type OrchestrationActionState = {
   canPublish: boolean;
   scheduled: boolean;
   batch: boolean;
+  schedule?: string;
+  // Why Publish/Schedule cannot run yet, for the topbar popover.
+  blockedReason?: string;
+  error?: string;
 };
 
 type Props = {
@@ -739,6 +745,14 @@ export function OrchestrationPanel({
       media.length === mediaIds.length &&
       hasAnyCopy,
   );
+  const missingConnector = channels.filter((id) => !connectorFor(id));
+  const blockedReason = !channels.length ? 'Select at least one channel.'
+    : missingConnector.length ? 'No connector available for ' + missingConnector.map(displayName).join(', ') + '.'
+      : !record || disabled ? 'Save the draft before scheduling.'
+        : mediaError ? 'Could not read the attached files.'
+          : media.length !== mediaIds.length ? 'Checking attached files…'
+            : !hasAnyCopy ? 'Write something first.' : '';
+  const [publishError, setPublishError] = useState('');
 
   useEffect(() => {
     function reveal(node: HTMLElement | null) {
@@ -759,6 +773,7 @@ export function OrchestrationPanel({
         reveal(input);
         input.focus({ preventScroll: true });
       },
+      setSchedule: (value: string) => date(value),
     };
     return () => {
       actionRef.current = null;
@@ -770,8 +785,11 @@ export function OrchestrationPanel({
       canPublish,
       scheduled: Boolean(schedule),
       batch,
+      schedule,
+      blockedReason,
+      error: publishError,
     });
-  }, [canPublish, schedule, batch]);
+  }, [canPublish, schedule, batch, blockedReason, publishError]);
 
   return (
     <section className="op op-panel op-card op-form" data-publication-panel="true">
@@ -1735,7 +1753,7 @@ export function OrchestrationPanel({
             </div>
           )}
           {record && (
-            <PublishAction buttonRef={publishRef} disabled={!canPublish} scheduled={Boolean(schedule)}
+            <PublishAction buttonRef={publishRef} disabled={!canPublish} scheduled={Boolean(schedule)} onError={setPublishError}
               plan={() => ({
                 draftId: record.id,
                 revision: record.revision,

@@ -1,4 +1,4 @@
-import { chooseComposerChannels, selectComposerCopy } from './composer-test-helpers.mjs';
+import { chooseComposerChannels, removeComposerChannel, selectComposerCopy } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -123,7 +123,7 @@ try {
   assert.equal(await liVisibility.inputValue(), 'CONNECTIONS');
 
   console.log('[native-composer-options] 4. native_threads shows user ID and reply control');
-  await page.locator('[data-destination-chip="LinkedIn"]').click();
+  await removeComposerChannel(page, 'LinkedIn');
   await page.locator('[data-destination-chip="Threads"]').click();
   await selectComposerCopy(page, 'Threads');
   {

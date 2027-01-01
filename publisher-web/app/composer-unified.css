@@ -335,14 +335,6 @@ html[data-theme='light'] .publisher .topbar-schedule-btn:disabled {
   font-size: 12px;
 }
 .publisher .uc-text-button:hover { color: var(--op-ink); text-decoration: underline; }
-.publisher .uc-copy-state {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--op-quiet);
-  font-size: 12px;
-}
 .publisher .uc-secondary {
   margin: 16px 0;
   padding-top: 12px;
@@ -894,129 +886,6 @@ html .publisher.compact .mobile-mode-switcher { display: none; }
 }
 
 /* ================================================================
-   #182 — Per-channel copy switcher: one compact menu on the right side
-   of the first post's brand header, so nothing sits above the writing
-   area and the topbar channel icons are not repeated. Channel selection
-   lives in the topbar; this only switches which copy (original or
-   per-channel) is being edited.
-   ================================================================ */
-.publisher .composer-shell.uc-shell .thread-post-title:has(> .uc-edit-tabs) { flex: 1 1 auto; }
-.publisher .composer-shell.uc-shell .thread-post-title > .uc-edit-tabs {
-  order: 10;
-  flex: none;
-  margin-left: auto;
-}
-.publisher .uc-copy-menu { position: relative; display: inline-flex; }
-.publisher .uc-copy-menu-trigger {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 26px;
-  min-height: 26px;
-  padding: 0 5px 0 6px;
-  border: 1px solid var(--op-line);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--op-quiet);
-  transition: background 150ms, border-color 150ms, color 150ms;
-}
-.publisher .uc-copy-menu-trigger:hover,
-.publisher .uc-copy-menu-trigger[aria-expanded='true'] {
-  border-color: var(--op-quiet);
-  background: var(--op-hover);
-  color: var(--op-ink);
-}
-.publisher .uc-copy-menu-trigger .op-brand-logo.is-framed { border: 0; background: transparent; }
-.publisher .uc-copy-menu-chevron { opacity: 0.7; }
-.publisher .uc-copy-menu-trigger .uc-copy-menu-error,
-.publisher .uc-copy-menu-trigger .uc-custom-dot {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  box-shadow: 0 0 0 1.5px var(--op-canvas);
-}
-.publisher .uc-copy-menu-error {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 13px;
-  height: 13px;
-  padding: 0 3px;
-  border-radius: 999px;
-  background: var(--op-danger);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-}
-.publisher .uc-copy-menu-list {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 210px;
-  max-height: min(360px, 60vh);
-  padding: 4px;
-  overflow-y: auto;
-  border: 1px solid var(--op-line);
-  border-radius: 8px;
-  background: var(--op-surface);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
-}
-.publisher .uc-copy-menu-list[hidden] { display: none; }
-.publisher .uc-copy-menu-list button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 32px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--op-ink);
-  font-size: 13px;
-  text-align: left;
-}
-.publisher .uc-copy-menu-list button:hover,
-.publisher .uc-copy-menu-list button:focus-visible { background: var(--op-hover); }
-.publisher .uc-copy-menu-list button:focus-visible { outline-offset: -2px; }
-.publisher .uc-copy-menu-list button[aria-checked='true'] { background: var(--op-hover); }
-.publisher .uc-copy-menu-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  flex: none;
-  color: var(--op-quiet);
-}
-.publisher .uc-copy-menu-icon .op-brand-logo.is-framed { border: 0; background: transparent; }
-.publisher .uc-copy-menu-label {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  white-space: nowrap;
-}
-.publisher .uc-copy-menu-hint { color: var(--op-quiet); font-size: 11px; }
-.publisher .uc-copy-menu-list .uc-channel-error {
-  min-width: 14px;
-  height: 14px;
-  padding: 0 4px;
-  font-size: 10px;
-}
-.publisher .uc-copy-menu-check { flex: none; color: var(--op-blue); }
-@media (max-width: 768px), (pointer: coarse) {
-  .publisher .uc-copy-menu-trigger { height: 36px; min-height: 36px; padding: 0 8px; }
-  .publisher .uc-copy-menu-list button { min-height: 44px; }
-}
-
-/* ================================================================
    #182 — Shared center axis and left edges
    Everything in the column (brand header with copy menu, post text, media,
    per-post tools, status line) centers on the composer-shell axis; the
@@ -1041,3 +910,175 @@ html .publisher.compact .mobile-mode-switcher { display: none; }
   outline-offset: 6px;
   border-radius: 4px;
 }
+
+/* ================================================================
+   #184 — Channel sync row: one compact line above the post that says
+   which copy is being edited (original / synced / edited separately)
+   with the sync and remove controls. Same column as the status line,
+   so it keeps the shared center axis.
+   ================================================================ */
+.publisher .uc-sync-row,
+.publisher .uc-sync-hints {
+  box-sizing: border-box;
+  max-width: 495px;
+  margin: 0 auto;
+  padding: 0 24px 0 calc(24px + 50px);
+}
+.publisher .uc-sync-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  margin-bottom: 6px;
+  color: var(--op-quiet);
+  font-size: 12px;
+  line-height: 16px;
+}
+.publisher .uc-sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.publisher .uc-sync-row[data-sync-state='synced'] .uc-sync-status { color: var(--op-blue); }
+.publisher .uc-sync-action {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--op-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--op-ink);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: background 150ms, border-color 150ms;
+}
+.publisher .uc-sync-action:hover:not(:disabled) { background: var(--op-hover); border-color: var(--op-quiet); }
+.publisher .uc-sync-remove {
+  margin-left: auto;
+  width: 22px;
+  justify-content: center;
+  padding: 0;
+  border-color: transparent;
+  color: var(--op-quiet);
+}
+.publisher .uc-sync-danger { border-color: var(--op-danger); color: var(--op-danger); }
+.publisher .uc-sync-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--op-ink);
+}
+.publisher .uc-sync-hints { display: grid; gap: 2px; margin-bottom: 8px; }
+.publisher .uc-sync-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--op-danger);
+  font-size: 12px;
+  line-height: 16px;
+}
+.publisher .uc-sync-blocked { color: var(--op-quiet); }
+/* Read-only mirror of the primary: same layout, slightly quieter text. */
+.publisher [data-synced-mirror='true'] textarea { color: var(--op-quiet); cursor: default; }
+.publisher .uc-sync-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--op-blue);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (max-width: 768px) {
+  .publisher .uc-sync-row,
+  .publisher .uc-sync-hints { padding: 0 16px; }
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .publisher .uc-sync-action { height: 36px; min-height: 36px; }
+  .publisher .uc-sync-remove { width: 36px; }
+}
+
+/* ================================================================
+   #184 — Per-post tools: tooltips, More menu, inline media
+   ================================================================ */
+.publisher .thread-post-toolbar { position: relative; }
+.publisher .post-tool { position: relative; display: inline-flex; }
+.publisher .post-toolbar-btn[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+.publisher .post-toolbar-btn[aria-disabled='true']:hover { background: transparent; color: var(--op-quiet); }
+.publisher .post-toolbar-btn:focus-visible { outline: 2px solid var(--op-ink); outline-offset: 1px; }
+.publisher .post-tool-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: max-content;
+  max-width: 240px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--op-ink);
+  color: var(--op-canvas);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+/* Shown on hover and keyboard focus; Escape dismisses it, and it hides while its menu or dialog is open. */
+.publisher .post-tool:not([data-tip-dismissed]):not(:has(> [aria-expanded='true'])):hover > .post-tool-tip,
+.publisher .post-tool:not([data-tip-dismissed]):not(:has(> [aria-expanded='true'])):has(> .post-toolbar-btn:focus-visible) > .post-tool-tip { opacity: 1; visibility: visible; }
+.publisher .post-tools-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 4px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: var(--op-canvas);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+.publisher .post-tools-menu [role='menuitem'] {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--op-ink);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.publisher .post-tools-menu [role='menuitem'] small { grid-column: 2; color: var(--op-quiet); font-size: 11px; }
+.publisher .post-tools-menu [role='menuitem']:hover:not([aria-disabled='true']),
+.publisher .post-tools-menu [role='menuitem']:focus-visible { background: var(--op-hover); outline: none; }
+.publisher .post-tools-menu [role='menuitem'][aria-disabled='true'] { color: var(--op-quiet); cursor: default; }
+.publisher .post-tools-menu [role='menuitem'][aria-disabled='true'] > svg { opacity: 0.5; }
+.publisher .post-tools-menu-note { margin: 2px 4px 4px; padding: 6px 8px; border-radius: 6px; background: var(--op-chrome); color: var(--op-quiet); font-size: 12px; line-height: 16px; }
+.publisher .post-tools-note:empty { display: none; }
+.publisher .post-tools-note { position: absolute; top: calc(100% + 4px); right: 0; padding: 2px 8px; border-radius: 6px; background: var(--op-chrome); font-size: 12px; white-space: nowrap; }
+.publisher .post-inline-media { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.publisher .post-inline-media li { overflow: hidden; width: 120px; height: 120px; border: 1px solid var(--op-line); border-radius: 12px; background: var(--op-chrome); }
+.publisher .post-inline-media img, .publisher .post-inline-media video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.publisher .post-inline-media span { display: flex; align-items: center; justify-content: center; height: 100%; padding: 8px; font-size: 12px; color: var(--op-quiet); overflow-wrap: anywhere; text-align: center; }
+.publisher .composer-shell.uc-shell .thread-post > .post-inline-media { grid-column: 2; grid-row: 3; }
+.publisher .composer-shell.uc-shell .thread-post:has(> .post-inline-media) > .thread-post-meta { grid-row: 4; }
+.publisher .composer-shell.uc-shell .thread-post:has(> .post-inline-media) > .thread-node { grid-row: 1 / 5; }
+/* Show upload progress and messages even before the first chip exists. */
+.publisher .composer-shell.uc-shell .media-manager:has(.op-media-progress, output) { display: block; }
