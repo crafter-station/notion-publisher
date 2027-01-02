@@ -14,7 +14,7 @@ export type DestinationFormat = {
 
 export type FieldKind = 'title' | 'description' | 'tags' | 'thumbnail';
 
-export type DestinationSelection = { channel: string; format: string };
+export type DestinationSelection = { channel: string; format: string; accountKey?: string };
 
 const post = (limit?: number): DestinationFormat[] => [{ id: 'post', label: 'Post', limit, uses: [] }];
 
@@ -89,16 +89,19 @@ export function parseDestinations(value: string | undefined): DestinationSelecti
   const seen = new Set<string>();
   const out: DestinationSelection[] = [];
   for (const part of value.split(',')) {
-    const [channel, format] = part.split(':');
+    const at = part.indexOf('@');
+    const head = at >= 0 ? part.slice(0, at) : part;
+    const accountKey = at >= 0 ? decodeURIComponent(part.slice(at + 1)) : '';
+    const [channel, format] = head.split(':');
     if (!channel || seen.has(channel)) continue;
     seen.add(channel);
-    out.push({ channel, format: formatFor(channel, format ?? '').id });
+    out.push({ channel, format: formatFor(channel, format ?? '').id, ...(accountKey ? { accountKey } : {}) });
   }
   return out;
 }
 
 export function serializeDestinations(list: DestinationSelection[]): string {
-  return list.map((d) => d.channel + ':' + d.format).join(',');
+  return list.map((d) => d.channel + ':' + d.format + (d.accountKey ? '@' + encodeURIComponent(d.accountKey) : '')).join(',');
 }
 
 const launchChannels = new Set(['ProductHunt', 'GumroadStorefront', 'Whop', 'GitHubReleases', 'HackerNews', 'Skool']);
