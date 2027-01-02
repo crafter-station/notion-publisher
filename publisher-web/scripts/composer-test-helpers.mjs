@@ -1,15 +1,28 @@
+async function pickChannelAccount(page, channel) {
+  const account = page.locator('[data-account-option][data-account-channel="' + channel + '"]:not([disabled])').first();
+  if (await account.count()) {
+    await account.click();
+    return;
+  }
+  const catalog = page.locator('[data-catalog-channel="' + channel + '"]').first();
+  if (await catalog.count()) await catalog.click();
+}
+
 export async function chooseComposerChannels(page, channels) {
   const chips = await page.locator('[data-destination-chip]').evaluateAll((els) => els.map((el) => el.getAttribute('data-destination-chip')));
   for (const channel of channels) {
     const chip = page.locator('[data-destination-chip="' + channel + '"]');
-    if (!(await chip.count())) {
-      await page.locator('[data-channel-add]').click();
-      const item = page.locator('[data-directory-channel="' + channel + '"]');
-      if ((await item.getAttribute('aria-pressed')) !== 'true') await item.click();
-      await page.locator('[data-channel-add]').click();
-    } else if ((await chip.getAttribute('aria-pressed')) !== 'true') {
+    if ((await chip.count()) && (await chip.getAttribute('aria-pressed')) === 'true') continue;
+    if (await chip.count()) {
       await chip.click();
+      await pickChannelAccount(page, channel);
+      await page.locator('[data-destination-chip="' + channel + '"][aria-pressed="true"]').waitFor();
+      continue;
     }
+    await page.locator('[data-channel-add]').click();
+    const item = page.locator('[data-directory-channel="' + channel + '"]').first();
+    if ((await item.getAttribute('aria-pressed')) !== 'true') await item.click();
+    await page.locator('[data-channel-add]').click();
   }
   return chips;
 }

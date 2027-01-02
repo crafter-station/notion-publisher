@@ -85,7 +85,7 @@ try {
   await page.locator('#post-0').fill('Native LinkedIn and Threads composer options dry-run check.');
 
   console.log('[native-composer-options] 2. LinkedIn default route hides native options');
-  await page.locator('[data-destination-chip="LinkedIn"]').click();
+  await chooseComposerChannels(page, ['LinkedIn']);
   await selectComposerCopy(page, 'LinkedIn');
   {
     const tools = page.locator('[data-inspector-tools="true"]');
@@ -124,7 +124,7 @@ try {
 
   console.log('[native-composer-options] 4. native_threads shows user ID and reply control');
   await removeComposerChannel(page, 'LinkedIn');
-  await page.locator('[data-destination-chip="Threads"]').click();
+  await chooseComposerChannels(page, ['Threads']);
   await selectComposerCopy(page, 'Threads');
   {
     const tools = page.locator('[data-inspector-tools="true"]');
@@ -156,7 +156,7 @@ try {
   }
   for (const channel of ['LinkedIn', 'Threads']) {
     const choice = page.locator('[data-destination-chip="' + channel + '"]');
-    if ((await choice.getAttribute('aria-pressed')) !== 'true') await choice.click();
+    if ((await choice.getAttribute('aria-pressed')) !== 'true') await chooseComposerChannels(page, [channel]);
   }
   const liCard = page.locator('.op-check').filter({ has: page.locator('[data-native-options="linkedin"]') });
   // Ensure both channels route natively inside the batch.

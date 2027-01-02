@@ -164,7 +164,7 @@
 .publisher .uc-bundles { display: flex; flex-wrap: wrap; gap: 8px; }
 .publisher .uc-directory-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  grid-template-columns: 1fr;
   gap: 4px;
   max-height: 320px;
   overflow: auto;
@@ -189,12 +189,96 @@
 .publisher .uc-directory-group {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  grid-template-columns: 1fr;
   gap: 4px;
   padding-bottom: 8px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--op-line);
 }
+.publisher .uc-account-tab { position: relative; }
+.publisher .uc-count {
+  position: absolute;
+  left: -4px;
+  bottom: -4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--op-blue);
+  color: #fff;
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+}
+.publisher .uc-platform-popover {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 4px;
+  width: min(320px, 80vw);
+  max-height: 280px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--op-line);
+  border-radius: 10px;
+  background: var(--op-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.publisher .uc-account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+}
+.publisher .uc-account-row button,
+.publisher .uc-platform-popover button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--op-ink);
+  text-align: left;
+  font-size: 13px;
+}
+.publisher .uc-account-row button[aria-pressed='true'],
+.publisher .uc-platform-popover button[aria-pressed='true'] {
+  border-color: var(--op-blue);
+  background: var(--op-chrome);
+}
+.publisher .uc-account-row button:focus-visible,
+.publisher .uc-directory-list button:focus-visible,
+.publisher .uc-platform-popover button:focus-visible {
+  outline: 2px solid var(--op-blue);
+  outline-offset: 1px;
+}
+.publisher .uc-health {
+  flex: none;
+  font-size: 11px;
+  color: var(--op-quiet);
+}
+.publisher .uc-health-connected { color: var(--op-blue); }
+.publisher .uc-health-error { color: var(--op-danger); }
+.publisher .uc-reconnect {
+  font-size: 12px;
+  color: var(--op-blue);
+  white-space: nowrap;
+}
+.publisher .uc-bundle-preview {
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.publisher .uc-bundle-preview ul { margin: 6px 0; padding-left: 18px; }
+.publisher .uc-other-brands { grid-column: 1 / -1; }
+.publisher .uc-other-brands summary { cursor: pointer; font-size: 13px; margin: 4px 0 8px; }
+.publisher .uc-preview-head .op-pv-all-channels { margin-left: auto; margin-right: 8px; min-width: 280px; max-width: min(520px, 70vw); }
 .publisher .uc-directory-group h3 {
   grid-column: 1 / -1;
   margin: 8px 0 4px;
