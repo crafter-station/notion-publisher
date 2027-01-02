@@ -15,7 +15,7 @@ export function Footer({ catalog }: Props) {
             <a href="https://github.com/crafter-station/openpublisher">
               GitHub
             </a>
-            <span className="dot"></span>
+            {" "}<span className="dot"></span>{" "}
             {"Catalog built "}{catalog.generatedAt}
           </p>
         </div>
