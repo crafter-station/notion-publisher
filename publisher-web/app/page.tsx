@@ -24,6 +24,7 @@ import { ComposerAssistant, COMPOSER_CHAT_EVENT } from '../components/composer-c
 import { ContentTypeFields, FanOutPanel } from '../components/composer-content-tools';
 import { DerivedFields } from '../components/destination-picker';
 import { ComposerChannels, ComposerChannelSettings } from '../components/composer-channels';
+import { accountForDestination, collectChannelAccounts, PREVIEW_ACCOUNT_STORAGE_KEY, previewAccountLabel } from '../lib/channel-accounts';
 import { isCustomCopy, normalizePrimary, primaryChannelOf, resyncChannel, unsyncChannel } from '../lib/channel-sync';
 import { DraftLimitChecks } from '../components/draft-limit-checks';
 import { defaultConnectorFromCatalog, defaultFormat } from '../lib/default-provider-route';
@@ -248,6 +249,18 @@ export default function Home() {
   const [variantGroups, setVariantGroups] = useState<Record<string, string>>({});
   const [mediaIds, setMediaIds] = useState<string[]>([]);
   const [previewMedia, setPreviewMedia] = useState<ChannelPreviewMedia[]>([]);
+  const previewAccountKey = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener('open-publisher:preview-account', onStoreChange);
+      window.addEventListener('storage', onStoreChange);
+      return () => {
+        window.removeEventListener('open-publisher:preview-account', onStoreChange);
+        window.removeEventListener('storage', onStoreChange);
+      };
+    },
+    () => window.localStorage.getItem(PREVIEW_ACCOUNT_STORAGE_KEY),
+    () => null,
+  );
   const localMediaUrlsRef = useRef<Record<string, string>>({});
   useEffect(() => {
     const urls = localMediaUrlsRef.current;
@@ -1148,7 +1161,14 @@ export default function Home() {
   const channel = activeTab ?? storedChannel;
   function selectCopyTab(id: string | null) {
     setCopyTab(id === null ? null : { session: draftSessionKey, channel: id });
-    if (id !== null) setChannel(id);
+    if (id !== null) {
+      setChannel(id);
+      const key = selectedDestinations.find((destination) => destination.channel === id)?.accountKey;
+      if (key) {
+        window.localStorage.setItem(PREVIEW_ACCOUNT_STORAGE_KEY, key);
+        window.dispatchEvent(new Event('open-publisher:preview-account'));
+      }
+    }
   }
   function changeDestinations(next: DestinationSelection[]) {
     const families = inferFamilies(next);
@@ -1192,7 +1212,18 @@ export default function Home() {
   const destination = channelCatalog.find((c) => c.id === channel) ?? channelCatalog.find((c) => c.id === 'X')!;
   const channelName = destination.name;
   const isPostizCopy = postizCopy && Object.hasOwn(postizFields, channel);
+  const previewAccounts = collectChannelAccounts(library.brands, providerInstances);
+  const previewChoices = selectedDestinations.flatMap((destination) => {
+    const account = accountForDestination(destination, previewAccounts, (record ? library.assignments[record.id] : newDraftBrand) || null);
+    return account ? [account] : [];
+  });
+  const previewChoice = previewChoices.find((account) => account.key === previewAccountKey)
+    ?? previewChoices.find((account) => account.channel === channel)
+    ?? previewChoices[0]
+    ?? null;
   const previewInstanceRoute = (channelId: string) => {
+    const chosen = previewChoices.find((account) => account.channel === channelId);
+    if (chosen) return chosen.providerLabel + ' · ' + chosen.handle;
     const knownBrandId = record ? library.assignments[record.id] : newDraftBrand;
     if (knownBrandId) {
       const knownBrand = library.brands.find((b) => b.id === knownBrandId);
@@ -3087,17 +3118,34 @@ function cloneLinkCard(cloneId: CloneChannel | null, text: string, hasMedia: boo
               <div className="preview-area uc-preview">
                 <div className="uc-preview-head">
                   <span>Preview</span>
+                  {previewChoices.length > 0 && (
+                    <label className="op-pv-all-channels">
+                      <span className="sr-only">Preview account</span>
+                      <select
+                        aria-label="Preview account"
+                        data-preview-account-select="true"
+                        value={previewChoice?.key ?? ''}
+                        onChange={(event) => {
+                          const next = previewChoices.find((account) => account.key === event.target.value);
+                          if (!next) return;
+                          window.localStorage.setItem(PREVIEW_ACCOUNT_STORAGE_KEY, next.key);
+                          window.dispatchEvent(new Event('open-publisher:preview-account'));
+                          selectCopyTab(next.channel);
+                        }}
+                      >
+                        {previewChoices.map((account) => (
+                          <option key={account.key} value={account.key}>
+                            {(channelCatalog.find((item) => item.id === account.channel)?.name ?? account.channel) + ' · ' + previewAccountLabel(account)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <button type="button" title="Close preview" aria-label="Close preview" onClick={() => setView('write')}>
                     <X size={16} aria-hidden="true" />
                   </button>
                 </div>
-                {(editingOriginal && selectedDestinations.length
-                  ? sortChannelIdsByPopularity(
-                      selectedDestinations.map((d) => d.channel),
-                      (id) => channelCatalog.find((c) => c.id === id)?.name ?? id,
-                    )
-                  : [channel]
-                ).map((previewChannel) => {
+                {[previewChoice?.channel ?? channel].map((previewChannel) => {
                   const postiz = postizCopy && Object.hasOwn(postizFields, previewChannel);
                   const body = channelCopy(versions, base, previewChannel, !editingOriginal && postiz);
                   return (
@@ -3105,8 +3153,10 @@ function cloneLinkCard(cloneId: CloneChannel | null, text: string, hasMedia: boo
                       <ChannelPreviewCard
                         channelId={previewChannel}
                         brandDraftId={record?.id ?? 'unsaved-composer-draft'}
-                        keepConnectorRoute={!editingOriginal && postiz}
-                        instanceRoute={previewInstanceRoute(previewChannel)}
+                        accountLabel={previewChoice?.brandName}
+                        accountHandle={previewChoice?.brandHandle}
+                        keepConnectorRoute={Boolean(previewChoice) || (!editingOriginal && postiz)}
+                        instanceRoute={previewChoice ? previewChoice.providerLabel + ' · ' + previewChoice.handle : previewInstanceRoute(previewChannel)}
                         connectorId={
                           !editingOriginal && postiz
                             ? 'postiz'

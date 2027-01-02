@@ -77,7 +77,7 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
       const channels = [...new Set(['LinkedIn', 'X', ...brand.routes.map((r) => r.channel), 'HackerNews'])];
       await page.locator('[data-channel-add]').click();
       for (const channel of channels) {
-        const option = page.locator('[data-directory-channel="' + channel + '"]');
+        const option = page.locator('[data-directory-channel="' + channel + '"]').first();
         if ((await option.getAttribute('aria-pressed')) !== 'true') await option.click();
         await page.locator('[data-composer-tab="' + channel + '"]').waitFor({ state: 'attached' });
       }
@@ -136,7 +136,7 @@ export async function checkBrandDestinationRoutes({ browser, base, shots = '', b
 
 if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) {
   const { chromium } = await import('playwright');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     await checkBrandDestinationRoutes({
       browser,

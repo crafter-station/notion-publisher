@@ -68,6 +68,8 @@ const CHECKS = [
   'check-onboarding.mjs',
   'check-destination-route-unit.mjs',
   'check-channel-sync-unit.mjs',
+  'check-channel-accounts-unit.mjs',
+  'check-channel-accounts-e2e.mjs',
   'check-orchestration-router.mjs',
   'check-credential-vault.mjs',
   'check-provider-connect.mjs',

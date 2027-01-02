@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Check, Plus, X } from 'lucide-react';
 import { BRANDS_UPDATED_EVENT } from '../lib/active-brand';
@@ -8,6 +9,15 @@ import { ChannelLogo } from './brand-logo';
 import { destinationBundles } from './destination-picker';
 import { getLatestBrandContext, getServerBrandContext, subscribeBrandContext } from './draft-brand-bar';
 import { channelCatalog, sortChannelIdsByPopularity, sortChannelsByPopularity } from '../lib/channels';
+import {
+  accountForDestination,
+  collectChannelAccounts,
+  destinationUsesAccount,
+  resolveBundleAccounts,
+  toggleChannelAccount,
+  type ChannelAccount,
+  type ChannelAccountBrand,
+} from '../lib/channel-accounts';
 import { formatFor, formatsFor, type DestinationSelection } from '../lib/destination-formats';
 import { destinationRoute, unbrandedDestinationRoute } from '../lib/destination-route';
 import type { DefaultConnector } from '../lib/default-provider-route';
@@ -18,7 +28,7 @@ import { findMatrixFormat, formatLimitSources, knownLimit } from '../lib/draft-l
 // Always-visible row in the composer top bar; anything else (YouTube, brand-specific
 // channels, ...) stays reachable through + Channels and remains visible once selected.
 const defaults = sortChannelIdsByPopularity(['Bluesky', 'Facebook', 'Instagram', 'LinkedIn', 'Mastodon', 'Threads', 'TikTok', 'X']);
-type Brand = { id: string; name: string; handle: string; logo?: string; routes: { channel: string; accountLabel: string; providerLabel: string }[] };
+type Brand = ChannelAccountBrand & { logo?: string };
 export const channelLabel = (id: string) => channelCatalog.find((c) => c.id === id)?.name ?? id;
 
 function useBrand(draftId: string | null) {
@@ -26,13 +36,38 @@ function useBrand(draftId: string | null) {
   return stored && stored.draftId === draftId ? stored : null;
 }
 
-function AccountAvatar({ id, brand }: { id: string; brand: Brand | null }) {
-  const mapped = brand?.routes.find((r) => r.channel === id);
+function AccountAvatar({ id, brandName }: { id: string; brandName?: string }) {
   return (
-    <span className={'uc-avatar' + (mapped ? ' uc-account-avatar' : '')} data-account-brand={mapped && brand ? brand.name : undefined}>
+    <span className={'uc-avatar' + (brandName ? ' uc-account-avatar' : '')} data-account-brand={brandName}>
       <ChannelLogo id={id} size={18} />
     </span>
   );
+}
+
+function accountLine(account: ChannelAccount) {
+  return account.brandName + ' · ' + account.handle + ' · ' + account.healthLabel;
+}
+
+function moveOption(event: ReactKeyboardEvent<HTMLElement>, root: Element | null) {
+  if (!root) return;
+  const options = [...root.querySelectorAll<HTMLElement>('[role="option"]')];
+  if (!options.length) return;
+  const index = options.indexOf(document.activeElement as HTMLElement);
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const next = event.key === 'ArrowDown'
+      ? options[Math.min(options.length - 1, Math.max(0, index) + 1)]
+      : options[Math.max(0, (index < 0 ? 0 : index) - 1)];
+    next?.focus();
+  }
+  if (event.key === 'Home') {
+    event.preventDefault();
+    options[0]?.focus();
+  }
+  if (event.key === 'End') {
+    event.preventDefault();
+    options[options.length - 1]?.focus();
+  }
 }
 
 export function ComposerChannels({
@@ -53,6 +88,7 @@ export function ComposerChannels({
 }) {
   const brandContext = useBrand(draftId);
   const [brands, setBrands] = useState<Brand[]>([]);
+  const [brandsReady, setBrandsReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -61,7 +97,8 @@ export function ComposerChannels({
       fetch('/api/v1/brands')
         .then((r) => r.ok ? r.json() as Promise<{ brands?: Brand[] }> : { brands: [] })
         .then((d) => { if (active) setBrands(d.brands ?? []); })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => { if (active) setBrandsReady(true); });
     };
     loadBrands();
     window.addEventListener(BRANDS_UPDATED_EVENT, loadBrands);
@@ -77,64 +114,129 @@ export function ComposerChannels({
     return () => window.removeEventListener('keydown', close);
   }, [open]);
   const instances = useProviderInstances();
-  const brand = brandContext ? brands.find((b) => b.id === brandContext.brandId) ?? null : null;
+  const [popover, setPopover] = useState<string | null>(null);
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number } | null>(null);
+  const [bundleId, setBundleId] = useState<string | null>(null);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const directoryRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!popover) return;
+    const close = (event: MouseEvent) => {
+      if (!(event.target instanceof Node)) return;
+      if (popoverRef.current?.contains(event.target)) return;
+      if (event.target instanceof Element && event.target.closest('[data-destination-chip="' + popover + '"]')) return;
+      setPopover(null);
+    };
+    window.addEventListener('mousedown', close);
+    return () => window.removeEventListener('mousedown', close);
+  }, [popover]);
+  const activeBrandId = brandContext?.brandId ?? null;
+  const accounts = useMemo(
+    () => collectChannelAccounts(brands, instances).filter((account) => channelCatalog.some((channel) => channel.id === account.channel)),
+    [brands, instances],
+  );
   const selected = new Set(value.map((d) => d.channel));
-  const discoveredByBrand = brands.map((item) => ({
-    id: item.id,
-    name: item.name,
-    channels: sortChannelsByPopularity(
-      [
-        ...item.routes.map((r) => ({
-          id: r.channel,
-          via: r.providerLabel + ' · ' + r.accountLabel,
-        })),
-        ...instances
-          .filter((inst) => inst.brandId === item.id)
-          .flatMap((inst) =>
-            (inst.discoveredChannels?.length ? inst.discoveredChannels : inst.channels.map((id) => ({ id }))).map((ch) => ({
-              id: typeof ch === 'string' ? ch : ch.id,
-              via: inst.providerLabel + ' · ' + inst.label,
-            })),
-          ),
-      ].filter((row, i, all) => channelCatalog.some((c) => c.id === row.id) && all.findIndex((x) => x.id === row.id) === i),
-      (row) => row.id,
-      (row) => channelLabel(row.id),
-    ),
-  }));
   const visible = sortChannelIdsByPopularity(
     [...defaults, ...value.map((d) => d.channel).filter((id) => !defaults.includes(id))],
     channelLabel,
   );
-  const toggle = (id: string) => {
-    if (selected.has(id)) onChange(value.filter((d) => d.channel !== id));
-    else onChange([...value, { channel: id, format: formatsFor(id)[0].id }]);
-  };
-  const remove = (id: string) => onChange(value.filter((d) => d.channel !== id));
-  const pick = (id: string) => {
-    if (!onActivate) return toggle(id);
-    if (!selected.has(id)) onChange([...value, { channel: id, format: formatsFor(id)[0].id }]);
-    onActivate(id);
-  };
-  const account = (id: string) => {
-    if (brand) {
-      const route = brand.routes.find((r) => r.channel === id);
-      if (route) return brand.name + (brand.handle ? ' ' + brand.handle : '') + ' · ' + route.providerLabel + ' · ' + route.accountLabel;
-    }
-    for (const group of discoveredByBrand) {
-      const found = group.channels.find((c) => c.id === id);
-      if (found) return group.name + ' · ' + found.via;
-    }
-    return brand ? 'Manual handoff' : '';
-  };
-  const matches = sortChannelsByPopularity(
-    channelCatalog.filter((c) => (c.name + ' ' + c.id + ' ' + account(c.id)).toLowerCase().includes(query.trim().toLowerCase())),
-    (c) => c.id,
-    (c) => c.name,
+  const queryText = query.trim().toLowerCase();
+  const matchesAccount = (account: ChannelAccount) =>
+    (channelLabel(account.channel) + ' ' + account.channel + ' ' + account.brandName + ' ' + account.handle + ' ' + account.providerLabel + ' ' + account.healthLabel)
+      .toLowerCase()
+      .includes(queryText);
+  const activeAccounts = sortChannelsByPopularity(
+    accounts.filter((account) => (!activeBrandId || account.brandId === activeBrandId) && matchesAccount(account)),
+    (account) => account.channel,
+    (account) => channelLabel(account.channel),
   );
+  const otherAccounts = sortChannelsByPopularity(
+    accounts.filter((account) => activeBrandId && account.brandId !== activeBrandId && matchesAccount(account)),
+    (account) => account.channel,
+    (account) => channelLabel(account.channel),
+  );
+  const catalogOnly = sortChannelsByPopularity(
+    channelCatalog.filter((channel) => !accounts.some((account) => account.channel === channel.id)
+      && (channel.name + ' ' + channel.id).toLowerCase().includes(queryText)),
+    (channel) => channel.id,
+    (channel) => channel.name,
+  );
+  const remove = (id: string) => onChange(value.filter((d) => d.channel !== id));
+  const chooseAccount = (account: ChannelAccount) => {
+    if (disabled || !account.selectable) return;
+    const next = toggleChannelAccount(value, account, accounts, activeBrandId);
+    onChange(next);
+    if (next.some((item) => item.channel === account.channel)) onActivate?.(account.channel);
+    setPopover(null);
+  };
+  const chooseCatalog = (id: string) => {
+    if (disabled) return;
+    if (selected.has(id)) onChange(value.filter((item) => item.channel !== id));
+    else {
+      onChange([...value, { channel: id, format: formatsFor(id)[0].id }]);
+      onActivate?.(id);
+    }
+    setPopover(null);
+  };
+  const selectedAccount = (id: string) => {
+    const destination = value.find((item) => item.channel === id);
+    return destination ? accountForDestination(destination, accounts, activeBrandId) : undefined;
+  };
   const connectPrompts = value
     .map((d) => suggestedConnect(d.channel, instances))
     .filter((row): row is NonNullable<typeof row> => row !== null)
     .filter((row, index, all) => all.findIndex((item) => item.providerId === row.providerId && item.channel === row.channel) === index);
+  const pendingBundle = destinationBundles.find((bundle) => bundle.id === bundleId) ?? null;
+  const bundleRows = pendingBundle ? resolveBundleAccounts(pendingBundle.items, accounts, activeBrandId) : [];
+
+  const renderAccount = (account: ChannelAccount) => {
+    const destination = value.find((item) => item.channel === account.channel);
+    const checked = destinationUsesAccount(destination, account, accounts, activeBrandId);
+    const blocked = !account.selectable;
+    const reason = account.blockedReason;
+    return (
+      <div key={account.key} className="uc-account-row">
+        <button
+          type="button"
+          data-discovered-channel={account.channel}
+          data-directory-channel={account.channel}
+          data-account-option={account.key}
+          data-account-channel={account.channel}
+          data-account-brand={account.brandName}
+          data-account-health={account.healthLabel}
+          data-channel-via={account.providerLabel + ' · ' + account.handle}
+          data-channel-group-brand={account.brandName}
+          aria-pressed={checked}
+          disabled={disabled || blocked}
+          title={reason || account.statusMessage}
+          onClick={() => chooseAccount(account)}
+          onKeyDown={(event) => {
+            moveOption(event, event.currentTarget.closest('.uc-directory-list, .uc-platform-popover'));
+            if (event.key === ' ' || event.key === 'Enter') {
+              event.preventDefault();
+              chooseAccount(account);
+            }
+          }}
+        >
+          <AccountAvatar id={account.channel} brandName={account.brandName} />
+          <span className="uc-directory-name">
+            {channelLabel(account.channel)}
+            <small>{account.brandName} · {account.handle} · {account.providerLabel}</small>
+            {blocked && reason && <small data-account-blocked={account.key}>{reason}</small>}
+          </span>
+          <span className={'uc-health uc-health-' + account.healthLabel.toLowerCase().replace(/\s+/g, '-')}>{account.healthLabel}</span>
+          {checked && <Check size={15} aria-hidden="true" />}
+        </button>
+        {account.healthLabel !== 'Connected' && (
+          <Link href={'/providers/' + account.provider} className="uc-reconnect" data-account-reconnect={account.provider}>
+            Reconnect
+          </Link>
+        )}
+      </div>
+    );
+  };
+
   return (
     <section className="uc-selector" data-destination-picker="true" data-selected-destinations={value.map((d) => d.channel).join(',')} aria-label="Channel accounts">
       <div className="uc-selector-row">
@@ -146,13 +248,15 @@ export function ComposerChannels({
             const active = tabs && isSelected && activeChannel === id;
             const label = channelLabel(id);
             const issues = isSelected ? errors?.[id] ?? [] : [];
+            const chosen = selectedAccount(id);
+            const count = isSelected ? 1 : 0;
             const state = !isSelected || !tabs ? undefined
               : id === primaryChannel ? 'primary' : isCustom?.(id) ? 'custom' : 'synced';
             const stateText = state === 'primary' ? 'original'
               : state === 'custom' ? 'edited separately'
                 : state === 'synced' ? 'synced with ' + channelLabel(primaryChannel ?? '').split(' / ')[0] : '';
             const name = !tabs ? 'Select ' + label
-              : !isSelected ? 'Add ' + label
+              : !isSelected ? 'Choose ' + label + ' account'
                 : (active ? 'Editing ' : 'Edit ') + label + ' version, ' + stateText
                   + (issues.length ? ', ' + issues.length + (issues.length === 1 ? ' error' : ' errors') : '');
             return (
@@ -163,15 +267,27 @@ export function ComposerChannels({
                   data-active-channel={active ? 'true' : undefined}
                   data-sync-state={state}
                   data-has-error={issues.length ? 'true' : undefined}
+                  data-account-count={count || undefined}
                   aria-pressed={isSelected} aria-current={active ? 'true' : undefined}
+                  aria-haspopup="listbox" aria-expanded={popover === id}
                   disabled={disabled}
                   aria-label={name}
-                  title={label + (stateText ? ' · ' + stateText : '') + (account(id) ? ' · ' + account(id) : '')
+                  title={label + (stateText ? ' · ' + stateText : '') + (chosen ? ' · ' + accountLine(chosen) : '')
                     + (issues.length ? '\n' + issues.join('\n') : '')}
-                  onClick={() => pick(id)}>
-                  <AccountAvatar id={id} brand={brand} />
+                  onClick={(event) => {
+                    if (tabs && isSelected) {
+                      onActivate?.(id);
+                      return;
+                    }
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setPopoverPos({ top: rect.bottom + 6, left: Math.min(rect.left, window.innerWidth - 328) });
+                    setPopover(popover === id ? null : id);
+                    setOpen(false);
+                  }}>
+                  <AccountAvatar id={id} brandName={chosen?.brandName} />
+                  {count > 0 && <span className="uc-count" data-platform-count={id}>{count}</span>}
                   {isSelected && !active && <span className="uc-check" aria-hidden="true"><Check size={10} /></span>}
-                  {issues.length > 0 && <span className="uc-tab-error" data-channel-error={id} aria-hidden="true">!</span>}
+                  {issues.length > 0 && <span className="uc-tab-error" data-channel-error={id} title={issues.join('\n')}>{issues.length}</span>}
                 </button>
                 {active && (
                   <button type="button" className="uc-tab-remove" data-channel-remove={id} disabled={disabled}
@@ -179,11 +295,30 @@ export function ComposerChannels({
                     <X size={9} aria-hidden="true" />
                   </button>
                 )}
+                {popover === id && popoverPos && createPortal(
+                  <div
+                    className="uc-platform-popover"
+                    ref={popoverRef}
+                    aria-label={label + ' accounts'}
+                    data-platform-popover={id}
+                    style={{ top: popoverPos.top, left: Math.max(8, popoverPos.left) }}
+                  >
+                    {accounts.filter((account) => account.channel === id).length === 0 && (
+                      <button type="button" data-catalog-channel={id} data-directory-channel={id} aria-pressed={isSelected}
+                        onClick={() => chooseCatalog(id)}>
+                        Use {label} without a connected account
+                      </button>
+                    )}
+                    {accounts.filter((account) => account.channel === id && (!activeBrandId || account.brandId === activeBrandId)).map((account) => renderAccount(account))}
+                    {accounts.filter((account) => account.channel === id && activeBrandId && account.brandId !== activeBrandId).map((account) => renderAccount(account))}
+                  </div>,
+                  document.querySelector('.publisher') ?? document.body,
+                )}
               </span>
             );
           })}
           <button type="button" className="uc-add" data-channel-add="true" aria-expanded={open}
-            aria-controls="composer-channel-directory" onClick={() => setOpen(!open)}>
+            aria-controls="composer-channel-directory" onClick={() => { setOpen(!open); setPopover(null); }}>
             {open ? <X size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
             <span>Channels</span>
           </button>
@@ -207,50 +342,73 @@ export function ComposerChannels({
       {open && (
         <div className="uc-directory" id="composer-channel-directory">
           <div className="uc-directory-head">
-            <input type="search" aria-label="Search channels" placeholder="Search channels" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" aria-label="Search channels" placeholder="Search channels or accounts" value={query} onChange={(e) => setQuery(e.target.value)} />
             <fieldset className="uc-bundles" aria-label="Channel bundles">
               {destinationBundles.map((b) => (
                 <button key={b.id} type="button" data-destination-bundle={b.id} disabled={disabled}
-                  onClick={() => {
-                    const next = [...value];
-                    for (const item of b.items) {
-                      const at = next.findIndex((d) => d.channel === item.channel);
-                      if (at >= 0) next[at] = item;
-                      else next.push(item);
-                    }
-                    onChange(next);
-                    setOpen(false);
-                  }}>{b.label}</button>
+                  aria-expanded={bundleId === b.id}
+                  onClick={() => setBundleId(bundleId === b.id ? null : b.id)}>{b.label}</button>
               ))}
             </fieldset>
           </div>
-          <div className="uc-directory-list">
-            {discoveredByBrand.filter((g) => g.channels.some((c) => matches.some((m) => m.id === c.id))).map((group) => (
-              <div key={group.id} className="uc-directory-group" data-channel-group-brand={group.name}>
-                <h3>{group.name}</h3>
-                {group.channels.filter((c) => matches.some((m) => m.id === c.id)).map((row) => {
-                  const c = channelCatalog.find((item) => item.id === row.id);
-                  if (!c) return null;
-                  return (
-                    <button key={group.id + row.id} type="button" data-discovered-channel={c.id} data-channel-via={row.via}
-                      aria-pressed={selected.has(c.id)} disabled={disabled} onClick={() => toggle(c.id)}>
-                      <AccountAvatar id={c.id} brand={brands.find((b) => b.id === group.id) ?? brand} />
-                      <span className="uc-directory-name">{c.name}<small>{group.name} · {row.via}</small></span>
-                      {selected.has(c.id) && <Check size={15} aria-hidden="true" />}
-                    </button>
-                  );
-                })}
+          {pendingBundle && (
+            <div className="uc-bundle-preview" data-bundle-preview={pendingBundle.id}>
+              <p>{pendingBundle.label} selects these accounts:</p>
+              <ul>
+                {bundleRows.map((row) => (
+                  <li key={row.channel}>
+                    {channelLabel(row.channel)}
+                    {row.account ? ' · ' + accountLine(row.account) : ' · no connected account on this brand'}
+                  </li>
+                ))}
+              </ul>
+              <button type="button" data-bundle-apply={pendingBundle.id} disabled={disabled}
+                onClick={() => {
+                  const next = [...value];
+                  for (const row of bundleRows) {
+                    const at = next.findIndex((item) => item.channel === row.channel);
+                    const destination = row.account
+                      ? { channel: row.channel, format: row.format, accountKey: row.account.key }
+                      : { channel: row.channel, format: row.format };
+                    if (at >= 0) next[at] = destination;
+                    else next.push(destination);
+                  }
+                  onChange(next);
+                  setBundleId(null);
+                  setOpen(false);
+                }}>Apply bundle</button>
+            </div>
+          )}
+          <div className="uc-directory-list" aria-label="Channel accounts" ref={directoryRef}>
+            {!brandsReady && <p data-accounts-loading="true">Loading accounts…</p>}
+            {brandsReady && !accounts.length && !catalogOnly.length && <p data-accounts-empty="true">No connected accounts yet. Connect an app to choose an account.</p>}
+            {activeAccounts.length > 0 && (
+              <div className="uc-directory-group" data-channel-group-brand={brandContext?.brand || activeAccounts[0]?.brandName}>
+                <h3>{brandContext?.brand || 'Accounts'}</h3>
+                {activeAccounts.map((account) => renderAccount(account))}
               </div>
-            ))}
-            {matches.map((c) => (
-              <button key={c.id} type="button" data-directory-channel={c.id} aria-pressed={selected.has(c.id)}
-                disabled={disabled} onClick={() => toggle(c.id)}>
-                <AccountAvatar id={c.id} brand={brand} />
-                <span className="uc-directory-name">{c.name}{account(c.id) && <small>{account(c.id)}</small>}</span>
-                {selected.has(c.id) && <Check size={15} aria-hidden="true" />}
+            )}
+            {otherAccounts.length > 0 && (
+              <details className="uc-other-brands" data-other-brands="true" open={otherOpen || Boolean(queryText) || activeAccounts.length === 0}
+                onToggle={(event) => setOtherOpen(event.currentTarget.open)}>
+                <summary>Other brands</summary>
+                <div className="uc-directory-group">
+                  {otherAccounts.map((account) => renderAccount(account))}
+                </div>
+              </details>
+            )}
+            {catalogOnly.map((channel) => (
+              <button key={channel.id} type="button" data-directory-channel={channel.id} data-catalog-channel={channel.id}
+                aria-pressed={selected.has(channel.id)}
+                disabled={disabled} onClick={() => chooseCatalog(channel.id)}>
+                <AccountAvatar id={channel.id} />
+                <span className="uc-directory-name">{channel.name}<small>No connected account</small></span>
+                {selected.has(channel.id) && <Check size={15} aria-hidden="true" />}
               </button>
             ))}
-            {!matches.length && <p>No matching channels.</p>}
+            {brandsReady && queryText && !activeAccounts.length && !otherAccounts.length && !catalogOnly.length && (
+              <p data-accounts-no-results="true">No matching accounts.</p>
+            )}
           </div>
         </div>
       )}

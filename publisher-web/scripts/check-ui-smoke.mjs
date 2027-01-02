@@ -1,4 +1,4 @@
-import { installLoadedNavigation, openComposerPresets, removeComposerChannel, selectComposerCopy } from './composer-test-helpers.mjs';
+import { chooseComposerChannels, installLoadedNavigation, openComposerPresets, removeComposerChannel, selectComposerCopy } from './composer-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { verifyIsolation } from './test-server.mjs';
@@ -270,7 +270,7 @@ try {
   await button('Insert into copy').click();
   await page.getByLabel('UTM campaign').fill('fotografia urbana');
   await button('Apply UTM to active channels').click();
-  await page.locator('[data-destination-chip="X"]').click();
+  await chooseComposerChannels(page, ['X']);
   await page.getByRole('tab', { name: /X \/ Twitter/ }).click();
   const taggedPost = await page.locator('#post-0').inputValue();
   assert(
@@ -316,7 +316,7 @@ try {
   assert.equal(await page.locator('[data-destination-picker]').count(), 1, 'Composer must render one channel selector');
   assert.equal(await page.locator('.quick-channels, .op-pv-tabs').count(), 0);
   if ((await page.locator('[data-destination-chip="X"]').getAttribute('aria-pressed')) !== 'true')
-    await page.locator('[data-destination-chip="X"]').click();
+    await chooseComposerChannels(page, ['X']);
   await page.locator('[data-preview-channel="X"] .op-pv-verified').waitFor();
   await page.locator('[data-preview-channel="X"] .op-pv-x-actions').waitFor();
   await page
@@ -329,16 +329,24 @@ try {
     ['Dev.to', 'Devto', '.op-pv-editorial-footer'],
     ['Reddit', 'Reddit', '.op-pv-reddit-pills'],
   ]) {
-    await page.locator('[data-channel-add]').click();
-    await page.locator('[data-directory-channel="' + channelAttr + '"]').click();
-    await page.locator('[data-channel-add]').click();
-    await selectComposerCopy(page, channelAttr);
+    await page.getByRole('button', { name: 'Close preview' }).click();
+    await chooseComposerChannels(page, [channelAttr]);
+    await button('Preview').click();
+    const previewValue = await page.locator('[data-preview-account-select] option').evaluateAll(
+      (opts, channel) => opts.find((option) => option.textContent?.includes(channel))?.value,
+      channelAttr === 'Devto' ? 'Dev.to' : channelAttr,
+    );
+    await page.locator('[data-preview-account-select]').selectOption(previewValue);
     await page.locator(`[data-preview-channel="${channelAttr}"]`).waitFor();
     await page
       .locator(`[data-preview-channel="${channelAttr}"] ${requiredSelector}`)
       .waitFor();
   }
-  await selectComposerCopy(page, 'X');
+  await page.locator('[data-preview-account-select]').selectOption(
+    await page.locator('[data-preview-account-select] option').evaluateAll(
+      (opts) => opts.find((option) => option.textContent?.includes('X / Twitter') || option.textContent?.startsWith('X '))?.value,
+    ),
+  );
   await page.locator('[data-preview-channel="X"]').waitFor();
   await page.locator('.preview-area').scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -380,10 +388,10 @@ try {
     const chip = page.locator('[data-destination-chip="' + channel + '"]');
     if (!(await chip.count())) {
       await page.locator('[data-channel-add]').click();
-      await page.locator('[data-directory-channel="' + channel + '"]').click();
+      await page.locator('[data-directory-channel="' + channel + '"]').first().click();
       await page.locator('[data-channel-add]').click();
     } else if ((await chip.getAttribute('aria-pressed')) !== 'true') {
-      await chip.click();
+      await chooseComposerChannels(page, [channel]);
     }
   }
   await page.locator('.op-check select').nth(1).selectOption('postiz');

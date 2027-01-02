@@ -66,6 +66,7 @@ export type ChannelPreviewProps = {
   channelId: string;
   connectorId?: string;
   accountLabel?: string | null;
+  accountHandle?: string | null;
   brandDraftId?: string | null;
   keepConnectorRoute?: boolean;
   instanceRoute?: string | null;
@@ -289,6 +290,7 @@ export function ChannelPreviewCard({
   channelId,
   connectorId,
   accountLabel: suppliedAccountLabel,
+  accountHandle: suppliedAccountHandle,
   brandDraftId,
   keepConnectorRoute = false,
   instanceRoute,
@@ -303,7 +305,7 @@ export function ChannelPreviewCard({
   const brand = brandDraftId && storedBrand && (brandDraftId === 'unsaved-composer-draft' ? storedBrand.draftId === null : storedBrand.draftId === brandDraftId) ? storedBrand : null;
   const resolvedBrand = brand?.complete ? brand : null;
   const accountLabel = suppliedAccountLabel || resolvedBrand?.brand || null;
-  const accountHandle = suppliedAccountLabel ? null : resolvedBrand?.handle || null;
+  const accountHandle = suppliedAccountHandle || (suppliedAccountLabel ? null : resolvedBrand?.handle || null);
   const routedConnector = brand && !keepConnectorRoute ? brandConnector(channelId, brand) : null;
   const effectiveConnector = routedConnector || connectorId || 'postly';
   const rawTagsSetting =
