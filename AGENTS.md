@@ -96,3 +96,19 @@ Web, directories, design and external review
 - Source over memory. Reuse before build. No fat. Study the best examples before designing.
 - Agent first for anything with an MCP or API surface.
 - For PRs to external awesome lists, draft the PR and review notes. Ignacio sends.
+
+## API usage and anti-abuse
+
+These are conservative internal limits, set on 2027-01-01. They are not limits published by GitHub. Count them per authenticated account across every agent, repository and machine, including organization repositories accessed with that account. GitHub does not publish separate daily repository, pull request or push quotas.
+
+1. **Serialize and pace writes.** Allow at most 1 concurrent GitHub write per account, including pushes, repository creation, pull requests, issues and releases. Wait at least 1 second between mutating requests; agents wait 3 to 5 seconds. Use the shared helper in this app and, on the fleet box, `/workspace/lab/bin/gh-safe`.
+2. **Cap new repositories and pull requests.** Create at most 3 new repositories per account per rolling 24 hours, at most 3 pull requests per account per hour, and at most 10 pushes per account per hour. Open one issue and one pull request per work round.
+3. **Batch commits.** Make small, logical local commits, then push them together once at the end of the round. Push again only to fix CI or review feedback. Never make empty commits or artificial activity.
+4. **No create-and-delete loops.** Do not repeatedly create and delete repositories, branches, issues, pull requests or posts. Check whether an existing resource can be reused before creating one. Delete only with the required approval.
+5. **Back off.** For retryable failures, use exponential backoff with jitter: base 1 second, double each time, cap 60 seconds, at most 5 retries. Honor `Retry-After` even when it is longer than 60 seconds. For a GitHub secondary limit without `Retry-After`, wait at least 60 seconds. When `X-RateLimit-Remaining` is below 10% of `X-RateLimit-Limit`, stop requests to that resource until `X-RateLimit-Reset`. Do not retry ordinary permission errors. After the retry limit, stop and report.
+6. **Use a separate automation identity.** Run unattended automation through a least-privilege GitHub App or a dedicated machine account created by a human, not the personal account. Do not rotate tokens or accounts to evade limits.
+7. **Stop when an account is flagged.** If an account is suspended, flagged or unexpectedly unavailable, stop all requests and automation against it, notify Ignacio and do not try another credential to get around the restriction.
+8. **Third-party publishing APIs.** The same approach applies to Typefully, Postly, Zernio, Postiz, Composio, Notion, Luma, Gumroad, LinkedIn, X and every other external publishing API. Follow each provider's documented limits, honor HTTP 429 and `Retry-After`, keep one write at a time per account, and batch work. Never automatically retry a POST or other write after a timeout, network error, 429 or 5xx without first checking the remote state or using the provider's idempotency key. If the state is unknown, stop and ask for review.
+9. **Use the wrapper on the box.** Run box writes as `/workspace/lab/bin/gh-safe gh ...`, `/workspace/lab/bin/gh-safe git push ...` or `/workspace/lab/bin/gh-safe -- gh api ...`. See `/workspace/lab/bin/gh-safe.md`. The wrapper is opt-in and does not change other bots' skills.
+
+Sources: [GitHub REST API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), [best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api), [Acceptable Use Policies](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies) and [machine accounts in the Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service).

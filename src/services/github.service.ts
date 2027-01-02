@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { GithubGuardError, GithubHttpError, githubFetch } from './github-request';
 
 const API_BASE = 'https://api.github.com';
 
@@ -42,6 +43,11 @@ function assertProductOwner(owner: string) {
   }
 }
 
+function isRateLimitError(error: unknown): boolean {
+  return error instanceof GithubGuardError ||
+    (error instanceof GithubHttpError && (error.status === 429 || error.status === 403 || error.status === 401));
+}
+
 export class GithubService {
   private headers: Record<string, string>;
 
@@ -69,7 +75,7 @@ export class GithubService {
       payload = JSON.stringify(body);
     }
 
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await githubFetch(`${API_BASE}${path}`, {
       method,
       headers,
       body: payload,
@@ -87,7 +93,7 @@ export class GithubService {
 
     if (!response.ok) {
       const message = parsed?.message || text.slice(0, 300) || response.statusText;
-      throw new Error(`GitHub ${method} ${path} → ${response.status}: ${message}`);
+      throw new GithubHttpError(`GitHub ${method} ${path} → ${response.status}: ${message}`, response.status);
     }
 
     return parsed as T;
@@ -123,7 +129,8 @@ export class GithubService {
     let queryExtra = 'type=all';
     try {
       await this.request<any[]>('GET', `${pathBase}?per_page=1&${queryExtra}`);
-    } catch {
+    } catch (error) {
+      if (isRateLimitError(error)) throw error;
       // User account path
       const me = await this.request<any>('GET', '/user');
       if (me?.login && String(me.login).toLowerCase() === owner.toLowerCase()) {
@@ -155,7 +162,9 @@ export class GithubService {
     assertProductOwner(owner);
     try {
       return await this.getRepo(owner, name);
-    } catch {
+    } catch (error) {
+      // Only a missing repository should trigger creation.
+      if (!(error instanceof GithubHttpError) || error.status !== 404) throw error;
       const created = await this.request<any>('POST', '/user/repos', {
         name,
         private: opts?.private ?? true,
@@ -216,7 +225,8 @@ export class GithubService {
     try {
       const existing = await this.request<any>('GET', apiPath);
       sha = existing?.sha;
-    } catch {
+    } catch (error) {
+      if (!(error instanceof GithubHttpError) || error.status !== 404) throw error;
       // create
     }
 
@@ -273,7 +283,7 @@ export class GithubService {
     const q = new URLSearchParams({ name: input.fileName });
     // Uploads go to uploads.github.com
     const url = `https://uploads.github.com/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/releases/${input.releaseId}/assets?${q}`;
-    const response = await fetch(url, {
+    const response = await githubFetch(url, {
       method: 'POST',
       headers: {
         Authorization: this.headers.Authorization,
@@ -287,7 +297,7 @@ export class GithubService {
     });
     const text = await response.text();
     if (!response.ok) {
-      throw new Error(`GitHub upload asset → ${response.status}: ${text.slice(0, 300)}`);
+      throw new GithubHttpError(`GitHub upload asset → ${response.status}: ${text.slice(0, 300)}`, response.status);
     }
     return text ? JSON.parse(text) : {};
   }
