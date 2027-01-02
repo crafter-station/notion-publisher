@@ -1,4 +1,5 @@
 import { providerFetch } from './provider-fetch';
+import { githubFetch } from '../../../src/services/github-request';
 import { env } from 'cloudflare:workers';
 import { vaultOverlay } from './credential-overlay';
 import type { PostizCoverage } from '../postiz-coverage';
@@ -144,11 +145,19 @@ export async function identityConnections(
   else if (provider !== 'gumroad') headers.Authorization = 'Bearer ' + token;
   if (provider === 'github') headers['User-Agent'] = 'Open-Publisher';
   try {
-    const response = await providerFetch(urls[provider], {
+    const requestInit: RequestInit = {
       headers,
       redirect: 'manual',
       signal: AbortSignal.timeout(20000),
-    });
+    };
+    // Interactive probes fail fast on rate limits and remember the cooldown.
+    const response =
+      provider === 'github'
+        ? await githubFetch(urls[provider], requestInit, {
+            fetcher: providerFetch,
+            maxRetries: 0,
+          })
+        : await providerFetch(urls[provider], requestInit);
     if (provider === 'skool' && response.status === 402)
       return {
         ...result,
